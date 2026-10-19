@@ -1,32 +1,74 @@
 *.log
 .DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+
+# ------------------------------------------------------------------
+# Environment / secrets — never commit real env files or credentials
+# ------------------------------------------------------------------
 .env
-.env.backup
-.env.local-backup
-.env.production
+.env.*
+!.env.example
 /datacopies/
-.phpactor.json
-.phpunit.result.cache
-/.fleet
-/.idea
-/.nova
-/.phpunit.cache
-/.vscode
-/.zed
 /auth.json
+*firebase-service-account*.json
+*-firebase-adminsdk-*.json
+*.keystore
+*.jks
+*.pem
+*.crt
+*.p12
+/storage/*.key
+
+# ------------------------------------------------------------------
+# Dependencies / build output — installed or generated, not source
+# ------------------------------------------------------------------
 /node_modules
+/vendor
 /public/build
 /public/hot
 /public/storage
-/storage/*.key
-*firebase-service-account*.json
-*-firebase-adminsdk-*.json
+composer.phar
+
+# ------------------------------------------------------------------
+# Caches, coverage & local tool state
+# ------------------------------------------------------------------
+.phpactor.json
+.phpunit.result.cache
+/.phpunit.cache
+/.fleet
+/.idea
+/.nova
+/.vscode
+/.zed
 /storage/pail
-/vendor
+coverage/
+__pycache__/
+*.py[cod]
+*.tsbuildinfo
+.devin/*.local.json
+
+# ------------------------------------------------------------------
+# Editor / OS debris
+# ------------------------------------------------------------------
+*.bak
+*.orig
+*.tmp
+*.swp
+*~
+
+# ------------------------------------------------------------------
+# Dumps, archives & local databases — never commit these
+# ------------------------------------------------------------------
+*.sql
+*.sqlite
+*.sqlite3
+*.db
+*.zip
+*.tar.gz
+*.rar
+*.7z
+
 Homestead.json
 Homestead.yaml
-Thumbs.db
-
-# Raw database dumps / restore bundles — never commit these
-*.sql
-backup*.zip
