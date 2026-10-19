@@ -1,0 +1,341 @@
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import axios from 'axios';
+import {
+    DataTable, DateRangePicker, FilterDropdown, KpiCard, LineChart, BarChart, PieChart,
+    useCurrencyFormatter, useDateFormatter, useToast, useServerTable, useLazyBreakdowns, PRODUCT_FILTER, BRANCH_FILTER,
+} from '../../../../components/shared';
+import {
+    SlidersHorizontal, ArrowUpCircle, ArrowDownCircle, Package, TrendingUp,
+    ClipboardList, FileCheck2, FileClock, Building2, ListTree,
+} from 'lucide-react';
+
+const REASON_OPTIONS = [
+    { value: 'DAMAGED', label: 'Damaged' },
+    { value: 'EXPIRED', label: 'Expired' },
+    { value: 'FOUND', label: 'Found' },
+    { value: 'SHRINKAGE', label: 'Shrinkage' },
+    { value: 'INTERNAL_USE', label: 'Internal Use' },
+    { value: 'CORRECTION', label: 'Correction' },
+];
+
+const DIRECTION_OPTIONS = [
+    { value: 'ADD', label: 'Added' },
+    { value: 'SUBTRACT', label: 'Removed' },
+];
+
+const STATUS_OPTIONS = [
+    { value: 'draft', label: 'Draft' },
+    { value: 'posted', label: 'Posted' },
+    { value: 'cancelled', label: 'Cancelled' },
+];
+
+const REASON_BADGE = {
+    DAMAGED: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
+    EXPIRED: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
+    FOUND: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+    SHRINKAGE: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400',
+    INTERNAL_USE: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
+    CORRECTION: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
+};
+
+const STATUS_BADGE = {
+    draft: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
+    posted: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+    cancelled: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
+};
+
+const BREAKDOWN_TABS = [
+    { key: 'reason', label: 'By Reason', icon: ListTree },
+    { key: 'branch', label: 'By Branch', icon: Building2 },
+    { key: 'product', label: 'By Product', icon: Package },
+];
+
+const BREAKDOWN_ENDPOINTS = {
+    reason: 'api/adjustment-reports/by-reason',
+    branch: 'api/adjustment-reports/by-branch',
+    product: 'api/adjustment-reports/by-product',
+};
+
+function reasonLabel(reason) {
+    return (reason || '').replace(/_/g, ' ').replace(/\w\S*/g, (t) => t.charAt(0).toUpperCase() + t.substr(1).toLowerCase());
+}
+
+export default function AdjustmentReportPage({ permissions = [] }) {
+    const toast = useToast();
+    const { formatAmount } = useCurrencyFormatter();
+    const { formatDate } = useDateFormatter();
+
+    // Filters
+    const [dateRange, setDateRange] = useState({ start: '', end: '' });
+    const [branchId, setBranchId] = useState('');
+    const [productId, setProductId] = useState('');
+    const [reason, setReason] = useState('');
+    const [direction, setDirection] = useState('');
+    const [status, setStatus] = useState('');
+
+    const [activeBreakdownTab, setActiveBreakdownTab] = useState('reason');
+
+    // Data
+    const [summary, setSummary] = useState(null);
+    const [charts, setCharts] = useState(null);
+
+    // Loading
+    const [loadingSummary, setLoadingSummary] = useState(false);
+    const [loadingCharts, setLoadingCharts] = useState(false);
+
+    const buildParams = useCallback(() => {
+        const params = {};
+        if (dateRange.start) params.date_from = dateRange.start;
+        if (dateRange.end) params.date_to = dateRange.end;
+        if (branchId) params.branch_id = branchId;
+        if (productId) params.product_id = productId;
+        if (reason) params.reason = reason;
+        if (direction) params.direction = direction;
+        if (status) params.status = status;
+        return params;
+    }, [dateRange, branchId, productId, reason, direction, status]);
+
+    const detailsTable = useServerTable('api/adjustment-reports/details', {
+        baseParams: buildParams(),
+        defaultSort: 'adjustment_date',
+    });
+
+    const fetchAll = useCallback(() => {
+        const params = buildParams();
+
+        setLoadingSummary(true);
+        axios.get('api/adjustment-reports/summary', { params })
+            .then((res) => setSummary(res.data.data))
+            .catch(() => toast.error('Failed to load adjustment summary'))
+            .finally(() => setLoadingSummary(false));
+
+        setLoadingCharts(true);
+        axios.get('api/adjustment-reports/charts', { params })
+            .then((res) => setCharts(res.data.data))
+            .catch(() => toast.error('Failed to load chart data'))
+            .finally(() => setLoadingCharts(false));
+
+    }, [buildParams, toast]);
+
+    useEffect(() => { fetchAll(); }, [fetchAll]);
+
+    // Breakdown tabs fetch lazily - only the active tab hits the server
+    const { data: breakdowns, loading: loadingBreakdown } = useLazyBreakdowns(
+        BREAKDOWN_ENDPOINTS, activeBreakdownTab, buildParams, toast
+    );
+
+    const filterConfig = useMemo(() => [
+        BRANCH_FILTER,
+        PRODUCT_FILTER,
+        { key: 'reason', label: 'Reason', options: REASON_OPTIONS },
+        { key: 'direction', label: 'Direction', options: DIRECTION_OPTIONS },
+        { key: 'status', label: 'Status', options: STATUS_OPTIONS },
+    ], []);
+
+    const filterValues = useMemo(() => ({
+        branch_id: branchId ? String(branchId) : '',
+        product_id: productId ? String(productId) : '',
+        reason,
+        direction,
+        status,
+    }), [branchId, productId, reason, direction, status]);
+
+    const handleFilterChange = useCallback((values) => {
+        setBranchId(values.branch_id || '');
+        setProductId(values.product_id || '');
+        setReason(values.reason || '');
+        setDirection(values.direction || '');
+        setStatus(values.status || '');
+    }, []);
+
+    // --- Columns ---
+    const reasonColumns = useMemo(() => [
+        { key: 'reason_label', label: 'Reason', sortable: true, render: (row) => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${REASON_BADGE[row.reason] || REASON_BADGE.CORRECTION}`}>{row.reason_label}</span> },
+        { key: 'line_count', label: 'Line Items', sortable: true, className: 'text-center' },
+        { key: 'total_added_qty', label: 'Added Qty', sortable: true, className: 'text-right', render: (row) => <span className="text-green-600 dark:text-green-400 whitespace-nowrap">{formatAmount(row.total_added_qty)}</span> },
+        { key: 'total_removed_qty', label: 'Removed Qty', sortable: true, className: 'text-right', render: (row) => <span className="text-red-600 dark:text-red-400 whitespace-nowrap">{formatAmount(row.total_removed_qty)}</span> },
+        { key: 'net_qty', label: 'Net Qty', sortable: true, className: 'text-right', render: (row) => <span className={`font-medium whitespace-nowrap ${row.net_qty > 0 ? 'text-green-600 dark:text-green-400' : row.net_qty < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}`}>{formatAmount(row.net_qty)}</span> },
+    ], [formatAmount]);
+
+    const branchColumns = useMemo(() => [
+        { key: 'branch_name', label: 'Branch', sortable: true, render: (row) => <span className="font-medium whitespace-nowrap">{row.branch_name}</span> },
+        { key: 'branch_code', label: 'Code', sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.branch_code}</span> },
+        { key: 'adjustment_count', label: 'Adjustments', sortable: true, className: 'text-center' },
+        { key: 'total_added_qty', label: 'Added Qty', sortable: true, className: 'text-right', render: (row) => <span className="text-green-600 dark:text-green-400 whitespace-nowrap">{formatAmount(row.total_added_qty)}</span> },
+        { key: 'total_removed_qty', label: 'Removed Qty', sortable: true, className: 'text-right', render: (row) => <span className="text-red-600 dark:text-red-400 whitespace-nowrap">{formatAmount(row.total_removed_qty)}</span> },
+        { key: 'net_qty', label: 'Net Qty', sortable: true, className: 'text-right', render: (row) => <span className={`font-medium whitespace-nowrap ${row.net_qty > 0 ? 'text-green-600 dark:text-green-400' : row.net_qty < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}`}>{formatAmount(row.net_qty)}</span> },
+    ], [formatAmount]);
+
+    const productColumns = useMemo(() => [
+        { key: 'product_name', label: 'Product', sortable: true, render: (row) => <span className="font-medium whitespace-nowrap">{row.product_name}</span> },
+        { key: 'sku', label: 'SKU', sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.sku}</span> },
+        { key: 'adjustment_count', label: 'Adjustments', sortable: true, className: 'text-center' },
+        { key: 'total_added_qty', label: 'Added Qty', sortable: true, className: 'text-right', render: (row) => <span className="text-green-600 dark:text-green-400 whitespace-nowrap">{formatAmount(row.total_added_qty)}</span> },
+        { key: 'total_removed_qty', label: 'Removed Qty', sortable: true, className: 'text-right', render: (row) => <span className="text-red-600 dark:text-red-400 whitespace-nowrap">{formatAmount(row.total_removed_qty)}</span> },
+        { key: 'net_qty', label: 'Net Qty', sortable: true, className: 'text-right', render: (row) => <span className={`font-medium whitespace-nowrap ${row.net_qty > 0 ? 'text-green-600 dark:text-green-400' : row.net_qty < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}`}>{formatAmount(row.net_qty)}</span> },
+    ], [formatAmount]);
+
+    const detailColumns = useMemo(() => [
+        { key: 'reference_no', label: 'Reference #', sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.reference_no}</span> },
+        { key: 'adjustment_date', label: 'Date', sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.adjustment_date)}</span>, exportValue: (row) => formatDate(row.adjustment_date) },
+        { key: 'branch', label: 'Branch', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.branch || '—'}</span> },
+        { key: 'product_name', label: 'Product', sortable: true, render: (row) => (
+            <div><span className="font-medium whitespace-nowrap">{row.product_name || '—'}</span>
+            <div className="text-xs text-slate-400 font-mono">{row.sku || ''}</div></div>
+        ) },
+        { key: 'batch_number', label: 'Batch', sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.batch_number || '—'}</span> },
+        {
+            key: 'direction', label: 'Direction', sortable: true,
+            render: (row) => row.direction === 'ADD'
+                ? <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"><ArrowUpCircle className="w-3 h-3" />Added</span>
+                : <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"><ArrowDownCircle className="w-3 h-3" />Removed</span>,
+        },
+        { key: 'reason', label: 'Reason', sortable: true, render: (row) => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${REASON_BADGE[row.reason] || REASON_BADGE.CORRECTION}`}>{reasonLabel(row.reason)}</span> },
+        { key: 'current_quantity', label: 'Current Qty', sortable: true, className: 'text-right', render: (row) => <span className="whitespace-nowrap">{formatAmount(row.current_quantity)}</span> },
+        {
+            key: 'adjusted_quantity', label: 'Adjusted Qty', sortable: true, className: 'text-right',
+            render: (row) => <span className={`font-medium whitespace-nowrap ${row.direction === 'ADD' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>{row.direction === 'ADD' ? '+' : '-'}{formatAmount(row.adjusted_quantity)}</span>,
+        },
+        { key: 'new_quantity', label: 'New Qty', sortable: true, className: 'text-right', render: (row) => <span className="font-medium whitespace-nowrap">{formatAmount(row.new_quantity)}</span> },
+        { key: 'status', label: 'Status', sortable: true, render: (row) => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_BADGE[row.status] || STATUS_BADGE.draft}`}>{(row.status || '').replace(/^\w/, (c) => c.toUpperCase())}</span> },
+        { key: 'created_by', label: 'Created By', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.created_by || '—'}</span> },
+        { key: 'notes', label: 'Notes', sortable: false, render: (row) => <span className="whitespace-nowrap text-slate-500">{row.notes || '—'}</span> },
+    ], [formatDate, formatAmount]);
+
+    // --- Totals ---
+    const reasonTotals = useMemo(() => ({
+        line_count: (rows) => rows.reduce((s, r) => s + r.line_count, 0),
+        total_added_qty: (rows) => formatAmount(rows.reduce((s, r) => s + r.total_added_qty, 0)),
+        total_removed_qty: (rows) => formatAmount(rows.reduce((s, r) => s + r.total_removed_qty, 0)),
+        net_qty: (rows) => formatAmount(rows.reduce((s, r) => s + r.net_qty, 0)),
+    }), [formatAmount]);
+
+    const branchTotals = useMemo(() => ({
+        adjustment_count: (rows) => rows.reduce((s, r) => s + r.adjustment_count, 0),
+        total_added_qty: (rows) => formatAmount(rows.reduce((s, r) => s + r.total_added_qty, 0)),
+        total_removed_qty: (rows) => formatAmount(rows.reduce((s, r) => s + r.total_removed_qty, 0)),
+        net_qty: (rows) => formatAmount(rows.reduce((s, r) => s + r.net_qty, 0)),
+    }), [formatAmount]);
+
+    const productTotals = useMemo(() => ({
+        adjustment_count: (rows) => rows.reduce((s, r) => s + r.adjustment_count, 0),
+        total_added_qty: (rows) => formatAmount(rows.reduce((s, r) => s + r.total_added_qty, 0)),
+        total_removed_qty: (rows) => formatAmount(rows.reduce((s, r) => s + r.total_removed_qty, 0)),
+        net_qty: (rows) => formatAmount(rows.reduce((s, r) => s + r.net_qty, 0)),
+    }), [formatAmount]);
+
+    const detailTotals = useMemo(() => ({
+        current_quantity: (rows) => formatAmount(rows.reduce((s, r) => s + parseFloat(r.current_quantity || 0), 0)),
+        adjusted_quantity: (rows) => formatAmount(rows.reduce((s, r) => s + parseFloat(r.adjusted_quantity || 0), 0)),
+        new_quantity: (rows) => formatAmount(rows.reduce((s, r) => s + parseFloat(r.new_quantity || 0), 0)),
+    }), [formatAmount]);
+
+    const renderBreakdownTable = () => {
+        switch (activeBreakdownTab) {
+            case 'reason':
+                return <DataTable title="Adjustments by Reason" columns={reasonColumns} data={breakdowns.reason || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="adjustments-by-reason" emptyMessage="No adjustment data." totals={reasonTotals} showAddedOn={false} />;
+            case 'branch':
+                return <DataTable title="Adjustments by Branch" columns={branchColumns} data={breakdowns.branch || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="adjustments-by-branch" emptyMessage="No branch data." totals={branchTotals} showAddedOn={false} />;
+            case 'product':
+                return <DataTable title="Adjustments by Product" columns={productColumns} data={breakdowns.product || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="adjustments-by-product" emptyMessage="No product data." totals={productTotals} showAddedOn={false} />;
+            default:
+                return null;
+        }
+    };
+
+    return (
+        <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+                <div>
+                    <h1 className="text-2xl font-bold text-gray-800 dark:text-white mb-1">Stock Adjustment Report</h1>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">Track manual stock adjustments — quantity increases and decreases, reasons, and affected products</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                    <DateRangePicker startDate={dateRange.start} endDate={dateRange.end} onChange={(start, end) => setDateRange({ start, end })} />
+                </div>
+            </div>
+
+            <FilterDropdown variant="section" storageKey="report-filters:adjustment" filters={filterConfig} values={filterValues} onChange={handleFilterChange} onClear={() => handleFilterChange({})} />
+
+            {/* KPI Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+                <KpiCard title="Total Adjustments" value={summary?.total_adjustments?.toLocaleString() ?? '—'} icon={SlidersHorizontal} color="indigo" loading={loadingSummary} />
+                <KpiCard title="Line Items" value={summary?.total_line_items?.toLocaleString() ?? '—'} icon={ClipboardList} color="blue" loading={loadingSummary} />
+                <KpiCard title="Products Affected" value={summary?.total_products_affected?.toLocaleString() ?? '—'} icon={Package} color="purple" loading={loadingSummary} />
+                <KpiCard title="Qty Added" value={summary ? formatAmount(summary.total_added_qty) : '—'} icon={ArrowUpCircle} color="green" loading={loadingSummary} />
+                <KpiCard title="Qty Removed" value={summary ? formatAmount(summary.total_removed_qty) : '—'} icon={ArrowDownCircle} color="red" loading={loadingSummary} />
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <KpiCard title="Net Quantity Change" value={summary ? formatAmount(summary.net_quantity_change) : '—'} icon={TrendingUp} color={summary?.net_quantity_change >= 0 ? 'green' : 'red'} loading={loadingSummary} />
+                <KpiCard title="Draft" value={summary?.draft_count?.toLocaleString() ?? '—'} icon={FileClock} color="amber" loading={loadingSummary} />
+                <KpiCard title="Posted" value={summary?.posted_count?.toLocaleString() ?? '—'} icon={FileCheck2} color="green" loading={loadingSummary} />
+                <KpiCard title="This Month" value={summary?.adjustments_this_month?.toLocaleString() ?? '—'} icon={SlidersHorizontal} color="blue" loading={loadingSummary} />
+            </div>
+
+            {/* Charts */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Adjustments by Reason</h3>
+                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
+                        : charts?.reason_distribution?.length > 0 ? <PieChart data={charts.reason_distribution} height={300} />
+                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
+                </div>
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Added vs Removed Quantity</h3>
+                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
+                        : charts?.direction_distribution?.length > 0 ? <PieChart data={charts.direction_distribution} height={300} />
+                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
+                </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Adjustments Trend</h3>
+                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
+                        : charts?.trend ? <LineChart data={charts.trend} height={300} />
+                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
+                </div>
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Top 5 Adjusted Products</h3>
+                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
+                        : charts?.top_products?.length > 0 ? <BarChart data={charts.top_products} color="#6366f1" height={300} seriesName="Qty" />
+                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
+                </div>
+            </div>
+
+            {/* Breakdown Tables — Tabbed */}
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                <div className="border-b border-slate-200 dark:border-slate-700">
+                    <nav className="flex gap-1 overflow-x-auto px-2">
+                        {BREAKDOWN_TABS.map((tab) => {
+                            const Icon = tab.icon;
+                            const isActive = activeBreakdownTab === tab.key;
+                            return (
+                                <button key={tab.key} onClick={() => setActiveBreakdownTab(tab.key)}
+                                    className={`inline-flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${isActive ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}>
+                                    <Icon className="w-4 h-4" />{tab.label}
+                                </button>
+                            );
+                        })}
+                    </nav>
+                </div>
+                <div className="p-4">{renderBreakdownTable()}</div>
+            </div>
+
+            {/* Adjustment Details */}
+            <DataTable
+                title="Adjustment Details"
+                columns={detailColumns}
+                {...detailsTable.tableProps}
+                searchable
+                exportable
+                permissions={permissions}
+                exportFilename="adjustment-details"
+                emptyMessage="No stock adjustments found."
+                totals={detailTotals}
+                showAddedOn={false}
+            />
+        </div>
+    );
+}

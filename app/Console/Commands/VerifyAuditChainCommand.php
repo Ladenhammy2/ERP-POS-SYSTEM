@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\HRMbot\AuditLog;
+use Illuminate\Console\Command;
+
+/**
+ * F15a — recompute the audit_logs hash chain and report the first row that
+ * fails verification. Run nightly and/or before compliance exports; a
+ * non-zero exit code means the trail has been tampered with (or corrupted).
+ */
+class VerifyAuditChainCommand extends Command
+{
+    protected $signature = 'audit:verify-chain';
+
+    protected $description = 'Verify the audit_logs hash chain (detect deleted or mutated audit rows)';
+
+    public function handle(): int
+    {
+        $result = AuditLog::verifyChain();
+
+        if ($result['ok']) {
+            $this->info("Audit chain intact — {$result['checked']} hashed rows verified"
+                . ($result['legacy'] ? ", {$result['legacy']} legacy un-hashed rows skipped" : '') . '.');
+
+            return self::SUCCESS;
+        }
+
+        $this->error("Audit chain BROKEN at audit_logs.id = {$result['first_bad_id']}"
+            . " ({$result['checked']} rows verified before the break; {$result['legacy']} legacy rows).");
+
+        return self::FAILURE;
+    }
+}

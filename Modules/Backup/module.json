@@ -1,0 +1,10 @@
+{
+    "name": "Backup",
+    "alias": "backup",
+    "title": "Backups",
+    "version": "1.0.0",
+    "description": "Scheduled database snapshots (mysqldump) with retention, downloads and binlog status — plug-and-play module.",
+    "providers": [
+        "Modules\\Backup\\Providers\\BackupServiceProvider"
+    ]
+}

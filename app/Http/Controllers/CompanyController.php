@@ -1,0 +1,488 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Company;
+use App\Models\User;
+use App\Models\HRMbot\AuditLog;
+use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Auth;
+
+class CompanyController extends Controller
+{
+    public function index(): JsonResponse
+    {
+        $user = Auth::user();
+
+        if ($user->isSuperadmin()) {
+            $companies = Company::orderBy('name')->get();
+        } else {
+            // Company memberships plus companies reached only through branch
+            // assignments — a branch-only user still lands in the right tenant.
+            $companies = $user->accessibleCompanies();
+        }
+
+        return response()->json([
+            'data' => $this->decorate($companies->each(fn ($c) => $this->hideGatewaySecrets($c))),
+        ]);
+    }
+
+    /**
+     * Reference tables for the delete affordance — a company delete
+     * cascades through every company_id in the schema, so the UI must
+     * show what dies and refuse the session company.
+     */
+    private const REFERENCE_TABLES = [
+        'users' => 'company_user',
+        'branches' => 'branches',
+        'employees' => 'employees',
+        'sales' => 'sales',
+        'purchases' => 'purchase_orders',
+        'payslips' => 'payslips',
+    ];
+
+    private function decorate($companies)
+    {
+        $ids = $companies->pluck('id');
+        $sessionCompanyId = (int) session('current_company_id');
+
+        // One grouped count per table — no per-company query fan-out.
+        $counts = [];
+        foreach (self::REFERENCE_TABLES as $key => $table) {
+            $counts[$key] = \Illuminate\Support\Facades\DB::table($table)
+                ->whereIn('company_id', $ids)
+                ->groupBy('company_id')
+                ->get(['company_id', \Illuminate\Support\Facades\DB::raw('COUNT(*) as c')])
+                ->pluck('c', 'company_id');
+        }
+
+        return $companies->each(function ($company) use ($counts, $sessionCompanyId) {
+            $company->references = array_map(
+                fn ($map) => (int) ($map[$company->id] ?? 0),
+                $counts
+            );
+            $company->is_current = $company->id === $sessionCompanyId;
+        });
+    }
+
+    /**
+     * Lightweight search endpoint for autocomplete pickers — returns the
+     * companies the actor can access plus the session's current company, so
+     * page filters can mirror the sidebar's company selector.
+     */
+    public function search(Request $request): JsonResponse
+    {
+        $user = Auth::user();
+        $search = trim((string) $request->input('search', ''));
+        $limit = min((int) $request->input('limit', 30), 100);
+
+        if ($user->isSuperadmin()) {
+            $companies = Company::orderBy('name')->get();
+        } else {
+            // Memberships + branch-derived companies; an employee's company
+            // comes from their employee record. Suspended tenants stay out
+            // of the picker feed (accessibleCompanies filters them too).
+            $companies = $user->accessibleCompanies()
+                ->merge(collect([$user->employee?->company])->filter()->where('is_active', true))
+                ->unique('id')
+                ->values();
+        }
+
+        // Pickers allow switching only when there's somewhere to go AND
+        // the actor may switch — switching is admin-only (the endpoint
+        // enforces it too), so a non-admin member always gets the
+        // read-only label even when they belong to several companies.
+        // Count before the search filter narrows the list.
+        $canSwitch = $user->isSuperadmin() || ($user->isAdmin() && $companies->count() > 1);
+
+        if ($search !== '') {
+            $companies = $companies->filter(
+                fn ($company) => stripos((string) $company->name, $search) !== false
+            )->values();
+        }
+
+        // This endpoint is open to any authenticated user — the gateway
+        // secrets must never ride along in the payload.
+        return response()->json([
+            'data' => $companies->take($limit)->values()->each(fn ($c) => $this->hideGatewaySecrets($c)),
+            'current_id' => session('current_company_id'),
+            'can_switch' => $canSwitch,
+        ]);
+    }
+
+    public function create(Request $request): JsonResponse
+    {
+        // A company is a billing entity — only the platform owner creates
+        // one. `companies.create` is platform-reserved so the middleware
+        // already blocks everyone else; this stays as defense-in-depth.
+        if (! Auth::user()?->isSuperadmin()) {
+            return response()->json(['message' => 'Only the platform owner can create a business.'], 403);
+        }
+
+        $validated = $request->validate($this->rules());
+        unset($validated['logo_path'], $validated['letterhead_path']);
+
+        if ($request->hasFile('logo')) {
+            $file = $request->file('logo');
+            $filename = $file->hashName();
+            $file->move(public_path('logos'), $filename);
+            $validated['logo_path'] = 'logos/' . $filename;
+        }
+
+        if ($request->hasFile('letterhead')) {
+            $file = $request->file('letterhead');
+            $filename = $file->hashName();
+            $file->move(public_path('letterheads'), $filename);
+            $validated['letterhead_path'] = 'letterheads/' . $filename;
+        }
+
+        unset($validated['logo'], $validated['letterhead']);
+
+        // Atomic tenant provisioning: the company row, its module seeds,
+        // the creator membership, and the audit all commit or roll back
+        // together — a failed seeder can't mint a half-seeded company and
+        // a failed audit can't leave a silent create.
+        $company = \Illuminate\Support\Facades\DB::transaction(function () use ($validated) {
+            $company = Company::create($validated);
+
+            // Enabled modules seed per-company data (chart of accounts,
+            // CRM metadata, …). Convention:
+            // <Name>Seeder::seedForCompany($id) — guarded so company
+            // creation works with modules removed.
+            foreach (\App\Support\Modules::enabled() as $module) {
+                $seeder = "Modules\\{$module['name']}\\Database\\Seeders\\{$module['name']}Seeder";
+                if (class_exists($seeder) && method_exists($seeder, 'seedForCompany')) {
+                    $seeder::seedForCompany($company->id);
+                }
+            }
+
+            $user = Auth::user();
+            if ($user) {
+                $company->users()->attach($user->id);
+            }
+
+            $this->logAudit('created', $company, null, $company->getAttributes());
+
+            return $company;
+        });
+
+        return response()->json([
+            'message' => 'Company created successfully',
+            'data' => $this->hideGatewaySecrets($company),
+        ], 201);
+    }
+
+    public function update(Request $request, $id): JsonResponse
+    {
+        $company = Company::findOrFail($id);
+
+        // Tenant members may only edit companies they belong to — an
+        // unscoped id let a tenant admin modify any other tenant.
+        $user = Auth::user();
+        if ($user && ! $user->isSuperadmin() && ! $user->accessibleCompanies()->contains('id', $company->id)) {
+            return response()->json(['message' => 'You do not have access to this company.'], 403);
+        }
+
+        $validated = $request->validate($this->rules($company));
+        unset($validated['logo_path'], $validated['letterhead_path']);
+
+        // Suspension is a platform lever — tenant members may not flip
+        // their own company inactive (self-lockout) nor reactivate it.
+        if (! $user->isSuperadmin()) {
+            unset($validated['is_active']);
+        }
+
+        if ($request->hasFile('logo')) {
+            $file = $request->file('logo');
+            $filename = $file->hashName();
+            $file->move(public_path('logos'), $filename);
+            $validated['logo_path'] = 'logos/' . $filename;
+        }
+
+        if ($request->hasFile('letterhead')) {
+            $file = $request->file('letterhead');
+            $filename = $file->hashName();
+            $file->move(public_path('letterheads'), $filename);
+            $validated['letterhead_path'] = 'letterheads/' . $filename;
+        }
+
+        unset($validated['logo'], $validated['letterhead']);
+
+        // Secrets omitted from the payload keep their stored values — the
+        // client never receives them, so "blank" means "unchanged".
+        foreach (['email_gateway_config', 'sms_gateway_config'] as $key) {
+            if (isset($validated[$key]) && is_array($validated[$key])) {
+                $existing = $company->getAttribute($key) ?? [];
+                foreach (['password', 'api_key', 'api_secret', 'token'] as $secret) {
+                    if (!array_key_exists($secret, $validated[$key]) && isset($existing[$secret])) {
+                        $validated[$key][$secret] = $existing[$secret];
+                    }
+                }
+            }
+        }
+
+        $oldValues = $company->getAttributes();
+
+        // Write + audit in one transaction — a failed audit rolls the
+        // update back instead of leaving a silent committed change.
+        \Illuminate\Support\Facades\DB::transaction(function () use ($company, $validated, $oldValues) {
+            $company->update($validated);
+
+            $this->logAudit('updated', $company,
+                $this->redactGatewaySecrets($oldValues),
+                $this->redactGatewaySecrets($company->fresh()->getAttributes()));
+        });
+
+        // A replaced logo/letterhead leaves its file orphaned — drop the
+        // old copy once the update commits.
+        if (isset($validated['logo_path'])) {
+            $this->unlinkBranding($oldValues['logo_path'] ?? null);
+        }
+        if (isset($validated['letterhead_path'])) {
+            $this->unlinkBranding($oldValues['letterhead_path'] ?? null);
+        }
+
+        return response()->json([
+            'message' => 'Company updated successfully',
+            'data' => $this->hideGatewaySecrets($company->fresh()),
+        ]);
+    }
+
+    public function destroy($id): JsonResponse
+    {
+        $company = Company::findOrFail($id);
+
+        // `companies.delete` is platform-reserved — only the platform
+        // owner reaches here. Kept explicit as defense-in-depth; the old
+        // module-conditional member path was dead code the middleware
+        // could never let through.
+        $user = Auth::user();
+        if (! $user?->isSuperadmin()) {
+            return response()->json(['message' => 'Only the platform owner can delete a business.'], 403);
+        }
+
+        // You cannot raze the building you're standing in: the delete
+        // audit is written into the session company's stream, so the
+        // session company must still exist afterwards.
+        if ((int) session('current_company_id') === (int) $company->id) {
+            return response()->json([
+                'message' => 'Switch to another company before deleting this one.',
+            ], 422);
+        }
+
+        $oldValues = $company->getAttributes();
+        $companyName = $company->name;
+        $brandingPaths = [$oldValues['logo_path'] ?? null, $oldValues['letterhead_path'] ?? null];
+
+        // The whole tenant cascades — wrap the wipe and its audit in one
+        // transaction so a failed audit can't leave a silent delete.
+        // The tenant's audit trail detaches (company_id → NULL via
+        // nullOnDelete) rather than dying with it.
+        \Illuminate\Support\Facades\DB::transaction(function () use ($company, $oldValues, $companyName) {
+            $company->delete();
+            $this->logAudit('deleted', null, $oldValues, null, $companyName);
+        });
+
+        // Branding files live outside the cascade — clean them up once
+        // the delete is committed (they can't roll back anyway).
+        foreach ($brandingPaths as $path) {
+            $this->unlinkBranding($path);
+        }
+
+        return response()->json([
+            'message' => 'Company deleted successfully',
+        ]);
+    }
+
+    public function switch($id): JsonResponse
+    {
+        $user = Auth::user();
+        $company = Company::find($id);
+
+        if (!$company) {
+            return response()->json(['message' => 'Company not found'], 404);
+        }
+
+        // Company switching is admin-only — the sidebar, filter selects,
+        // and App.jsx all gate on is_admin, and this endpoint now enforces
+        // the same rule (a member could previously hop between their own
+        // companies by raw API despite the read-only UI).
+        if (!$user->isSuperadmin() && !$user->isAdmin()) {
+            return response()->json(['message' => 'Only admins can switch companies.'], 403);
+        }
+
+        // Superadmins switch anywhere; admins may switch only among their
+        // own memberships — a company admin with two businesses can hop
+        // between them, a tenant admin can never leave their tenant.
+        if (!$user->isSuperadmin() && !$user->accessibleCompanies()->contains('id', $company->id)) {
+            return response()->json(['message' => 'You do not have access to this company.'], 403);
+        }
+
+        session(['current_company_id' => $id]);
+        // The previous session branch belongs to the old company — reset so
+        // EnforceUserScope re-resolves access for the new tenant.
+        session()->forget('current_branch_id');
+
+        $this->logAudit('updated', $company, null, null, null, "Switched to company \"{$company->name}\"");
+
+        return response()->json([
+            'message' => 'Switched to ' . $company->name,
+            'data' => $company,
+        ]);
+    }
+
+    public function current(): JsonResponse
+    {
+        $companyId = session('current_company_id');
+        $company = $companyId ? Company::with('currency')->find($companyId) : null;
+
+        if (!$company) {
+            $user = Auth::user();
+            $company = $user?->accessibleCompanies()->first();
+            if ($company) {
+                session(['current_company_id' => $company->id]);
+            }
+        }
+
+        return response()->json(['data' => $company ? $this->hideGatewaySecrets($company) : null]);
+    }
+
+    // Branding files live under public/logos and public/letterheads — the
+    // only dirs this controller writes to. Anything else (legacy paths,
+    // external URLs, seeds) is left alone; a normalized `storage/…`
+    // prefix maps onto the same public dirs.
+    private function unlinkBranding(?string $path): void
+    {
+        if (! $path) {
+            return;
+        }
+
+        $path = parse_url($path, PHP_URL_PATH) ?: $path;
+        $path = ltrim((string) $path, '/');
+        $path = preg_replace('#^storage/#', '', $path);
+
+        if (! str_starts_with($path, 'logos/') && ! str_starts_with($path, 'letterheads/')) {
+            return;
+        }
+
+        $full = public_path($path);
+        if (is_file($full)) {
+            @unlink($full);
+        }
+    }
+
+    // Gateway credentials are write-mostly — never echo secrets back to the
+    // client or persist them into the audit trail.
+    private function hideGatewaySecrets(Company $company): Company
+    {
+        foreach (['email_gateway_config', 'sms_gateway_config'] as $key) {
+            $config = $company->getAttribute($key);
+            if (is_array($config)) {
+                unset($config['password'], $config['api_key'], $config['api_secret'], $config['token']);
+                $company->setAttribute($key, $config);
+            }
+        }
+
+        return $company;
+    }
+
+    private function redactGatewaySecrets(array $attributes): array
+    {
+        foreach (['email_gateway_config', 'sms_gateway_config'] as $key) {
+            $config = isset($attributes[$key]) ? json_decode($attributes[$key], true) : null;
+            if (is_array($config)) {
+                unset($config['password'], $config['api_key'], $config['api_secret'], $config['token']);
+                $attributes[$key] = json_encode($config);
+            }
+        }
+
+        return $attributes;
+    }
+
+    private function logAudit(string $action, ?Company $company, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null, ?string $customDescription = null): void
+    {
+        AuditLog::create([
+            'company_id' => $company?->id ?? session('current_company_id'),
+            'user_id' => Auth::id(),
+            'module' => 'settings',
+            'action' => $action,
+            'subject_type' => 'Company',
+            'subject_id' => $company?->id,
+            'subject_name' => $subjectName ?? ($company?->name ?? null),
+            'description' => $customDescription ?? $this->buildDescription($action, $company?->name ?? $subjectName),
+            'old_values' => $oldValues,
+            'new_values' => $newValues,
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+        ]);
+    }
+
+    private function buildDescription(string $action, ?string $companyName): string
+    {
+        $name = $companyName ?? 'Unknown company';
+
+        return match ($action) {
+            'created' => "Created company settings \"{$name}\"",
+            'updated' => "Updated company settings \"{$name}\"",
+            'deleted' => "Deleted company \"{$name}\"",
+            default => "{$action} company settings \"{$name}\"",
+        };
+    }
+
+    private function rules(?Company $company = null): array
+    {
+        return [
+            'name' => 'required|string|max:255',
+            'legal_name' => 'nullable|string|max:255',
+            'email' => 'nullable|email|max:255',
+            'phone' => 'nullable|string|max:50',
+            'website' => 'nullable|url|max:255',
+            'address' => 'nullable|string',
+            'city' => 'nullable|string|max:100',
+            'state' => 'nullable|string|max:100',
+            'postal_code' => 'nullable|string|max:20',
+            'country' => 'nullable|string|max:100',
+            'tax_number' => 'nullable|string|max:100',
+            'registration_number' => 'nullable|string|max:100',
+            'default_currency_code' => ['nullable', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode($company?->default_currency_code)],
+            'timezone' => 'nullable|string|max:100',
+            'date_format' => 'nullable|string|max:50',
+            'default_pagination' => 'nullable|integer|min:1|max:500',
+            'pos_idle_lock_minutes' => 'nullable|integer|min:1|max:480',
+            'default_currency_precision' => 'nullable|integer|min:0|max:6',
+            'currency_symbol_position' => 'nullable|string|in:before,after',
+            'invoice_header_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'receipt_settings' => 'nullable|array',
+            'receipt_settings.mode' => 'nullable|string|in:a4,thermal',
+            'receipt_settings.paper_width' => 'nullable|integer|in:58,80',
+            'receipt_settings.show_logo' => 'nullable|boolean',
+            'receipt_settings.show_customer' => 'nullable|boolean',
+            'receipt_settings.show_cashier' => 'nullable|boolean',
+            'receipt_settings.show_tax_breakdown' => 'nullable|boolean',
+            'receipt_settings.show_due_balance' => 'nullable|boolean',
+            'receipt_settings.show_barcode' => 'nullable|boolean',
+            'receipt_settings.auto_print' => 'nullable|boolean',
+            'receipt_settings.copies' => 'nullable|integer|min:1|max:3',
+            'receipt_settings.header_note' => 'nullable|string|max:255',
+            'receipt_settings.footer_text' => 'nullable|string|max:500',
+            'default_retail_profit_percent' => 'nullable|numeric|min:0|max:100',
+            'default_wholesale_profit_percent' => 'nullable|numeric|min:0|max:100',
+            'fiscal_year_start' => 'nullable|date',
+            'email_gateway_config' => 'nullable|array',
+            'email_gateway_config.from_address' => 'nullable|email|max:255',
+            'email_gateway_config.from_name' => 'nullable|string|max:255',
+            'email_gateway_config.reply_to' => 'nullable|email|max:255',
+            'sms_gateway_config' => 'nullable|array',
+            'sms_gateway_config.endpoint' => 'nullable|url|max:255',
+            'sms_gateway_config.api_key' => 'nullable|string|max:255',
+            'sms_gateway_config.sender_id' => 'nullable|string|max:50',
+            'logo_path' => 'nullable|string|max:255',
+            'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'letterhead_path' => 'nullable|string|max:255',
+            'letterhead' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'description' => 'nullable|string',
+            'is_active' => 'boolean',
+        ];
+    }
+}

@@ -1,0 +1,10 @@
+{
+    "name": "Notifications",
+    "alias": "notifications",
+    "title": "Notification Center",
+    "version": "1.0.0",
+    "description": "Notification templates and automated messaging — email, SMS, WhatsApp and in-app alerts with per-company templates, tag engine, queued dispatch and delivery logs — plug-and-play module.",
+    "providers": [
+        "Modules\\Notifications\\Providers\\NotificationsServiceProvider"
+    ]
+}

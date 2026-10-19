@@ -1,0 +1,10 @@
+export { default as AttendancePage } from './pages/AttendancePage';
+export { default as ShiftDefinitionPage } from './pages/ShiftDefinitionPage';
+export { default as ShiftAssignmentPage } from './pages/ShiftAssignmentPage';
+export { default as HolidayPage } from './pages/HolidayPage';
+export { default as AttendanceExceptionsPage } from './pages/AttendanceExceptionsPage';
+export { default as AttendanceCorrectionsPage } from './pages/AttendanceCorrectionsPage';
+export { default as AttendanceLocationPage } from './pages/AttendanceLocationPage';
+export { default as AttendanceDevicePage } from './pages/AttendanceDevicePage';
+export { default as AttendanceTimesheetPage } from './pages/AttendanceTimesheetPage';
+export { default as AttendanceSyncQueuePage } from './pages/AttendanceSyncQueuePage';

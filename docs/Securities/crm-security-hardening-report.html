@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CRM Module — Security &amp; Business-Logic Hardening Report</title>
+<style>
+    @page { margin: 18mm 15mm; }
+    body { font-family: DejaVu Sans, sans-serif; font-size: 9.5pt; color: #1e293b; line-height: 1.45; }
+    h1 { font-size: 20pt; color: #0f172a; border-bottom: 3px solid #4f46e5; padding-bottom: 8px; }
+    h2 { font-size: 13pt; color: #312e81; border-bottom: 1.5px solid #c7d2fe; padding-bottom: 4px; margin-top: 22px; page-break-after: avoid; }
+    h3 { font-size: 10.5pt; color: #4338ca; margin-top: 14px; page-break-after: avoid; }
+    table { width: 100%; border-collapse: collapse; margin: 8px 0; page-break-inside: auto; }
+    th { background: #312e81; color: #fff; font-size: 8.5pt; text-align: left; padding: 4px 6px; }
+    td { border: 1px solid #cbd5e1; padding: 4px 6px; font-size: 8.5pt; vertical-align: top; }
+    tr { page-break-inside: avoid; }
+    tr:nth-child(even) td { background: #f1f5f9; }
+    .sev-h { color: #b91c1c; font-weight: bold; }
+    .sev-m { color: #b45309; font-weight: bold; }
+    .sev-l { color: #4d7c0f; font-weight: bold; }
+    .fixed { color: #15803d; font-weight: bold; }
+    .open { color: #b91c1c; font-weight: bold; }
+    code { font-family: DejaVu Sans Mono, monospace; font-size: 8pt; background: #f1f5f9; padding: 0 2px; }
+    ul { margin: 4px 0 8px 0; padding-left: 18px; }
+    li { margin-bottom: 3px; }
+    .cover { text-align: center; padding-top: 120px; }
+    .cover h1 { border: none; font-size: 24pt; }
+    .meta { color: #64748b; margin-top: 6px; }
+    .toc td { border: none; padding: 2px 6px; }
+    .note { background: #fffbeb; border: 1px solid #fbbf24; padding: 6px 8px; font-size: 8.5pt; margin: 8px 0; }
+    .page-break { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+    <h1>CRM Module<br>Security &amp; Business-Logic Hardening</h1>
+    <p class="meta" style="font-size:13pt; font-weight:bold; margin-top:20px;">Implementation &amp; Remediation Documentation</p>
+    <p class="meta">Module: CRM (contacts, follow-ups, proposals, campaigns, client portal, reporting)<br>
+    Findings C1&ndash;C20 &middot; Plug-and-play optional module</p>
+    <p class="meta" style="margin-top:40px;">Generated: 2026-11-27<br>Stack: Laravel 12 / React &middot; DomPDF</p>
+</div>
+
+<div class="page-break"></div>
+
+<h2>Contents</h2>
+<table class="toc">
+<tr><td>1.</td><td>Executive Summary</td></tr>
+<tr><td>2.</td><td>Module Architecture &amp; Trust Boundaries</td></tr>
+<tr><td>3.</td><td>Platform Controls Consumed</td></tr>
+<tr><td>4.</td><td>Findings &amp; Remediations C1&ndash;C20</td></tr>
+<tr><td>5.</td><td>Permission Model</td></tr>
+<tr><td>6.</td><td>Database Schema Changes</td></tr>
+<tr><td>7.</td><td>Endpoint Surface</td></tr>
+<tr><td>8.</td><td>Test Coverage Inventory</td></tr>
+<tr><td>9.</td><td>Residual Risk &amp; Hardening Notes</td></tr>
+<tr><td>10.</td><td>Rollout &amp; Operations Notes</td></tr>
+</table>
+
+<h2>1. Executive Summary</h2>
+<p>This document records the complete security and business-logic hardening of the CRM module — the sales pipeline, follow-up scheduling, proposal and campaign engine, and the self-service client portal built on top of it. It was audited against the same criteria as the core platform and the Repair module: tenant and branch isolation, authorization, consent and privacy, auditability, retention, input bounds, and concurrency safety.</p>
+<p><b>Outcome:</b> twenty findings (C1&ndash;C20). <b>All 20 are closed in code</b>, each with dedicated feature tests. The module suite stands at <b>66 tests / 295 assertions, all passing</b> (plus the dedicated <code>CrmBoundaryTest</code>); the core suite (391 tests), Repair suite (74) and Accounting suite (87) remain green, and the frontend builds cleanly.</p>
+<p>The end state for a CRM workflow:</p>
+<ul>
+<li>Nobody can export the contact list without a dedicated <code>crm.export</code> permission, and PII in exports is masked for non-managers.</li>
+<li>A contact with history cannot be hard-deleted — deactivation is the supported path, and the DB enforces it with restrict-on-delete foreign keys.</li>
+<li>Portal customers authenticate against throttled, lockable, session-invalidating credentials — and only ever see their own posted invoices.</li>
+<li>Campaigns only reach opted-in contacts, carry a signed one-click opt-out, are frequency-capped, and cannot be silently edited or deleted once sent.</li>
+<li>Gateway credentials are encrypted at rest, endpoints are URL-validated, and every sensitive mutation writes a fail-closed audit record inside the same transaction.</li>
+<li>Contact PII has a lifecycle: consent is recorded, duplicates are flagged, retention is configurable, and anonymization preserves business history while destroying identity.</li>
+</ul>
+
+<h2>2. Module Architecture &amp; Trust Boundaries</h2>
+<p>The module is a self-contained plug-and-play unit under <code>Modules/Crm</code>. Removing the folder removes every route, migration, scheduled job, and nav entry with zero core edits.</p>
+<table>
+<tr><th style="width:26%">Layer</th><th>Implementation</th></tr>
+<tr><td>Routes</td><td><code>crm/api/*</code> (never root <code>api/*</code> — unmapped core routes fail closed). Every staff route carries <code>crm.permission:&lt;code&gt;</code> middleware via <code>RequireCrmPermission</code>. Portal JSON lives under <code>crm/api/portal/*</code> behind the <code>crm.portal</code> session middleware; the public unsubscribe pair sits outside auth by design.</td></tr>
+<tr><td>Models</td><td><code>CrmContact</code> (leads &amp; customers unified table), <code>CrmFollowup</code>, <code>CrmProposal</code>, <code>CrmProposalTemplate</code>, <code>CrmCampaign</code>, <code>CrmCampaignLog</code>, <code>CrmContactLogin</code> (hashed password, lockout fields), <code>CrmSource</code>, <code>CrmLifeStage</code>, <code>CrmFollowupCategory</code>, <code>CrmSetting</code>. All company-scoped via <code>BelongsToCompany</code>.</td></tr>
+<tr><td>Services</td><td><code>CampaignDispatchService</code> (queued sends, consent + frequency filters), <code>ProposalRenderService</code> (merge-tag rendering, PDF), <code>AutoAssignService</code> (round-robin assignment), <code>ContactAnonymizationService</code> (retention sweep), <code>ProposalMailer</code>.</td></tr>
+<tr><td>Portal</td><td>Standalone session guard (<code>crm_contact</code> session key) — portal users are CRM contacts, never system users. <code>CrmPortalAuth</code> re-validates <code>is_active</code> and <code>password_changed_at</code> on every request.</td></tr>
+<tr><td>Optional bridges</td><td>Core <code>Customer</code>/<code>Supplier</code>/<code>Sale</code> are read through scoped queries for portal invoices and conversion; nothing in core imports module classes.</td></tr>
+<tr><td>Frontend</td><td>Contacts, follow-ups, proposals, campaigns, reports, settings, and portal pages — registered through <code>module.js</code> dynamic imports using shared UI components and currency/date hooks.</td></tr>
+<tr><td>Scheduled jobs</td><td><code>crm:anonymize-contacts</code> daily at 02:30 (<code>withoutOverlapping</code>), registered by the module provider — disappears with the module.</td></tr>
+</table>
+
+<h2>3. Platform Controls Consumed</h2>
+<p>The module reuses the platform's hardened primitives rather than inventing its own:</p>
+<table>
+<tr><th style="width:26%">Control</th><th>Used for</th></tr>
+<tr><td><code>BelongsToCompany</code> + <code>BranchScope</code></td><td>Company/branch isolation on every model; contact-derived ownership for portal logins and proposals.</td></tr>
+<tr><td><code>BranchGuard::check()</code></td><td>Validates any inbound <code>branch_id</code> — proposal creation can no longer be steered into a foreign or unrestricted branch.</td></tr>
+<tr><td><code>audit_logs</code> standard</td><td>Module audit rows carry actor, action, module, subject, old/new snapshots, IP, user agent — all written inside the mutation's transaction (fail-closed).</td></tr>
+<tr><td><code>CustomerLedgerService</code></td><td>Portal ledger/invoice data reads completed sales only, through the same company/customer filters as staff views.</td></tr>
+<tr><td>Laravel <code>Crypt</code></td><td>Gateway secrets (top-level and secret-named keys inside <code>headers</code>/<code>extra_params</code>) are ciphertext at rest and never leave the settings API.</td></tr>
+<tr><td>Rate limiter (<code>RateLimiter</code>/throttle middleware)</td><td>Portal login (per-username + per-IP), proposal sends (10/hour/user), credential reveals.</td></tr>
+<tr><td>Session invalidation (<code>password_changed_at</code>)</td><td>Password resets and deactivation kill existing portal sessions mid-flight.</td></tr>
+</table>
+
+<div class="page-break"></div>
+<h2>4. Findings &amp; Remediations C1&ndash;C20</h2>
+
+<table>
+<tr><th style="width:7%">ID</th><th style="width:9%">Severity</th><th>Finding</th><th style="width:10%">Status</th></tr>
+<tr><td>C1</td><td class="sev-h">HIGH</td><td><b>Unaudited PII bulk export.</b> Anyone with a generic view permission could download the full contact list — names, emails, phones — with no record of it.</td><td class="fixed">FIXED</td></tr>
+<tr><td>C2</td><td class="sev-h">HIGH</td><td><b>Contact deletion erased history.</b> Deleting a contact cascaded follow-ups, proposals and campaign logs — the fraud evidence went with it.</td><td class="fixed">FIXED</td></tr>
+<tr><td>C3</td><td class="sev-h">HIGH</td><td><b>Weak portal authentication.</b> Admins typed passwords directly, throttling was IP-only, and sessions survived password resets and deactivation.</td><td class="fixed">FIXED</td></tr>
+<tr><td>C4</td><td class="sev-h">HIGH</td><td><b>Arbitrary gateway endpoints.</b> SMS/email gateway URLs were stored unchecked — a staff user could silently point campaign traffic at an attacker host and harvest credentials.</td><td class="fixed">FIXED</td></tr>
+<tr><td>C5</td><td class="sev-h">HIGH</td><td><b>No consent or opt-out.</b> Campaigns mailed every contact regardless of marketing consent; there was no unsubscribe mechanism at all.</td><td class="fixed">FIXED</td></tr>
+<tr><td>C6</td><td class="sev-m">MEDIUM</td><td><b>Silent campaign edits.</b> A queued campaign's audience or body could be swapped after scheduling with no record of the change.</td><td class="fixed">FIXED</td></tr>
+<tr><td>C7</td><td class="sev-m">MEDIUM</td><td><b>Delivery records deletable.</b> A sent campaign — and every <code>crm_campaign_logs</code> row proving who was mailed — could be deleted wholesale.</td><td class="fixed">FIXED</td></tr>
+<tr><td>C8</td><td class="sev-m">MEDIUM</td><td><b>Unrestricted proposal recipients.</b> A proposal for one customer could be sent to any address, enabling quiet data exfiltration by staff.</td><td class="fixed">FIXED</td></tr>
+<tr><td>C9</td><td class="sev-m">MEDIUM</td><td><b>Gateway secrets in plaintext.</b> API keys and auth headers were stored and returned in the clear; secret-named keys nested in <code>headers</code>/<code>extra_params</code> leaked too.</td><td class="fixed">FIXED</td></tr>
+<tr><td>C10</td><td class="sev-m">MEDIUM</td><td><b>Branch-blind credential management.</b> A branch-restricted admin could create or reset portal logins on contacts belonging to other branches.</td><td class="fixed">FIXED + test</td></tr>
+<tr><td>C11</td><td class="sev-m">MEDIUM</td><td><b>All-or-nothing contact visibility.</b> <code>crm.view</code> meant every contact in the company — sales reps saw (and could export) pipelines that weren't theirs.</td><td class="fixed">FIXED</td></tr>
+<tr><td>C12</td><td class="sev-l">LOW-MED</td><td><b>No duplicate detection.</b> The same person could be entered repeatedly, splitting history and defeating opt-out bookkeeping.</td><td class="fixed">FIXED</td></tr>
+<tr><td>C13</td><td class="sev-l">LOW-MED</td><td><b>Unbounded text inputs.</b> Campaign bodies, proposal bodies and descriptions had no server-side length limits.</td><td class="fixed">FIXED</td></tr>
+<tr><td>C14</td><td class="sev-l">LOW-MED</td><td><b>Unbounded array inputs.</b> Campaign target lists and proposal attachment arrays accepted arbitrary sizes and unknown keys.</td><td class="fixed">FIXED</td></tr>
+<tr><td>C15</td><td class="sev-m">MEDIUM</td><td><b>Audit gaps.</b> Metadata (sources, stages, categories) mutated silently and portal authentication events (failures, lockouts, logins) wrote nothing.</td><td class="fixed">FIXED</td></tr>
+<tr><td>C16</td><td class="sev-l">LOW-MED</td><td><b>Portal exposed draft invoices.</b> The client portal listed and served PDFs for draft/unposted sales alongside real invoices.</td><td class="fixed">FIXED</td></tr>
+<tr><td>C17</td><td class="sev-m">MEDIUM</td><td><b>Proposal branch escape.</b> <code>ProposalController::store</code> lacked <code>BranchGuard</code> — a restricted user could attach proposals to branches outside their scope.</td><td class="fixed">FIXED</td></tr>
+<tr><td>C18</td><td class="sev-m">MEDIUM</td><td><b>Fail-open auditing.</b> Mutations committed even when the audit write failed — a broken audit sink meant silent, untracked changes.</td><td class="fixed">FIXED</td></tr>
+<tr><td>C19</td><td class="sev-m">MEDIUM</td><td><b>No PII retention.</b> Contact personal data was kept forever, including for leads that never converted and long-dead pipelines.</td><td class="fixed">FIXED</td></tr>
+<tr><td>C20</td><td class="sev-l">LOW-MED</td><td><b>No messaging frequency cap.</b> Nothing stopped overlapping campaigns from mailing the same contact repeatedly in a day.</td><td class="fixed">FIXED</td></tr>
+</table>
+
+<div class="page-break"></div>
+<h3>C1 — Permissioned, masked, audited exports</h3>
+<ul>
+<li>New dedicated permission <code>crm.export</code> (seeded; description explicitly warns "PII leaves the system"), required on top of the base view permission for every export route.</li>
+<li>Users without <code>crm.manage</code> receive masked PII in exports: emails as <code>ja***@example.com</code>, mobiles reduced to the last four digits.</li>
+<li>Every export writes an <code>exported</code> audit row recording format, active filters, actor, company and branch — downloading the customer list is now provable.</li>
+<li>Exports inherit the C11 assigned-only tier: an exporter without <code>crm.view_all</code> can only take out their own pipeline.</li>
+<li>CSV formula-injection protection (existing) is preserved.</li>
+</ul>
+
+<h3>C2 — Guarded contact deletion</h3>
+<ul>
+<li>New permission <code>crm.contacts.delete</code>, checked <i>before</i> visibility so a missing grant returns a uniform 403 without leaking which IDs exist.</li>
+<li>A written <code>reason</code> is mandatory and lands in the audit row alongside the old record and related-record counts.</li>
+<li><b>History guard:</b> contacts with follow-ups, proposals, campaign logs, portal logins, or a linked core customer/supplier cannot be hard-deleted — the 422 response directs the user to deactivate instead.</li>
+<li>Database backstop: contact-facing foreign keys switched to <code>restrictOnDelete</code>, so a code-level bypass still fails at the DB layer. (History rows that legitimately die with the contact keep <code>cascadeOnDelete</code>.)</li>
+<li>Frontend uses a dedicated modal collecting the reason; the shared one-click delete dialog is no longer used for contacts.</li>
+</ul>
+
+<h3>C3 — Portal authentication hardening</h3>
+<ul>
+<li><b>Per-username + per-IP throttling</b> replaces IP-only limiting; <code>failed_attempts</code>/<code>locked_until</code> on the login row lock the account for 15 minutes after 10 consecutive failures (lock transitions are audited — C15).</li>
+<li><b>Session invalidation:</b> <code>password_changed_at</code> is stamped into the portal session; <code>CrmPortalAuth</code> kills any session older than the last password change, and <code>is_active=false</code> takes effect on the very next request.</li>
+<li><b>Auto-generated credentials:</b> admin-created passwords are now random (14+ chars), shown exactly once in a post-creation modal — admins no longer know, keep, or share the customer's password. Same on resets.</li>
+<li>Generic error responses ("invalid credentials" either way) close the user-enumeration channel.</li>
+</ul>
+
+<h3>C4 — Gateway endpoint validation + settings audit</h3>
+<ul>
+<li>Gateway URLs must be HTTPS for public endpoints. Private/loopback/link-local/metadata ranges (incl. <code>169.254.169.254</code>) are rejected; DNS-resolved addresses are checked; <i>unresolvable</i> hostnames are allowed deliberately (legitimate on-premise/LAN providers) without throwing 500s.</li>
+<li>Both key spellings are validated and dispatched — the settings UI saves <code>endpoint</code> while the dispatcher reads <code>url</code>, a latent bug found and fixed during this work.</li>
+<li>All settings mutations write audit rows with secret material redacted as <code>[secret]</code>.</li>
+</ul>
+
+<h3>C5 — Marketing consent &amp; opt-out</h3>
+<ul>
+<li>New contact fields: <code>marketing_opt_in</code> (default false), <code>unsubscribed_at</code>, and a hashed-lookup <code>unsubscribe_token</code> (48-char, unique).</li>
+<li>Campaign targeting <i>and</i> dispatch-time sending both skip non-opted-in and unsubscribed contacts — a contact who opts out mid-campaign is honored by the very next send.</li>
+<li>Every campaign message carries a <code>List-Unsubscribe</code> header and a signed opt-out link in the body.</li>
+<li>Public <code>/crm/unsubscribe/{token}</code> is deliberately two-step: GET renders a confirmation page (safe against link scanners/prefetchers), POST performs the opt-out and stamps <code>unsubscribed_at</code>.</li>
+<li>Staff-driven unsubscribe/opt-in changes are audited; the contacts UI exposes the opt-in checkbox and unsubscribe state.</li>
+</ul>
+
+<h3>C6 — Audited, immutable campaign edits</h3>
+<ul>
+<li><code>update</code> captures old values and writes an <code>updated</code> audit row with the before/after diff — a body or audience swap on a queued blast is now provable.</li>
+<li><code>processing</code>/<code>completed</code> campaigns are immutable (pre-existing guard, now test-locked).</li>
+</ul>
+
+<h3>C7 — Preserved delivery evidence</h3>
+<ul>
+<li><code>destroy</code> only accepts <code>draft</code> campaigns — scheduled, processing and completed campaigns return 422, so <code>crm_campaign_logs</code> survives as the delivery record.</li>
+<li>New <code>POST campaigns/{id}/cancel</code> gives the supported escape hatch: a scheduled campaign returns to draft and its pending recipient queue is discarded (a relaunch re-resolves the audience).</li>
+<li>The campaigns UI shows "Cancel Schedule" for scheduled campaigns and only offers Delete on drafts.</li>
+</ul>
+
+<h3>C8 — Gated proposal recipient overrides</h3>
+<ul>
+<li>Sending to an address that differs from the contact's stored email now returns 422 (<code>recipient_override</code>) unless <code>recipient_confirmed: true</code> — a mistyped or malicious external address can't silently receive a customer's proposal.</li>
+<li>Overrides are flagged in the audit description (override address + the contact's stored email).</li>
+<li>Proposal sends are rate-limited to 10/hour per user to blunt scripted exfiltration; attachments capped at 10 (C14).</li>
+<li>The send modal warns in amber and requires a confirmation checkbox whenever the recipient diverges from the contact of record.</li>
+</ul>
+
+<h3>C9 — Encrypted gateway secrets, end to end</h3>
+<ul>
+<li>Top-level secrets (<code>api_key</code>, <code>api_secret</code>, <code>token</code>, passwords…) are <code>Crypt</code>-encrypted at rest; secret-<i>named</i> keys nested inside <code>headers</code>/<code>extra_params</code> (matched by <code>/auth|key|secret|token|passw|credential/i</code>) are encrypted too — an <code>Authorization</code> header no longer sits in plaintext.</li>
+<li><code>show</code> returns presence flags only; audit rows redact secrets as <code>[secret]</code>; blank resubmits (including the <code>ConvertEmptyStringsToNull → null</code> case) preserve the existing ciphertext.</li>
+<li>The dispatcher <b>decrypts</b> the config before sending — previously an encrypted key would have been POSTed as ciphertext — and configured credentials now ride in the SMS POST body so generic gateways actually authenticate.</li>
+<li>Deliberate exception: non-secret <code>extra_params</code> (routing params like <code>route=1</code>) stay plaintext — they aren't credentials.</li>
+</ul>
+
+<h3>C10 — Branch-scoped portal credential management</h3>
+<ul>
+<li>Verified already closed by the C3 rewrite (scoped <code>whereKey</code> checks through the owning contact's branch) and locked in with a dedicated boundary test.</li>
+<li>A branch-restricted admin gets 422 creating a login for a foreign-branch contact and 404 on update/delete; own-branch operations succeed normally.</li>
+</ul>
+
+<div class="page-break"></div>
+<h3>C11 — Assigned-only contact visibility</h3>
+<ul>
+<li>New permission <code>crm.view_all</code>. Users holding <code>crm.view</code> without it see only contacts they <b>created</b> or are <b>assigned to</b>.</li>
+<li>Enforced on the contact index <i>and</i> every direct-access surface — <code>show</code>/<code>update</code>/<code>destroy</code>/<code>convert</code>/<code>assign</code> return 404 (existence isn't leaked) — and extended to everything that joins contact PII: the follow-ups index, the proposals index, and the contact-logins index.</li>
+<li>Exports inherit the tier automatically (see C1). A fail-closed null-user guard (<code>1=0</code>) protects both helper scopes.</li>
+<li><b>Deployment note:</b> the permission is upserted by the seeder — non-admin CRM users see only their own contacts until <code>crm.view_all</code> is granted to managers.</li>
+</ul>
+
+<h3>C12 — Duplicate detection on create</h3>
+<ul>
+<li><code>store</code> checks company-wide for a normalized email (lowercased) or phone (spaces, dashes, <code>+</code>, parentheses stripped via a portable <code>REPLACE</code> chain — identical behavior on MySQL and SQLite) and returns up to 5 matches in a <code>duplicates</code> array on the 201 response.</li>
+<li>Deliberately a warning, not a block — repeat customers are legitimate. The contacts UI surfaces it as a toast: "Possible duplicate of: X — review before use."</li>
+</ul>
+
+<h3>C13 — Bounded text inputs</h3>
+<ul>
+<li><code>message_body</code> ≤ 5,000 chars (~31 SMS segments — beyond that a blast is real money); proposal <code>body</code> ≤ 100,000 on all three rules; follow-up <code>description</code> ≤ 5,000; source <code>description</code> ≤ 2,000. Contact fields were already bounded.</li>
+</ul>
+
+<h3>C14 — Bounded, whitelisted array inputs</h3>
+<ul>
+<li>Campaign <code>target_filter</code> now whitelists its three keys: <code>contact_ids</code> ≤ 5,000, <code>source_ids</code>/<code>life_stage_ids</code> ≤ 200 each, integer items only — a 50k-element custom list 422s instead of exhausting memory, and unknown filter keys are dropped.</li>
+<li>Proposal <code>attachments</code> capped at 10 per send on both send paths.</li>
+</ul>
+
+<h3>C15 — Closed audit gaps</h3>
+<ul>
+<li>All three metadata controllers (<code>SourceController</code>, <code>LifeStageController</code>, <code>FollowupCategoryController</code>) audit create/update/delete under <code>module: crm_metadata</code> with old/new values — a source or stage rename is no longer silent.</li>
+<li><code>PortalAuthController</code> writes <code>crm_portal</code> rows for <code>login_failed</code>, <code>locked</code> (the 10-attempt lockout transition), and <code>login_success</code>, attributed to the contact's company with IP/UA.</li>
+<li><b>Deliberate bound:</b> unknown usernames are not logged — they can't be tenant-attributed and logging them would let brute force flood <code>audit_logs</code>; once locked, repeat attempts return early without writing (≈10 rows per 15 minutes per account).</li>
+</ul>
+
+<h3>C16 — Portal shows only posted invoices</h3>
+<ul>
+<li>Invoice list, invoice detail, and invoice PDF endpoints now filter <code>status = 'COMPLETED'</code> — draft and unposted sales are invisible to portal customers and unaddressable by ID.</li>
+<li>The ledger already filtered completed sales inside <code>CustomerLedgerService</code>; portal access continues to verify contact ownership → customer ownership → company ownership on every request.</li>
+</ul>
+
+<h3>C17 — Proposal branch boundary</h3>
+<ul>
+<li><code>ProposalController::store</code> calls <code>BranchGuard::check($request, creating: true)</code>; restricted users can no longer create company-level or foreign-branch proposals through the plain store route. Regression-covered in <code>CrmBoundaryTest</code>.</li>
+</ul>
+
+<h3>C18 — Fail-closed audit writes</h3>
+<ul>
+<li>Every mutation + audit pair in the module commits atomically inside <code>DB::transaction</code> — if the <code>audit_logs</code> insert throws, the business change rolls back rather than landing untracked.</li>
+<li>Covered across nine controllers: contacts (store/update/destroy/convert/assign), follow-ups (all four mutations), proposals (store/update/destroy/updateStatus/createAndSend <i>and</i> the atomic send block — status flip, life-stage update, activity entry, and audit commit together; the mail job dispatches <i>before</i> the transaction so it never reads an uncommitted row), campaigns (audits folded into the existing store/cancel/launch transactions; update/destroy wrapped), all three metadata controllers, contact-logins, settings, and portal auth events.</li>
+<li>Proven by a throwing <code>AuditLog::creating</code> listener test: the mutation leaves no row and no field change.</li>
+</ul>
+
+<h3>C19 — Configurable retention &amp; anonymization</h3>
+<ul>
+<li>New <code>contact_retention_days</code> setting (nullable = keep forever, 30-day floor) on <code>crm_settings</code>; <code>anonymized_at</code> (indexed) and <code>pii_hash</code> markers on contacts.</li>
+<li><code>ContactAnonymizationService</code> + <code>crm:anonymize-contacts</code> command scheduled daily at 02:30. Per company, contacts that are <code>inactive</code> longer than the window are anonymized inside a per-contact transaction:</li>
+<ul>
+<li><b>Stripped:</b> names → <code>Anonymized #id</code>; email, phones, tax number, addresses, custom fields → null; <code>marketing_opt_in</code> → false; <code>unsubscribed_at</code> stamped.</li>
+<li><b>Preserved:</b> campaign delivery records (only <code>recipient_address</code> is blanked to <code>[anonymized]</code> — consent evidence survives), follow-up/proposal history, and the <code>pii_hash</code> (SHA-256 of normalized email+phone) so a re-registered person can still be deduplicated.</li>
+<li><b>Portal dies with identity:</b> username → <code>deleted_{id}</code>, a random unguessable password is hashed in (respecting the <code>hashed</code> cast — no known-plaintext marker), <code>is_active</code> → false; the row stays for audit.</li>
+<li><b>Never touched:</b> converted contacts (<code>customer_id</code>/<code>supplier_id</code>) — financial records are out of scope — and recently-inactive contacts.</li>
+</ul></li>
+<li>Each anonymization writes a <code>crm_contact/anonymized</code> audit row (system actor, <code>user_id</code> null — column already nullable). Per-contact failures log a warning without halting the batch. The settings UI gained a "Data Retention" section; blank = never anonymize.</li>
+</ul>
+
+<h3>C20 — Messaging frequency cap</h3>
+<ul>
+<li><code>dispatchPending()</code> counts today's <code>sent</code> logs per contact across <i>all</i> campaigns; at 3/day the pending log is marked <code>failed</code> with <code>error_message = 'frequency_cap'</code>.</li>
+<li>Choosing <code>failed</code> over silent skipping keeps the delivery record explainable and campaign analytics honest.</li>
+</ul>
+
+<div class="page-break"></div>
+<h2>5. Permission Model</h2>
+<table>
+<tr><th style="width:34%">Permission</th><th>Gate</th></tr>
+<tr><td><code>crm.view</code></td><td>Module access — own/assigned contacts, follow-ups, proposals, campaigns, portal data (C11 tier applies)</td></tr>
+<tr><td><code>crm.view_all</code> <i>(new)</i></td><td>See every contact company-wide — without it, <code>crm.view</code> is assigned/created-only</td></tr>
+<tr><td><code>crm.leads.manage</code></td><td>Create/edit/assign/convert contacts (delete additionally requires contacts.delete)</td></tr>
+<tr><td><code>crm.followups.manage</code></td><td>Schedule, complete and delete follow-ups</td></tr>
+<tr><td><code>crm.proposals.manage</code></td><td>Templates, create/edit/send proposals (BranchGuard enforced)</td></tr>
+<tr><td><code>crm.campaigns.manage</code></td><td>Create/edit/launch/cancel campaigns (draft-only delete; update audited)</td></tr>
+<tr><td><code>crm.portal.manage</code></td><td>Create/reset/remove portal credentials (branch-scoped; auto-generated passwords)</td></tr>
+<tr><td><code>crm.settings.manage</code></td><td>Settings, gateways, sources, life stages, categories (secrets encrypted; audited)</td></tr>
+<tr><td><code>crm.reports.view</code></td><td>Follow-up matrix, conversion-by-source, pipeline reports</td></tr>
+<tr><td><code>crm.export</code> <i>(new)</i></td><td>Export contacts/follow-ups/proposals — masked PII unless manage; every export audited</td></tr>
+<tr><td><code>crm.contacts.delete</code> <i>(new)</i></td><td>Hard-delete a contact — reason required; contacts with history cannot be deleted</td></tr>
+<tr><td><code>crm.manage</code></td><td>All of the above + unmasked PII in exports</td></tr>
+</table>
+
+<h2>6. Database Schema Changes</h2>
+<table>
+<tr><th style="width:38%">Change</th><th>Purpose</th></tr>
+<tr><td><code>crm_leads_and_customers.marketing_opt_in</code></td><td>Explicit marketing consent (default false)</td></tr>
+<tr><td><code>crm_leads_and_customers.unsubscribed_at</code></td><td>Opt-out stamp — honored at target resolution <i>and</i> dispatch time</td></tr>
+<tr><td><code>crm_leads_and_customers.unsubscribe_token</code> (unique)</td><td>Signed per-contact opt-out link lookup</td></tr>
+<tr><td><code>crm_leads_and_customers.anonymized_at</code> + index</td><td>Retention marker — idempotency + audit for the anonymization sweep</td></tr>
+<tr><td><code>crm_leads_and_customers.pii_hash</code></td><td>SHA-256 of normalized email+phone — dedup survives anonymization</td></tr>
+<tr><td><code>crm_contact_logins.failed_attempts / locked_until</code></td><td>Per-account lockout (10 failures → 15 min)</td></tr>
+<tr><td><code>crm_contact_logins.password_changed_at</code></td><td>Session stamp — resets kill live portal sessions</td></tr>
+<tr><td>Contact FKs → <code>restrictOnDelete</code></td><td>DB-level backstop: history-bearing contacts cannot be deleted</td></tr>
+<tr><td><code>crm_settings.contact_retention_days</code></td><td>Company-level retention window (nullable = keep forever; 30-day floor)</td></tr>
+</table>
+
+<h2>7. Endpoint Surface</h2>
+<table>
+<tr><th style="width:44%">Route (prefix <code>crm/api/</code>)</th><th>Permission / Notes</th></tr>
+<tr><td><code>GET dashboard</code> · <code>GET reports/*</code></td><td>crm.view · crm.reports.view</td></tr>
+<tr><td><code>GET/POST/PUT/DELETE contacts*</code> · <code>convert</code> · <code>assign</code> · <code>meta</code></td><td>crm.view (assigned-only tier) / crm.leads.manage · destroy also needs crm.contacts.delete + reason; export needs crm.export</td></tr>
+<tr><td><code>GET/POST/PUT/DELETE followups*</code> · <code>status</code></td><td>crm.view / crm.followups.manage</td></tr>
+<tr><td><code>proposal-templates*</code> · <code>render</code> · <code>upload</code> · <code>download</code></td><td>crm.view / crm.proposals.manage</td></tr>
+<tr><td><code>GET/POST/PUT/DELETE proposals*</code> · <code>send</code> · <code>status</code> · <code>pdf</code></td><td>crm.view / crm.proposals.manage · BranchGuard on store; recipient-override gate + 10/hr throttle on send</td></tr>
+<tr><td><code>GET/POST/PUT/DELETE campaigns*</code> · <code>launch</code> · <code>cancel</code> · <code>analytics</code></td><td>crm.view / crm.campaigns.manage · draft-only delete; update audited</td></tr>
+<tr><td><code>sources, life-stages, followup-categories</code> CRUD</td><td>crm.view / crm.settings.manage · all mutations audited</td></tr>
+<tr><td><code>GET/PUT settings</code></td><td>crm.settings.manage · secrets encrypted/redacted; gateway URLs validated; audited</td></tr>
+<tr><td><code>contact-logins*</code> CRUD</td><td>crm.portal.manage · branch-scoped; auto-generated passwords shown once</td></tr>
+<tr><td><code>crm/api/portal/login, logout, me</code></td><td>Public → <code>crm.portal</code> session; per-username+IP throttle, lockout, session stamping</td></tr>
+<tr><td><code>crm/api/portal/profile, invoices*, invoices/{id}/pdf, ledger, followups</code></td><td><code>crm.portal</code> · own-company own-customer only; COMPLETED sales only</td></tr>
+<tr><td><code>GET/POST /crm/unsubscribe/{token}</code></td><td>Public (signed token) · two-step opt-out, no auth required</td></tr>
+</table>
+
+<div class="page-break"></div>
+<h2>8. Test Coverage Inventory</h2>
+<p>66 feature tests / 295 assertions in <code>Modules/Crm/Tests/Feature/CrmModuleTest.php</code> plus the branch-isolation suite <code>CrmBoundaryTest.php</code>, all passing (SQLite; migrations verified on apply).</p>
+<table>
+<tr><th style="width:30%">Area</th><th>Covered behaviors</th></tr>
+<tr><td>Module shell &amp; isolation</td><td>Seeder fixtures, permission-gated routes, company isolation, branch-restricted access across every contact-facing surface</td></tr>
+<tr><td>C1 exports</td><td>Unauthorized 403, masked vs unmasked output by manage grant, export audit row, CSV injection escaping</td></tr>
+<tr><td>C2 deletion</td><td>Delete permission gate (403 before 404), reason mandatory, history-bearing contact refused 422, clean contact deletable + audited</td></tr>
+<tr><td>C3 portal auth</td><td>Per-username throttle, 10-attempt lockout + <code>locked_until</code>, password reset kills session, deactivation kills session, auto-generated password returned once</td></tr>
+<tr><td>C4 gateways</td><td>HTTP/public host rejected, private/metadata IP rejected, unresolvable host allowed, settings audit with secrets redacted</td></tr>
+<tr><td>C5 consent</td><td>Non-opt-in excluded at target + dispatch, unsubscribed skipped mid-campaign, unsubscribe link present, two-step opt-out (GET confirm / POST execute), staff-set unsubscribe audited</td></tr>
+<tr><td>C6/C7 campaigns</td><td>Edit audited with diff, processing/completed immutable, non-draft delete refused, cancel → draft + pending queue purge</td></tr>
+<tr><td>C8 proposals</td><td>Override recipient 422 without confirmation, confirmed override audited, send throttle, attachment cap</td></tr>
+<tr><td>C9 secrets</td><td>Stored ciphertext decrypts, nested header/extra_param secrets encrypted, show returns flags only, blank resubmit preserves, dispatcher decrypts before send</td></tr>
+<tr><td>C10 branch creds</td><td>Foreign-branch login create 422 / update+delete 404, own-branch success</td></tr>
+<tr><td>C11 visibility</td><td>Index filtered to own/assigned, foreign contact 404 on all direct surfaces, follow-ups/proposals/logins joins filtered, exports scoped</td></tr>
+<tr><td>C12 duplicates</td><td>Normalized email match, normalized phone match, ≤5 results in <code>duplicates</code>, non-blocking 201</td></tr>
+<tr><td>C13/C14 bounds</td><td>Oversized message/proposal bodies refused, oversized target arrays refused, unknown filter keys dropped, attachment cap</td></tr>
+<tr><td>C15 audit</td><td>Metadata create/update/delete audited, portal login_failed/locked/login_success rows with company attribution</td></tr>
+<tr><td>C16 portal invoices</td><td>Only COMPLETED sales listed/detail/PDF; draft invisible</td></tr>
+<tr><td>C17 proposal branch</td><td>Foreign/unrestricted branch_id rejected on store (boundary suite)</td></tr>
+<tr><td>C18 fail-closed audit</td><td>Throwing audit listener → contact create rolls back (no row), update rolls back (field unchanged)</td></tr>
+<tr><td>C19 retention</td><td>Eligible inactive contact anonymized: PII gone, row kept, portal login neutralized, campaign-log recipient blanked, hash kept, audit row, converted/recent contacts skipped, idempotent re-run</td></tr>
+<tr><td>C20 frequency cap</td><td>3 sent logs same-day → next dispatch logged failed/<code>frequency_cap</code>, other contacts unaffected</td></tr>
+</table>
+
+<h2>9. Residual Risk &amp; Hardening Notes</h2>
+<ul>
+<li><b>Consent bootstrap:</b> existing contacts have <code>marketing_opt_in = false</code> — pre-hardening customers must be explicitly opted in (or re-permissioned) before campaigns reach them. This is the legally correct default; document it for marketing staff.</li>
+<li><b>Unresolvable gateway hosts are allowed</b> by design (on-premise SMS gateways behind LAN DNS); public DNS names that resolve to private/metadata IPs are still rejected. Operators on split-horizon DNS should verify their provider hostname resolves as expected.</li>
+<li><b>Assigned-only tier is strict:</b> a rep sees contacts they created or own — but a follow-up <i>about</i> a foreign contact does not grant contact visibility. Managers need <code>crm.view_all</code>; team leads without it genuinely cannot see subordinates' pipelines (grant deliberately).</li>
+<li><b>Frequency cap is global, not per-channel:</b> 3 sends/day/contact counts email and SMS together — a company running both should be aware one consumes the other.</li>
+<li><b>Anonymization is irreversible by design</b> for identity fields; pick <code>contact_retention_days</code> deliberately. Converted contacts (financial records) are never anonymized — they follow accounting retention, not CRM retention.</li>
+<li><b>Encrypted secrets become unreadable if APP_KEY is rotated</b> without re-encryption — same platform-wide caveat as Repair's device passwords.</li>
+<li><b>Mail delivery is queued</b>: the proposal send commits state before the job runs, so a failed send leaves the proposal marked sent with a logged failure — consistent with audit-over-delivery ordering, surfaced in the UI status.</li>
+</ul>
+
+<h2>10. Rollout &amp; Operations Notes</h2>
+<ul>
+<li><b>Migrations:</b> run <code>php artisan migrate</code> — adds consent columns, portal lockout/session columns, restrict-on-delete FKs, retention setting, and the anonymization markers. All applied in dev.</li>
+<li><b>Permissions:</b> run <code>php artisan db:seed</code> (or <code>CrmSeeder::seedPermissions()</code>) to upsert <code>crm.export</code>, <code>crm.contacts.delete</code>, <code>crm.view_all</code>. <b>Important:</b> non-admin CRM users immediately see only their own contacts until <code>crm.view_all</code> is granted to managers; exports stop working for anyone not granted <code>crm.export</code>.</li>
+<li><b>Recommended assignments:</b> sales reps: <code>crm.view</code>, <code>crm.leads.manage</code>, <code>crm.followups.manage</code>, <code>crm.proposals.manage</code>; team leads: + <code>crm.view_all</code>, <code>crm.export</code>; marketing: <code>crm.campaigns.manage</code>; admins/managers: <code>crm.manage</code>, <code>crm.contacts.delete</code>, <code>crm.settings.manage</code>, <code>crm.portal.manage</code>.</li>
+<li><b>Settings to review:</b> gateway <code>url</code>/<code>endpoint</code> (must be HTTPS/public), Data Retention → Contact Retention Days (blank = never anonymize), and per-contact marketing opt-in for legacy customers.</li>
+<li><b>Scheduler:</b> the nightly <code>crm:anonymize-contacts</code> sweep activates automatically once retention days &gt; 0; it needs the Laravel scheduler running (<code>schedule:run</code> cron).</li>
+<li><b>Portal credentials:</b> admins no longer choose or see stored passwords — the generated password appears once in the post-creation modal and must be conveyed to the customer out-of-band.</li>
+<li><b>Fail-closed auditing:</b> if <code>audit_logs</code> is unreachable, CRM mutations refuse rather than proceed untracked — a broken audit sink now surfaces as failed requests, not silent changes.</li>
+</ul>
+
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+    "Accounting": true,
+    "Crm": true,
+    "Backup": true,
+    "Assets": true,
+    "Labels": true,
+    "Notifications": true,
+    "Repair": true,
+    "Superadmin": true,
+    "SystemMonitor": true
+}

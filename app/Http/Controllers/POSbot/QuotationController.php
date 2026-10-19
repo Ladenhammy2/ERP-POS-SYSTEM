@@ -1,0 +1,933 @@
+<?php
+
+namespace App\Http\Controllers\POSbot;
+
+use App\Http\Controllers\Controller;
+use App\Models\POSbot\Quotation;
+use App\Models\POSbot\QuotationItem;
+use App\Models\POSbot\Sale;
+use App\Models\POSbot\SaleItem;
+use App\Models\POSbot\SalePayment;
+use App\Models\POSbot\Customer;
+use App\Models\POSbot\Product;
+use App\Models\POSbot\ProductBatch;
+use App\Models\POSbot\MasterProductStock;
+use App\Models\POSbot\StockMovement;
+use App\Models\HRMbot\AuditLog;
+use App\Models\Company;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use App\Support\TableParams;
+use App\Support\BatchExpiryPolicy;
+use App\Support\Idempotent;
+
+class QuotationController extends Controller
+{
+    use \App\Http\Controllers\Concerns\ExportsTable;
+    use \App\Http\Controllers\Concerns\SortsTable;
+
+    protected function quotationExportColumns(): array
+    {
+        return [
+            ['key' => 'quote_number', 'label' => 'Quote Number'],
+            ['key' => 'quote_date', 'label' => 'Quote Date', 'format' => 'date'],
+            ['key' => 'valid_until', 'label' => 'Valid Until', 'format' => 'date'],
+            ['key' => 'customer.name', 'label' => 'Customer'],
+            ['key' => 'branch.name', 'label' => 'Branch', 'value' => fn ($row) => $row->branch->name ?? 'Company-level'],
+            ['key' => 'status', 'label' => 'Status'],
+            ['key' => 'grand_total', 'label' => 'Grand Total', 'format' => 'money'],
+            ['key' => 'creator.name', 'label' => 'Added By'],
+            ['key' => 'created_at', 'label' => 'Added On', 'format' => 'datetime'],
+        ];
+    }
+
+    public function index(Request $request): JsonResponse|\Symfony\Component\HttpFoundation\Response
+    {
+        $query = Quotation::query()
+            ->with(['customer:id,name,code,phone', 'creator:id,name', 'salesPerson:id,name', 'branch:id,name,code', 'items:id,quotation_id,product_id,quantity,line_total']);
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        if ($request->filled('customer_id')) {
+            $query->where('customer_id', $request->customer_id);
+        }
+
+        if ($request->filled('branch_id')) {
+            $branchId = (int) $request->branch_id;
+            if ($branchId === 0) {
+                \App\Support\BranchScope::assertCanViewCompanyLevel();
+                $query->whereNull('branch_id');
+            } else {
+                \App\Support\BranchScope::assertCanAccess($branchId);
+                $query->where('branch_id', $branchId);
+            }
+        }
+
+        if ($request->filled('added_by')) {
+            $query->where('created_by', $request->added_by);
+        }
+
+        if ($request->filled('date_from')) {
+            $query->where('quote_date', '>=', $request->date_from);
+        }
+
+        if ($request->filled('date_to')) {
+            $query->where('quote_date', '<=', $request->date_to);
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('quote_number', 'like', "%{$search}%")
+                  ->orWhereHas('customer', function ($cq) use ($search) {
+                      $cq->where('name', 'like', "%{$search}%")
+                        ->orWhere('code', 'like', "%{$search}%")
+                        ->orWhere('phone', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        $this->applySort($query, $request, [
+            'quote_number' => 'quotations.quote_number',
+            'quote_date' => 'quotations.quote_date',
+            'valid_until' => 'quotations.valid_until',
+            'grand_total' => 'quotations.grand_total',
+            'status' => 'quotations.status',
+            'created_at' => 'quotations.created_at',
+        ]);
+
+        if ($resp = $this->maybeExport($request, $query, $this->quotationExportColumns(), 'quotations', 'Quotations')) {
+            return $resp;
+        }
+
+        $perPage = TableParams::perPage($request, 50);
+        $quotations = $query->paginate($perPage);
+
+        return response()->json($quotations);
+    }
+
+    public function nextQuoteNo(): JsonResponse
+    {
+        return response()->json([
+            'data' => ['quote_number' => Quotation::generateQuoteNo()],
+        ]);
+    }
+
+    public function searchProducts(Request $request): JsonResponse
+    {
+        $search = trim($request->get('search') ?? $request->get('q') ?? '');
+        // ?product_ids=1,2,3 fetches known products by id — used to refresh
+        // row stock when the form's branch changes after products were added.
+        $productIds = collect(explode(',', (string) $request->input('product_ids', '')))
+            ->map(fn ($v) => (int) trim($v))->filter(fn ($v) => $v > 0)->unique()->values();
+        if ($search === '' && $productIds->isEmpty()) {
+            return response()->json(['data' => []]);
+        }
+        // An explicit ?branch_id (0 = Head Office) reflects the branch picked
+        // on the create/edit form; absent → session working location.
+        $branchId = $request->filled('branch_id')
+            ? \App\Support\BranchScope::writableBranchId($request)
+            : session('current_branch_id');
+
+        // Quotations bypass stock validation — all products are selectable
+        $products = Product::query()
+            ->when($productIds->isNotEmpty(), fn ($q) => $q->whereIn('id', $productIds))
+            ->when($productIds->isEmpty(), fn ($q) => $q->where(function ($sq) use ($search) {
+                $sq->where('name', 'like', "%{$search}%")
+                  ->orWhere('sku', 'like', "%{$search}%")
+                  ->orWhere('barcode', 'like', "%{$search}%");
+            }))
+            ->limit(50)
+            ->get(['id', 'name', 'sku', 'barcode', 'selling_price', 'cost_price', 'tax_class', 'tax_inclusive', 'track_stock', 'lot_batch_tracking']);
+
+        // Cost/margin data is catalog-level information — this endpoint only
+        // requires quotations.create, so cashiers must not see it.
+        $canSeeCost = (bool) $request->user()?->hasPermission('products.view');
+
+        $result = $products->map(function ($product) use ($branchId, $canSeeCost) {
+            $masterStock = MasterProductStock::getOrCreateForProduct($product->id, $branchId);
+            $availableQty = (float) $masterStock->available_quantity;
+
+            return [
+                'id' => $product->id,
+                'name' => $product->name,
+                'sku' => $product->sku,
+                'barcode' => $product->barcode,
+                'selling_price' => (float) $product->selling_price,
+                'cost_price' => $canSeeCost ? (float) $product->cost_price : null,
+                'tax_class' => $product->tax_class,
+                'tax_inclusive' => (bool) $product->tax_inclusive,
+                'track_stock' => (bool) $product->track_stock,
+                'lot_batch_tracking' => (bool) $product->lot_batch_tracking,
+                'available_qty' => $availableQty,
+                'out_of_stock' => $product->track_stock && $availableQty <= 0,
+            ];
+        });
+
+        return response()->json(['data' => $result]);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        if ($existing = Idempotent::existing(Quotation::class, $request)) {
+            return $this->storeResponse($existing, true);
+        }
+
+        $validated = $request->validate([
+            Idempotent::FIELD => Idempotent::rule(),
+            'customer_id' => ['nullable', \App\Support\TenantRule::exists('customers')],
+            'sales_person_id' => ['nullable', \App\Support\TenantRule::companyUser()],
+            'quote_date' => ['required', 'date'],
+            'valid_until' => ['required', 'date', 'after_or_equal:quote_date'],
+            'status' => ['nullable', 'in:DRAFT,SENT'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
+            'notes' => ['nullable', 'string'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.product_id' => ['required', \App\Support\TenantRule::exists('products')],
+            'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
+            'items.*.unit_price' => ['required', 'numeric', 'min:0'],
+            'items.*.discount_type' => ['required', 'in:NONE,FIXED,PERCENTAGE'],
+            'items.*.discount_value' => ['required', 'numeric', 'min:0'],
+            // tax_rate is a legacy client field — accepted for compat but
+            // never trusted; the applied rate is resolved from tax_rates.
+            'items.*.tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'items.*.tax_rate_id' => ['nullable', \App\Support\TenantRule::exists('tax_rates')->where('is_active', 1)],
+        ]);
+
+        // Inactive products are hidden from pickers but remain valid
+        // exists targets — a crafted request could quote discontinued
+        // stock.
+        \App\Support\TenantRule::assertActive('products', array_column($validated['items'], 'product_id'));
+
+        $itemTaxes = $this->resolveLineTaxes($validated);
+        $quoteNumber = Quotation::generateQuoteNo();
+        $status = $validated['status'] ?? 'DRAFT';
+        $branchId = \App\Support\BranchScope::writableBranchId(
+            $request,
+            session('current_branch_id') ? (int) session('current_branch_id') : null
+        );
+
+        // A branch-restricted user with no working location would create an
+        // unattributed company-level (NULL branch) quotation they cannot see.
+        if (!$branchId && \App\Support\BranchScope::accessibleIds() !== null) {
+            return response()->json([
+                'message' => 'Select a branch before creating a quotation.',
+                'branch_required' => true,
+            ], 422);
+        }
+
+        $quotation = null;
+
+        $quotation = Idempotent::run($request, Quotation::class, fn () => DB::transaction(function () use ($request, $validated, $quoteNumber, $status, $branchId, $itemTaxes) {
+            $grossSubtotal = 0;
+            $discountTotal = 0;
+            $netSubtotal = 0;
+            $taxTotal = 0;
+            $grandTotal = 0;
+
+            $quotation = Quotation::create([
+                ...Idempotent::attribute($request),
+                'quote_number' => $quoteNumber,
+                'branch_id' => $branchId,
+                'customer_id' => $validated['customer_id'] ?? null,
+                'sales_person_id' => $validated['sales_person_id'] ?? null,
+                'quote_date' => $validated['quote_date'],
+                'valid_until' => $validated['valid_until'],
+                'status' => $status,
+                'notes' => $validated['notes'] ?? null,
+                'created_by' => Auth::id(),
+            ]);
+
+            foreach ($validated['items'] as $i => $item) {
+                $qty = (float) $item['quantity'];
+                $unitPrice = (float) $item['unit_price'];
+                $grossBase = $qty * $unitPrice;
+
+                $discountAmount = $this->calculateDiscountAmount(
+                    $grossBase,
+                    $item['discount_type'],
+                    (float) $item['discount_value']
+                );
+
+                $line = \App\Support\TaxResolver::computeLine(
+                    $grossBase - $discountAmount,
+                    $itemTaxes[$i]['rate'],
+                    $itemTaxes[$i]['tax_type']
+                );
+                $netBase = $line['net_base'];
+                $taxAmount = $line['tax_amount'];
+                $lineTotal = $line['line_total'];
+
+                QuotationItem::create([
+                    'quotation_id' => $quotation->id,
+                    'product_id' => $item['product_id'],
+                    'quantity' => $qty,
+                    'unit_price' => $unitPrice,
+                    'discount_type' => $item['discount_type'],
+                    'discount_value' => $item['discount_value'],
+                    'discount_amount' => $discountAmount,
+                    'tax_rate' => $itemTaxes[$i]['rate'],
+                    'tax_rate_id' => $itemTaxes[$i]['tax_rate_id'],
+                    'tax_amount' => $taxAmount,
+                    'net_base' => $netBase,
+                    'line_total' => $lineTotal,
+                    'notes' => $item['notes'] ?? null,
+                ]);
+
+                $grossSubtotal += $grossBase;
+                $discountTotal += $discountAmount;
+                $netSubtotal += $netBase;
+                $taxTotal += $taxAmount;
+                $grandTotal += $lineTotal;
+            }
+
+            $quotation->update([
+                'gross_subtotal' => $grossSubtotal,
+                'discount_total' => $discountTotal,
+                'net_subtotal' => $netSubtotal,
+                'tax_total' => $taxTotal,
+                'grand_total' => $grandTotal,
+            ]);
+
+            if ($quotation->wasRecentlyCreated) {
+                $this->logAudit('created', $quotation, null, $quotation->fresh()->getAttributes());
+            }
+
+            return $quotation;
+        }));
+
+        if (! $quotation->wasRecentlyCreated) {
+            return $this->storeResponse($quotation, true);
+        }
+
+        return $this->storeResponse($quotation, false);
+    }
+
+    private function storeResponse(Quotation $quotation, bool $replayed): JsonResponse
+    {
+        return response()->json([
+            'message' => 'Quotation created successfully',
+            'replayed' => $replayed,
+            'data' => $quotation->load(['customer:id,name,code,phone', 'items.product:id,name,sku', 'salesPerson:id,name']),
+        ], 201);
+    }
+
+    public function show(Quotation $quotation): JsonResponse
+    {
+        return response()->json([
+            'data' => $this->loadQuotationForResponse($quotation),
+        ]);
+    }
+
+    public function update(Request $request, Quotation $quotation): JsonResponse
+    {
+        if (!in_array($quotation->status, ['DRAFT', 'SENT'], true)) {
+            return response()->json([
+                'message' => 'Only draft or sent quotations can be edited.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'customer_id' => ['nullable', \App\Support\TenantRule::exists('customers')],
+            'sales_person_id' => ['nullable', \App\Support\TenantRule::companyUser()],
+            'quote_date' => ['required', 'date'],
+            'valid_until' => ['required', 'date', 'after_or_equal:quote_date'],
+            'status' => ['nullable', 'in:DRAFT,SENT'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
+            'notes' => ['nullable', 'string'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.product_id' => ['required', \App\Support\TenantRule::exists('products')],
+            'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
+            'items.*.unit_price' => ['required', 'numeric', 'min:0'],
+            'items.*.discount_type' => ['required', 'in:NONE,FIXED,PERCENTAGE'],
+            'items.*.discount_value' => ['required', 'numeric', 'min:0'],
+            'items.*.tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'items.*.tax_rate_id' => ['nullable', \App\Support\TenantRule::exists('tax_rates')->where('is_active', 1)],
+        ]);
+
+        // Lines already on the quotation are grandfathered — newly added
+        // inactive products are refused.
+        \App\Support\TenantRule::assertActive(
+            'products',
+            array_column($validated['items'], 'product_id'),
+            $quotation->items()->pluck('product_id')->all());
+
+        $itemTaxes = $this->resolveLineTaxes($validated);
+        $oldValues = $quotation->getAttributes();
+        $status = $validated['status'] ?? $quotation->status;
+        $branchId = \App\Support\BranchScope::writableBranchId($request, $quotation->branch_id);
+
+        DB::transaction(function () use ($validated, $quotation, $oldValues, $status, $branchId, $itemTaxes) {
+            $grossSubtotal = 0;
+            $discountTotal = 0;
+            $netSubtotal = 0;
+            $taxTotal = 0;
+            $grandTotal = 0;
+
+            $quotation->update([
+                'branch_id' => $branchId,
+                'customer_id' => $validated['customer_id'] ?? null,
+                'sales_person_id' => $validated['sales_person_id'] ?? null,
+                'quote_date' => $validated['quote_date'],
+                'valid_until' => $validated['valid_until'],
+                'status' => $status,
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            // Replace items
+            $quotation->items()->delete();
+
+            foreach ($validated['items'] as $i => $item) {
+                $qty = (float) $item['quantity'];
+                $unitPrice = (float) $item['unit_price'];
+                $grossBase = $qty * $unitPrice;
+
+                $discountAmount = $this->calculateDiscountAmount(
+                    $grossBase,
+                    $item['discount_type'],
+                    (float) $item['discount_value']
+                );
+
+                $line = \App\Support\TaxResolver::computeLine(
+                    $grossBase - $discountAmount,
+                    $itemTaxes[$i]['rate'],
+                    $itemTaxes[$i]['tax_type']
+                );
+                $netBase = $line['net_base'];
+                $taxAmount = $line['tax_amount'];
+                $lineTotal = $line['line_total'];
+
+                QuotationItem::create([
+                    'quotation_id' => $quotation->id,
+                    'product_id' => $item['product_id'],
+                    'quantity' => $qty,
+                    'unit_price' => $unitPrice,
+                    'discount_type' => $item['discount_type'],
+                    'discount_value' => $item['discount_value'],
+                    'discount_amount' => $discountAmount,
+                    'tax_rate' => $itemTaxes[$i]['rate'],
+                    'tax_rate_id' => $itemTaxes[$i]['tax_rate_id'],
+                    'tax_amount' => $taxAmount,
+                    'net_base' => $netBase,
+                    'line_total' => $lineTotal,
+                    'notes' => $item['notes'] ?? null,
+                ]);
+
+                $grossSubtotal += $grossBase;
+                $discountTotal += $discountAmount;
+                $netSubtotal += $netBase;
+                $taxTotal += $taxAmount;
+                $grandTotal += $lineTotal;
+            }
+
+            $quotation->update([
+                'gross_subtotal' => $grossSubtotal,
+                'discount_total' => $discountTotal,
+                'net_subtotal' => $netSubtotal,
+                'tax_total' => $taxTotal,
+                'grand_total' => $grandTotal,
+            ]);
+
+            $this->logAudit('updated', $quotation, $oldValues, $quotation->fresh()->getAttributes());
+        });
+
+        return response()->json([
+            'message' => 'Quotation updated successfully',
+            'data' => $this->loadQuotationForResponse($quotation->fresh()),
+        ]);
+    }
+
+    public function destroy(Quotation $quotation): JsonResponse
+    {
+        if ($quotation->status === 'CONVERTED') {
+            return response()->json([
+                'message' => 'Cannot delete a converted quotation.',
+            ], 422);
+        }
+
+        $oldValues = $quotation->getAttributes();
+        $quoteNumber = $quotation->quote_number;
+
+        DB::transaction(function () use ($quotation, $oldValues, $quoteNumber) {
+            $quotation->delete();
+
+            $this->logAudit('deleted', null, $oldValues, null, $quoteNumber);
+        });
+
+        return response()->json(['message' => 'Quotation moved to recycle bin successfully']);
+    }
+
+    public function pdf(Quotation $quotation)
+    {
+        $quotation->load([
+            'customer',
+            'branch:id,name,code',
+            'creator:id,name',
+            'salesPerson:id,name',
+            'items.product:id,name,sku,barcode,track_stock,tax_rate_id,tax_type',
+        ]);
+
+        $company = Company::find($quotation->company_id);
+        $branding = $this->resolveCompanyBranding($company);
+        $currencyCode = $company?->default_currency_code ?: '';
+        $precision = (int) ($company?->default_currency_precision ?? 2);
+
+        $branchId = $quotation->branch_id ?: session('current_branch_id');
+
+        // Attach current stock status for display
+        $quotation->items->transform(function ($item) use ($branchId) {
+            $product = $item->product;
+            $availableQty = 0;
+            if ($product && $product->track_stock) {
+                $masterStock = MasterProductStock::getOrCreateForProduct($product->id, $branchId);
+                $availableQty = (float) $masterStock->available_quantity;
+            }
+            $item->available_qty = $availableQty;
+            $item->out_of_stock = $product && $product->track_stock && $availableQty <= 0;
+            return $item;
+        });
+
+        $pdf = Pdf::loadView('quotations.pdf', [
+            'quotation' => $quotation,
+            'company' => $company,
+            'logoBase64' => $branding['logoBase64'],
+            'logoMime' => $branding['logoMime'],
+            'currencyCode' => $currencyCode,
+            'precision' => $precision,
+        ]);
+
+        return $pdf->stream("quotation-{$quotation->quote_number}.pdf");
+    }
+
+    public function send(Quotation $quotation): JsonResponse
+    {
+        if (!in_array($quotation->status, ['DRAFT', 'SENT'], true)) {
+            return response()->json([
+                'message' => 'Only draft quotations can be sent.',
+            ], 422);
+        }
+
+        $oldValues = $quotation->getAttributes();
+        DB::transaction(function () use ($quotation, $oldValues) {
+            $quotation->update(['status' => 'SENT']);
+            $this->logAudit('sent', $quotation, $oldValues, $quotation->fresh()->getAttributes());
+        });
+
+        app(\App\Support\NotificationDispatcher::class)->trigger('quotation_sent', $quotation->fresh());
+
+        return response()->json([
+            'message' => 'Quotation marked as sent',
+            'data' => $quotation->fresh(),
+        ]);
+    }
+
+    public function convertToSale(Request $request, Quotation $quotation): JsonResponse
+    {
+        if (!in_array($quotation->status, ['DRAFT', 'SENT', 'ACCEPTED'], true)) {
+            return response()->json([
+                'message' => 'Only draft, sent, or accepted quotations can be converted to a sale.',
+            ], 422);
+        }
+
+        $branchId = $quotation->branch_id ?: session('current_branch_id');
+        $invoiceNo = Sale::generateInvoiceNo();
+
+        $quotation->load(['items.product', 'customer']);
+
+        // Check stock availability for all items — block entirely on any shortage
+        $shortages = [];
+        foreach ($quotation->items as $item) {
+            $product = $item->product;
+            if (!$product || !$product->track_stock) {
+                continue;
+            }
+
+            $qty = (float) $item->quantity;
+            $masterStock = MasterProductStock::getOrCreateForProduct($product->id, $branchId);
+            $availableQty = (float) $masterStock->available_quantity;
+
+            if ($availableQty < $qty) {
+                $shortages[] = [
+                    'product_id' => $product->id,
+                    'product_name' => $product->name,
+                    'sku' => $product->sku,
+                    'quoted_qty' => $qty,
+                    'available_qty' => $availableQty,
+                    'shortfall' => $qty - $availableQty,
+                ];
+            }
+        }
+
+        if (!empty($shortages)) {
+            return response()->json([
+                'message' => 'Some quoted items are out of stock or insufficient. Please restock before converting.',
+                'data' => ['shortages' => $shortages],
+            ], 422);
+        }
+
+        // Expiry is enforced inside the transaction on the batches actually
+        // deducted — expired stock never leaves the building, so there is
+        // no confirm_expired override.
+
+        $sale = null;
+
+        DB::transaction(function () use ($quotation, $branchId, $invoiceNo, &$sale) {
+            // A second concurrent convert must not deduct stock / post a
+            // second sale from the same quotation.
+            \App\Support\StateLock::assert($quotation, ['DRAFT', 'SENT', 'ACCEPTED'], 'This quotation has already been converted.');
+
+            $grossSubtotal = 0;
+            $discountTotal = 0;
+            $netSubtotal = 0;
+            $taxTotal = 0;
+            $grandTotal = 0;
+
+            $sale = Sale::create([
+                'invoice_no' => $invoiceNo,
+                'branch_id' => $branchId,
+                'customer_id' => $quotation->customer_id,
+                'sales_person_id' => $quotation->sales_person_id,
+                'sale_date' => now()->toDateString(),
+                'status' => 'COMPLETED',
+                'notes' => $quotation->notes,
+                'created_by' => Auth::id(),
+            ]);
+
+            foreach ($quotation->items as $item) {
+                $product = $item->product;
+                $qty = (float) $item->quantity;
+                $unitPrice = (float) $item->unit_price;
+                $grossBase = $qty * $unitPrice;
+
+                $discountAmount = $this->calculateDiscountAmount(
+                    $grossBase,
+                    $item->discount_type,
+                    (float) $item->discount_value
+                );
+
+                // The item's stored tax snapshot is authoritative — copied
+                // verbatim so inclusive-priced lines convert correctly.
+                $netBase = (float) $item->net_base;
+                $taxRate = (float) $item->tax_rate;
+                $taxAmount = (float) $item->tax_amount;
+                $lineTotal = (float) $item->line_total;
+
+                // Assign batch via FEFO for stock-tracked products
+                $batchId = null;
+                $batchSplits = [];
+                // Cost at the product's weighted average — the same costing
+                // model SaleController uses; the first batch's unit_cost
+                // would misstate COGS on multi-batch lines.
+                $wac = (float) ($product?->weighted_average_cost ?? 0);
+                $unitCost = $wac > 0 ? $wac : (float) ($product?->cost_price ?? 0);
+
+                if ($product && $product->track_stock) {
+                    // Expired stock can never be converted out — and batches
+                    // must come from this sale's location.
+                    BatchExpiryPolicy::assertNotOnlyExpiredStock($product, $branchId, $qty);
+                    $remainingQty = $qty;
+                    $batches = BatchExpiryPolicy::scopeSellable(
+                        ProductBatch::where('product_id', $product->id)
+                            ->where('current_quantity', '>', 0)
+                            ->when($branchId !== null,
+                                fn ($q) => $q->where('branch_id', $branchId),
+                                fn ($q) => $q->whereNull('branch_id'))
+                    )
+                        // FEFO: dated batches first (NULLs sort first on
+                        // ASC — IS NULL → 0/1 keeps them last).
+                        ->orderByRaw('expiry_date IS NULL')
+                        ->orderBy('expiry_date', 'asc')
+                        ->get();
+
+                    foreach ($batches as $batch) {
+                        if ($remainingQty <= 0) {
+                            break;
+                        }
+                        $batchQty = min((float) $batch->current_quantity, $remainingQty);
+                        // Atomic guarded decrement — on failure a concurrent
+                        // movement drained this batch, so take what remains.
+                        if ($batchQty <= 0 || ! $batch->subtractQuantityIfAvailable($batchQty)) {
+                            $batch->refresh();
+                            $batchQty = min((float) $batch->current_quantity, $remainingQty);
+                            if ($batchQty <= 0 || ! $batch->subtractQuantityIfAvailable($batchQty)) {
+                                continue;
+                            }
+                        }
+
+                        if (!$batchId) {
+                            $batchId = $batch->id;
+                        }
+
+                        $batchSplits[] = ['batch_id' => $batch->id, 'quantity' => $batchQty];
+                        $remainingQty -= $batchQty;
+                    }
+                }
+
+                $saleItem = SaleItem::create([
+                    'sale_id' => $sale->id,
+                    'product_id' => $item->product_id,
+                    'batch_id' => $batchId,
+                    'quantity' => $qty,
+                    'unit_price' => $unitPrice,
+                    'unit_cost' => $unitCost,
+                    'discount_type' => $item->discount_type,
+                    'discount_value' => $item->discount_value,
+                    'discount_amount' => $discountAmount,
+                    'tax_rate' => $taxRate,
+                    'tax_rate_id' => $item->tax_rate_id,
+                    'tax_amount' => $taxAmount,
+                    'net_base' => $netBase,
+                    'line_total' => $lineTotal,
+                    'notes' => $item->notes ?? null,
+                ]);
+
+                // Per-batch attribution — pro-rata returns + reversals.
+                if ($batchSplits) {
+                    \App\Models\POSbot\SaleItemBatch::recordFor($saleItem, $batchSplits);
+                }
+
+                $grossSubtotal += $grossBase;
+                $discountTotal += $discountAmount;
+                $netSubtotal += $netBase;
+                $taxTotal += $taxAmount;
+                $grandTotal += $lineTotal;
+
+                // Deduct stock — atomic guarded decrement: a concurrent
+                // sale that drained the stock rolls the conversion back
+                // to a 422 instead of overselling.
+                if ($product && $product->track_stock) {
+                    $masterStock = MasterProductStock::getOrCreateForProduct($product->id, $branchId);
+                    if (! $masterStock->subtractQuantityIfAvailable($qty)) {
+                        throw new HttpResponseException(response()->json([
+                            'message' => "Insufficient stock for product {$product->name}. Available: ".(float) $masterStock->fresh()->available_quantity.", Requested: {$qty}",
+                        ], 422));
+                    }
+                    $originalQty = (float) $masterStock->quantity + $qty;
+
+                    $customer = $quotation->customer;
+                    StockMovement::log([
+                        'product_id' => $item->product_id,
+                        'batch_id' => $batchId,
+                        'movement_type' => 'POS_SALE',
+                        'reference_no' => $invoiceNo,
+                        'reference_type' => 'SALE',
+                        'party_name' => $customer?->name ?? 'Walk-in Customer',
+                        'original_qty' => $originalQty,
+                        'quantity_delta' => -$qty,
+                        'new_qty' => (float) $masterStock->quantity,
+                        'unit_cost' => $unitCost,
+                        'notes' => "Sale from quotation {$quotation->quote_number}: {$invoiceNo}",
+                    ]);
+                }
+            }
+
+            // Conversion mints a fully-unpaid completed sale — the whole
+            // total becomes receivable, so the credit ceiling applies.
+            \App\Support\CreditPolicy::assertCanExtend($quotation->customer_id, $grandTotal, $sale->id);
+
+            $sale->update([
+                'gross_subtotal' => $grossSubtotal,
+                'discount_total' => $discountTotal,
+                'net_subtotal' => $netSubtotal,
+                'tax_total' => $taxTotal,
+                'grand_total' => $grandTotal,
+                'amount_paid' => 0,
+                'balance_due' => $grandTotal,
+                'payment_status' => 'UNPAID',
+            ]);
+
+            $quotation->update([
+                'status' => 'CONVERTED',
+                'converted_sale_id' => $sale->id,
+            ]);
+
+            $this->logAudit('converted', $quotation, null, $quotation->fresh()->getAttributes());
+        });
+
+        return response()->json([
+            'message' => 'Quotation converted to sale successfully.',
+            'data' => [
+                'sale' => $sale->load(['customer:id,name,code,phone', 'items.product:id,name,sku', 'salesPerson:id,name']),
+                'quotation' => $quotation->fresh(),
+            ],
+        ], 201);
+    }
+
+    private function loadQuotationForResponse(Quotation $quotation): Quotation
+    {
+        $quotation->load([
+            'customer',
+            'branch:id,name,code',
+            'creator:id,name',
+            'salesPerson:id,name',
+            'items.product:id,name,sku,barcode,track_stock,lot_batch_tracking,tax_rate_id,tax_type',
+            'convertedSale:id,invoice_no,status,grand_total',
+        ]);
+
+        $branchId = $quotation->branch_id ?: session('current_branch_id');
+
+        $quotation->items->transform(function ($item) use ($branchId) {
+            $product = $item->product;
+            $availableQty = 0;
+
+            if ($product && $product->track_stock) {
+                $masterStock = MasterProductStock::getOrCreateForProduct($product->id, $branchId);
+                $availableQty = (float) $masterStock->available_quantity;
+            }
+
+            $item->available_qty = $availableQty;
+            $item->out_of_stock = $product && $product->track_stock && $availableQty <= 0;
+
+            return $item;
+        });
+
+        return $quotation;
+    }
+
+    private function resolveCompanyBranding(?Company $company): array
+    {
+        $logoBase64 = null;
+        $logoMime = 'image/png';
+
+        if ($company) {
+            $rawLogoPath = $company->getAttributes()['logo_path'] ?? null;
+            if ($rawLogoPath) {
+                $relativePath = $rawLogoPath;
+                if (filter_var($relativePath, FILTER_VALIDATE_URL)) {
+                    $relativePath = parse_url($relativePath, PHP_URL_PATH) ?: $relativePath;
+                }
+                $relativePath = ltrim($relativePath, '/');
+                $relativePath = preg_replace('#^storage/#', '', $relativePath);
+                $relativePath = preg_replace('#^public/#', '', $relativePath);
+
+                $fullPath = public_path($relativePath);
+                if (!file_exists($fullPath)) {
+                    $fullPath = storage_path('app/public/' . $relativePath);
+                }
+
+                if (file_exists($fullPath)) {
+                    $logoBase64 = base64_encode(file_get_contents($fullPath));
+                    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                    $detectedMime = finfo_file($finfo, $fullPath);
+                    finfo_close($finfo);
+                    if ($detectedMime) {
+                        $logoMime = $detectedMime;
+                    }
+                }
+            }
+        }
+
+        return [
+            'logoBase64' => $logoBase64,
+            'logoMime' => $logoMime,
+        ];
+    }
+
+    /**
+     * Resolve the authoritative tax for each submitted quotation line — same
+     * policy as sales: a submitted tax_rate_id that differs from the product's
+     * configured rate requires sales.tax_override; the numeric tax_rate request
+     * field is never trusted.
+     *
+     * @return array<int, array{rate: float, tax_rate_id: int|null, tax_type: string}>
+     */
+    private function resolveLineTaxes(array $validated): array
+    {
+        $canOverride = (bool) (Auth::user()?->hasPermission('sales.tax_override'));
+        $products = Product::whereIn('id',
+            collect($validated['items'])->pluck('product_id')->unique()->all()
+        )->with('taxRate.subTaxes:id,rate,is_active')->get()->keyBy('id');
+
+        $resolved = [];
+        $violations = [];
+
+        foreach ($validated['items'] as $i => $item) {
+            $product = $products->get((int) $item['product_id']);
+            $taxType = ($product?->tax_type === 'inclusive') ? 'inclusive' : 'exclusive';
+            $submitted = !empty($item['tax_rate_id']) ? (int) $item['tax_rate_id'] : null;
+            $expectedId = $product?->tax_rate_id ? (int) $product->tax_rate_id : null;
+
+            if ($submitted !== null) {
+                if ($submitted !== $expectedId && ! $canOverride) {
+                    $violations[] = ($product?->name ?? "Item " . ($i + 1)) . ': tax rate change requires sales.tax_override';
+                }
+                $rate = \App\Support\TaxResolver::find($submitted);
+                $resolved[$i] = [
+                    'rate' => $rate?->effectiveRate() ?? 0.0,
+                    'tax_rate_id' => $rate?->id,
+                    'tax_type' => $taxType,
+                ];
+            } else {
+                $resolved[$i] = \App\Support\TaxResolver::forItem($product);
+            }
+        }
+
+        if ($violations) {
+            throw new HttpResponseException(response()->json([
+                'message' => 'Changing a line\'s tax rate requires the sales.tax_override permission.',
+                'tax_override_required' => true,
+                'violations' => $violations,
+            ], 403));
+        }
+
+        return $resolved;
+    }
+
+    private function calculateDiscountAmount(float $grossBase, string $discountType, float $discountValue): float
+    {
+        if ($discountType === 'NONE') {
+            return 0;
+        }
+
+        if ($discountType === 'PERCENTAGE') {
+            return min($grossBase, $grossBase * ($discountValue / 100));
+        }
+
+        if ($discountType === 'FIXED') {
+            return min($grossBase, $discountValue);
+        }
+
+        return 0;
+    }
+
+    private function logAudit(string $action, ?Quotation $quotation, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null): void
+    {
+        $user = Auth::user();
+
+        AuditLog::create([
+            'company_id' => $quotation?->company_id ?? session('current_company_id'),
+            'branch_id' => $quotation?->branch_id ?? session('current_branch_id'),
+            'user_id' => $user?->id,
+            'module' => 'quotation',
+            'action' => $action,
+            'subject_type' => 'Quotation',
+            'subject_id' => $quotation?->id,
+            'subject_name' => $subjectName ?? ($quotation?->quote_number ?? null),
+            'description' => $this->buildDescription($action, $subjectName ?? $quotation?->quote_number),
+            'old_values' => $oldValues,
+            'new_values' => $newValues,
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+        ]);
+    }
+
+    private function buildDescription(string $action, ?string $name): string
+    {
+        $name = $name ?? 'Unknown quotation';
+
+        return match ($action) {
+            'created' => "Created quotation \"{$name}\"",
+            'updated' => "Updated quotation \"{$name}\"",
+            'deleted' => "Deleted quotation \"{$name}\"",
+            'sent' => "Sent quotation \"{$name}\"",
+            'converted' => "Converted quotation \"{$name}\" to sale",
+            default => "{$action} quotation \"{$name}\"",
+        };
+    }
+}

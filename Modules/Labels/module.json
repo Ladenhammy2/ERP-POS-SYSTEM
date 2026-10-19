@@ -1,0 +1,10 @@
+{
+    "name": "Labels",
+    "alias": "labels",
+    "title": "Print Labels",
+    "version": "1.0.0",
+    "description": "Barcode label printing — paper presets, product queue with quantities, sheet/thermal layouts, POS scanner support — plug-and-play module.",
+    "providers": [
+        "Modules\\Labels\\Providers\\LabelsServiceProvider"
+    ]
+}

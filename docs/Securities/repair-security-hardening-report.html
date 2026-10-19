@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Repair Module — Security &amp; Business-Logic Hardening Report</title>
+<style>
+    @page { margin: 18mm 15mm; }
+    body { font-family: DejaVu Sans, sans-serif; font-size: 9.5pt; color: #1e293b; line-height: 1.45; }
+    h1 { font-size: 20pt; color: #0f172a; border-bottom: 3px solid #0d9488; padding-bottom: 8px; }
+    h2 { font-size: 13pt; color: #134e4a; border-bottom: 1.5px solid #99f6e4; padding-bottom: 4px; margin-top: 22px; page-break-after: avoid; }
+    h3 { font-size: 10.5pt; color: #0f766e; margin-top: 14px; page-break-after: avoid; }
+    table { width: 100%; border-collapse: collapse; margin: 8px 0; page-break-inside: auto; }
+    th { background: #134e4a; color: #fff; font-size: 8.5pt; text-align: left; padding: 4px 6px; }
+    td { border: 1px solid #cbd5e1; padding: 4px 6px; font-size: 8.5pt; vertical-align: top; }
+    tr { page-break-inside: avoid; }
+    tr:nth-child(even) td { background: #f1f5f9; }
+    .sev-h { color: #b91c1c; font-weight: bold; }
+    .sev-m { color: #b45309; font-weight: bold; }
+    .sev-l { color: #4d7c0f; font-weight: bold; }
+    .fixed { color: #15803d; font-weight: bold; }
+    .open { color: #b91c1c; font-weight: bold; }
+    code { font-family: DejaVu Sans Mono, monospace; font-size: 8pt; background: #f1f5f9; padding: 0 2px; }
+    ul { margin: 4px 0 8px 0; padding-left: 18px; }
+    li { margin-bottom: 3px; }
+    .cover { text-align: center; padding-top: 120px; }
+    .cover h1 { border: none; font-size: 24pt; }
+    .meta { color: #64748b; margin-top: 6px; }
+    .toc td { border: none; padding: 2px 6px; }
+    .note { background: #fffbeb; border: 1px solid #fbbf24; padding: 6px 8px; font-size: 8.5pt; margin: 8px 0; }
+    .page-break { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+    <h1>Repair Module<br>Security &amp; Business-Logic Hardening</h1>
+    <p class="meta" style="font-size:13pt; font-weight:bold; margin-top:20px;">Implementation &amp; Remediation Documentation</p>
+    <p class="meta">Module: Repair (job sheets, parts, deposits, invoicing, notifications)<br>
+    Findings R1&ndash;R20 &middot; Plug-and-play optional module</p>
+    <p class="meta" style="margin-top:40px;">Generated: 2026-11-04<br>Stack: Laravel 12 / React &middot; DomPDF</p>
+</div>
+
+<div class="page-break"></div>
+
+<h2>Contents</h2>
+<table class="toc">
+<tr><td>1.</td><td>Executive Summary</td></tr>
+<tr><td>2.</td><td>Module Architecture &amp; Trust Boundaries</td></tr>
+<tr><td>3.</td><td>Platform Controls Consumed</td></tr>
+<tr><td>4.</td><td>Findings &amp; Remediations R1&ndash;R20</td></tr>
+<tr><td>5.</td><td>Permission Model</td></tr>
+<tr><td>6.</td><td>Database Schema Changes</td></tr>
+<tr><td>7.</td><td>Endpoint Surface</td></tr>
+<tr><td>8.</td><td>Test Coverage Inventory</td></tr>
+<tr><td>9.</td><td>Remaining Open Item (R2) &amp; Residual Risk</td></tr>
+<tr><td>10.</td><td>Rollout &amp; Operations Notes</td></tr>
+</table>
+
+<h2>1. Executive Summary</h2>
+<p>This document records the complete security and business-logic hardening of the Repair module — the workshop/after-sales workflow that takes customer devices in, tracks parts and labor, optionally collects deposits, and converts completed jobs into POS invoices. It was audited against the same criteria as the core platform: tenant isolation, authorization, financial integrity, concurrency safety, auditability, data privacy, and retention.</p>
+<p><b>Outcome:</b> twenty findings (R1&ndash;R20). <b>19 of 20 are closed in code</b>, each with dedicated feature tests. One item — <b>R2, client-trusted pricing/discounts/tax on the billing form</b> — is deliberately left open pending a pricing-governance decision (it mirrors the same deferred decision on POS sales). The module suite stands at <b>74 tests / 427 assertions, all passing</b>; the core suite (391 tests) and Accounting module suite (87 tests) remain green, and the frontend builds cleanly.</p>
+<p>The end state for a repair business workflow:</p>
+<ul>
+<li>A cashier cannot void a paid repair invoice and keep the money — voiding is segregated, reasoned, and requires payments to be reversed first.</li>
+<li>A device cannot leave the counter on an unpaid invoice without a manager's named, audited override.</li>
+<li>Every repair sale and payment is recorded at the branch that actually holds the stock.</li>
+<li>Deposits are real ledger money (a liability account), segregated between taking and refunding, and can never be silently destroyed.</li>
+<li>Allocated parts genuinely reserve stock, race-safely, until invoiced or released.</li>
+<li>Customer PII (IMEI, device passwords) is encrypted, masked, permission-gated, purged at close, and anonymized by a scheduled retention sweep.</li>
+<li>Every sensitive mutation writes a fail-closed audit record inside the same transaction.</li>
+</ul>
+
+<h2>2. Module Architecture &amp; Trust Boundaries</h2>
+<p>The module is a self-contained plug-and-play unit under <code>Modules/Repair</code>. Removing the folder removes every route, migration, scheduled job, and nav entry with zero core edits.</p>
+<table>
+<tr><th style="width:26%">Layer</th><th>Implementation</th></tr>
+<tr><td>Routes</td><td><code>repair/api/*</code> (never root <code>api/*</code> — unmapped core routes fail closed). Every route carries <code>repair.permission:&lt;code&gt;</code> middleware via <code>RequireRepairPermission</code>.</td></tr>
+<tr><td>Models</td><td><code>RepJobSheet</code> (soft-deleted, encrypted device password), <code>RepJobPart</code>, <code>RepJobStatusLog</code>, <code>RepStatus</code>, <code>RepChecklist</code>, <code>RepBrand</code>, <code>RepDeviceModel</code>, <code>RepDevice</code>, <code>RepSetting</code>, <code>RepDeposit</code>/<code>RepDepositRefund</code>/<code>RepDepositApplication</code>, <code>RepImeiFlag</code>. All use <code>BelongsToCompany</code>; job sheets opt out of shared-branch rows.</td></tr>
+<tr><td>Services</td><td><code>JobSheetService</code> (create/status transitions/status log), <code>RepairInvoiceService</code> (job→Sale conversion), <code>RepairDepositService</code> (take/refund/apply/unapply), <code>RepairStock</code> (part reservations), <code>RepairNotifier</code> (sanitized customer notifications), <code>RepairAudit</code> (fail-closed audit writer), <code>RepairSerial</code> (IMEI normalization/hash).</td></tr>
+<tr><td>Optional bridges</td><td>Accounting posts through <code>AccountingPoster</code> only (no direct module imports). Customer notifications go through the <code>notifications.dispatcher</code> container binding — both no-op safely when the modules are absent.</td></tr>
+<tr><td>Frontend</td><td>Job sheets page + form, billing page, invoices list, settings page — registered through <code>module.js</code> dynamic imports, using shared UI components, currency and date formatting hooks.</td></tr>
+<tr><td>Scheduled jobs</td><td><code>repair:anonymize-jobs</code> daily at 02:10 (<code>withoutOverlapping</code>), registered by the module provider.</td></tr>
+</table>
+
+<h2>3. Platform Controls Consumed</h2>
+<p>The module reuses the platform's hardened primitives rather than inventing its own:</p>
+<table>
+<tr><th style="width:26%">Control</th><th>Used for</th></tr>
+<tr><td><code>BelongsToCompany</code> + <code>BranchScope</code>/<code>TenantRule</code></td><td>Company/branch isolation on every model and every raw/lock query; tenant-safe <code>exists</code> validation on all foreign keys.</td></tr>
+<tr><td><code>Idempotent</code> / <code>client_request_id</code></td><td>Invoice creation and payment collection are replay-safe; the billing UI mints one-time request keys.</td></tr>
+<tr><td><code>CreditPolicy::assertCanExtend</code></td><td>Repair invoices carrying a balance respect the customer credit limit, inside the same transaction, with <code>sales.credit_override</code> as the deliberate bypass.</td></tr>
+<tr><td><code>PosRegister::assertDrawerForCash</code> + backdate policy</td><td>Cash on repair invoices/payments/deposits requires an open drawer; past-dated payments need <code>sales.backdate</code>.</td></tr>
+<tr><td><code>MasterProductStock</code> atomic ops</td><td>Guarded decrements for billing; new <code>reserve()</code>/<code>releaseReservation()</code> for part allocation — all single-statement guarded UPDATEs evaluated under the row lock.</td></tr>
+<tr><td><code>AccountingPoster</code></td><td>Sale journals, deposit liability journals (Dr tender / Cr Customer Deposits 2500), reversals on void and refund.</td></tr>
+<tr><td><code>audit_logs</code> standard</td><td>Module audit rows carry actor, action, subject, old/new snapshots, IP, and user agent; <code>RepairAudit::log()</code> is fail-closed by design.</td></tr>
+</table>
+
+<div class="page-break"></div>
+<h2>4. Findings &amp; Remediations R1&ndash;R20</h2>
+
+<table>
+<tr><th style="width:7%">ID</th><th style="width:9%">Severity</th><th>Finding</th><th style="width:10%">Status</th></tr>
+<tr><td>R1</td><td class="sev-h">HIGH</td><td><b>Unrestricted invoice voiding.</b> A cashier could take cash, void the repair invoice, and keep the money — stock was silently returned and the audit trail was thin.</td><td class="fixed">FIXED</td></tr>
+<tr><td>R2</td><td class="sev-h">HIGH</td><td><b>Client-trusted pricing.</b> Parts prices, labor charges, discounts and tax rates arrive from the billing form and are accepted without an override permission.</td><td class="open">OPEN — deferred (decision pending)</td></tr>
+<tr><td>R3</td><td class="sev-h">HIGH</td><td><b>Excluded parts vanished.</b> Parts deliberately excluded from an invoice were still marked consumed, hiding stock that never left the shelf.</td><td class="fixed">FIXED</td></tr>
+<tr><td>R4</td><td class="sev-h">HIGH</td><td><b>No cash-drawer or backdating controls</b> on repair payments — cash could bypass the Z-report and payment dates could be rewritten.</td><td class="fixed">FIXED</td></tr>
+<tr><td>R5</td><td class="sev-h">HIGH</td><td><b>Double-billing race.</b> Two concurrent "Create Invoice" clicks both created an invoice and both deducted stock; payment replays duplicated too.</td><td class="fixed">FIXED</td></tr>
+<tr><td>R6</td><td class="sev-h">HIGH</td><td><b>Unpaid device release.</b> View-only users could move a job to Delivered; devices left with no invoice or an unpaid balance.</td><td class="fixed">FIXED</td></tr>
+<tr><td>R7</td><td class="sev-m">MED-HIGH</td><td><b>No credit limit</b> on repair invoices — unlimited receivables could be extended to any customer.</td><td class="fixed">FIXED</td></tr>
+<tr><td>R8</td><td class="sev-m">MED-HIGH</td><td><b>Branch misattribution.</b> Repair sales took the clerk's session branch while parts left the workshop's shelf.</td><td class="fixed">FIXED</td></tr>
+<tr><td>R9</td><td class="sev-m">MED-HIGH</td><td><b>Device password exposure.</b> Stored device PINs were readable by anyone who could view the job; a blank edit silently wiped them.</td><td class="fixed">FIXED</td></tr>
+<tr><td>R10</td><td class="sev-m">MEDIUM</td><td><b>Silent mutation/deletion.</b> Job facts could be rewritten after invoicing, and tickets could be archived to hide an off-book repair.</td><td class="fixed">FIXED</td></tr>
+<tr><td>R11</td><td class="sev-m">MEDIUM</td><td><b>PII in exports/lookups.</b> Full IMEIs, staff emails and customer contact data left the system unlogged.</td><td class="fixed">FIXED</td></tr>
+<tr><td>R12</td><td class="sev-m">MEDIUM</td><td><b>Audit gaps.</b> Settings, statuses, checklists, brands, invoices and deposit actions could change without a record.</td><td class="fixed">FIXED</td></tr>
+<tr><td>R13</td><td class="sev-m">MEDIUM</td><td><b>No deposit handling.</b> Up-front repair payments had nowhere safe to live (feature gap with fraud surface).</td><td class="fixed">FIXED — optional deposits built</td></tr>
+<tr><td>R14</td><td class="sev-l">LOW-MED</td><td><b>Configuration integrity.</b> Multiple default statuses, in-use status semantics flipped, and stock-tracked products wired as labor could corrupt billing.</td><td class="fixed">FIXED</td></tr>
+<tr><td>R15</td><td class="sev-l">LOW-MED</td><td><b>Unbounded inputs.</b> Text fields, amounts, quantities, arrays and prefixes had no server-side limits.</td><td class="fixed">FIXED</td></tr>
+<tr><td>R16</td><td class="sev-l">LOW-MED</td><td><b>No warranty tracking.</b> No record of warranty terms or expiry — warranty claims were unverifiable and silently changeable.</td><td class="fixed">FIXED</td></tr>
+<tr><td>R17</td><td class="sev-m">MEDIUM</td><td><b>No IMEI controls.</b> Stolen/blacklisted devices and duplicate intakes passed through undetected.</td><td class="fixed">FIXED</td></tr>
+<tr><td>R18</td><td class="sev-m">MEDIUM</td><td><b>Phantom allocation.</b> "Allocated" parts reserved nothing — a POS sale could sell the unit a technician had set aside.</td><td class="fixed">FIXED</td></tr>
+<tr><td>R19</td><td class="sev-m">MEDIUM</td><td><b>Template injection.</b> Customer-controlled values were raw-interpolated into email/SMS/WhatsApp templates — HTML/script injection and header splitting.</td><td class="fixed">FIXED</td></tr>
+<tr><td>R20</td><td class="sev-l">LOW-MED</td><td><b>No data retention.</b> Serials and device credentials were kept indefinitely on closed jobs.</td><td class="fixed">FIXED</td></tr>
+</table>
+
+<div class="page-break"></div>
+<h3>R1 — Secure invoice voiding</h3>
+<ul>
+<li>New dedicated permission <code>repair.void_invoices</code>, deliberately outside the <code>repair.invoices.*</code> namespace so billing clerks never inherit it.</li>
+<li>A written reason (5&ndash;500 chars) is mandatory and flows into the audit log, job status history, and stock-movement notes.</li>
+<li><b>Segregation of duties:</b> the invoice creator cannot void their own invoice (<code>repair.manage</code> excepted).</li>
+<li><b>Payment-first rule:</b> an invoice with collected payments cannot be voided — each payment must be reversed first (itself permission-checked, audited, and journal-reversing). The check counts payments across all branches.</li>
+<li>The sale row is locked <code>FOR UPDATE</code> during the void — a second concurrent void gets a 404 instead of restoring stock twice.</li>
+<li>Stock returns via a new <code>SALE_REVERSAL</code> movement at the branch it was actually deducted from; the original movements are preserved. All accounting journals (document + every payment) are reversed via <code>AccountingPoster::voidSale</code>.</li>
+<li>Fail-closed audit: no audit row → whole void rolls back.</li>
+</ul>
+
+<h3>R2 — Ungoverned billing values (OPEN)</h3>
+<p>Part prices, labor amounts, discount and tax on the invoice form are still client-supplied. Remediation requires a pricing-governance policy (server-side price books and an override permission + audit), matching the same deferred decision on POS sales (finding F1/X1). All other billing-path controls — drawer, credit limit, idempotency, stock — are enforced today.</p>
+
+<h3>R3 — Excluded parts stay on record</h3>
+<ul>
+<li>Only parts actually billed are marked <code>used</code>; excluded parts stay <code>allocated</code> and remain reserved (R18).</li>
+<li>Every exclusion writes a status-history note and a <code>parts_excluded_from_invoice</code> audit row listing part, quantity and price — a technician who habitually excludes parts is now visible.</li>
+<li>The client cannot forge the <code>_job_part_id</code> marker (set server-side only) nor write a part directly to <code>used</code> via the job-sheet edit (restricted to <code>estimated|allocated</code>).</li>
+</ul>
+
+<h3>R4 — Drawer &amp; backdating on repair money</h3>
+<ul>
+<li><code>CASH</code>/<code>CASH_UNLINKED</code> on invoice creation, payment collection, and deposits require an open register (<code>sales.cash_without_register</code> is the deliberate manager bypass), and the invoice is linked to the drawer that took the cash so the Z-report counts it.</li>
+<li>Past payment dates require <code>sales.backdate</code>; today/future dates are unrestricted.</li>
+<li>Payment collection runs in a single transaction with the sale locked — two simultaneous collections can't both see the full balance. Voided invoices refuse payments. Every payment writes a <code>payment_recorded</code> audit row.</li>
+</ul>
+
+<h3>R5 — Idempotent invoicing &amp; payments</h3>
+<ul>
+<li>Invoice creation re-reads the job under a row lock inside the transaction — the loser of a double-click sees <code>sale_id</code> already set and is refused; one sale, one stock deduction.</li>
+<li>Billing and collect-payment send a one-time <code>client_request_id</code>; a replay returns the original record instead of duplicating. The frontend also blocks re-entry while a request is in flight.</li>
+</ul>
+
+<h3>R6 — Permissioned status transitions &amp; release gate</h3>
+<ul>
+<li>New <code>repair.job_sheets.status</code> permission (technicians) replaces view-only users' ability to move jobs; closing/cancelling/releasing requires <code>repair.job_sheets.manage</code>; reopening a closed job requires <code>repair.manage</code>.</li>
+<li>Statuses gained a <code>releases_device</code> flag. Entering such a status requires a <b>fully paid invoice</b>; the deliberate override is <code>repair.release_unpaid</code> + a mandatory note (min 5 chars), written to the audit log as <code>released_unpaid</code>.</li>
+<li>Two bypasses closed: the edit form can no longer write <code>status_id</code> directly (it routes through the guarded transition), and a new job cannot be created in a terminal status.</li>
+<li>The automatic post-invoice status is skipped when the invoice still owes money. Transitions serialize on the job row lock.</li>
+</ul>
+
+<h3>R7 — Credit limit on repair invoices</h3>
+<ul>
+<li><code>CreditPolicy::assertCanExtend</code> runs inside the invoice transaction against company-wide exposure — identical ceiling to POS sales, same <code>sales.credit_override</code> bypass.</li>
+</ul>
+
+<h3>R8 — Correct branch attribution</h3>
+<ul>
+<li>The repair <code>Sale</code> and every <code>SalePayment</code> are stamped with the <b>job's</b> branch, never the clerk's session branch; voids restore stock at the branch recorded on the deduction movement.</li>
+</ul>
+
+<h3>R9 — Device credential protection</h3>
+<ul>
+<li><code>device_password</code> uses an APP_KEY-backed <b>encrypted cast</b> (ciphertext at rest) and is never serialized — the API exposes only <code>has_password</code>.</li>
+<li>Reveal requires dedicated <code>repair.reveal_credentials</code> permission, the assigned technician (or <code>repair.manage</code>), a written reason, and is throttled to 10/hour. The audit row is written <b>before</b> the password is returned — no audit, no reveal.</li>
+<li>Closing a job purges the stored credential (audited). A pre-existing bug was fixed: submitting the edit form with the password field blank used to wipe the stored credential.</li>
+</ul>
+
+<h3>R10 — Immutable job evidence &amp; guarded archiving</h3>
+<ul>
+<li>Every edit writes a dirty-field audit diff (old/new); <code>device_password</code> is recorded only as <code>[changed]</code>.</li>
+<li>After invoicing or closing, every intake fact is locked — only <code>technician_notes</code> remains editable; attempted changes name the locked fields.</li>
+<li>Archiving requires <code>repair.archive_jobs</code> + a reason, and only for open, never-invoiced jobs with no used parts and no deposit records. Reason goes to job history + audit.</li>
+</ul>
+
+<h3>R11 — Export &amp; lookup privacy</h3>
+<ul>
+<li>Job-sheet and invoice exports require <code>repair.export</code> on top of the general export permission; each export and each intake-receipt print is audit-logged (format, rows, filters).</li>
+<li>IMEIs are masked to the last 4 characters in exports unless the exporter holds <code>repair.manage</code>; staff emails were removed from technician pickers and job details.</li>
+</ul>
+
+<h3>R12 — Audit completeness</h3>
+<ul>
+<li>A single fail-closed writer <code>RepairAudit::log()</code> is called inside the same transaction as every sensitive change: invoice creation, deposits (received/applied/refunded/unapplied), settings updates, status create/update/delete, checklist and brand/model changes, credential reveals, archives, exports, prints, stock reserve/release, warranty start, IMEI flag/unflag, retention runs.</li>
+</ul>
+
+<h3>R13 — Optional repair deposits</h3>
+<ul>
+<li>Deposits are tied to the job sheet (not a customer wallet) and numbered <code>DEP-2026-00001</code>. A per-company suggested % of the estimate pre-fills the form — never enforced.</li>
+<li>Cash deposits move through the open drawer as register pay-ins (counted on the Z-report); mobile/bank/cheque post a journal <b>Dr tender / Cr Customer Deposits (2500)</b> — a real liability account.</li>
+<li>Invoicing applies held deposits first, oldest first, as <code>DEPOSIT</code> payments — a distinct payment method so deposit money is never confused with fresh takings, and normal payment edit/delete refuses DEPOSIT rows.</li>
+<li>Refunds require <code>repair.refund_deposits</code>, a reason, and cannot be performed by the person who took the deposit (<code>repair.manage</code> excepted). Cash refunds go out through the drawer payout.</li>
+<li>Safety hooks: closing or archiving a job with a held deposit balance is refused; voiding an invoice un-applies deposit money back to the deposit (re-billable or refundable). All deposit endpoints are idempotent and fully audited.</li>
+</ul>
+
+<h3>R14 — Configuration integrity</h3>
+<ul>
+<li>Exactly one intake-default status per company; flagging a new one clears the old.</li>
+<li>In-use statuses cannot have terminal/release semantics flipped (it would retroactively reopen closed jobs), and the default status cannot be deleted.</li>
+<li>Checklists, brands, and device models referenced by job sheets cannot be deleted or deactivated.</li>
+<li>Labor/diagnostic billing products must be active, same-company, type <code>service</code>, stock-tracking-off — pointing billing at a physical part would silently drain stock.</li>
+</ul>
+
+<h3>R15 — Input bounds</h3>
+<ul>
+<li>Server-side limits across every repair payload: text fields (5,000), serials (50), device passwords (100), money (&le; 99,999,999.9999), quantities, tax &le; 100%, discount bounds, array caps (200 parts/items, 10 charges, 20 payments), date windows, and the job-sheet prefix restricted to letters/digits/dash since it enters document numbers.</li>
+</ul>
+
+<h3>R16 — Warranty tracking</h3>
+<ul>
+<li><code>warranty_days</code> per job (intake field, pre-filled from <code>default_warranty_days</code> setting, 0&ndash;3650). The clock starts when a <code>releases_device</code> status is entered: <code>warranty_until</code> is stamped once and is <b>immutable evidence</b> — reopening and re-delivering never extends it.</li>
+<li>Stamping writes a <code>warranty_started</code> audit row; the job view shows "warranty until &hellip; (active/expired)" and the model exposes <code>warranty_active</code>.</li>
+<li>Warranty-active jobs are excluded from retention anonymization (R20) — the serial is still needed to honor claims.</li>
+</ul>
+
+<h3>R17 — Flagged &amp; duplicate serials</h3>
+<ul>
+<li>New <code>rep_imei_flags</code> company blocklist (Settings → IMEI Blocklist): stolen devices, fraud returns, refused service. Flag/unflag is audited and restricted to <code>repair.settings.manage</code>; non-managers see masked serials.</li>
+<li>Intake (and any later serial change) <b>refuses</b> flagged devices with 422 <code>imei_flagged</code>. Matching is normalized — case, spaces and dashes are stripped, so <code>abc-123</code> and <code>ABC123</code> hit the same flag. Company-scoped: one tenant's flaglist never blocks another's device.</li>
+<li>A second <b>open</b> job on the same serial is allowed (repeat customers are normal) but returns an <code>imei_warning</code> surfaced as a toast and recorded in the job's status history.</li>
+<li>Every job stores <code>serial_imei_hash</code> (SHA-256 of the normalized serial) so flag/duplicate checks keep working after the cleartext is anonymized.</li>
+</ul>
+
+<h3>R18 — Stock reservation for allocated parts</h3>
+<ul>
+<li><code>MasterProductStock::reserve()</code>/<code>releaseReservation()</code> — single guarded UPDATEs evaluated under the row lock. Two concurrent allocations cannot both win the last unit; the loser gets 0 rows affected → 422 → rollback. Release clamps at zero so a double-release can never go negative.</li>
+<li><code>RepairStock</code> service orchestrates: reserve on allocated-part create/edit, release on removal/shrink/close/cancel/archive, convert-to-deduction on billing (release then guarded decrement), re-reserve on invoice void.</li>
+<li>Billing accounts for the job's own reservation in the availability check only for the parts it actually bills — extra invoice lines must live on genuinely free stock.</li>
+<li>Estimated parts and untracked/service products reserve nothing; excluded parts stay allocated <i>and</i> reserved until the job closes.</li>
+<li>Every reserve/release writes an audit row with product, quantity and post-change availability.</li>
+</ul>
+
+<h3>R19 — Notification-template sanitization</h3>
+<ul>
+<li><code>RepairNotifier::render()</code> is channel-aware: email bodies interpolate <b>HTML-escaped</b> values (a customer named <code>&lt;script&gt;</code> can't inject markup); SMS/WhatsApp get raw text with control characters stripped; the subject is collapsed to a single line so CRLF can't split mail headers.</li>
+<li><code>{serial_imei}</code> is masked to its last 4 characters in notifications. Unknown tags render literally. The optional Notifications module absence remains a silent no-op.</li>
+</ul>
+
+<h3>R20 — Retention &amp; anonymization</h3>
+<ul>
+<li>New company setting <code>data_retention_days</code> (0 = keep forever, the default). The <code>repair:anonymize-jobs</code> command runs daily at 02:10 via the module provider.</li>
+<li>Eligible closed jobs are anonymized: cleartext <code>serial_imei</code> and encrypted <code>device_password</code> erased, <code>anonymized_at</code> stamped, the SHA-256 hash retained for flag/duplicate checks; the reusable <code>rep_devices</code> serial is also cleared when no live job needs it.</li>
+<li><b>Never anonymized:</b> open jobs, jobs still under warranty, jobs with an unpaid invoice. <b>Never deleted:</b> anything — financial and dispute evidence (job, invoice, parts, deposits, audit rows) is untouched.</li>
+<li>Idempotent and rerunnable; each run writes a <code>retention_anonymized</code> audit row with counts and job IDs.</li>
+</ul>
+
+<div class="page-break"></div>
+<h2>5. Permission Model</h2>
+<table>
+<tr><th style="width:34%">Permission</th><th>Gate</th></tr>
+<tr><td><code>repair.job_sheets.view</code></td><td>List/read job sheets, lookups, intake receipt print</td></tr>
+<tr><td><code>repair.job_sheets.manage</code></td><td>Create/edit job sheets, close/cancel statuses, read IMEI flag list (masked)</td></tr>
+<tr><td><code>repair.job_sheets.status</code> <i>(new)</i></td><td>Move jobs between in-progress statuses (technicians)</td></tr>
+<tr><td><code>repair.reveal_credentials</code> <i>(new)</i></td><td>Reveal stored device password (assigned technician)</td></tr>
+<tr><td><code>repair.archive_jobs</code> <i>(new)</i></td><td>Archive open, never-invoiced job sheets (with reason)</td></tr>
+<tr><td><code>repair.export</code> <i>(new)</i></td><td>Export job sheets / repair invoices (IMEI masked unless manage)</td></tr>
+<tr><td><code>repair.invoices.view</code> / <code>repair.invoices.manage</code></td><td>Read invoices / create invoice, collect payments, take deposits, send notifications</td></tr>
+<tr><td><code>repair.void_invoices</code> <i>(new, outside invoices.*)</i></td><td>Void a repair invoice (reason + creator-exclusion enforced)</td></tr>
+<tr><td><code>repair.refund_deposits</code> <i>(new)</i></td><td>Refund held deposits (cannot refund own takings)</td></tr>
+<tr><td><code>repair.release_unpaid</code> <i>(new)</i></td><td>Release a device on an uninvoiced/unpaid job (note required)</td></tr>
+<tr><td><code>repair.brands.manage</code></td><td>Brands &amp; device models CRUD (in-use guarded)</td></tr>
+<tr><td><code>repair.settings.manage</code></td><td>Settings, statuses, checklists, IMEI flag list management</td></tr>
+<tr><td><code>repair.manage</code></td><td>All of the above + reopen closed jobs, unmasked IMEI views, own-void/deposit exceptions</td></tr>
+<tr><td><code>sales.backdate</code> / <code>sales.cash_without_register</code> / <code>sales.credit_override</code></td><td>Shared platform bypasses the module deliberately honors</td></tr>
+</table>
+
+<h2>6. Database Schema Changes</h2>
+<table>
+<tr><th style="width:34%">Change</th><th>Purpose</th></tr>
+<tr><td><code>rep_statuses.releases_device</code></td><td>Marks hand-over statuses (gate + warranty trigger); seeded on "Delivered"</td></tr>
+<tr><td><code>rep_job_sheets.device_password</code> → encrypted cast</td><td>Ciphertext at rest; never serialized</td></tr>
+<tr><td><code>rep_job_sheets.warranty_days / warranty_until</code></td><td>Warranty term + immutable expiry stamped at release</td></tr>
+<tr><td><code>rep_job_sheets.serial_imei_hash</code> + index</td><td>SHA-256 of normalized serial — flag/dup checks survive anonymization</td></tr>
+<tr><td><code>rep_job_sheets.anonymized_at</code></td><td>Retention marker (idempotency + audit)</td></tr>
+<tr><td><code>rep_settings.default_warranty_days / data_retention_days</code></td><td>Company defaults for warranty and retention</td></tr>
+<tr><td><code>rep_settings.deposit_suggest_percent</code></td><td>Optional deposit suggestion (never enforced)</td></tr>
+<tr><td><code>rep_deposits / rep_deposit_refunds / rep_deposit_applications</code></td><td>Deposit lifecycle: taking, refunding, invoice application/reversal</td></tr>
+<tr><td><code>rep_imei_flags</code> (unique company+serial)</td><td>Company IMEI/serial blocklist</td></tr>
+<tr><td><code>sale_payments.payment_method</code> + <code>DEPOSIT</code></td><td>Deposit applications can't masquerade as fresh takings (MySQL enum + SQLite rebuild)</td></tr>
+<tr><td>Accounting: account 2500 Customer Deposits + tender/sale mappings</td><td>Deposit liability journal posting (migration + seeder)</td></tr>
+<tr><td><code>master_product_stocks.reserved_quantity</code> (consumed)</td><td>Existing column now driven by atomic reserve/release</td></tr>
+</table>
+
+<h2>7. Endpoint Surface</h2>
+<table>
+<tr><th style="width:44%">Route (prefix <code>repair/api/</code>)</th><th>Permission</th></tr>
+<tr><td><code>GET/POST/PUT/DELETE job-sheets*</code></td><td>view/manage; delete = archive_jobs</td></tr>
+<tr><td><code>POST job-sheets/{id}/status</code></td><td>job_sheets.status (terminal/release gated in service)</td></tr>
+<tr><td><code>POST job-sheets/{id}/reveal-credentials</code></td><td>reveal_credentials + throttle:10/60min</td></tr>
+<tr><td><code>GET job-sheets/{id}/print</code></td><td>view/manage (audited)</td></tr>
+<tr><td><code>GET/POST job-sheets/{id}/deposits</code> · <code>POST deposits/{id}/refund</code></td><td>invoices.manage · refund_deposits</td></tr>
+<tr><td><code>GET invoices</code> · <code>POST job-sheets/{id}/invoice</code> · <code>POST invoices/{id}/payments</code> · <code>POST invoices/{id}/send-notification</code> · <code>POST invoices/{id}/void</code></td><td>invoices.view/manage · void_invoices</td></tr>
+<tr><td><code>GET/POST/PUT/DELETE imei-flags*</code></td><td>settings.manage (list also readable by job_sheets.manage, masked)</td></tr>
+<tr><td><code>settings, statuses, checklists, brands, models</code></td><td>settings.manage / brands.manage</td></tr>
+<tr><td><code>lookup/customers|technicians|products</code></td><td>view/manage (privacy-hardened)</td></tr>
+</table>
+
+<div class="page-break"></div>
+<h2>8. Test Coverage Inventory</h2>
+<p>74 feature tests / 427 assertions in <code>Modules/Repair/Tests/Feature/RepairModuleTest.php</code>, all passing (SQLite; migrations verified separately on MySQL).</p>
+<table>
+<tr><th style="width:30%">Area</th><th>Covered behaviors</th></tr>
+<tr><td>Module shell &amp; isolation</td><td>Seeder fixtures, permission-gated routes, company isolation, portable device-name concat</td></tr>
+<tr><td>R1 voids</td><td>Reason mandatory, separate permission, creator exclusion, payment-first refusal, stock history + reversal, audit row, second-void 404</td></tr>
+<tr><td>R3 exclusions</td><td>Billed→used, excluded→allocated with audit + history, forged marker ignored, <code>used</code> rejected on edit</td></tr>
+<tr><td>R4 money controls</td><td>Cash without drawer refused, drawer linkage, backdate denial, race-safe collection, overpayment bound</td></tr>
+<tr><td>R5 idempotency</td><td>Replay returns same sale, double-billing lock, collect-payment dedupe</td></tr>
+<tr><td>R6 statuses</td><td>View-only denied, technician scope, release requires paid invoice, unpaid override + audit, reopen permission, no terminal birth, post-invoice status skipped when unpaid</td></tr>
+<tr><td>R7 credit</td><td>Limit enforced, override permission bypasses</td></tr>
+<tr><td>R8 branch</td><td>Sale + payments carry job branch</td></tr>
+<tr><td>R9 credentials</td><td>Permission gate, fail-closed audit, close-time purge, blank-keep regression</td></tr>
+<tr><td>R10 edits/archive</td><td>Dirty-diff audit, locked fields after invoice, archive permission/reason/guards</td></tr>
+<tr><td>R11 privacy</td><td>Export permission, IMEI masking, export/print audit, staff emails hidden</td></tr>
+<tr><td>R13 deposits</td><td>Take → auto-apply on invoice, drawer enforcement, refund segregation/bounds, void un-apply, close-blocking, permission</td></tr>
+<tr><td>R14 config</td><td>Single default, in-use semantics immutable, deletion guards, service-product validation</td></tr>
+<tr><td>R15 bounds</td><td>Oversized text/amount/prefix rejected</td></tr>
+<tr><td>R16 warranty</td><td>Company default, expiry stamped at release, immutability on reopen, bounds, audit</td></tr>
+<tr><td>R17 IMEI</td><td>Flag refusal (normalized), company scoping, permission gate, masked listing, duplicate warning + log, serial-change recheck</td></tr>
+<tr><td>R18 reservations</td><td>Reserve on allocate, convert on invoice, close/cancel release, edit moves reservation, oversell refused, void re-reserve, service/estimated exempt</td></tr>
+<tr><td>R19 templates</td><td>Email HTML-escape, SMS raw, subject CRLF strip, IMEI masked</td></tr>
+<tr><td>R20 retention</td><td>Eligible vs ineligible, warranty/unpaid/open skipped, hash preserved, idempotency, audit row</td></tr>
+</table>
+
+<h2>9. Remaining Open Item (R2) &amp; Residual Risk</h2>
+<p><b>R2 — client-trusted billing values.</b> The invoice form's part prices, labor amounts, discount and tax rates are accepted as submitted. Recommended remediation (mirrors the deferred POS F1/X1 decision):</p>
+<ul>
+<li>Default line prices/tax to server-side sources (part <code>unit_price</code> snapshot, product selling price, configured tax) and treat client overrides as a permission-gated, audited deviation.</li>
+<li>Until then, risk is mitigated — not eliminated — by the R12 audit trail (every invoice logged), the R10 post-invoice lock, and the R1/R5 money-path controls.</li>
+</ul>
+<p><b>Residual operational risks:</b> notification delivery depends on the optional Notifications module (absent → silent no-op, status changes unaffected); retention anonymization is irreversible for the serial/password fields by design — pick <code>data_retention_days</code> deliberately; the encrypted device password becomes unrecoverable if APP_KEY is rotated without re-encryption.</p>
+
+<h2>10. Rollout &amp; Operations Notes</h2>
+<ul>
+<li><b>Migrations:</b> run <code>php artisan migrate</code> — adds warranty/IMEI/retention columns, <code>rep_imei_flags</code>, deposit tables, the DEPOSIT payment method, and the Customer Deposits account + mappings. All applied in dev.</li>
+<li><b>Permissions:</b> admins hold everything. Recommended assignments — technicians: <code>job_sheets.status</code>, <code>reveal_credentials</code>; billing: <code>invoices.manage</code>; supervisors: <code>archive_jobs</code>, <code>refund_deposits</code>, <code>export</code>; managers: <code>repair.manage</code>, <code>void_invoices</code>, <code>release_unpaid</code>.</li>
+<li><b>Settings to review:</b> Default Warranty Days, Data Retention Days, Suggested Deposit %, status "hands the device back" flags on custom statuses.</li>
+<li><b>Scheduler:</b> the nightly <code>repair:anonymize-jobs</code> sweep activates automatically once <code>data_retention_days &gt; 0</code>; it needs the Laravel scheduler running (<code>schedule:run</code> cron).</li>
+<li><b>Deposits accounting:</b> company chart gains account 2500 Customer Deposits and tender mappings automatically via migration + seeder.</li>
+<li><b>Fail-closed auditing:</b> if the <code>audit_logs</code> table is unreachable, sensitive actions (reveals, voids, edits) refuse rather than proceed silently — the earlier "no such table: audit_logs" dev error was this behavior working as designed on an unmigrated database.</li>
+</ul>
+
+</body>
+</html>

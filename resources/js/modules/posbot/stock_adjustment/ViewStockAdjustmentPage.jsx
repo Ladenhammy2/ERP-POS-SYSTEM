@@ -1,0 +1,373 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import axios from 'axios';
+import {
+    useToast, useCompanySettings, useDateFormatter, useCurrencyFormatter, Button, FormSection, Modal, DeleteConfirmation,
+} from '../../../components/shared';
+import {
+    ArrowLeft, Printer, Pencil, Rocket, XCircle, Trash2, Hash, Calendar, GitBranch, Package,
+    ArrowUpCircle, ArrowDownCircle, FileText,
+} from 'lucide-react';
+
+const STATUS_META = {
+    draft: { label: 'Draft', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    posted: { label: 'Posted', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    cancelled: { label: 'Cancelled', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+};
+
+const REASON_LABELS = {
+    DAMAGED: 'Damaged',
+    EXPIRED: 'Expired',
+    FOUND: 'Found Stock',
+    SHRINKAGE: 'Shrinkage/Theft',
+    INTERNAL_USE: 'Internal Use',
+    CORRECTION: 'Data Entry Correction',
+};
+
+export default function ViewStockAdjustmentPage({ adjustmentId, onCancel, onEdit, permissions = [] }) {
+    const [adjustment, setAdjustment] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [posting, setPosting] = useState(false);
+    const [cancelModalOpen, setCancelModalOpen] = useState(false);
+    const [cancelling, setCancelling] = useState(false);
+    const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const toast = useToast();
+    const { company } = useCompanySettings();
+    const { formatDate } = useDateFormatter();
+    const { formatAmount } = useCurrencyFormatter();
+    const companyName = company?.name || 'Main Company';
+
+    const canEdit = permissions.includes('stock_adjustment.edit');
+    const canDelete = permissions.includes('stock_adjustment.delete');
+    const canPost = permissions.includes('stock_adjustment.post');
+    const canCancel = permissions.includes('stock_adjustment.cancel');
+    const canPrint = permissions.includes('stock_adjustment.print');
+
+    const fetchAdjustment = useCallback(async () => {
+        if (!adjustmentId) return;
+        setLoading(true);
+        try {
+            const res = await axios.get(`api/stock-adjustments/${adjustmentId}`);
+            setAdjustment(res.data.data);
+        } catch {
+            toast.error('Failed to load stock adjustment');
+        } finally {
+            setLoading(false);
+        }
+    }, [adjustmentId, toast]);
+
+    useEffect(() => {
+        fetchAdjustment();
+    }, [fetchAdjustment]);
+
+    const printPdf = (url) => {
+        const existing = document.getElementById('print-pdf-iframe');
+        if (existing) existing.remove();
+
+        const iframe = document.createElement('iframe');
+        iframe.id = 'print-pdf-iframe';
+        iframe.style.position = 'fixed';
+        iframe.style.left = '-9999px';
+        iframe.style.top = '-9999px';
+        iframe.style.width = '1px';
+        iframe.style.height = '1px';
+        iframe.style.border = 'none';
+        iframe.src = url;
+        iframe.onload = () => {
+            try {
+                iframe.contentWindow?.focus();
+                iframe.contentWindow?.print();
+            } catch {
+                window.open(url, '_blank');
+                iframe.remove();
+            }
+        };
+        document.body.appendChild(iframe);
+    };
+
+    const handlePrint = () => printPdf(`api/stock-adjustments/${adjustmentId}/pdf`);
+
+    const handlePost = async () => {
+        setPosting(true);
+        try {
+            await axios.post(`api/stock-adjustments/${adjustmentId}/post`);
+            toast.success('Stock adjustment posted successfully');
+            fetchAdjustment();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to post stock adjustment');
+        } finally {
+            setPosting(false);
+        }
+    };
+
+    const handleCancel = async () => {
+        setCancelling(true);
+        try {
+            await axios.post(`api/stock-adjustments/${adjustmentId}/cancel`);
+            toast.success('Stock adjustment cancelled');
+            setCancelModalOpen(false);
+            fetchAdjustment();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to cancel stock adjustment');
+        } finally {
+            setCancelling(false);
+        }
+    };
+
+    const handleDelete = async () => {
+        setDeleting(true);
+        try {
+            await axios.delete(`api/stock-adjustments/${adjustmentId}`);
+            toast.success(adjustment.status === 'posted'
+                ? 'Stock adjustment deleted. Stock reversed.'
+                : 'Stock adjustment deleted successfully');
+            setDeleteModalOpen(false);
+            onCancel?.();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to delete stock adjustment');
+            setDeleteModalOpen(false);
+        } finally {
+            setDeleting(false);
+        }
+    };
+
+    if (loading) {
+        return (
+            <div className="flex items-center justify-center py-20">
+                <div className="text-slate-400 text-sm">Loading stock adjustment...</div>
+            </div>
+        );
+    }
+
+    if (!adjustment) {
+        return (
+            <div className="flex items-center justify-center py-20">
+                <div className="text-slate-400 text-sm">Stock adjustment not found.</div>
+            </div>
+        );
+    }
+
+    const statusMeta = STATUS_META[adjustment.status] || STATUS_META.draft;
+    const items = adjustment.items || [];
+    const netQty = parseFloat(adjustment.net_quantity || 0);
+    const locationName = adjustment.branch?.name || companyName;
+
+    return (
+        <div className="space-y-6">
+            {/* Header */}
+            <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                    <button
+                        onClick={onCancel}
+                        className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
+                    >
+                        <ArrowLeft className="w-5 h-5" />
+                    </button>
+                    <div>
+                        <h2 className="text-xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
+                            <Hash className="w-5 h-5 text-indigo-500" />
+                            {adjustment.reference_no}
+                        </h2>
+                        <p className="text-gray-500 dark:text-slate-400 text-sm mt-0.5">Stock adjustment details</p>
+                    </div>
+                </div>
+                <div className="flex items-center gap-3 flex-wrap">
+                    <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${statusMeta.cls}`}>
+                        {statusMeta.label}
+                    </span>
+                    {canPrint && (
+                        <Button onClick={handlePrint} variant="secondary">
+                            <Printer className="w-4 h-4 mr-1.5" />
+                            Print
+                        </Button>
+                    )}
+                    {adjustment.status !== 'cancelled' && onEdit && canEdit && (
+                        <Button onClick={() => onEdit?.(adjustment)} variant="secondary">
+                            <Pencil className="w-4 h-4 mr-1.5" />
+                            Edit
+                        </Button>
+                    )}
+                    {adjustment.status === 'draft' && canPost && (
+                        <Button onClick={handlePost} variant="primary" disabled={posting}>
+                            <Rocket className="w-4 h-4 mr-1.5" />
+                            {posting ? 'Posting...' : 'Post Adjustment'}
+                        </Button>
+                    )}
+                    {adjustment.status === 'draft' && canCancel && (
+                        <Button onClick={() => setCancelModalOpen(true)} variant="danger">
+                            <XCircle className="w-4 h-4 mr-1.5" />
+                            Cancel Adjustment
+                        </Button>
+                    )}
+                    {adjustment.status !== 'cancelled' && canDelete && (
+                        <Button onClick={() => setDeleteModalOpen(true)} variant="danger">
+                            <Trash2 className="w-4 h-4 mr-1.5" />
+                            Delete
+                        </Button>
+                    )}
+                </div>
+            </div>
+
+            {/* Adjustment Info — 2 FormSection cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormSection title="Adjustment Details" columns={1}>
+                    <div className="space-y-2.5 mt-1">
+                        <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                            <span className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                                <Hash className="w-3.5 h-3.5" /> Reference #
+                            </span>
+                            <span className="text-sm font-mono font-medium text-slate-700 dark:text-slate-200">{adjustment.reference_no}</span>
+                        </div>
+                        <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                            <span className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                                <Calendar className="w-3.5 h-3.5" /> Adjustment Date
+                            </span>
+                            <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{formatDate(adjustment.adjustment_date)}</span>
+                        </div>
+                        <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                            <span className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                                <GitBranch className="w-3.5 h-3.5" /> Branch / Location
+                            </span>
+                            <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{locationName}</span>
+                        </div>
+                        <div className="flex items-center justify-between py-2">
+                            <span className="text-sm text-slate-500 dark:text-slate-400">Created By</span>
+                            <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{adjustment.creator?.name || 'System'}</span>
+                        </div>
+                    </div>
+                </FormSection>
+
+                <FormSection title="Summary" columns={1}>
+                    <div className="space-y-2.5 mt-1">
+                        <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                            <span className="text-sm text-slate-500 dark:text-slate-400">Total Line Items</span>
+                            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{adjustment.total_items}</span>
+                        </div>
+                        <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                            <span className="text-sm text-slate-500 dark:text-slate-400">Status</span>
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusMeta.cls}`}>
+                                {statusMeta.label}
+                            </span>
+                        </div>
+                        <div className="flex items-center justify-between py-2">
+                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Net Stock Adjustment</span>
+                            <span className={`text-lg font-bold ${netQty < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
+                                {netQty >= 0 ? '+' : ''}{formatAmount(netQty)} units
+                            </span>
+                        </div>
+                    </div>
+                </FormSection>
+            </div>
+
+            {/* Line Items */}
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800">
+                    <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-2">
+                        <Package className="w-4 h-4 text-indigo-500" />
+                        Adjustment Items ({items.length})
+                    </h3>
+                </div>
+                <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                        <thead className="bg-slate-50 dark:bg-slate-800/50">
+                            <tr>
+                                <th className="px-4 py-2.5 text-left font-medium text-slate-500 dark:text-slate-400">#</th>
+                                <th className="px-4 py-2.5 text-left font-medium text-slate-500 dark:text-slate-400">Product</th>
+                                <th className="px-4 py-2.5 text-left font-medium text-slate-500 dark:text-slate-400">Batch #</th>
+                                <th className="px-4 py-2.5 text-center font-medium text-slate-500 dark:text-slate-400">Direction</th>
+                                <th className="px-4 py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">Current</th>
+                                <th className="px-4 py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">Adj Qty</th>
+                                <th className="px-4 py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">New Qty</th>
+                                <th className="px-4 py-2.5 text-left font-medium text-slate-500 dark:text-slate-400">Reason</th>
+                                <th className="px-4 py-2.5 text-left font-medium text-slate-500 dark:text-slate-400">Notes</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            {items.map((item, idx) => {
+                                const isAdd = item.direction === 'ADD';
+                                return (
+                                    <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
+                                        <td className="px-4 py-3 text-slate-400 text-xs">{idx + 1}</td>
+                                        <td className="px-4 py-3">
+                                            <div className="flex flex-col">
+                                                <span className="font-medium text-slate-700 dark:text-slate-200">{item.product?.name || 'N/A'}</span>
+                                                {item.product?.sku && (
+                                                    <span className="text-xs text-slate-400">SKU: {item.product.sku}</span>
+                                                )}
+                                            </div>
+                                        </td>
+                                        <td className="px-4 py-3 text-slate-600 dark:text-slate-300 text-xs">{item.batch?.batch_number || 'N/A'}</td>
+                                        <td className="px-4 py-3 text-center">
+                                            <span className={`inline-flex items-center gap-1 text-xs font-medium ${isAdd ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                                                {isAdd ? <ArrowUpCircle className="w-3.5 h-3.5" /> : <ArrowDownCircle className="w-3.5 h-3.5" />}
+                                                {isAdd ? 'Add' : 'Sub'}
+                                            </span>
+                                        </td>
+                                        <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-300">{formatAmount(item.current_quantity)}</td>
+                                        <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-300">{formatAmount(item.adjusted_quantity)}</td>
+                                        <td className="px-4 py-3 text-right font-medium text-slate-700 dark:text-slate-200">{formatAmount(item.new_quantity)}</td>
+                                        <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{REASON_LABELS[item.reason] || item.reason}</td>
+                                        <td className="px-4 py-3 text-slate-500 dark:text-slate-400 text-xs">{item.notes || '—'}</td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            {/* Audit Notes */}
+            {adjustment.notes && (
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
+                    <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-2 mb-3">
+                        <FileText className="w-4 h-4 text-indigo-500" />
+                        Audit Notes
+                    </h3>
+                    <p className="text-sm text-slate-600 dark:text-slate-300 whitespace-pre-wrap">{adjustment.notes}</p>
+                </div>
+            )}
+
+            <Modal
+                isOpen={cancelModalOpen}
+                onClose={() => setCancelModalOpen(false)}
+                title={`Cancel Adjustment — ${adjustment.reference_no}`}
+                size="md"
+                footer={
+                    <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+                        <Button variant="danger_outline" onClick={() => setCancelModalOpen(false)}>Close</Button>
+                        <Button variant="danger" onClick={handleCancel} disabled={cancelling}>
+                            {cancelling ? 'Cancelling...' : 'Cancel Adjustment'}
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="space-y-4">
+                    <div className="text-sm text-slate-600 dark:text-slate-300">
+                        <p>Cancelling this draft adjustment will:</p>
+                        <ul className="list-disc list-inside mt-2 space-y-1 text-xs">
+                            <li>Mark this adjustment as <strong>CANCELLED</strong></li>
+                            <li>No stock movements will be created (it was never posted)</li>
+                            <li>The adjustment will remain in records for audit purposes</li>
+                        </ul>
+                    </div>
+                    <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+                        <p className="text-xs text-amber-700 dark:text-amber-500">
+                            This action cannot be undone.
+                        </p>
+                    </div>
+                </div>
+            </Modal>
+
+            {deleteModalOpen && (
+                <DeleteConfirmation
+                    title="Delete Stock Adjustment"
+                    message={adjustment.status === 'posted'
+                        ? `Are you sure you want to delete posted adjustment "${adjustment.reference_no}"? All stock changes will be reversed and stock movements removed. This action cannot be undone.`
+                        : `Are you sure you want to delete draft adjustment "${adjustment.reference_no}"? This action cannot be undone.`}
+                    onConfirm={handleDelete}
+                    onCancel={() => setDeleteModalOpen(false)}
+                />
+            )}
+        </div>
+    );
+}

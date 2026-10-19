@@ -1,0 +1,84 @@
+<?php
+
+namespace App\Http\Controllers\POSbot;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\POSbot\CustomerImportRequest;
+use App\Services\POSbot\CustomerImportService;
+use Illuminate\Http\JsonResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class CustomerImportController extends Controller
+{
+    public function __construct(private CustomerImportService $service)
+    {
+    }
+
+    public function template(): StreamedResponse
+    {
+        $headers = CustomerImportService::TEMPLATE_HEADERS;
+        $filename = 'customer-import-template.csv';
+
+        return response()->streamDownload(function () use ($headers) {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, $headers);
+            fputcsv($handle, [
+                'Sample Customer', 'CU-0001', 'individual', 'customer@example.com', '+1 555-0100', '',
+                '', '', '123 Main Street', 'New York', 'NY', '10001', 'USA', '0', '1000',
+                'Net 30', 'Sample note', 'yes',
+            ]);
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv;charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ]);
+    }
+
+    public function preview(CustomerImportRequest $request): JsonResponse
+    {
+        try {
+            $rows = $this->service->readRows($request->file('file'), $request->shouldUseHeader());
+            $summary = $this->service->preview($rows);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Failed to read the uploaded file: ' . $e->getMessage(),
+            ], 422);
+        }
+
+        return response()->json([
+            'message' => 'Preview completed',
+            'summary' => $summary,
+        ]);
+    }
+
+    public function import(CustomerImportRequest $request): JsonResponse
+    {
+        try {
+            $rows = $this->service->readRows($request->file('file'), $request->shouldUseHeader());
+            $summary = $this->service->import($rows, $request->skipErrors());
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Failed to read the uploaded file: ' . $e->getMessage(),
+            ], 422);
+        }
+
+        $status = $summary['failed'] > 0 && $summary['created'] === 0 ? 422 : 200;
+
+        if ($summary['created'] > 0) {
+            $message = "Import completed: {$summary['created']} customer(s) created.";
+            if ($summary['failed'] > 0) {
+                $message .= " {$summary['failed']} row(s) had errors.";
+            }
+        } elseif (!empty($summary['errors'])) {
+            $message = $summary['errors'][0]['message'];
+        } else {
+            $message = 'No customers were created.';
+        }
+
+        return response()->json([
+            'message' => $message,
+            'summary' => $summary,
+        ], $status);
+    }
+}

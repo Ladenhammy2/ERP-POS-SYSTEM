@@ -1,0 +1,10 @@
+{
+    "name": "SystemMonitor",
+    "alias": "system-monitor",
+    "title": "System Monitor",
+    "version": "1.0.0",
+    "description": "Live activity and resource dashboard — online users, register/terminal status, activity feed, server metrics, alerts and security — plug-and-play module.",
+    "providers": [
+        "Modules\\SystemMonitor\\Providers\\SystemMonitorServiceProvider"
+    ]
+}

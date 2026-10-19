@@ -1,0 +1,310 @@
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import { useToast, Button, FormContainer, FormSection, FormLabel, useCompanySettings } from '../../../components/shared';
+
+const inputClass = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
+const checkboxClass = 'w-5 h-5 rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500';
+
+const DEFAULT_RECEIPT = {
+    mode: 'a4',
+    paper_width: 80,
+    auto_print: true,
+    copies: 1,
+    show_logo: true,
+    show_customer: true,
+    show_cashier: true,
+    show_tax_breakdown: false,
+    show_due_balance: true,
+    show_barcode: false,
+    header_note: '',
+    footer_text: '',
+};
+
+export default function GeneralSettingsPage({ readOnly = false }) {
+    const { company, defaultPagination, defaultCurrencyPrecision, currencySymbolPosition, posIdleLockMinutes, refresh, loading: settingsLoading } = useCompanySettings();
+    const [form, setForm] = useState({
+        default_pagination: 10,
+        pos_idle_lock_minutes: 5,
+        default_currency_precision: 2,
+        currency_symbol_position: 'after',
+        invoice_header_color: '#2f93ee',
+        receipt_settings: { ...DEFAULT_RECEIPT },
+    });
+    const [saving, setSaving] = useState(false);
+    const toast = useToast();
+
+    useEffect(() => {
+        if (company) {
+            setForm({
+                default_pagination: defaultPagination,
+                pos_idle_lock_minutes: posIdleLockMinutes,
+                default_currency_precision: defaultCurrencyPrecision,
+                currency_symbol_position: currencySymbolPosition,
+                invoice_header_color: company.invoice_header_color || '#2f93ee',
+                receipt_settings: { ...DEFAULT_RECEIPT, ...(company.receipt_settings || {}) },
+            });
+        }
+    }, [company, defaultPagination, defaultCurrencyPrecision, currencySymbolPosition, posIdleLockMinutes]);
+
+    const handleChange = (e) => {
+        const { name, value } = e.target;
+        setForm((prev) => ({ ...prev, [name]: value }));
+    };
+
+    const handleReceiptChange = (e) => {
+        const { name, value, type, checked } = e.target;
+        const parsed = type === 'checkbox' ? checked : (name === 'paper_width' || name === 'copies' ? parseInt(value, 10) : value);
+        setForm((prev) => ({
+            ...prev,
+            receipt_settings: { ...prev.receipt_settings, [name]: parsed },
+        }));
+    };
+
+    const safeInvoiceHeaderColor = /^#[0-9A-Fa-f]{6}$/.test(form.invoice_header_color || '')
+        ? form.invoice_header_color
+        : '#2f93ee';
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (!company) return;
+        setSaving(true);
+        try {
+            await axios.put(`api/companies/${company.id}`, {
+                name: company.name,
+                ...form,
+            });
+            toast.success('General settings saved successfully');
+            await refresh();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to save settings');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <FormContainer
+            title="General Settings"
+            description="Manage default preferences for your organization."
+            loading={settingsLoading}
+        >
+            <form onSubmit={handleSubmit} className="space-y-4">
+                <fieldset disabled={readOnly} className="contents">
+                <FormSection title="Defaults" columns={2}>
+                    <div>
+                        <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Default Pagination</FormLabel>
+                        <input
+                            name="default_pagination"
+                            type="number"
+                            min="1"
+                            max="500"
+                            value={form.default_pagination}
+                            onChange={handleChange}
+                            required
+                            className={inputClass}
+                            placeholder="10"
+                        />
+                        <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                            Number of rows shown per page in tables across the system.
+                        </p>
+                    </div>
+                    <div>
+                        <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">POS Terminal Auto-Lock (minutes)</FormLabel>
+                        <input
+                            name="pos_idle_lock_minutes"
+                            type="number"
+                            min="1"
+                            max="480"
+                            value={form.pos_idle_lock_minutes}
+                            onChange={handleChange}
+                            required
+                            className={inputClass}
+                            placeholder="5"
+                        />
+                        <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                            Minutes of inactivity before the POS terminal locks and requires the cashier's password (1–480).
+                        </p>
+                    </div>
+                    <div>
+                        <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Default Currency Decimal Precision</FormLabel>
+                        <input
+                            name="default_currency_precision"
+                            type="number"
+                            min="0"
+                            max="6"
+                            value={form.default_currency_precision}
+                            onChange={handleChange}
+                            required
+                            className={inputClass}
+                            placeholder="2"
+                        />
+                        <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                            Number of decimal places used when displaying currency values (0–6).
+                        </p>
+                    </div>
+                    <div>
+                        <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Currency Symbol Position</FormLabel>
+                        <select
+                            name="currency_symbol_position"
+                            value={form.currency_symbol_position}
+                            onChange={handleChange}
+                            className={inputClass}
+                        >
+                            <option value="after">After value (e.g. 1,234.50 USD)</option>
+                            <option value="before">Before value (e.g. USD 1,234.50)</option>
+                        </select>
+                        <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                            Where the currency code appears relative to the amount.
+                        </p>
+                    </div>
+                    <div>
+                        <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Invoice Header Colour</FormLabel>
+                        <div className="flex items-center gap-3">
+                            <input
+                                name="invoice_header_color"
+                                type="color"
+                                value={safeInvoiceHeaderColor}
+                                onChange={handleChange}
+                                className="h-11 w-16 p-1 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 cursor-pointer"
+                            />
+                            <input
+                                name="invoice_header_color"
+                                type="text"
+                                value={form.invoice_header_color}
+                                onChange={handleChange}
+                                className={inputClass}
+                                placeholder="#2f93ee"
+                                pattern="^#[0-9A-Fa-f]{6}$"
+                            />
+                        </div>
+                        <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                            Used for the invoice table header row colour in printed invoice PDFs.
+                        </p>
+                    </div>
+                </FormSection>
+
+                <FormSection title="Receipt Printing" columns={2}>
+                    <div>
+                        <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Sale Print Format</FormLabel>
+                        <select
+                            name="mode"
+                            value={form.receipt_settings.mode}
+                            onChange={handleReceiptChange}
+                            className={inputClass}
+                        >
+                            <option value="a4">Standard Invoice (A4)</option>
+                            <option value="thermal">Thermal Receipt</option>
+                        </select>
+                        <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                            Which document is produced when printing a sale.
+                        </p>
+                    </div>
+                    <div>
+                        <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Paper Width</FormLabel>
+                        <select
+                            name="paper_width"
+                            value={form.receipt_settings.paper_width}
+                            onChange={handleReceiptChange}
+                            disabled={form.receipt_settings.mode !== 'thermal'}
+                            className={inputClass}
+                        >
+                            <option value={80}>80mm (standard roll)</option>
+                            <option value={58}>58mm (narrow roll)</option>
+                        </select>
+                        <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                            Width of the thermal paper roll in the printer.
+                        </p>
+                    </div>
+                    <div>
+                        <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Copies</FormLabel>
+                        <input
+                            name="copies"
+                            type="number"
+                            min="1"
+                            max="3"
+                            value={form.receipt_settings.copies}
+                            onChange={handleReceiptChange}
+                            disabled={form.receipt_settings.mode !== 'thermal'}
+                            className={inputClass}
+                        />
+                        <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                            Number of receipt copies printed per sale (1–3).
+                        </p>
+                    </div>
+                    <div>
+                        <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Header Note</FormLabel>
+                        <input
+                            name="header_note"
+                            type="text"
+                            maxLength="255"
+                            value={form.receipt_settings.header_note}
+                            onChange={handleReceiptChange}
+                            disabled={form.receipt_settings.mode !== 'thermal'}
+                            className={inputClass}
+                            placeholder="e.g. VAT Invoice"
+                        />
+                        <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                            Optional line printed under the company details.
+                        </p>
+                    </div>
+                    <div className="sm:col-span-2">
+                        <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Footer Text</FormLabel>
+                        <textarea
+                            name="footer_text"
+                            rows="2"
+                            maxLength="500"
+                            value={form.receipt_settings.footer_text}
+                            onChange={handleReceiptChange}
+                            disabled={form.receipt_settings.mode !== 'thermal'}
+                            className={inputClass}
+                            placeholder="e.g. Goods once sold are not returnable. Thank you!"
+                        />
+                        <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                            Printed at the bottom of the receipt. Defaults to a thank-you line.
+                        </p>
+                    </div>
+                    <div className="sm:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
+                        {[
+                            ['auto_print', 'Auto-print after sale'],
+                            ['show_logo', 'Show logo'],
+                            ['show_customer', 'Show customer'],
+                            ['show_cashier', 'Show cashier'],
+                            ['show_tax_breakdown', 'Itemised tax'],
+                            ['show_due_balance', 'Show balance due'],
+                            ['show_barcode', 'Show barcode'],
+                        ].map(([key, label]) => (
+                            <div key={key} className="flex items-center gap-3">
+                                <input
+                                    type="checkbox"
+                                    id={`receipt_${key}`}
+                                    name={key}
+                                    checked={!!form.receipt_settings[key]}
+                                    onChange={handleReceiptChange}
+                                    disabled={key !== 'auto_print' && form.receipt_settings.mode !== 'thermal'}
+                                    className={checkboxClass}
+                                />
+                                <label htmlFor={`receipt_${key}`} className="text-sm text-slate-700 dark:text-slate-300">{label}</label>
+                            </div>
+                        ))}
+                    </div>
+                    <p className="sm:col-span-2 text-xs text-gray-500 dark:text-slate-400">
+                        Thermal mode prints a roll-width receipt for the sale instead of the A4 invoice — in the POS terminal,
+                        the sales list, and the sale detail page (the A4 invoice remains available there as a secondary option).
+                    </p>
+                </FormSection>
+
+                </fieldset>
+                {!readOnly && (
+                    <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 pt-2">
+                        <Button type="button" variant="danger_outline" onClick={() => window.location.reload()} disabled={saving}>
+                            Cancel
+                        </Button>
+                        <Button type="submit" variant="primary" disabled={saving}>
+                            {saving ? 'Saving...' : 'Update Settings'}
+                        </Button>
+                    </div>
+                )}
+            </form>
+        </FormContainer>
+    );
+}

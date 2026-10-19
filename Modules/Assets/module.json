@@ -1,0 +1,10 @@
+{
+    "name": "Assets",
+    "alias": "assets",
+    "title": "Assets",
+    "version": "1.0.0",
+    "description": "Asset register, allocations, revocations and maintenance tracking — plug-and-play module.",
+    "providers": [
+        "Modules\\Assets\\Providers\\AssetsServiceProvider"
+    ]
+}

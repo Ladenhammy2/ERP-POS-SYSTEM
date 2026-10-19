@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "572903595760",
+    "project_id": "sehacore-app-hs7k",
+    "storage_bucket": "sehacore-app-hs7k.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:572903595760:android:5200068c5febd308e22c35",
+        "android_client_info": {
+          "package_name": "com.sehacore.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA5JChV1gMJyRlxRvnyobOmKYwzFlrluE0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

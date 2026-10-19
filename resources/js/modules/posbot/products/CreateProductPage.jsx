@@ -1,0 +1,653 @@
+import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
+import axios from 'axios';
+import { useToast, Button, FormContainer, FormSection, FormLabel, useCurrencyFormatter, useCompanySettings, SupplierSelect, AsyncSelect, sanitizeInteger, blockNonIntegerKeys } from '../../../components/shared';
+import { useEnabledModules } from '../../../navigation/enabledModules';
+import {
+    Package, Save, Boxes, Wrench, PackageCheck, Percent, Tag, Building2, Ruler,
+} from 'lucide-react';
+
+const emptyForm = {
+    name: '',
+    sku: '',
+    barcode: '',
+    barcode_type: 'CODE128',
+    type: 'physical',
+    category_id: '',
+    brand_id: '',
+    description: '',
+    image: '',
+    cost_price: '',
+    retail_profit_percent: '',
+    selling_price: '',
+    wholesale_profit_percent: '',
+    wholesale_price: '',
+    tax_class: 'standard',
+    tax_rate_id: '',
+    tax_type: 'exclusive',
+    tax_inclusive: false,
+    wholesale_tiers: [],
+    track_stock: true,
+    reorder_level: '',
+    reorder_quantity: '',
+    unit_id: '',
+    lot_batch_tracking: false,
+    expiry_tracking: false,
+    serial_tracking: false,
+    has_variants: false,
+    variant_data: [],
+    modifiers: [],
+    sellable_pos: true,
+    sellable_online: false,
+    fast_key: false,
+    age_restriction: 'none',
+    supplier_id: '',
+    supplier_product_code: '',
+    warranty_policy_id: '',
+    is_active: true,
+};
+
+const productTypes = [
+    { value: 'physical', label: 'Physical Stock', icon: Package, desc: 'Tangible goods with inventory tracking' },
+    { value: 'service', label: 'Service / Labor', icon: Wrench, desc: 'Non-stock services or labor charges' },
+    { value: 'assembly', label: 'Assembly / Kit', icon: Boxes, desc: 'Bundle of multiple products' },
+    { value: 'digital', label: 'Digital', icon: PackageCheck, desc: 'Digital goods, no stock needed' },
+];
+
+const taxClasses = [
+    { value: 'standard', label: 'Standard Tax' },
+    { value: 'zero_rated', label: 'Zero-Rated' },
+    { value: 'exempt', label: 'Exempt' },
+];
+
+const ageRestrictions = [
+    { value: 'none', label: 'No Restriction' },
+    { value: '18_plus', label: '18+ Required' },
+    { value: '21_plus', label: '21+ Required' },
+    { value: 'prescription', label: 'Prescription Required' },
+];
+
+// Fallback symbology list — the Labels module feeds the real options
+// (and its default preset's type) via labels/api/meta when enabled.
+const FALLBACK_BARCODE_TYPES = [
+    { value: 'CODE128', label: 'Code 128 (auto)' },
+    { value: 'EAN13', label: 'EAN-13' },
+    { value: 'UPCA', label: 'UPC-A' },
+    { value: 'CODE39', label: 'Code 39' },
+];
+
+const inputCls = 'w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500';
+const inputClsRo = 'w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed';
+const barcodeTypeCls = 'w-36 mt-2 px-2 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500';
+
+export default function CreateProductPage({ onCancel }) {
+    const [form, setForm] = useState(emptyForm);
+    const [saving, setSaving] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [attributes, setAttributes] = useState([]);
+    const [selectedAttrIds, setSelectedAttrIds] = useState([]);
+    const [variantRows, setVariantRows] = useState([]);
+    const toast = useToast();
+    const { formatCurrency, toFixed } = useCurrencyFormatter();
+    const { settings } = useCompanySettings();
+    const currencyCode = settings?.default_currency_code || '';
+    const enabledModules = useEnabledModules();
+    const [barcodeTypes, setBarcodeTypes] = useState(FALLBACK_BARCODE_TYPES);
+    const [taxRates, setTaxRates] = useState([]);
+
+    // Configured tax rates for the default-tax picker.
+    useEffect(() => {
+        axios.get('api/tax-rates/search')
+            .then((res) => setTaxRates(res.data.data || []))
+            .catch(() => {});
+    }, []);
+
+    // Barcode-type options come from the Labels module's settings while it
+    // is enabled; the static fallback keeps this form working without it.
+    useEffect(() => {
+        if (!enabledModules?.includes('Labels')) return;
+        axios.get('labels/api/meta').then((res) => {
+            const d = res.data?.data || {};
+            if (Array.isArray(d.barcode_types) && d.barcode_types.length) setBarcodeTypes(d.barcode_types);
+            if (d.default_barcode_type) {
+                setForm((prev) => prev.barcode_type === 'CODE128' ? { ...prev, barcode_type: d.default_barcode_type } : prev);
+            }
+        }).catch(() => {});
+    }, [enabledModules]);
+
+    // Pre-fill profit margins from company defaults when settings load.
+    useEffect(() => {
+        if (!settings) return;
+        const retailDefault = settings.default_retail_profit_percent;
+        const wholesaleDefault = settings.default_wholesale_profit_percent;
+        if (retailDefault !== undefined && retailDefault !== null && form.retail_profit_percent === '') {
+            setForm((prev) => ({ ...prev, retail_profit_percent: String(retailDefault) }));
+        }
+        if (wholesaleDefault !== undefined && wholesaleDefault !== null && form.wholesale_profit_percent === '') {
+            setForm((prev) => ({ ...prev, wholesale_profit_percent: String(wholesaleDefault) }));
+        }
+    }, [settings]);
+
+    useEffect(() => {
+        const fetchAll = async () => {
+            try {
+                const [skuRes, attrRes] = await Promise.all([
+                    axios.get('api/products/next-sku'),
+                    axios.get('api/product-attributes/options'),
+                ]);
+                setForm((prev) => ({ ...prev, sku: skuRes.data.data.sku }));
+                setAttributes(attrRes.data.data);
+            } catch {
+                toast.error('Failed to load form data');
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchAll();
+    }, []);
+
+    // Live price calculations
+    const costNum = parseFloat(form.cost_price) || 0;
+    const retailPct = parseFloat(form.retail_profit_percent) || 0;
+    const wholesalePct = parseFloat(form.wholesale_profit_percent) || 0;
+    const sellingPrice = useMemo(() => toFixed(costNum * (1 + retailPct / 100)), [costNum, retailPct, toFixed]);
+    const wholesalePrice = useMemo(() => toFixed(costNum * (1 + wholesalePct / 100)), [costNum, wholesalePct, toFixed]);
+
+    useEffect(() => {
+        setForm((prev) => ({ ...prev, selling_price: sellingPrice, wholesale_price: wholesalePrice }));
+    }, [sellingPrice, wholesalePrice]);
+
+    const set = useCallback((field, value) => {
+        setForm((prev) => ({ ...prev, [field]: value }));
+    }, []);
+
+    // Variant matrix generation
+    const selectedAttributes = useMemo(() => attributes.filter((a) => selectedAttrIds.includes(a.id)), [attributes, selectedAttrIds]);
+    const variantCombinations = useMemo(() => {
+        if (selectedAttributes.length === 0) return [];
+        const valueLists = selectedAttributes.map((attr) =>
+            (attr.values || []).filter((v) => v.is_active).map((v) => ({
+                attrId: attr.id, attrName: attr.name, value: v.value, code: v.code,
+            }))
+        );
+        if (valueLists.some((l) => l.length === 0)) return [];
+        const combine = (lists, prefix = []) => {
+            if (lists.length === 0) return [prefix];
+            const [first, ...rest] = lists;
+            return first.flatMap((v) => combine(rest, [...prefix, v]));
+        };
+        return combine(valueLists);
+    }, [selectedAttributes]);
+
+    // Auto-generate variant rows with incremental SKUs when combinations or main SKU change
+    useEffect(() => {
+        if (variantCombinations.length === 0) {
+            setVariantRows([]);
+            return;
+        }
+        setVariantRows(variantCombinations.map((combo, idx) => ({
+            attributes: combo,
+            sku: form.sku ? `${form.sku}-${idx + 1}` : '',
+            barcode: '',
+            cost_price: form.cost_price || '',
+            retail_profit_percent: form.retail_profit_percent || '',
+            wholesale_profit_percent: form.wholesale_profit_percent || '',
+            retail_price: '',
+            wholesale_price: '',
+        })));
+    }, [variantCombinations, form.sku]);
+
+    // Sync base cost/profit to variant rows AND auto-calculate prices in a single effect
+    useEffect(() => {
+        if (variantRows.length === 0) return;
+        setVariantRows((prev) => prev.map((row) => {
+            const cost = parseFloat(row.cost_price) || 0;
+            const retailPctVal = parseFloat(row.retail_profit_percent) || 0;
+            const wholesalePctVal = parseFloat(row.wholesale_profit_percent) || 0;
+            return {
+                ...row,
+                retail_price: toFixed(cost * (1 + retailPctVal / 100)),
+                wholesale_price: toFixed(cost * (1 + wholesalePctVal / 100)),
+            };
+        }));
+    }, [variantRows.map((r) => `${r.cost_price}|${r.retail_profit_percent}|${r.wholesale_profit_percent}`).join(','), form.cost_price, form.retail_profit_percent, form.wholesale_profit_percent, toFixed]);
+
+    // Sync base cost/profit values into variant rows when base fields change
+    const lastBaseKey = useRef(`${form.cost_price}|${form.retail_profit_percent}|${form.wholesale_profit_percent}`);
+    useEffect(() => {
+        if (variantRows.length === 0) return;
+        const currentBaseKey = `${form.cost_price}|${form.retail_profit_percent}|${form.wholesale_profit_percent}`;
+        if (currentBaseKey === lastBaseKey.current) return;
+        lastBaseKey.current = currentBaseKey;
+        setVariantRows((prev) => prev.map((row) => ({
+            ...row,
+            cost_price: form.cost_price || '',
+            retail_profit_percent: form.retail_profit_percent || '',
+            wholesale_profit_percent: form.wholesale_profit_percent || '',
+        })));
+    }, [form.cost_price, form.retail_profit_percent, form.wholesale_profit_percent]);
+
+    const handleSave = async (e) => {
+        e.preventDefault();
+        if (!form.name.trim()) {
+            toast.error('Product name is required');
+            return;
+        }
+        setSaving(true);
+        try {
+            const cleanField = (payload, fields) => {
+                fields.forEach((f) => {
+                    if (payload[f] === '' || payload[f] === undefined) delete payload[f];
+                });
+                return payload;
+            };
+
+            const removableFields = ['category_id', 'brand_id', 'unit_id', 'supplier_id', 'warranty_policy_id', 'tax_rate_id',
+             'reorder_level', 'reorder_quantity',
+             'cost_price', 'retail_profit_percent', 'wholesale_profit_percent'];
+
+            if (form.has_variants && variantRows.length > 0) {
+                const variantLabel = (row) =>
+                    row.attributes.map((c) => `${c.attrName}: ${c.value}`).join(', ');
+
+                for (const row of variantRows) {
+                    const payload = cleanField({
+                        ...form,
+                        has_variants: false,
+                        variant_data: [],
+                        name: `${form.name} (${variantLabel(row)})`,
+                        sku: row.sku,
+                        barcode: row.barcode,
+                        cost_price: row.cost_price || '',
+                        retail_profit_percent: row.retail_profit_percent || '',
+                        wholesale_profit_percent: row.wholesale_profit_percent || '',
+                        selling_price: row.retail_price,
+                        wholesale_price: row.wholesale_price,
+                    }, removableFields);
+                    await axios.post('api/products', payload);
+                }
+                toast.success(`${variantRows.length} variant product(s) created successfully`);
+            } else {
+                const payload = cleanField({ ...form }, removableFields);
+                await axios.post('api/products', payload);
+                toast.success('Product created successfully');
+            }
+            onCancel?.();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to create product');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <FormContainer
+            title="Add Product"
+            description="Create a new product with pricing, inventory, and POS settings."
+            onBack={onCancel}
+            backLabel="Back to Products"
+            loading={loading}
+        >
+            <form onSubmit={handleSave} className="space-y-6">
+                {/* Section 1: Basic Product Information */}
+                <FormSection title="1. Basic Product Information" columns={2}>
+                    <div className="sm:col-span-2">
+                        <FormLabel>Product Name *</FormLabel>
+                        <input type="text" required value={form.name} onChange={(e) => set('name', e.target.value)}
+                            className={inputCls} placeholder="e.g. Wireless Mouse" />
+                    </div>
+                    <div>
+                        <FormLabel>SKU</FormLabel>
+                        <input type="text" value={form.sku || '—'} readOnly className={inputClsRo} />
+                    </div>
+                    <div>
+                        <FormLabel>Barcode / UPC / EAN</FormLabel>
+                        <div className="flex gap-2">
+                            <input type="text" value={form.barcode} onChange={(e) => set('barcode', e.target.value)}
+                                className={`${inputCls} flex-1`} placeholder="e.g. 8901234567890" />
+                            <select value={form.barcode_type} onChange={(e) => set('barcode_type', e.target.value)}
+                                className={barcodeTypeCls} title="Barcode symbology">
+                                {barcodeTypes.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                            </select>
+                        </div>
+                    </div>
+                    <div className="sm:col-span-2">
+                        <FormLabel>Product Type</FormLabel>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-2">
+                            {productTypes.map((opt) => {
+                                const Icon = opt.icon;
+                                const selected = form.type === opt.value;
+                                return (
+                                    <button key={opt.value} type="button" onClick={() => set('type', opt.value)}
+                                        className={`flex flex-col items-center gap-2 p-3 rounded-lg border-2 transition-all text-center ${selected ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'}`}>
+                                        <Icon className={`w-5 h-5 ${selected ? 'text-indigo-500' : 'text-slate-400'}`} />
+                                        <span className={`text-xs font-medium ${selected ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>{opt.label}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                    <div>
+                        <FormLabel>Category</FormLabel>
+                        <AsyncSelect
+                            value={form.category_id}
+                            onChange={(val) => set('category_id', val)}
+                            endpoint="api/product-categories/search"
+                            resolveEndpoint={(id) => `api/product-categories/${id}/lookup`}
+                            valueKey="id"
+                            itemLabel={(c) => c.name || `#${c.id}`}
+                            itemSublabel={(c) => c.code || null}
+                            icon={Tag}
+                            placeholder="Select category..."
+                        />
+                    </div>
+                    <div>
+                        <FormLabel>Brand / Manufacturer</FormLabel>
+                        <AsyncSelect
+                            value={form.brand_id}
+                            onChange={(val) => set('brand_id', val)}
+                            endpoint="api/product-brands/search"
+                            resolveEndpoint={(id) => `api/product-brands/${id}/lookup`}
+                            valueKey="id"
+                            itemLabel={(b) => b.name || `#${b.id}`}
+                            itemSublabel={(b) => [b.code, b.country].filter(Boolean).join(' · ') || null}
+                            icon={Building2}
+                            placeholder="Select brand..."
+                        />
+                    </div>
+                    <div className="sm:col-span-2">
+                        <FormLabel>Description / Notes</FormLabel>
+                        <textarea rows="3" value={form.description} onChange={(e) => set('description', e.target.value)}
+                            className={inputCls} placeholder="Internal staff notes or customer-facing product specs..." />
+                    </div>
+                    <div className="sm:col-span-2">
+                        <FormLabel>Product Image URL</FormLabel>
+                        <input type="text" value={form.image} onChange={(e) => set('image', e.target.value)}
+                            className={inputCls} placeholder="https://example.com/product-image.jpg" />
+                    </div>
+                </FormSection>
+
+                {/* Section 2: Pricing & Tax */}
+                <FormSection title="2. Pricing & Tax Structure" columns={2}>
+                    <div>
+                        <FormLabel>Cost Price (COGS)</FormLabel>
+                        <input type="number" step="any" min="0" value={form.cost_price} onChange={(e) => set('cost_price', e.target.value)}
+                            className={inputCls} placeholder="0.00" />
+                    </div>
+                    <div>
+                        <FormLabel>Tax Class</FormLabel>
+                        <select value={form.tax_class} onChange={(e) => set('tax_class', e.target.value)} className={inputCls}>
+                            {taxClasses.map((t) => (
+                                <option key={t.value} value={t.value}>{t.label}</option>
+                            ))}
+                        </select>
+                    </div>
+                    <div>
+                        <FormLabel>Default Tax Rate</FormLabel>
+                        <select value={form.tax_rate_id} onChange={(e) => set('tax_rate_id', e.target.value)} className={inputCls}>
+                            <option value="">No tax</option>
+                            {taxRates.map((t) => (
+                                <option key={t.id} value={String(t.id)}>{t.name} ({t.rate}%)</option>
+                            ))}
+                        </select>
+                    </div>
+                    <div>
+                        <FormLabel>Tax Type</FormLabel>
+                        <select
+                            value={form.tax_type}
+                            onChange={(e) => setForm((prev) => ({ ...prev, tax_type: e.target.value, tax_inclusive: e.target.value === 'inclusive' }))}
+                            className={inputCls}
+                        >
+                            <option value="exclusive">Exclusive — tax added on top of price</option>
+                            <option value="inclusive">Inclusive — price already includes tax</option>
+                        </select>
+                    </div>
+                    <div>
+                        <FormLabel>Retail Profit %</FormLabel>
+                        <div className="relative">
+                            <input type="number" step="any" min="0" value={form.retail_profit_percent} onChange={(e) => set('retail_profit_percent', e.target.value)}
+                                className={inputCls} placeholder="e.g. 25" />
+                            <Percent className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                        </div>
+                    </div>
+                    <div>
+                        <FormLabel>Selling Price (Retail) — Auto-calculated</FormLabel>
+                        <input type="text" value={sellingPrice > 0 ? formatCurrency(sellingPrice, currencyCode) : '—'} readOnly className={inputClsRo} />
+                    </div>
+                    <div>
+                        <FormLabel>Wholesale Profit %</FormLabel>
+                        <div className="relative">
+                            <input type="number" step="any" min="0" value={form.wholesale_profit_percent} onChange={(e) => set('wholesale_profit_percent', e.target.value)}
+                                className={inputCls} placeholder="e.g. 15" />
+                            <Percent className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                        </div>
+                    </div>
+                    <div>
+                        <FormLabel>Wholesale Price — Auto-calculated</FormLabel>
+                        <input type="text" value={wholesalePrice > 0 ? formatCurrency(wholesalePrice, currencyCode) : '—'} readOnly className={inputClsRo} />
+                    </div>
+                </FormSection>
+
+                {/* Section 3: Inventory & Stock Tracking */}
+                <FormSection title="3. Inventory & Stock Tracking" columns={2}>
+                    <div className="sm:col-span-2">
+                        <div className="flex items-center gap-3">
+                            <input type="checkbox" id="track_stock" checked={form.track_stock} onChange={(e) => set('track_stock', e.target.checked)}
+                                className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                            <label htmlFor="track_stock" className="text-sm text-slate-700 dark:text-slate-300">
+                                Track stock quantity for this product
+                            </label>
+                        </div>
+                    </div>
+                    {form.track_stock && (
+                        <>
+                            <div>
+                                <FormLabel>Reorder Level (Low Stock Threshold)</FormLabel>
+                                <input type="number" step="1" min="0" value={form.reorder_level} onChange={(e) => set('reorder_level', sanitizeInteger(e.target.value))} onKeyDown={blockNonIntegerKeys}
+                                    className={inputCls} placeholder="e.g. 10" />
+                            </div>
+                            <div>
+                                <FormLabel>Reorder Quantity</FormLabel>
+                                <input type="number" step="1" min="0" value={form.reorder_quantity} onChange={(e) => set('reorder_quantity', sanitizeInteger(e.target.value))} onKeyDown={blockNonIntegerKeys}
+                                    className={inputCls} placeholder="e.g. 50" />
+                            </div>
+                            <div>
+                                <FormLabel>Unit of Measure (UOM)</FormLabel>
+                                <AsyncSelect
+                                    value={form.unit_id}
+                                    onChange={(val) => set('unit_id', val)}
+                                    endpoint="api/product-units/search"
+                                    resolveEndpoint={(id) => `api/product-units/${id}/lookup`}
+                                    valueKey="id"
+                                    itemLabel={(u) => u.name || `#${u.id}`}
+                                    itemSublabel={(u) => u.short_name || u.code || null}
+                                    icon={Ruler}
+                                    placeholder="Select unit..."
+                                />
+                            </div>
+                            <div>
+                                <div className="flex items-center gap-3">
+                                    <input type="checkbox" id="lot_batch" checked={form.lot_batch_tracking} onChange={(e) => set('lot_batch_tracking', e.target.checked)}
+                                        className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                                    <label htmlFor="lot_batch" className="text-sm text-slate-700 dark:text-slate-300">Lot / Batch Tracking</label>
+                                </div>
+                            </div>
+                            <div>
+                                <div className="flex items-center gap-3">
+                                    <input type="checkbox" id="expiry_track" checked={form.expiry_tracking} onChange={(e) => set('expiry_tracking', e.target.checked)}
+                                        className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                                    <label htmlFor="expiry_track" className="text-sm text-slate-700 dark:text-slate-300">Expiry Date Tracking</label>
+                                </div>
+                            </div>
+                            <div className="sm:col-span-2">
+                                <div className="flex items-center gap-3">
+                                    <input type="checkbox" id="serial_track" checked={form.serial_tracking} onChange={(e) => set('serial_tracking', e.target.checked)}
+                                        className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                                    <label htmlFor="serial_track" className="text-sm text-slate-700 dark:text-slate-300">
+                                        Serial Number Tracking (scan/enter at checkout)
+                                    </label>
+                                </div>
+                            </div>
+                        </>
+                    )}
+                </FormSection>
+
+                {/* Section 4: Product Variants & Modifiers */}
+                <FormSection title="4. Product Variants & Modifiers" columns={1}>
+                    <div className="sm:col-span-1">
+                        <div className="flex items-center gap-3 mb-4">
+                            <input type="checkbox" id="has_variants" checked={form.has_variants} onChange={(e) => set('has_variants', e.target.checked)}
+                                className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                            <label htmlFor="has_variants" className="text-sm text-slate-700 dark:text-slate-300">
+                                This product has variants (e.g. Size, Color)
+                            </label>
+                        </div>
+                    </div>
+                    {form.has_variants && (
+                        <div className="sm:col-span-1 space-y-4">
+                            <div>
+                                <FormLabel>Select Attributes for Variant Matrix</FormLabel>
+                                <div className="flex flex-wrap gap-2 mt-2">
+                                    {attributes.filter((a) => a.is_active).map((attr) => {
+                                        const selected = selectedAttrIds.includes(attr.id);
+                                        return (
+                                            <button key={attr.id} type="button"
+                                                onClick={() => setSelectedAttrIds((prev) => selected ? prev.filter((id) => id !== attr.id) : [...prev, attr.id])}
+                                                className={`px-3 py-1.5 rounded-lg border-2 text-sm transition-all ${selected ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-slate-300'}`}>
+                                                {attr.name} ({(attr.values || []).filter((v) => v.is_active).length})
+                                            </button>
+                                        );
+                                    })}
+                                    {attributes.filter((a) => a.is_active).length === 0 && (
+                                        <p className="text-sm text-slate-400">No attributes available. Create attributes first in the Variations page.</p>
+                                    )}
+                                </div>
+                            </div>
+                            {variantCombinations.length > 0 && (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-sm border border-slate-200 dark:border-slate-700 rounded-lg">
+                                        <thead className="bg-slate-50 dark:bg-slate-800/50">
+                                            <tr>
+                                                <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">Variant</th>
+                                                <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">SKU</th>
+                                                <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">Barcode</th>
+                                                <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">Cost Price</th>
+                                                <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">Retail %</th>
+                                                <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">Retail Price</th>
+                                                <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">Wholesale %</th>
+                                                <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">Wholesale Price</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                            {variantRows.map((row, idx) => (
+                                                <tr key={idx}>
+                                                    <td className="px-3 py-2 text-slate-700 dark:text-slate-300">
+                                                        {row.attributes.map((c) => `${c.attrName}: ${c.value}`).join(', ')}
+                                                    </td>
+                                                    <td className="px-3 py-2">
+                                                        <input type="text" value={row.sku} readOnly className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400 cursor-not-allowed" />
+                                                    </td>
+                                                    <td className="px-3 py-2">
+                                                        <input type="text" value={row.barcode} onChange={(e) => setVariantRows((prev) => prev.map((r, i) => i === idx ? { ...r, barcode: e.target.value } : r))} placeholder="Barcode" className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+                                                    </td>
+                                                    <td className="px-3 py-2">
+                                                        <input type="number" step="any" min="0" value={row.cost_price} onChange={(e) => setVariantRows((prev) => prev.map((r, i) => i === idx ? { ...r, cost_price: e.target.value } : r))} placeholder="0.00" className="w-20 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+                                                    </td>
+                                                    <td className="px-3 py-2">
+                                                        <input type="number" step="any" min="0" value={row.retail_profit_percent} onChange={(e) => setVariantRows((prev) => prev.map((r, i) => i === idx ? { ...r, retail_profit_percent: e.target.value } : r))} placeholder="0" className="w-16 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+                                                    </td>
+                                                    <td className="px-3 py-2">
+                                                        <input type="text" value={row.retail_price ? formatCurrency(row.retail_price, currencyCode) : '—'} readOnly className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400 cursor-not-allowed" />
+                                                    </td>
+                                                    <td className="px-3 py-2">
+                                                        <input type="number" step="any" min="0" value={row.wholesale_profit_percent} onChange={(e) => setVariantRows((prev) => prev.map((r, i) => i === idx ? { ...r, wholesale_profit_percent: e.target.value } : r))} placeholder="0" className="w-16 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs" />
+                                                    </td>
+                                                    <td className="px-3 py-2">
+                                                        <input type="text" value={row.wholesale_price ? formatCurrency(row.wholesale_price, currencyCode) : '—'} readOnly className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400 cursor-not-allowed" />
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                    <p className="text-xs text-slate-400 mt-2">{variantRows.length} variant(s) generated</p>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </FormSection>
+
+                {/* Section 5: POS & Channel Settings */}
+                <FormSection title="5. POS & Channel Settings" columns={1}>
+                    <div className="flex items-center gap-3">
+                        <input type="checkbox" id="sellable_pos" checked={form.sellable_pos} onChange={(e) => set('sellable_pos', e.target.checked)}
+                            className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                        <label htmlFor="sellable_pos" className="text-sm text-slate-700 dark:text-slate-300">Sellable on POS terminals</label>
+                    </div>
+                    <div className="flex items-center gap-3">
+                        <input type="checkbox" id="sellable_online" checked={form.sellable_online} onChange={(e) => set('sellable_online', e.target.checked)}
+                            className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                        <label htmlFor="sellable_online" className="text-sm text-slate-700 dark:text-slate-300">Sellable online / E-commerce</label>
+                    </div>
+                    <div className="flex items-center gap-3">
+                        <input type="checkbox" id="fast_key" checked={form.fast_key} onChange={(e) => set('fast_key', e.target.checked)}
+                            className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                        <label htmlFor="fast_key" className="text-sm text-slate-700 dark:text-slate-300">Pin to POS fast keys / quick grid</label>
+                    </div>
+                    <div>
+                        <FormLabel>Age / Regulatory Restriction</FormLabel>
+                        <select value={form.age_restriction} onChange={(e) => set('age_restriction', e.target.value)} className={inputCls}>
+                            {ageRestrictions.map((a) => (
+                                <option key={a.value} value={a.value}>{a.label}</option>
+                            ))}
+                        </select>
+                    </div>
+                </FormSection>
+
+                {/* Section 6: Supplier & Procurement */}
+                <FormSection title="6. Supplier & Procurement" columns={2}>
+                    <div>
+                        <FormLabel>Primary Supplier / Vendor</FormLabel>
+                        <SupplierSelect
+                            value={form.supplier_id}
+                            onChange={(val) => set('supplier_id', val)}
+                            valueKey="id"
+                            placeholder="Select supplier..."
+                        />
+                    </div>
+                    <div>
+                        <FormLabel>Supplier Product Code / Part #</FormLabel>
+                        <input type="text" value={form.supplier_product_code} onChange={(e) => set('supplier_product_code', e.target.value)}
+                            className={inputCls} placeholder="e.g. VENDOR-SKU-123" />
+                    </div>
+                    <div className="sm:col-span-2">
+                        <FormLabel>Warranty Policy</FormLabel>
+                        <AsyncSelect
+                            endpoint="api/warranty-policies/search"
+                            resolveEndpoint={(id) => `api/warranty-policies/${id}/lookup`}
+                            valueKey="id"
+                            itemLabel={(w) => w.name || `#${w.id}`}
+                            itemSublabel={(w) => [w.duration_value, w.duration_unit].filter(Boolean).join(' ') || null}
+                            placeholder="No warranty"
+                            value={form.warranty_policy_id}
+                            onChange={(val) => set('warranty_policy_id', val)}
+                        />
+                    </div>
+                </FormSection>
+
+                {/* Active toggle + Actions */}
+                <div className="flex items-center gap-3 pt-2">
+                    <input type="checkbox" id="prod_active" checked={form.is_active} onChange={(e) => set('is_active', e.target.checked)}
+                        className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                    <label htmlFor="prod_active" className="text-sm text-slate-700 dark:text-slate-300">Active</label>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+                    <Button type="button" variant="danger_outline" onClick={onCancel}>Cancel</Button>
+                    <Button type="submit" variant="primary" disabled={saving}>
+                        <Save className="w-4 h-4 mr-1" />
+                        {saving ? 'Saving...' : 'Create Product'}
+                    </Button>
+                </div>
+            </form>
+        </FormContainer>
+    );
+}

@@ -1,0 +1,636 @@
+<?php
+
+namespace Modules\Accounting\Services;
+
+use Modules\Accounting\Exceptions\ClosedAccountingPeriodException;
+use Modules\Accounting\Exceptions\InsufficientBalanceException;
+use Modules\Accounting\Exceptions\UnbalancedJournalException;
+use Modules\Accounting\Exceptions\UnmappedAccountException;
+use Modules\Accounting\Models\AccPeriod;
+use Modules\Accounting\Models\Account;
+use Modules\Accounting\Models\AccountMapping;
+use Modules\Accounting\Models\Journal;
+use App\Support\BranchScope;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Single choke point for all double-entry postings.
+ *
+ * Entry shape:
+ *   [
+ *     'company_id' => int,              // defaults to session company
+ *     'branch_id'  => ?int,             // defaults to entry branch/session
+ *     'entry_date' => 'Y-m-d',          // defaults to today
+ *     'reference_number' => ?string,
+ *     'source_type' => ?string,         // e.g. 'pos_sale' — enables idempotency
+ *     'source_id'   => ?int,
+ *     'memo'        => ?string,
+ *     'created_by'  => ?int,            // defaults to Auth::id()
+ *     'lines' => [
+ *        ['account_id' => int, 'debit' => float, 'memo' => ?string],
+ *        ['account_key' => 'sale.cash', 'credit' => float], // via acc_account_mappings
+ *     ],
+ *   ]
+ *
+ * Posted journals are immutable — corrections happen via reverse()/repost().
+ */
+class LedgerService
+{
+    /**
+     * Post a balanced journal. If source_type+source_id are provided and a
+     * posted journal already exists for that source, it is returned as-is
+     * (idempotent — re-saves never double-post).
+     *
+     * @throws UnbalancedJournalException|ClosedAccountingPeriodException
+     */
+    public function post(array $entry): Journal
+    {
+        $companyId = $entry['company_id'] ?? (int) session('current_company_id');
+        $entryDate = $entry['entry_date'] ?? now()->toDateString();
+        $sourceType = $entry['source_type'] ?? null;
+        $sourceId = $entry['source_id'] ?? null;
+
+        $this->assertPeriodOpen($companyId, $entryDate);
+
+        if ($sourceType && $sourceId) {
+            $existing = $this->postedJournalFor($sourceType, $sourceId, $companyId);
+            if ($existing) {
+                return $existing;
+            }
+        }
+
+        $lines = $this->normalizeLines($entry['lines'] ?? [], $companyId, $entry['branch_id'] ?? null);
+        $this->assertBalanced($lines);
+
+        return DB::transaction(function () use ($entry, $companyId, $entryDate, $sourceType, $sourceId, $lines) {
+            $journal = Journal::withoutGlobalScopes()->create([
+                'company_id' => $companyId,
+                'branch_id' => $entry['branch_id'] ?? session('current_branch_id'),
+                'journal_no' => Journal::generateJournalNo($companyId),
+                'entry_date' => $entryDate,
+                'reference_number' => $entry['reference_number'] ?? null,
+                'source_type' => $sourceType,
+                'source_id' => $sourceId,
+                'client_request_id' => $entry['client_request_id'] ?? null,
+                'memo' => $entry['memo'] ?? null,
+                'currency_code' => $entry['currency_code'] ?? null,
+                'fx_rate' => $entry['fx_rate'] ?? null,
+                'foreign_amount' => $entry['foreign_amount'] ?? null,
+                'status' => 'posted',
+                'created_by' => $entry['created_by'] ?? Auth::id(),
+                'posted_at' => now(),
+            ]);
+
+            $this->createLines($journal, $lines);
+            $this->applyBalances($journal);
+
+            return $journal->load('lines');
+        });
+    }
+
+    /**
+     * Create a journal in 'draft' status — lines are stored but balances and
+     * reports are untouched until approve(). Manual entry paths (journals,
+     * transfers, deposits, withdrawals) use this for maker-checker: the
+     * creator cannot put money on the books alone.
+     */
+    public function draft(array $entry): Journal
+    {
+        $companyId = $entry['company_id'] ?? (int) session('current_company_id');
+        $entryDate = $entry['entry_date'] ?? now()->toDateString();
+
+        $this->assertPeriodOpen($companyId, $entryDate);
+
+        $lines = $this->normalizeLines($entry['lines'] ?? [], $companyId, $entry['branch_id'] ?? null);
+        $this->assertBalanced($lines);
+
+        return DB::transaction(function () use ($entry, $companyId, $entryDate, $lines) {
+            $journal = Journal::withoutGlobalScopes()->create([
+                'company_id' => $companyId,
+                'branch_id' => $entry['branch_id'] ?? session('current_branch_id'),
+                'journal_no' => Journal::generateJournalNo($companyId),
+                'entry_date' => $entryDate,
+                'reference_number' => $entry['reference_number'] ?? null,
+                'source_type' => $entry['source_type'] ?? null,
+                'source_id' => $entry['source_id'] ?? null,
+                'client_request_id' => $entry['client_request_id'] ?? null,
+                'memo' => $entry['memo'] ?? null,
+                'currency_code' => $entry['currency_code'] ?? null,
+                'fx_rate' => $entry['fx_rate'] ?? null,
+                'foreign_amount' => $entry['foreign_amount'] ?? null,
+                'status' => 'draft',
+                'created_by' => $entry['created_by'] ?? Auth::id(),
+            ]);
+
+            $this->createLines($journal, $lines);
+
+            return $journal->load('lines');
+        });
+    }
+
+    /**
+     * Approve a draft into 'posted': period must still be open on the
+     * journal's own entry date, sufficiency is re-checked (balances may
+     * have moved since the draft), and a non-admin approver may not be
+     * the maker — that is the whole point of the split.
+     */
+    public function approve(Journal $journal): Journal
+    {
+        abort_if($journal->status !== 'draft', 422, 'Only draft journals can be approved.');
+
+        $approverId = Auth::id();
+        abort_if(
+            $journal->created_by !== null && $journal->created_by === $approverId && ! Auth::user()?->isAdmin(),
+            403,
+            'The journal creator cannot approve their own entry — a second user must review it.'
+        );
+
+        $this->assertPeriodOpen($journal->company_id, $journal->entry_date->toDateString());
+        $this->assertJournalBranchAccess($journal);
+
+        return DB::transaction(function () use ($journal, $approverId) {
+            $this->assertSufficientBalances(
+                $journal->lines->map(fn ($l) => [
+                    'account_id' => $l->account_id,
+                    'debit' => (float) $l->debit,
+                    'credit' => (float) $l->credit,
+                ])->all(),
+                $journal->company_id
+            );
+
+            $this->applyBalances($journal);
+
+            $journal->update([
+                'status' => 'posted',
+                'approved_by' => $approverId,
+                'approved_at' => now(),
+                'posted_at' => now(),
+            ]);
+
+            return $journal->load('lines');
+        });
+    }
+
+    /** Hard-delete a draft — it never touched balances or reports. */
+    public function discardDraft(Journal $journal): void
+    {
+        abort_if($journal->status !== 'draft', 422, 'Only draft journals can be discarded.');
+
+        $this->assertJournalBranchAccess($journal);
+
+        $journal->delete(); // lines cascade
+    }
+
+    /**
+     * Restricted users may only approve/discard drafts inside their assigned
+     * branches; company-level (NULL branch) journals need unrestricted access.
+     */
+    private function assertJournalBranchAccess(Journal $journal): void
+    {
+        $accessible = BranchScope::accessibleIds();
+        abort_unless(
+            $accessible === null
+                || ($journal->branch_id !== null && in_array((int) $journal->branch_id, $accessible, true)),
+            403,
+            'This journal is outside your assigned branches.'
+        );
+    }
+
+    /**
+     * Void a posted journal by posting its mirror image. The original is
+     * marked 'voided' and linked to the reversal.
+     */
+    public function reverse(Journal $journal, ?string $memo = null): Journal
+    {
+        abort_if($journal->status !== 'posted', 422, 'Only posted journals can be voided.');
+
+        $lines = $journal->lines->map(fn ($l) => [
+            'account_id' => $l->account_id,
+            'debit' => (float) $l->credit,
+            'credit' => (float) $l->debit,
+            'memo' => $l->memo,
+        ])->all();
+
+        // Two period gates: the ORIGINAL journal's period must be open —
+        // reports only count 'posted' lines, so voiding a closed-period
+        // entry would silently rewrite that period's statements (the
+        // correction belongs in the current period instead) — and today's
+        // period must be open since that is where the reversal lands.
+        $this->assertPeriodOpen($journal->company_id, $journal->entry_date->toDateString());
+        $this->assertPeriodOpen($journal->company_id, now()->toDateString());
+
+        return DB::transaction(function () use ($journal, $lines, $memo) {
+            $reversal = Journal::withoutGlobalScopes()->create([
+                'company_id' => $journal->company_id,
+                'branch_id' => $journal->branch_id,
+                'journal_no' => Journal::generateJournalNo($journal->company_id),
+                'entry_date' => now()->toDateString(),
+                'reference_number' => $journal->reference_number,
+                'source_type' => 'journal_reversal',
+                'source_id' => $journal->id,
+                'memo' => $memo ?? ('Reversal of ' . $journal->journal_no),
+                'status' => 'posted',
+                'created_by' => Auth::id(),
+                'posted_at' => now(),
+            ]);
+
+            $this->createLines($reversal, $lines);
+            $this->applyBalances($reversal);
+
+            $journal->update([
+                'status' => 'voided',
+                'reversed_by_journal_id' => $reversal->id,
+            ]);
+
+            return $reversal->load('lines');
+        });
+    }
+
+    /**
+     * Delete any posted journal for the source, then post the new entry.
+     * Used when an operational document (e.g. a completed sale) is edited —
+     * the superseded journal is removed outright rather than reversed. The
+     * delete and the replacement post run in ONE transaction so a failed
+     * re-post never leaves the ledger without the original entry.
+     */
+    public function repost(array $entry): Journal
+    {
+        $companyId = $entry['company_id'] ?? (int) session('current_company_id');
+        $sourceType = $entry['source_type'] ?? null;
+        $sourceId = $entry['source_id'] ?? null;
+
+        return DB::transaction(function () use ($entry, $companyId, $sourceType, $sourceId) {
+            if ($sourceType && $sourceId) {
+                $existing = $this->postedJournalFor($sourceType, $sourceId, $companyId);
+                if ($existing) {
+                    $this->deletePostedJournal($existing, 'Superseded by updated ' . $sourceType . ' #' . $sourceId);
+                }
+            }
+
+            return $this->post($entry);
+        });
+    }
+
+    /**
+     * Hard-delete a posted journal and unwind its effect on
+     * acc_accounts.current_balance. Lines are decremented with the same
+     * normal-side math applyBalances() uses, then the journal row is
+     * removed. Manual voids still use reverse() — deletion is reserved for
+     * superseded operational postings.
+     */
+    private function deletePostedJournal(Journal $journal, string $reason): void
+    {
+        $journal->loadMissing('lines');
+
+        $accounts = Account::withoutGlobalScopes()
+            ->whereIn('id', $journal->lines->pluck('account_id'))
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+
+        foreach ($journal->lines as $line) {
+            $account = $accounts->get($line->account_id);
+            if (!$account) {
+                continue;
+            }
+            $net = (float) $line->debit - (float) $line->credit;
+            $delta = $account->isDebitNormal() ? $net : -$net;
+            Account::withoutGlobalScopes()
+                ->where('id', $account->id)
+                ->decrement('current_balance', $delta);
+        }
+
+        $journal->lines()->delete();
+        $journal->delete();
+
+        \App\Models\HRMbot\AuditLog::create([
+            'company_id' => $journal->company_id,
+            'branch_id' => $journal->branch_id,
+            'user_id' => Auth::id(),
+            'module' => 'accounting',
+            'action' => 'journal_deleted',
+            'subject_type' => Journal::class,
+            'subject_id' => $journal->id,
+            'subject_name' => $journal->journal_no,
+            'description' => "Journal {$journal->journal_no} deleted — {$reason}",
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+        ]);
+    }
+
+    /**
+     * Guard used by manual entry paths (journals, fund transfers): no line may
+     * drive an account's balance below zero on its normal side. Net movement is
+     * aggregated per account before checking, so multiple lines touching the
+     * same account are evaluated together.
+     *
+     * Not applied inside post()/reverse() — automated postings and reversals
+     * must never be blocked (a reversal is the correction path).
+     *
+     * @throws InsufficientBalanceException
+     */
+    public function assertSufficientBalances(array $lines, int $companyId): void
+    {
+        $netByAccount = [];
+        foreach ($lines as $line) {
+            $id = (int) ($line['account_id'] ?? 0);
+            if (!$id) {
+                continue;
+            }
+            $netByAccount[$id] = ($netByAccount[$id] ?? 0.0)
+                + (float) ($line['debit'] ?? 0)
+                - (float) ($line['credit'] ?? 0);
+        }
+
+        if (empty($netByAccount)) {
+            return;
+        }
+
+        // lockForUpdate serializes concurrent manual postings against the same
+        // accounts when called inside a transaction — the check can't be
+        // raced by a second request spending the same balance.
+        $accounts = Account::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->whereIn('id', array_keys($netByAccount))
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+
+        foreach ($netByAccount as $accountId => $drNet) {
+            $account = $accounts->get($accountId);
+            if (!$account) {
+                continue;
+            }
+
+            $newBalance = $account->isDebitNormal()
+                ? (float) $account->current_balance + $drNet
+                : (float) $account->current_balance - $drNet;
+
+            if ($newBalance < -0.0001) {
+                throw new InsufficientBalanceException(
+                    "Insufficient balance on {$account->account_number} {$account->name} "
+                    . "(available " . number_format((float) $account->current_balance, 4) . ") — this entry would take it below zero."
+                );
+            }
+        }
+    }
+
+    /**
+     * Resolve a mapping key to an account: branch-specific override first,
+     * then company-level default.
+     *
+     * @throws UnmappedAccountException
+     */
+    public function resolveAccountId(string $key, int $companyId, ?int $branchId = null): int
+    {
+        $query = AccountMapping::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->where('key', $key);
+
+        $mapping = (clone $query)->where('branch_id', $branchId)->first()
+            ?? (clone $query)->whereNull('branch_id')->first();
+
+        if (!$mapping) {
+            throw new UnmappedAccountException("No account mapped for '{$key}' (company {$companyId}).");
+        }
+
+        return $mapping->account_id;
+    }
+
+    // ── internals ────────────────────────────────────────────────────────
+
+    private function postedJournalFor(string $sourceType, int $sourceId, int $companyId): ?Journal
+    {
+        return Journal::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->where('source_type', $sourceType)
+            ->where('source_id', $sourceId)
+            ->where('status', 'posted')
+            ->with('lines')
+            ->first();
+    }
+
+    /**
+     * Normalize each line to ['account_id', 'debit', 'credit', 'memo'].
+     * 'account_key' lines resolve through acc_account_mappings; unmapped keys
+     * fall back to the company Suspense account and log a warning so an
+     * operational event is never blocked by a config gap.
+     */
+    private function normalizeLines(array $lines, int $companyId, ?int $branchId): array
+    {
+        $normalized = [];
+
+        foreach ($lines as $line) {
+            $accountId = $line['account_id'] ?? null;
+
+            if (!$accountId && isset($line['account_key'])) {
+                try {
+                    $accountId = $this->resolveAccountId($line['account_key'], $companyId, $branchId);
+                } catch (UnmappedAccountException $e) {
+                    Log::warning('LedgerService: unmapped account key, posting to suspense', [
+                        'key' => $line['account_key'],
+                        'company_id' => $companyId,
+                        'branch_id' => $branchId,
+                    ]);
+                    $accountId = $this->suspenseAccountId($companyId);
+                }
+            }
+
+            if (!$accountId) {
+                throw new UnbalancedJournalException('Journal line is missing account_id/account_key.');
+            }
+
+            $debit = round((float) ($line['debit'] ?? 0), 4);
+            $credit = round((float) ($line['credit'] ?? 0), 4);
+
+            if ($debit < 0 || $credit < 0 || ($debit > 0 && $credit > 0) || ($debit == 0 && $credit == 0)) {
+                throw new UnbalancedJournalException('Each journal line must carry exactly one positive debit or credit.');
+            }
+
+            $normalized[] = [
+                'account_id' => $accountId,
+                'debit' => $debit,
+                'credit' => $credit,
+                'memo' => $line['memo'] ?? null,
+            ];
+        }
+
+        if (count($normalized) < 2) {
+            throw new UnbalancedJournalException('A journal requires at least two lines.');
+        }
+
+        return $normalized;
+    }
+
+    private function assertBalanced(array $lines): void
+    {
+        $debits = array_sum(array_column($lines, 'debit'));
+        $credits = array_sum(array_column($lines, 'credit'));
+
+        if (bccomp((string) $debits, (string) $credits, 4) !== 0) {
+            throw new UnbalancedJournalException("Unbalanced entry: debits {$debits} != credits {$credits}.");
+        }
+    }
+
+    private function assertPeriodOpen(int $companyId, string $entryDate): void
+    {
+        // A period stays closed until explicitly reopened — closed_at is
+        // never cleared, so the check compares it against reopened_at.
+        $closed = AccPeriod::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->where('year', (int) substr($entryDate, 0, 4))
+            ->where('month', (int) substr($entryDate, 5, 2))
+            ->whereNotNull('closed_at')
+            ->where(fn ($q) => $q->whereNull('reopened_at')
+                ->orWhereColumn('closed_at', '>', 'reopened_at'))
+            ->exists();
+
+        if ($closed) {
+            throw new ClosedAccountingPeriodException("The accounting period for {$entryDate} is closed.");
+        }
+    }
+
+    private function suspenseAccountId(int $companyId): int
+    {
+        $account = Account::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->where('account_sub_type', 'suspense')
+            ->first();
+
+        if (!$account) {
+            throw new UnmappedAccountException('No suspense account found — run AccountingSeeder.');
+        }
+
+        return $account->id;
+    }
+
+    /**
+     * Insert journal lines with account ownership validation. This does NOT
+     * touch acc_accounts.current_balance — draft journals hold lines that
+     * must not move money until approved. Balance effects are applied
+     * separately via applyBalances() at posting time.
+     */
+    private function createLines(Journal $journal, array $lines): void
+    {
+        $accounts = Account::withoutGlobalScopes()
+            ->whereIn('id', array_column($lines, 'account_id'))
+            ->get()
+            ->keyBy('id');
+
+        foreach ($lines as $line) {
+            $account = $accounts->get($line['account_id']);
+            abort_unless($account, 422, "Account {$line['account_id']} not found.");
+            abort_unless($account->company_id === $journal->company_id, 422, "Account {$account->id} belongs to another company.");
+
+            $journal->lines()->create([
+                'account_id' => $account->id,
+                'debit' => $line['debit'],
+                'credit' => $line['credit'],
+                'memo' => $line['memo'],
+            ]);
+        }
+    }
+
+    /**
+     * Apply a journal's lines to denormalized acc_accounts.current_balance
+     * (positive = account's normal side). Called at posting/approval;
+     * reversals mirror the debit/credit columns, so direction is always +1.
+     */
+    private function applyBalances(Journal $journal): void
+    {
+        $accounts = Account::withoutGlobalScopes()
+            ->whereIn('id', $journal->lines->pluck('account_id'))
+            ->get()
+            ->keyBy('id');
+
+        foreach ($journal->lines as $line) {
+            $account = $accounts->get($line->account_id);
+            if (! $account) {
+                continue;
+            }
+
+            $net = (float) $line->debit - (float) $line->credit;
+            $delta = $account->isDebitNormal() ? $net : -$net;
+
+            Account::withoutGlobalScopes()
+                ->where('id', $account->id)
+                ->increment('current_balance', $delta);
+        }
+    }
+
+    /**
+     * Reconcile denormalized acc_accounts.current_balance against the
+     * source of truth — the sum of posted journal lines, normalized to
+     * each account's debit/credit side. Drafts never apply balances, so
+     * they are correctly excluded.
+     *
+     * @return list<array{account_id:int, account_number:string, name:string,
+     *   expected:float, actual:float, drift:float}> rows where
+     *   |actual − expected| exceeds the 4-decimal tolerance, ordered by
+     *   |drift| descending.
+     */
+    public function verifyBalances(int $companyId, float $tolerance = 0.0001): array
+    {
+        // Σ debit/credit per account across POSTED journals only.
+        $sums = DB::table('acc_journal_lines as l')
+            ->join('acc_journals as j', 'j.id', '=', 'l.journal_id')
+            ->where('j.company_id', $companyId)
+            ->where('j.status', 'posted')
+            ->groupBy('l.account_id')
+            ->selectRaw('l.account_id, COALESCE(SUM(l.debit),0) as debits, COALESCE(SUM(l.credit),0) as credits')
+            ->get()
+            ->keyBy('account_id');
+
+        $accounts = Account::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->get(['id', 'account_number', 'name', 'account_type', 'current_balance']);
+
+        $drift = [];
+        foreach ($accounts as $account) {
+            $row = $sums->get($account->id);
+            $debits = (float) ($row->debits ?? 0);
+            $credits = (float) ($row->credits ?? 0);
+            $net = $debits - $credits;
+            $expected = $account->isDebitNormal() ? $net : -$net;
+            $actual = (float) $account->current_balance;
+            $delta = round($actual - $expected, 4);
+
+            if (abs($delta) > $tolerance) {
+                $drift[] = [
+                    'account_id' => $account->id,
+                    'account_number' => $account->account_number,
+                    'name' => $account->name,
+                    'expected' => round($expected, 4),
+                    'actual' => round($actual, 4),
+                    'drift' => $delta,
+                ];
+            }
+        }
+
+        usort($drift, fn ($a, $b) => abs($b['drift']) <=> abs($a['drift']));
+
+        return $drift;
+    }
+
+    /**
+     * Write the verified expected balance back to current_balance for every
+     * drifted account. Returns the rows verifyBalances produced — callers
+     * audit the correction themselves.
+     */
+    public function repairBalances(int $companyId): array
+    {
+        $drift = $this->verifyBalances($companyId);
+
+        DB::transaction(function () use ($drift) {
+            foreach ($drift as $row) {
+                Account::withoutGlobalScopes()
+                    ->where('id', $row['account_id'])
+                    ->update(['current_balance' => $row['expected']]);
+            }
+        });
+
+        return $drift;
+    }
+}

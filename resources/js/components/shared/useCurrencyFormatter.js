@@ -1,0 +1,59 @@
+import { useCallback } from 'react';
+import { useCompanySettings } from './CompanySettingsProvider';
+
+/**
+ * Hook that returns currency formatting functions using the
+ * company's default currency decimal precision and symbol position
+ * from General Settings.
+ *
+ * Usage:
+ *   const { formatCurrency, formatAmount } = useCurrencyFormatter();
+ *   formatCurrency(1234.5, 'USD')  // "1,234.50 USD" (after) or "USD 1,234.50" (before)
+ *   formatAmount(1234.5)           // "1,234.50"
+ */
+export function useCurrencyFormatter() {
+    const { defaultCurrencyPrecision, currencySymbolPosition, currencySymbol } = useCompanySettings();
+    const precision = Number.isFinite(defaultCurrencyPrecision) ? defaultCurrencyPrecision : 2;
+    const position = currencySymbolPosition === 'before' ? 'before' : 'after';
+
+    const formatAmount = useCallback(
+        (val) => {
+            const num = parseFloat(val || 0);
+            return num.toLocaleString(undefined, {
+                minimumFractionDigits: precision,
+                maximumFractionDigits: precision,
+            });
+        },
+        [precision]
+    );
+
+    const formatCurrency = useCallback(
+        (val, currency) => {
+            const num = parseFloat(val || 0);
+            const formatted = num.toLocaleString(undefined, {
+                minimumFractionDigits: precision,
+                maximumFractionDigits: precision,
+            });
+            // Use the company's currency symbol when available; fall back
+            // to the currency code passed by the caller (e.g. "USD").
+            const display = currencySymbol || currency;
+            if (!display) return formatted;
+            return position === 'before'
+                ? `${display} ${formatted}`
+                : `${formatted} ${display}`;
+        },
+        [precision, position, currencySymbol]
+    );
+
+    const toFixed = useCallback(
+        (val) => {
+            const num = parseFloat(val || 0);
+            return num.toFixed(precision);
+        },
+        [precision]
+    );
+
+    return { formatCurrency, formatAmount, toFixed, precision, currencySymbolPosition: position, currencySymbol };
+}
+
+export default useCurrencyFormatter;

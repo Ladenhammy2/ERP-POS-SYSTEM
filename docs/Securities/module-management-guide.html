@@ -1,0 +1,246 @@
+---
+agent: devin-local
+session: zealous-grade
+created: 2026-10-05T07:22:11Z
+---
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Module Removal &amp; Reinstall Guide</title>
+<style>
+    body { font-family: DejaVu Sans, sans-serif; font-size: 10.5px; color: #1e293b; line-height: 1.5; }
+    h1 { font-size: 19px; color: #0f172a; border-bottom: 3px solid #4f46e5; padding-bottom: 6px; margin-bottom: 4px; }
+    h2 { font-size: 13.5px; color: #3730a3; margin-top: 18px; border-bottom: 1px solid #c7d2fe; padding-bottom: 3px; }
+    h3 { font-size: 11.5px; color: #1e293b; margin-bottom: 4px; }
+    .sub { color: #64748b; font-size: 9.5px; margin-bottom: 14px; }
+    table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+    th { background: #eef2ff; color: #3730a3; text-align: left; padding: 5px 7px; font-size: 9.5px; border: 1px solid #c7d2fe; }
+    td { padding: 5px 7px; border: 1px solid #e2e8f0; vertical-align: top; font-size: 9.5px; }
+    code, pre { font-family: DejaVu Sans Mono, monospace; font-size: 9px; background: #f1f5f9; }
+    code { padding: 1px 3px; }
+    pre { padding: 8px 10px; border-left: 3px solid #4f46e5; white-space: pre-wrap; margin: 6px 0; }
+    .ok { background: #ecfdf5; border-left: 4px solid #10b981; padding: 8px 10px; margin: 8px 0; }
+    .warn { background: #fffbeb; border-left: 4px solid #f59e0b; padding: 8px 10px; margin: 8px 0; }
+    .danger { background: #fef2f2; border-left: 4px solid #ef4444; padding: 8px 10px; margin: 8px 0; }
+    .info { background: #eff6ff; border-left: 4px solid #3b82f6; padding: 8px 10px; margin: 8px 0; }
+    ol, ul { margin: 4px 0 4px 16px; padding: 0; }
+    li { margin-bottom: 3px; }
+    .page-break { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<h1>Module Removal &amp; Reinstall Guide</h1>
+<p class="sub">POS / Business Platform — plug-and-play module operations runbook · Generated with the security-hardening review</p>
+
+<div class="ok">
+    <strong>Verdict: YES — the system keeps running with any or all modules removed.</strong><br>
+    Verified on the codebase: every core → module seam is guarded. Modules can be disabled or deleted in any
+    combination — Accounting, CRM, Repair, Backup, Notifications, Superadmin, Assets, Labels — and core POS,
+    sales, purchases, stock, expenses, HRM, users, roles and auth all continue to work.
+</div>
+
+<h2>1. How modules attach (why removal is safe)</h2>
+<table>
+    <tr><th>Layer</th><th>Mechanism</th><th>Behavior on removal</th></tr>
+    <tr><td>Discovery</td><td><code>App\Support\Modules::enabled()</code> globs <code>Modules/*/module.json</code> and intersects with <code>modules_statuses.json</code></td><td>Missing folder or <code>false</code> status → module never boots</td></tr>
+    <tr><td>Boot</td><td><code>ModuleServiceProvider</code> registers each module's providers with a <code>class_exists</code> guard</td><td>No fatal on missing classes</td></tr>
+    <tr><td>Routes / views / migrations / commands / middleware</td><td>Self-registered inside each module's provider (<code>loadRoutesFrom</code>, <code>aliasMiddleware</code>, <code>commands()</code>)</td><td>All unregister automatically — nothing in core references them</td></tr>
+    <tr><td>Accounting bridge</td><td><code>App\Support\AccountingPoster</code> → <code>app('accounting.poster')</code> binding, checked via <code>app()-&gt;bound()</code></td><td>All posting calls silently no-op; payment-account validation rules accept only <code>null</code></td></tr>
+    <tr><td>Notifications bridge</td><td><code>app()-&gt;bound('notifications.dispatcher')</code> in Repair, CRM, invoices</td><td>Silent no-op — no emails/SMS sent, no errors</td></tr>
+    <tr><td>Model relations</td><td><code>belongsTo(\Modules\Accounting\Models\Account::class)</code> inert class strings; every eager-load site is wrapped in <code>AccountingPoster::available()</code></td><td>Never resolved when module absent</td></tr>
+    <tr><td>Seeding</td><td><code>DatabaseSeeder</code> + <code>CompanyController</code> iterate <code>Modules::enabled()</code> with <code>class_exists</code> guards</td><td>Re-seeding works with any subset</td></tr>
+    <tr><td>Frontend</td><td><code>import.meta.glob('../../Modules/*/Resources/assets/js/module.js')</code>; every mount is <code>modulePages[key] ? lazy : null</code>; nav items tagged <code>module:</code> hide via <code>GET api/modules/enabled</code></td><td>Pages unmount; sidebar items disappear; build never breaks</td></tr>
+    <tr><td>Database</td><td>Module tables (<code>acc_*</code>, <code>rep_*</code>, <code>crm_*</code>, <code>sa_*</code>, <code>ntf_*</code>…) are <strong>never dropped</strong> by removal; no core table FK-points at a module table</td><td>Data survives removal; reinstall resumes intact</td></tr>
+</table>
+
+<h2>2. Per-module removal impact</h2>
+<table>
+    <tr><th>Module</th><th>What stops</th><th>What keeps working / what's left behind</th></tr>
+    <tr>
+        <td><strong>Accounting</strong></td>
+        <td>Ledger posting, journals, trial balance, accounting reports, payment-account pickers</td>
+        <td>Sales, payments, purchases, expenses, payroll all work — journals simply don't post. <code>payment_account_id</code> columns become inert (validation accepts only <code>null</code>). All <code>acc_*</code> data retained; transactions made while it was off replay via <code>accounting:backfill</code> — see §5.</td>
+    </tr>
+    <tr>
+        <td><strong>Repair</strong></td>
+        <td>Job sheets, repair invoicing, deposits, IMEI flags, warranty tracking, retention job</td>
+        <td><code>rep_*</code> tables preserved. Repair invoices are core <code>sales</code> rows — they still appear in Sales history and reports (correct: revenue happened). Parts reservations already released on close; open-job reservations stay reserved while module is off (rows still exist for reinstall).</td>
+    </tr>
+    <tr>
+        <td><strong>CRM</strong></td>
+        <td>Leads, follow-ups, proposals, campaigns, client portal (<code>/crm/portal</code>), scheduled jobs <code>crm:dispatch-campaigns</code> / <code>crm:generate-overdue-followups</code></td>
+        <td><code>crm_*</code> data preserved; schedules unregister with the provider. Proposals already emailed are unaffected.</td>
+    </tr>
+    <tr>
+        <td><strong>Notifications</strong></td>
+        <td>Email/SMS/WhatsApp/in-app delivery, notification center UI, templates, recipient overrides</td>
+        <td>Every sender calls through <code>app()-&gt;bound('notifications.dispatcher')</code> → silent no-op. Repair status notifications, proposal emails, invoice sends all degrade gracefully. Queued <em>pending</em> jobs referencing module classes will fail once — clear the queue or let them move to <code>failed_jobs</code>.</td>
+    </tr>
+    <tr>
+        <td><strong>Backup</strong></td>
+        <td>Database/file backup UI and <code>backup:*</code> commands</td>
+        <td>Everything else. <code>backup.*</code> permission rows and the platform-reserved patterns in <code>config/security.php</code> stay — harmless strings.</td>
+    </tr>
+    <tr>
+        <td><strong>Superadmin</strong></td>
+        <td>Platform console (companies, packages, subscriptions, impersonation, suspension), <code>/sa/*</code> routes, <code>/my-subscription</code> page</td>
+        <td><code>is_superadmin</code> flag and the <code>superadmin@pay.com</code> account persist in <code>users</code> — the account can still log in as a tenant admin, there's just no console. <code>subscription.view</code> permission becomes inert. Reinstall restores the console immediately.</td>
+    </tr>
+    <tr>
+        <td><strong>Assets / Labels</strong></td>
+        <td>Asset register / barcode label printing tabs</td>
+        <td>Core unaffected; module tables preserved.</td>
+    </tr>
+</table>
+
+<div class="warn">
+    <strong>Module tables are never auto-dropped.</strong> This is deliberate — reinstalling resumes with data intact.
+    If you permanently retire a module and want its tables gone, drop <code>acc_*</code>/<code>rep_*</code>/etc. manually
+    (they carry no inbound FKs from core). Take a database backup first.
+</div>
+
+<div class="page-break"></div>
+
+<h2>3. Removal procedure</h2>
+
+<h3>Option A — soft disable (recommended first step; fully reversible in seconds)</h3>
+<ol>
+    <li>Edit <code>modules_statuses.json</code> in the project root — set the module to <code>false</code>:
+<pre>{
+    "Accounting": false,
+    "Crm": false,
+    "Repair": false,
+    "Backup": false,
+    "Notifications": false,
+    "Superadmin": false,
+    "Assets": true,
+    "Labels": true
+}</pre></li>
+    <li>Clear caches:
+<pre>php artisan config:clear
+php artisan cache:clear
+php artisan route:clear
+php artisan view:clear</pre></li>
+    <li>Refresh the browser — nav items disappear (fetched fresh from <code>api/modules/enabled</code>). No rebuild needed for a soft disable; the page loaders become unreachable but stay in the bundle until you rebuild.</li>
+</ol>
+
+<h3>Option B — hard remove (delete the code)</h3>
+<ol>
+    <li>Set the module to <code>false</code> in <code>modules_statuses.json</code> first (same as Option A) — even though the folder is going away, this keeps the file honest.</li>
+    <li>Delete the folder, e.g. <code>rmdir /s Modules\Repair</code> (or move it to a backup location outside <code>Modules/</code>).</li>
+    <li>Regenerate the autoloader and clear caches:
+<pre>composer dump-autoload
+php artisan config:clear
+php artisan cache:clear
+php artisan route:clear
+php artisan view:clear</pre></li>
+    <li>Rebuild the frontend so the module's pages leave the bundle:
+<pre>npm run build</pre></li>
+    <li>Verify: log in as admin, click through sidebar — module nav items should be gone; run <code>php artisan route:list</code> and confirm no <code>repair/api</code>, <code>accounting/api</code>, <code>crm/api</code>, <code>sa/</code> prefixes remain.</li>
+</ol>
+
+<div class="info">
+    <strong>Order doesn't matter between modules</strong> — there are no module→module imports. Repair → Notifications
+    is the only cross-module call and it's a guarded container binding: removing Notifications while keeping Repair
+    just silences notifications. Removing everything except core is equally safe.
+</div>
+
+<h2>4. Reinstall / re-enable procedure</h2>
+<ol>
+    <li><strong>Restore the code:</strong> put the module folder back under <code>Modules/&lt;Name&gt;/</code> (must contain <code>module.json</code>).</li>
+    <li><strong>Enable it:</strong> set <code>"&lt;Name&gt;": true</code> in <code>modules_statuses.json</code>.</li>
+    <li><strong>Autoload + caches:</strong>
+<pre>composer dump-autoload
+php artisan config:clear
+php artisan cache:clear
+php artisan route:clear
+php artisan view:clear</pre></li>
+    <li><strong>Migrations:</strong>
+<pre>php artisan migrate</pre>
+    Module migrations already recorded in the <code>migrations</code> table are skipped — tables and data come back exactly as they were. Only newer migrations (if the module was updated) run.</li>
+    <li><strong>Seed module defaults</strong> (statuses, permissions, settings — idempotent, never resets existing data):
+<pre>php artisan db:seed --class="Modules\\Repair\\Database\\Seeders\\RepairSeeder"</pre>
+    (Use the matching seeder per module — <code>AccountingSeeder</code>, <code>CrmSeeder</code>, <code>NotificationsSeeder</code>, <code>BackupSeeder</code>, <code>SuperadminSeeder</code>. Or just run <code>php artisan db:seed</code> — <code>DatabaseSeeder</code> iterates enabled modules and is safe to re-run.)</li>
+    <li><strong>Rebuild the frontend:</strong>
+<pre>npm run build</pre></li>
+    <li><strong>Verify:</strong> module nav item returns; spot-check the module's main page and one write action (e.g. create a test brand/job sheet).</li>
+</ol>
+
+<div class="page-break"></div>
+
+<h2>5. Late install — replaying history into the Accounting ledger</h2>
+
+<p>If Accounting is installed <em>after</em> transactions already exist, the history is recoverable: the module ships
+<code>accounting:backfill</code>, which replays historical documents through <code>PostingService</code> with their
+original dates — exactly as if the module had been live.</p>
+
+<h3>5.1 Sequence</h3>
+<pre>composer dump-autoload &amp;&amp; php artisan config:clear &amp;&amp; php artisan cache:clear &amp;&amp; php artisan route:clear &amp;&amp; php artisan view:clear
+php artisan migrate
+php artisan db:seed --class="Modules\\Accounting\\Database\\Seeders\\AccountingSeeder"   # chart of accounts incl. suspense
+php artisan accounting:backfill --dry-run     # preview what would post
+php artisan accounting:backfill               # write the journals
+php artisan accounting:verify                 # tie out account balances
+npm run build</pre>
+
+<h3>5.2 What backfill posts</h3>
+<table>
+    <tr><th>Step</th><th>Source</th><th>Scope</th></tr>
+    <tr><td>1</td><td>Sale payments (standalone)</td><td>Payments on COMPLETED sales recorded &gt;5 min after the sale — posted first so sale journals carry them via AR, matching real-time behavior</td></tr>
+    <tr><td>2</td><td>Completed sales</td><td>Inline payments (≤5 min) ride inside the sale journal — no double tender count</td></tr>
+    <tr><td>3</td><td>Sales returns</td><td>COMPLETED only</td></tr>
+    <tr><td>4</td><td>Goods received notes + purchase payments</td><td>Inventory accrual + supplier cash/AP</td></tr>
+    <tr><td>5</td><td>Expenses + expense payments</td><td>APPROVED accruals; payments skip REJECTED/CANCELLED expenses</td></tr>
+    <tr><td>6</td><td>Stock adjustments</td><td>status = posted only</td></tr>
+    <tr><td>7</td><td>Payslips</td><td>approved/paid — accrual for both, payment for paid</td></tr>
+    <tr><td>8</td><td>Register movements + variances</td><td>Pay-ins/outs; CLOSED registers with non-zero variance</td></tr>
+    <tr><td>9</td><td>Advance salaries</td><td>approved disbursements</td></tr>
+</table>
+
+<h3>5.3 Why it's safe</h3>
+<ul>
+    <li><strong>Idempotent:</strong> any source that already has a posted journal is skipped — re-runs produce no duplicates.</li>
+    <li><strong>Correct dates:</strong> journals post on the source document's date (<code>sale_date</code>, <code>payment_date</code>…), landing in the right periods.</li>
+    <li><strong>Scoped:</strong> <code>--from=</code>/<code>--to=</code> (Y-m-d) and <code>--company=</code> limit the window.</li>
+    <li><strong>Failures are recorded:</strong> a post that fails lands in <code>acc_posting_failures</code> for review/retry — never silently dropped.</li>
+</ul>
+
+<h3>5.4 What backfill does NOT reconstruct</h3>
+<ul>
+    <li><strong>Repair deposits</strong> (<code>repair_deposit</code>/<code>repair_deposit_refund</code>): deposit receipts/refunds taken while Accounting was off have no replay step. If Repair ran during the gap, post manual journals for those receipts/refunds (application to invoices IS picked up via the sale-payment step).</li>
+    <li><strong>Opening balances:</strong> customer/supplier opening balances, opening stock value, opening cash — setup data, not events. Enter as manual opening journals.</li>
+    <li><strong>Closed periods:</strong> posting into a closed accounting period is refused — run backfill <em>before</em> closing the periods that cover the gap.</li>
+    <li><strong>Edited documents</strong> post at final state: a sale created then edited during the gap produces a journal for its final values only (there was no live journal to revise — the intermediate state is not reconstructable).</li>
+    <li><strong>Deleted/voided documents</strong> before install simply don't post — which nets correctly.</li>
+</ul>
+
+<h2>6. Caveats &amp; gotchas</h2>
+<ul>
+    <li><strong>Queued jobs:</strong> if the queue has unprocessed jobs belonging to a removed module (e.g. a pending CRM proposal email), they'll land in <code>failed_jobs</code> on the next worker pass. Clear first: <code>php artisan queue:clear</code> if you don't need them.</li>
+    <li><strong>Permission rows persist.</strong> Module permission codes (<code>repair.*</code>, <code>crm.*</code>, <code>backup.*</code>, <code>subscription.view</code>) stay in <code>permissions</code> and on role pivots — inert while the module is off, live again on reinstall. <code>permissions.manage</code> and <code>backup.*</code> remain platform-reserved regardless.</li>
+    <li><strong>Sessions:</strong> this app uses <code>SESSION_DRIVER=database</code> — never drop the <code>sessions</code> table when cleaning up module tables. If login breaks after table cleanup, re-run the sessions migration + the cache clears above.</li>
+    <li><strong>Cron:</strong> module schedules (<code>crm:dispatch-campaigns</code>, <code>repair:anonymize-closed</code>, <code>accounting:verify</code>…) are registered by each module's provider — they stop with the module and resume on reinstall, no <code>crontab</code> changes needed.</li>
+    <li><strong>Stale config cache is the #1 cause of post-change errors</strong> ("No application encryption key", wrong DB credentials). Always run the four <code>*:clear</code> commands after flipping <code>modules_statuses.json</code>.</li>
+    <li><strong>Superadmin account ≠ Superadmin module.</strong> The <code>is_superadmin</code> flag lives on the <code>users</code> row — removing the module hides the platform console but doesn't remove the account. Rotate <code>superadmin@pay.com</code>'s password from the seeded default if it hasn't been.</li>
+    <li><strong>Repair invoices are core sales.</strong> Removing Repair does not remove the revenue rows — they're ordinary <code>sales</code>/<code>sale_payments</code> records and stay in reports. Correct behavior.</li>
+    <li><strong>Accounting data is preserved, not deleted.</strong> After reinstall, run <code>php artisan accounting:backfill</code> to post the gap (see §5), then <code>php artisan accounting:verify</code> to confirm balances tie out.</li>
+</ul>
+
+<h2>7. Quick reference</h2>
+<table>
+    <tr><th>Task</th><th>Commands</th></tr>
+    <tr><td>Disable one module</td><td><code>modules_statuses.json → false</code> + 4× cache clear</td></tr>
+    <tr><td>Delete one module</td><td>status false → delete folder → <code>composer dump-autoload</code> → 4× cache clear → <code>npm run build</code></td></tr>
+    <tr><td>Reinstall</td><td>restore folder → status true → dump-autoload → 4× clear → <code>migrate</code> → module seeder → <code>npm run build</code></td></tr>
+    <tr><td>Late install of Accounting</td><td>standard reinstall, then <code>accounting:backfill --dry-run</code> → <code>accounting:backfill</code> → <code>accounting:verify</code> (§5)</td></tr>
+    <tr><td>Verify removal</td><td><code>php artisan route:list</code> — no module prefixes; login as admin — nav items gone</td></tr>
+    <tr><td>Verify reinstall</td><td>nav item back; module page loads; one test write succeeds</td></tr>
+    <tr><td>Tests after changes</td><td><code>php artisan test</code> (core) + <code>php artisan test Modules/&lt;Name&gt;/Tests</code> (module)</td></tr>
+</table>
+
+<p class="sub">End of guide · All behaviors verified against the codebase — guarded container bindings, class_exists checks, inert relation strings, and registry-based frontend mounts are what make this safe.</p>
+
+</body>
+</html>

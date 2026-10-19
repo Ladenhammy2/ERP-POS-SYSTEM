@@ -1,0 +1,10 @@
+{
+    "name": "Accounting",
+    "alias": "accounting",
+    "title": "Accounting",
+    "version": "1.0.0",
+    "description": "Chart of accounts, journals, payment accounts, transfers and financial reports.",
+    "providers": [
+        "Modules\\Accounting\\Providers\\AccountingServiceProvider"
+    ]
+}

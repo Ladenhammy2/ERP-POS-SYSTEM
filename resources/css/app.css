@@ -1,0 +1,132 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/typography';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+/* TipTap editor styling */
+.tiptap {
+    min-height: var(--editor-min-h, 120px);
+}
+.tiptap:focus {
+    outline: none;
+}
+.tiptap p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    color: #9ca3af;
+    pointer-events: none;
+    height: 0;
+}
+.dark .tiptap p.is-editor-empty:first-child::before {
+    color: #64748b;
+}
+
+/* Remove spinner arrows from all number inputs */
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+input[type=number] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+/* ---------- Mobile / WebView foundation ---------- */
+
+/* Safe areas (notches, gesture bars) once viewport-fit=cover is active */
+body {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+}
+
+/* Kill rubber-band overscroll and the gray tap flash on touch */
+html,
+body {
+    overscroll-behavior-y: none;
+}
+* {
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Media can never blow out the page width */
+img,
+svg,
+video,
+canvas {
+    max-width: 100%;
+}
+
+/* <768px: compact form controls. Font/padding use !important to beat
+   Tailwind utility classes — deliberate global density rule for phones.
+   (The Android WebView does not zoom on input focus, so 14px is safe.) */
+@media (max-width: 767px) {
+    input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']):not([type='submit']):not([type='button']):not([type='hidden']),
+    select,
+    textarea {
+        font-size: 13px !important;
+        padding-top: 0.35rem !important;
+        padding-bottom: 0.35rem !important;
+    }
+    label {
+        font-size: 11px !important;
+    }
+
+    /* Page tab-link rows (`.flex` containers holding `border-b-2` tabs):
+       scroll horizontally instead of wrapping/overlapping, and shrink to
+       match the compact mobile density. Covers every tabbed page. */
+    .flex:has(> .border-b-2) {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+    }
+    .flex:has(> .border-b-2)::-webkit-scrollbar {
+        display: none;
+    }
+    .flex:has(> .border-b-2) > .border-b-2 {
+        white-space: nowrap;
+        flex-shrink: 0;
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+        padding-top: 0.5rem;
+        padding-bottom: 0.5rem;
+        font-size: 0.75rem;
+        line-height: 1rem;
+    }
+}
+
+/* Boot splash screen */
+@keyframes splash-in {
+    from { opacity: 0; transform: translateY(14px) scale(0.96); }
+    to { opacity: 1; transform: none; }
+}
+.splash-in {
+    animation: splash-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes splash-pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.06); opacity: 0.92; }
+}
+.splash-pulse {
+    animation: splash-pulse 1.6s ease-in-out infinite;
+}
+@keyframes splash-bar {
+    0% { transform: translateX(-110%); }
+    100% { transform: translateX(240%); }
+}
+.splash-bar {
+    animation: splash-bar 1.15s ease-in-out infinite;
+}

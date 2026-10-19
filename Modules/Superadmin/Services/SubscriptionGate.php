@@ -1,0 +1,99 @@
+<?php
+
+namespace Modules\Superadmin\Services;
+
+use App\Models\Branch;
+use App\Models\POSbot\Product;
+use App\Models\POSbot\Sale;
+use Illuminate\Support\Facades\DB;
+use Modules\Superadmin\Models\SaSubscription;
+
+/**
+ * Package-limit and module-visibility enforcement, bound as
+ * `superadmin.gating`. Core calls it through
+ * ModuleController::enabled() (module filtering); the EnforceSubscription
+ * middleware calls limitExceeded()/writable() on mutating requests.
+ * Unbound when the module is absent → core behaves as before.
+ */
+class SubscriptionGate
+{
+    public function __construct(private SubscriptionService $service) {}
+
+    /**
+     * Intersect enabled module names with the company package's
+     * `enabled_modules` (null = all modules). Companies with no
+     * subscription keep everything (legacy installs).
+     *
+     * @param array<int, string> $names
+     * @return array<int, string>
+     */
+    public function filterEnabled(array $names, ?int $companyId): array
+    {
+        $subscription = $this->service->currentFor($companyId);
+        $allowed = $subscription?->package?->enabled_modules;
+
+        if (! is_array($allowed)) {
+            return $names;
+        }
+
+        // The Superadmin module itself is platform-level — never gated.
+        $allowed[] = 'Superadmin';
+
+        return array_values(array_intersect($names, $allowed));
+    }
+
+    public function writable(?int $companyId): bool
+    {
+        return $this->service->writable($companyId);
+    }
+
+    /** Display status for the company's latest subscription. */
+    public function effectiveStatus(?int $companyId): string
+    {
+        return $this->service->effectiveStatus($companyId);
+    }
+
+    /**
+     * Has the company reached its package limit for a resource?
+     * Returns a message string when blocked, null when allowed.
+     */
+    public function limitExceeded(?int $companyId, string $resource): ?string
+    {
+        $subscription = $this->service->currentFor($companyId);
+        $package = $subscription?->package;
+        $limit = $package?->limitFor($resource);
+
+        if ($limit === null) {
+            return null;
+        }
+
+        $count = match ($resource) {
+            'branch' => Branch::where('company_id', $companyId)->count(),
+            'user' => DB::table('company_user')->where('company_id', $companyId)->count(),
+            'product' => Product::where('company_id', $companyId)->count(),
+            'invoice' => $this->invoiceCount($subscription),
+            default => 0,
+        };
+
+        if ($count < $limit) {
+            return null;
+        }
+
+        return "Your {$package->name} package allows at most {$limit} {$resource}(s). Upgrade your subscription to continue.";
+    }
+
+    /** Completed sales inside the current billing window. */
+    private function invoiceCount(SaSubscription $subscription): int
+    {
+        $from = $subscription->starts_at ?? $subscription->created_at;
+        $to = $subscription->status === SaSubscription::STATUS_TRIAL
+            ? $subscription->trial_ends_at
+            : $subscription->ends_at;
+
+        return Sale::where('company_id', $subscription->company_id)
+            ->where('status', '!=', 'DRAFT')
+            ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
+            ->when($to, fn ($q) => $q->where('created_at', '<=', $to))
+            ->count();
+    }
+}

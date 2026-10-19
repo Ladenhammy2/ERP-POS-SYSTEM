@@ -1,0 +1,29 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Force HTTPS (except the dev LAN host the Capacitor shell loads over
+    # cleartext HTTP — Android WebViews reject the self-signed XAMPP cert)
+    RewriteCond %{HTTPS} off
+    RewriteCond %{HTTP_HOST} !=192.168.77.66
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    # Route all requests to public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+# Security headers — covers static assets served by Apache that never
+# reach Laravel (build files, public uploads). Dynamic responses get the
+# same set from App\Http\Middleware\SecurityHeaders; values are kept
+# identical on purpose (duplicates of equal values are harmless).
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set X-XSS-Protection "0"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Cross-Origin-Opener-Policy "same-origin"
+    Header always set Cross-Origin-Resource-Policy "same-origin"
+    Header always set X-Permitted-Cross-Domain-Policies "none"
+</IfModule>
+
+# Disable directory listing
+Options -Indexes

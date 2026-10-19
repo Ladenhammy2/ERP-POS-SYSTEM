@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>POS Platform — Security &amp; Business-Logic Hardening Report</title>
+<style>
+    @page { margin: 18mm 15mm; }
+    body { font-family: DejaVu Sans, sans-serif; font-size: 9.5pt; color: #1e293b; line-height: 1.45; }
+    h1 { font-size: 20pt; color: #0f172a; border-bottom: 3px solid #4f46e5; padding-bottom: 8px; }
+    h2 { font-size: 13pt; color: #312e81; border-bottom: 1.5px solid #c7d2fe; padding-bottom: 4px; margin-top: 22px; page-break-after: avoid; }
+    h3 { font-size: 10.5pt; color: #3730a3; margin-top: 14px; page-break-after: avoid; }
+    table { width: 100%; border-collapse: collapse; margin: 8px 0; page-break-inside: auto; }
+    th { background: #312e81; color: #fff; font-size: 8.5pt; text-align: left; padding: 4px 6px; }
+    td { border: 1px solid #cbd5e1; padding: 4px 6px; font-size: 8.5pt; vertical-align: top; }
+    tr { page-break-inside: avoid; }
+    tr:nth-child(even) td { background: #f1f5f9; }
+    .sev-h { color: #b91c1c; font-weight: bold; }
+    .sev-m { color: #b45309; font-weight: bold; }
+    .sev-l { color: #4d7c0f; font-weight: bold; }
+    .fixed { color: #15803d; font-weight: bold; }
+    .open { color: #b91c1c; font-weight: bold; }
+    code { font-family: DejaVu Sans Mono, monospace; font-size: 8pt; background: #f1f5f9; padding: 0 2px; }
+    ul { margin: 4px 0 8px 0; padding-left: 18px; }
+    li { margin-bottom: 3px; }
+    .cover { text-align: center; padding-top: 120px; }
+    .cover h1 { border: none; font-size: 24pt; }
+    .meta { color: #64748b; margin-top: 6px; }
+    .toc td { border: none; padding: 2px 6px; }
+    .note { background: #fffbeb; border: 1px solid #fbbf24; padding: 6px 8px; font-size: 8.5pt; margin: 8px 0; }
+    .page-break { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+    <h1>POS Platform<br>Security &amp; Business-Logic Hardening</h1>
+    <p class="meta" style="font-size:13pt; font-weight:bold; margin-top:20px;">Change Documentation</p>
+    <p class="meta">Modules: POS Terminal &middot; Sales &middot; Purchases &amp; GRN &middot; Stock Transfers &middot;<br>
+    Stock Adjustments &middot; Expenses &amp; Petty Cash &middot; Quotations &middot; Proforma Invoices &middot;<br>
+    Drafts &amp; POS Holds &middot; Products &amp; Catalog &middot; Accounting Ledger</p>
+    <p class="meta" style="margin-top:40px;">Generated: 2026-10-02<br>Stack: Laravel 12 / React (POSbot) &middot; DomPDF</p>
+</div>
+
+<div class="page-break"></div>
+
+<h2>Contents</h2>
+<table class="toc">
+<tr><td>1.</td><td>Executive Summary</td></tr>
+<tr><td>2.</td><td>Platform-Wide Controls Built</td></tr>
+<tr><td>3.</td><td>Sales &amp; Checkout — Pen-Test Findings F1–F12</td></tr>
+<tr><td>4.</td><td>POS Terminal &amp; Register — Findings X1–X7</td></tr>
+<tr><td>5.</td><td>Purchases &amp; Goods-Received Notes — Findings P1–P11</td></tr>
+<tr><td>6.</td><td>Stock Transfers — Findings T1–T10</td></tr>
+<tr><td>7.</td><td>Stock Adjustments — Findings A1–A8</td></tr>
+<tr><td>8.</td><td>Quotations, Proforma Invoices, Drafts &amp; POS Holds</td></tr>
+<tr><td>9.</td><td>Products &amp; Catalog — Findings P1–P10</td></tr>
+<tr><td>10.</td><td>Expenses &amp; Petty Cash — Findings E1–E10</td></tr>
+<tr><td>11.</td><td>Accounting Ledger Integrity</td></tr>
+<tr><td>12.</td><td>New Permissions Introduced</td></tr>
+<tr><td>13.</td><td>Database Schema Changes</td></tr>
+<tr><td>14.</td><td>Test Coverage Inventory</td></tr>
+<tr><td>15.</td><td>Remaining Open Items &amp; Residual Risk</td></tr>
+</table>
+
+<h2>1. Executive Summary</h2>
+<p>This document records an authorized application-security and business-logic hardening program carried out on the POS platform. Each module was statically audited and exercised for tenant isolation, authorization, input handling, financial integrity, concurrency safety, and auditability. Every confirmed finding was remediated with code, and each remediation carries dedicated feature tests.</p>
+<p><b>Outcome:</b> eight module audit tracks — <b>~60 findings</b> — of which all are closed except one deliberately deferred item (client-trusted sale pricing, F1/X1, reserved for a separate decision). The full feature/unit suite stands at <b>388 tests / 1,452 assertions, all passing</b>, plus a separate Accounting module suite. The frontend builds cleanly on every change.</p>
+<p>The end state: strict company/branch isolation, permission-gated high-risk operations, segregation of duties on approval flows, immutable posted documents, atomic and race-safe stock/payment/cash mutations, server-side recalculation of client-supplied financial values, idempotent mutation endpoints, correct journal posting and reversal, private non-executable attachment storage, and bounded validated inputs throughout.</p>
+
+<h2>2. Platform-Wide Controls Built</h2>
+<p>These cross-cutting primitives were introduced or hardened and are consumed by every module below.</p>
+
+<table>
+<tr><th style="width:22%">Control</th><th>Behavior</th></tr>
+<tr><td><code>App\Support\Idempotent</code></td><td>Create-endpoint idempotency. Clients mint a <code>client_request_id</code> per form; every creating table carries <code>UNIQUE(company_id, client_request_id)</code>. <code>Idempotent::existing()</code> returns the original row on replay; <code>run()</code> converts a concurrent duplicate-key race into returning the winner's row. Absent keys never dedupe; soft-deleted rows still occupy the key.</td></tr>
+<tr><td>Frontend <code>useIdempotentSubmit</code></td><td>Mints a request key per form mount, rotates it only after a successful save (network retry → same key → same row), and <code>guard()</code> blocks double-click/Enter+click re-entry while a request is in flight. Wired across all document create pages.</td></tr>
+<tr><td>Atomic status transitions (CAS)</td><td>Complete, make-draft, convert, dispatch, receive, post, cancel, register open/close all transition via compare-and-set (<code>WHERE status IN (...)</code>) under row locks. Concurrent transitions produce exactly one winner — no double stock deduction or double journal.</td></tr>
+<tr><td><code>App\Support\StateLock</code></td><td>Optimistic/row locking on document updates so a stale form cannot silently overwrite a concurrent receive or edit.</td></tr>
+<tr><td><code>App\Support\BackdatePolicy</code></td><td>Past dates on sales, payments, expenses, and expense payments require a backdate permission (<code>sales.backdate</code>, <code>expense.backdate</code>); today and future dates are unrestricted. Prevents rewriting closed daily reports and Z-reports.</td></tr>
+<tr><td><code>App\Support\CreditPolicy</code></td><td>Locks the customer row <code>FOR UPDATE</code> inside the sale transaction and enforces <code>credit_limit</code> against company-wide exposure (opening balance + Σ completed-sale dues). Null limit = unlimited; anonymous due sales are refused; <code>sales.credit_override</code> is the deliberate bypass. Runs on sale store/update/complete and quotation/proforma convert.</td></tr>
+<tr><td><code>App\Support\BatchExpiryPolicy</code></td><td>Expired stock never leaves the building: explicit batch picks must be unexpired (422), FEFO pickers are scoped to sellable stock, and requests satisfiable only by expired stock are refused so they are written off via adjustment instead.</td></tr>
+<tr><td><code>App\Support\ReceiptStockGuard</code></td><td>Precise "has this received stock been sold" check — COMPLETED, non-trashed sales only, batch-matched — guarding PO/GRN deletion against orphaned deductions.</td></tr>
+<tr><td><code>PosRegister::assertDrawerForCash</code></td><td>Every physical-cash movement (sale payments, supplier payments, expense payments, GRN inline payments, payouts) requires the actor's OPEN register, stamps <code>register_id</code>, and is bypassed only by <code>sales.cash_without_register</code>.</td></tr>
+<tr><td><code>App\Support\TenantRule</code> / <code>BranchScope</code></td><td>Fail-closed tenant-safe validation (<code>exists</code>, <code>existsForParent</code>, <code>companyUser</code>) and the branch-scope chokepoint (<code>accessibleIds</code>, <code>assertCanAccess</code>, <code>resolvedBranchId</code>, <code>constrain</code>) for queries bypassing the <code>BelongsToCompany</code> global scopes.</td></tr>
+<tr><td><code>CheckPermission</code> map</td><td>Every <code>api/*</code> route is mapped to a granular permission; unmapped routes fail closed. <code>{ns}.manage</code> expands to cover the namespace; admin is unconditional.</td></tr>
+<tr><td><code>TableExport::csvSafe</code></td><td>CSV formula-injection guard — cells starting with <code>= + - @</code> (after leading whitespace) are apostrophe-prefixed on every CSV export fleet-wide; pure numerics pass through.</td></tr>
+<tr><td><code>App\Support\AccountingPoster</code></td><td>The only core→accounting bridge (plug-and-play safe). <code>repost()</code> is source-keyed (reposting updates the journal, never duplicates); <code>voidSource()</code> reverses by source; <code>safely()</code> records failures to <code>posting_failures</code> for repair instead of dropping them.</td></tr>
+<tr><td>Audit trail standard</td><td>Every high-risk mutation writes <code>audit_logs</code> rows carrying actor, action, subject, old/new value snapshots, IP and user agent; <code>impersonated_by</code> auto-stamps the real platform actor during impersonation.</td></tr>
+</table>
+
+<div class="page-break"></div>
+<h2>3. Sales &amp; Checkout — Findings F1–F12</h2>
+<p>Original penetration-test finding series covering sale creation, payments, drafts, and checkout.</p>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:8%">Severity</th><th>Finding</th><th style="width:14%">Status</th></tr>
+<tr><td>F1</td><td class="sev-h">HIGH</td><td><b>Ungoverned price override.</b> <code>unit_price</code> and all discounts were fully client-trusted — any cashier could sell at $0.01 or discount a cart to zero.</td><td class="open">OPEN — deliberately deferred (per requester)</td></tr>
+<tr><td>F2</td><td class="sev-h">HIGH</td><td><b>Client-trusted tax rates.</b> Payload <code>tax_rate</code>/<code>order_tax_rate</code> accepted verbatim — under-collection or skimming.</td><td class="fixed">FIXED</td></tr>
+<tr><td>F3</td><td class="sev-h">HIGH</td><td><b>Paid-invoice rewriting.</b> A COMPLETED sale could be shrunk to the paid amount after cash collection — the difference pocketable with a clean repost.</td><td class="fixed">FIXED</td></tr>
+<tr><td>F4</td><td class="sev-h">HIGH</td><td><b>Payment journal orphans.</b> <code>makeDraft</code>/delete removed payment rows without voiding their journals — ledger kept dead money.</td><td class="fixed">FIXED</td></tr>
+<tr><td>F5</td><td class="sev-m">MED-HIGH</td><td><b>No checkout idempotency.</b> Replayed POSTs minted duplicate sales, double stock drain, double journals.</td><td class="fixed">FIXED</td></tr>
+<tr><td>F6</td><td class="sev-m">MED</td><td><b><code>complete()</code> TOCTOU.</b> DRAFT check ran before the transaction — concurrent completes both passed.</td><td class="fixed">FIXED</td></tr>
+<tr><td>F7</td><td class="sev-m">MED</td><td><b>Cash with no register.</b> CASH sales/payments allowed with no open drawer — invisible to every Z-report.</td><td class="fixed">FIXED</td></tr>
+<tr><td>F8</td><td class="sev-m">MED</td><td><b>Cost leakage.</b> <code>searchProducts</code> returned <code>cost_price</code>/batch <code>unit_cost</code> to any cashier.</td><td class="fixed">FIXED</td></tr>
+<tr><td>F9</td><td class="sev-m">MED</td><td><b>Credit limit unenforced.</b> Completed sales extended unlimited credit; walk-in dues had no identity.</td><td class="fixed">FIXED</td></tr>
+<tr><td>F10</td><td class="sev-m">MED</td><td><b>Attribution spoofing.</b> <code>sales_person_id</code>/<code>collected_by</code> accepted any company user — commission fraud / blame-shifting.</td><td class="fixed">FIXED</td></tr>
+<tr><td>F11</td><td class="sev-l">LOW</td><td><b>Unbounded backdating</b> of sale/payment dates.</td><td class="fixed">FIXED</td></tr>
+<tr><td>F12</td><td class="sev-l">LOW</td><td><b>Tender-method rewrite.</b> <code>sales.payment</code> holders could change method/account on recorded payments.</td><td>Mitigated — every change now audited (before/after) and cash re-gated; method edit itself retained by design</td></tr>
+</table>
+
+<h3>What was changed</h3>
+<ul>
+<li><b>Server-authoritative tax (F2):</b> applied rates always resolve from configured <code>tax_rates</code> (product default, stored line snapshot on update, or id-based override gated by <code>sales.tax_override</code>). Client numeric rates are ignored.</li>
+<li><b>Completed-sale governance (F3):</b> <code>sales.edit</code> covers DRAFT only; COMPLETED edits require <code>sales.edit_completed</code>, a mandatory <code>edit_reason</code>, a paid-total floor, a dedicated <code>completed_sale_edited</code> audit event, and a manager-facing notification.</li>
+<li><b>Journal lifecycle (F4):</b> payment rows are voided in the ledger before deletion; sale delete cascades voids to payment journals; restore reposts completed-sale journals. All via <code>AccountingPoster</code>.</li>
+<li><b>Idempotency + CAS (F5/F6):</b> <code>client_request_id</code> on all creating endpoints with the unique index; atomic compare-and-set transitions under row locks for complete/draft/cancel/convert.</li>
+<li><b>Drawer enforcement (F7):</b> <code>PosRegister::assertDrawerForCash</code> on every cash path; <code>sales.cash_without_register</code> is the deliberate manager bypass.</li>
+<li><b>Checkout credit (F9):</b> <code>CreditPolicy::assertCanExtend</code> inside the transaction; over-limit → 422 <code>credit_limit_exceeded</code> carrying remaining credit; anonymous dues refused; <code>sales.credit_override</code> bypass.</li>
+<li><b>Stock safety:</b> atomic guarded decrements (<code>subtractQuantityIfAvailable</code>) on master stock and batches — the last unit can only be sold once; batch↔product↔branch binding enforced; expiry policy on all sale paths.</li>
+<li><b>Sales returns:</b> returnable-quantity caps, resalable vs damaged stock restore, refund/due math, cancel-return reversal — all transactional with journals.</li>
+</ul>
+
+<h2>4. POS Terminal &amp; Register — Findings X1–X7</h2>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:8%">Severity</th><th>Finding</th><th style="width:14%">Status</th></tr>
+<tr><td>X1</td><td class="sev-h">HIGH</td><td>Client-trusted <code>unit_price</code>/discounts (same root cause as F1).</td><td class="open">OPEN — requester reserved</td></tr>
+<tr><td>X2</td><td class="sev-h">HIGH</td><td><b>Silent money.</b> Sale payment create/update/delete wrote no audit rows; delete was non-atomic.</td><td class="fixed">FIXED</td></tr>
+<tr><td>X3</td><td class="sev-m">MED</td><td><b>Drawer drain.</b> Register PAYOUT of arbitrary amount, optional reason, no audit.</td><td class="fixed">FIXED</td></tr>
+<tr><td>X4</td><td class="sev-m">MED</td><td><b>No terminal lock.</b> Unattended terminal granted the cashier's full permissions for the session lifetime.</td><td class="fixed">FIXED</td></tr>
+<tr><td>X5</td><td class="sev-m">MED</td><td>Client-controlled <code>sales_person_id</code>/<code>collected_by</code> attribution.</td><td class="fixed">FIXED</td></tr>
+<tr><td>X6</td><td class="sev-m">MED</td><td><b>Held-cart tampering.</b> Hold totals were client-computed; any cashier could delete anyone's hold silently.</td><td class="fixed">FIXED</td></tr>
+<tr><td>X7</td><td class="sev-m">MED</td><td>Client-controlled <code>sale_date</code>/<code>payment_date</code> backdating.</td><td class="fixed">FIXED</td></tr>
+</table>
+
+<h3>What was changed</h3>
+<ul>
+<li><b>Payment audit + atomicity (X2):</b> every payment mutation writes an audit row inside the transaction with the full payment snapshot, the sale it belongs to, and before/after values; update/delete serialize on the sale row lock so a failed recalc or journal void rolls back with the mutation.</li>
+<li><b>Payout governance (X3):</b> PAYOUTs require a reason, are capped at the drawer's expected cash evaluated under a row lock (concurrent payouts can't both pass), and write an audit row with actor/amount/register.</li>
+<li><b>Terminal lock (X4):</b> 5-minute idle timer soft-locks the POS screen (<code>IDLE_LOCK_MS</code>); resume requires the signed-in cashier's password via rate-limited <code>POST /api/auth/verify-password</code>; failed unlock attempts write <code>terminal_unlock_failed</code> audit rows.</li>
+<li><b>Attribution (X5):</b> <code>sales_person_id</code> and <code>collected_by</code> default to the actor; attributing to another user requires <code>sales.manage</code>.</li>
+<li><b>Held carts (X6):</b> <code>grand_total</code>/<code>item_count</code> are recomputed server-side from the cart payload; delete is restricted to the parking cashier or <code>sales.manage</code> (<code>pos_holds.manage</code> for hold administration) and is audited.</li>
+<li><b>Dates (X7):</b> <code>BackdatePolicy</code> gates past <code>sale_date</code>/<code>payment_date</code> behind <code>sales.backdate</code>.</li>
+</ul>
+
+<h2>5. Purchases &amp; Goods-Received Notes — Findings P1–P11</h2>
+<table>
+<tr><th style="width:8%">ID</th><th style="width:8%">Severity</th><th>Finding</th><th style="width:14%">Status</th></tr>
+<tr><td>P1</td><td class="sev-h">HIGH</td><td><b>Batch laundering.</b> Receiving into an existing batch overwrote <code>expiry_date</code>/<code>unit_cost</code> — expired stock could be silently un-expired and repriced.</td><td class="fixed">FIXED</td></tr>
+<tr><td>P2</td><td class="sev-h">HIGH</td><td><b>GRN→PO grafting.</b> <code>po_item_id</code> was never bound to this PO and product was never matched — receipts credited other orders and stocked wrong products.</td><td class="fixed">FIXED</td></tr>
+<tr><td>P3</td><td class="sev-h">HIGH</td><td><b>Unbounded over-receipt.</b> <code>receiving_now</code> uncapped — phantom stock at attacker-set cost, WAC poisoning.</td><td class="fixed">FIXED</td></tr>
+<tr><td>P4</td><td class="sev-h">HIGH</td><td><b>Cash payouts bypassed the drawer</b> on supplier payments (standalone + GRN-inline) and expense payments.</td><td class="fixed">FIXED</td></tr>
+<tr><td>P5</td><td class="sev-h">HIGH</td><td><b>PO delete orphaned journals</b> — soft-deleted GRNs skipped journal voiding; force-delete orphaned them permanently.</td><td class="fixed">FIXED</td></tr>
+<tr><td>P6</td><td class="sev-m">MED</td><td><b>Payment balance TOCTOU</b> — balance read before the transaction; concurrent payments both passed.</td><td class="fixed">FIXED</td></tr>
+<tr><td>P7</td><td class="sev-m">MED</td><td><b>PO update raced GRN receive</b> — item rows deleted/recreated under a receipt, wiping <code>received_qty</code>.</td><td class="fixed">FIXED</td></tr>
+<tr><td>P8</td><td class="sev-m">MED</td><td><b>Supplier binding</b> — GRN could name a different supplier than the PO.</td><td class="fixed">FIXED</td></tr>
+<tr><td>P9</td><td class="sev-m">MED</td><td><b>Non-atomic payment delete</b> — failure between delete and journal void left a live journal for dead cash.</td><td class="fixed">FIXED</td></tr>
+<tr><td>P10</td><td class="sev-m">MED</td><td><b>Over-broad sold-stock check</b> blocked legitimate cleanup — and missed batch-scoped sales.</td><td class="fixed">FIXED</td></tr>
+<tr><td>P11</td><td class="sev-l">LOW</td><td><b>No cost-deviation audit</b> — billed cost differing from ordered cost was invisible.</td><td class="fixed">FIXED</td></tr>
+</table>
+
+<h3>What was changed</h3>
+<ul>
+<li><b>Receiving integrity (P1–P3, P8):</b> inside one locked transaction — PO and item rows locked; every received line must bind to an item of this PO with matching product; <code>supplier_id</code> must match (<code>supplier_mismatch</code> 422); receipt capped at the ordered remainder on the locked row; existing batches gain quantity only — stored dates/cost are never overwritten, conflicting dates or expired batches are refused.</li>
+<li><b>Outbound cash (P4):</b> <code>assertDrawerForCash</code> on all supplier/expense/GRN-inline cash paths; <code>purchase_payments.register_id</code> stamped so payouts appear on Z-reports.</li>
+<li><b>Journal lifecycle (P5, P9):</b> PO destroy and trash force-delete void <code>goods_received</code> and <code>purchase_payment</code> journals before deleting; restore reposts; payment destroy runs inside a transaction.</li>
+<li><b>Race safety (P6, P7):</b> payment balance caps re-evaluated under a locked PO row; PO update takes <code>StateLock</code> before mutating items.</li>
+<li><b>Precision + audit (P10, P11):</b> <code>ReceiptStockGuard</code> limits the sold check to COMPLETED, non-trashed, batch-matched sales (including auto-minted GRN batches); GRN receipts whose billed cost deviates from ordered cost write an audit flag row.</li>
+<li><b>Reporting correctness:</b> purchase/supplier/product reports and the POS dashboard now count <b>received</b> value only — ordered-but-unreceived quantities no longer inflate spend figures; partial receipts report received value, not full PO value.</li>
+</ul>
+
+<h2>6. Stock Transfers — Findings T1–T10</h2>
+<table>
+<tr><th style="width:8%">ID</th><th>Severity</th><th>Finding</th><th style="width:14%">Status</th></tr>
+<tr><td>T1</td><td class="sev-h">HIGH</td><td>Ghost completion — foreign item IDs could complete a transfer; completion computed from request not state.</td><td class="fixed">FIXED</td></tr>
+<tr><td>T2</td><td class="sev-m">MED</td><td>Partial-receipt dead end — a partially received transfer could never be completed or cancelled sanely.</td><td class="fixed">FIXED</td></tr>
+<tr><td>T3</td><td class="sev-h">HIGH</td><td>Batch/expiry laundering across locations — destination could receive fresh dates onto dead stock.</td><td class="fixed">FIXED</td></tr>
+<tr><td>T4</td><td class="sev-h">HIGH</td><td>Foreign-company destination accepted on <code>update</code>.</td><td class="fixed">FIXED</td></tr>
+<tr><td>T5</td><td class="sev-m">MED</td><td><code>update</code> TOCTOU — concurrent edit raced dispatch/receive.</td><td class="fixed">FIXED</td></tr>
+<tr><td>T6</td><td class="sev-h">HIGH</td><td>Silent-clamp / negative batch deduction on dispatch.</td><td class="fixed">FIXED</td></tr>
+<tr><td>T7</td><td class="sev-m">MED</td><td>No destination-access check; self-receipt allowed; destination staff 404'd on their own transfer.</td><td class="fixed">FIXED</td></tr>
+<tr><td>T8</td><td class="sev-h">HIGH</td><td>Client-trusted <code>unit_cost</code> — WAC poisoned at will at the destination.</td><td class="fixed">FIXED</td></tr>
+<tr><td>T9</td><td class="sev-l">LOW</td><td>Over-receipt threw a raw 500.</td><td class="fixed">FIXED</td></tr>
+<tr><td>T10</td><td class="sev-m">MED</td><td>Audit wrote outside the transaction and lacked line detail.</td><td class="fixed">FIXED</td></tr>
+</table>
+<p><b>Result:</b> transfer lines must belong to the transfer; completion derives from cumulative received state; expiry provenance comes from the source batch (expired blocked at create/dispatch); source access required on write, destination access on receive; dispatch decrements are guarded/atomic; costs come from provenance or product WAC with a <code>stock_transfer.manage</code>-gated override audited for deviation; cancel on partial receipt returns only the unreceived remainder.</p>
+
+<h2>7. Stock Adjustments — Findings A1–A8</h2>
+<table>
+<tr><th style="width:8%">ID</th><th>Severity</th><th>Finding</th><th style="width:14%">Status</th></tr>
+<tr><td>A1</td><td class="sev-h">HIGH</td><td><code>post()</code> could mutate a batch belonging to another product/branch.</td><td class="fixed">FIXED</td></tr>
+<tr><td>A2</td><td class="sev-h">HIGH</td><td>Posted adjustments remained editable/deletable — ledger rewriting and posted-document deletion.</td><td class="fixed">FIXED</td></tr>
+<tr><td>A3</td><td class="sev-h">HIGH</td><td>Posting needed no dedicated permission and had no segregation of duties.</td><td class="fixed">FIXED</td></tr>
+<tr><td>A4</td><td class="sev-m">MED</td><td>Posted→draft transition orphaned the accounting journal.</td><td class="fixed">FIXED</td></tr>
+<tr><td>A5</td><td class="sev-h">HIGH</td><td>Unguarded batch decrement — negative batches / FIFO overshoot.</td><td class="fixed">FIXED</td></tr>
+<tr><td>A6</td><td class="sev-m">MED</td><td>Stale-read races; <code>update</code> lacked <code>StateLock</code>.</td><td class="fixed">FIXED</td></tr>
+<tr><td>A7</td><td class="sev-m">MED</td><td>Audit rows carried null <code>old_values</code> and no line-level detail.</td><td class="fixed">FIXED</td></tr>
+<tr><td>A8</td><td class="sev-l">LOW</td><td>No quantity ceiling; minted ADD batches carried zero cost.</td><td class="fixed">FIXED</td></tr>
+</table>
+<p><b>Result:</b> draft→post requires <code>stock_adjustment.post</code>; the creator cannot post their own adjustment without <code>stock_adjustment.manage</code>; posted documents are immutable (edit/delete refused) with the movement ledger preserved; batch binding is enforced on post; decrements are atomic and cannot drive stock negative; update is locked; every mutation logs before/after line detail; quantities are bounded and minted <code>ADJ-*</code> batches carry real <code>cost_price</code> valuation.</p>
+
+<div class="page-break"></div>
+<h2>8. Quotations, Proforma Invoices, Drafts &amp; POS Holds</h2>
+<p>These document types inherit the same platform controls and received targeted fixes:</p>
+<ul>
+<li><b>Idempotency:</b> <code>client_request_id</code> on quotation, proforma, sale-draft, and pos-hold creates — replayed submissions return the original document.</li>
+<li><b>Atomic lifecycle transitions:</b> CAS on make-draft, convert (quotation/proforma → sale), hold resume/delete — no double-conversion or double stock deduction.</li>
+<li><b>Server-authoritative tax</b> on quotations/proformas (same F2 fix); tampered <code>order_tax_rate</code> without a valid id applies nothing.</li>
+<li><b>Cost-field gating:</b> quotation and proforma <code>search-products</code> endpoints hide <code>cost_price</code>/batch <code>unit_cost</code> unless the actor holds <code>products.view</code>.</li>
+<li><b>Credit enforcement on convert:</b> converting a quotation/proforma into a completed sale with a due runs <code>CreditPolicy</code>.</li>
+<li><b>Expiry enforcement on convert:</b> <code>BatchExpiryPolicy</code> applies — expired stock cannot be laundered through a quotation/proforma.</li>
+<li><b>Draft discipline:</b> <code>sales.edit</code> covers DRAFT only; completed-sale edits require the elevated grant (F3); reverting a completed sale to draft voids payment journals first (F4).</li>
+<li><b>Hold integrity (X6):</b> server-recomputed totals, owner-only delete, audit on delete.</li>
+</ul>
+
+<h2>9. Products &amp; Catalog — Findings P1–P10</h2>
+<table>
+<tr><th style="width:8%">ID</th><th>Severity</th><th>Finding</th><th style="width:14%">Status</th></tr>
+<tr><td>P1</td><td class="sev-h">HIGH</td><td><b>Duplicate barcodes → silent price substitution.</b> No uniqueness anywhere; the scanner took the first match, so a cheap product could share a barcode with an expensive one. CSV import mass-minted collisions.</td><td class="fixed">FIXED</td></tr>
+<tr><td>P2</td><td class="sev-h">HIGH</td><td><b>Client-writable <code>opening_quantity</code>.</b> The opening-stock baseline maintained by the Opening Stock module was a writable form field — reconciliation could be silently re-based.</td><td class="fixed">FIXED</td></tr>
+<tr><td>P3</td><td class="sev-m">MED</td><td><b>CSV formula injection</b> on every export endpoint — cells starting with <code>= + - @</code> executed as formulas in Excel.</td><td class="fixed">FIXED</td></tr>
+<tr><td>P4</td><td class="sev-m">MED</td><td><b>Import bypassed taxonomy RBAC</b> (auto-created categories/brands/units without their create permissions), had no row cap, and leaked raw exception text.</td><td class="fixed">FIXED</td></tr>
+<tr><td>P5</td><td class="sev-m">MED</td><td><b>Cost leakage</b> — sale/quotation/proforma product search returned <code>cost_price</code>/<code>unit_cost</code> to users without <code>products.view</code>.</td><td class="fixed">FIXED</td></tr>
+<tr><td>P6</td><td class="sev-l">LOW</td><td>Duplicate SKU → raw 500 instead of a 422.</td><td class="fixed">FIXED</td></tr>
+<tr><td>P7</td><td class="sev-l">LOW</td><td><code>image</code> was a free-form string — arbitrary/tracking URLs renderable on every terminal.</td><td class="fixed">FIXED</td></tr>
+<tr><td>P8</td><td class="sev-l">LOW</td><td>Unbounded description and JSON payloads (<code>variant_data</code>, <code>modifiers</code>, <code>wholesale_tiers</code>).</td><td class="fixed">FIXED</td></tr>
+<tr><td>P9</td><td class="sev-l">LOW</td><td>No numeric ceilings on prices/reorder fields — decimal-overflow 500s.</td><td class="fixed">FIXED</td></tr>
+<tr><td>P10</td><td class="sev-l">LOW</td><td><code>getLocations</code> enumerated all branches to branch-restricted users.</td><td class="fixed">FIXED</td></tr>
+</table>
+<h3>What was changed</h3>
+<ul>
+<li>Barcode uniqueness enforced per company on create/update (422 on collision) and in the importer (in-file + against DB); the POS scanner never auto-adds on an ambiguous barcode — it falls back to the picker.</li>
+<li><code>opening_quantity</code> removed from product create/update payloads (frontend and validation) — it is maintained only by the Opening Stock module's stock+journal posting.</li>
+<li><code>TableExport::csvSafe</code> neutralizes formula cells fleet-wide.</li>
+<li>Importer auto-create gated per taxonomy permission, imports capped at 5,000 rows, exceptions logged server-side with a generic client message.</li>
+<li>Cost fields gated behind <code>products.view</code> on sale/quotation/proforma search endpoints (keys kept as null to preserve response shape).</li>
+<li>SKU uniqueness → friendly 422; image constrained to <code>http(s)</code> URLs; description capped at 5,000; JSON arrays shape- and size-capped; prices/percentages/quantities bounded at <code>99999999.9999</code>; location lists filtered to accessible branches.</li>
+</ul>
+
+<h2>10. Expenses &amp; Petty Cash — Findings E1–E10</h2>
+<table>
+<tr><th style="width:8%">ID</th><th>Severity</th><th>Finding</th><th style="width:14%">Status</th></tr>
+<tr><td>E1</td><td class="sev-h">HIGH</td><td><b><code>initial_payment</code> bypass.</b> Expense create accepted an inline payment — money left the till on an unapproved document, bypassing both approval and <code>expense.pay</code>.</td><td class="fixed">FIXED</td></tr>
+<tr><td>E2</td><td class="sev-h">HIGH</td><td><b>Self-approval.</b> Any <code>expense.approve</code> holder could approve/reject their own submission.</td><td class="fixed">FIXED</td></tr>
+<tr><td>E3</td><td class="sev-h">HIGH</td><td><b>Payment cap race + unbounded update.</b> Store read the balance before the transaction; update had no cap — a $10 payment could be PUT to $50,000.</td><td class="fixed">FIXED</td></tr>
+<tr><td>E4</td><td class="sev-m">MED</td><td><b>Edit/submit anyone's draft</b> — a clerk could rewrite amount/payee on a colleague's draft.</td><td class="fixed">FIXED</td></tr>
+<tr><td>E5</td><td class="sev-m">MED</td><td><b>Attachments mutable post-approval</b> — receipts could be swapped after the money decision.</td><td class="fixed">FIXED</td></tr>
+<tr><td>E6</td><td class="sev-m">MED</td><td><b>Ghost audit rows</b> — <code>payment_deleted</code> carried no payment snapshot; <code>payment_updated</code> had no before-state.</td><td class="fixed">FIXED</td></tr>
+<tr><td>E7</td><td class="sev-m">MED</td><td><b>Client-controlled dates</b> — expense/payment backdating rewrote closed periods.</td><td class="fixed">FIXED</td></tr>
+<tr><td>E8</td><td class="sev-l">LOW</td><td>Overpay epsilon allowed <code>balance + 0.01</code>.</td><td class="fixed">FIXED</td></tr>
+<tr><td>E9</td><td class="sev-l">LOW</td><td>No amount ceiling; unbounded description/notes/reasons.</td><td class="fixed">FIXED</td></tr>
+<tr><td>E10</td><td class="sev-l">LOW</td><td><code>reference_no</code> never deduplicated — same receipt could back two claims.</td><td class="fixed">FIXED</td></tr>
+</table>
+<h3>What was changed</h3>
+<ul>
+<li><b>Payment path (E1):</b> <code>initial_payment</code> on create is now always rejected (422, nothing persisted); payments exist only via the dedicated endpoint on APPROVED expenses under <code>expense.pay</code> + open drawer for cash. The create-form "immediate payment" section was removed.</li>
+<li><b>Segregation of duties (E2):</b> approve/reject refuse when the actor created the expense, unless they hold <code>expense.manage</code>.</li>
+<li><b>Locked balance cap (E3, E8):</b> the cap is evaluated inside the transaction under a <code>FOR UPDATE</code> lock on the expense row (store: <code>balance_due</code>; update: <code>balance_due + own amount</code>), compared at 0.0001 precision — concurrent payments serialize, and penny-overpay is closed.</li>
+<li><b>Ownership (E4):</b> edit/submit require <code>created_by === actor</code> or <code>expense.manage</code>.</li>
+<li><b>Evidence freeze (E5):</b> attachments upload/delete only while DRAFT or SUBMITTED (<code>expense.manage</code> bypass); uploads remain finfo-sniffed, 10&nbsp;MB-capped, private-disk, attachment-disposition downloads.</li>
+<li><b>Audit evidence (E6):</b> <code>payment_deleted</code> carries the full pre-delete payment snapshot; <code>payment_updated</code> carries before/after values.</li>
+<li><b>Dates (E7):</b> <code>BackdatePolicy</code> with the new <code>expense.backdate</code> grant on expense and payment dates.</li>
+<li><b>Bounds + dedupe (E9, E10):</b> amounts capped at <code>99999999.9999</code>; description/notes 2000, reasons 1000; duplicate <code>reference_no</code> hard-warns (<code>duplicate_reference</code> 422) unless confirmed via <code>confirm_duplicate_reference</code> — the frontend prompts and retries under the same idempotency key.</li>
+</ul>
+
+<h2>11. Accounting Ledger Integrity</h2>
+<ul>
+<li><b>Source-keyed reposting:</b> <code>PostingService::repost()</code> keyed on (source type, source id) — document edits update the existing journal rather than posting a second one; void uses the same key.</li>
+<li><b>Void cascades:</b> sale/purchase delete, payment delete, cancel all void their journals first; trash restore reposts — the ledger never keeps money whose source is gone.</li>
+<li><b>Failure quarantine:</b> posting failures land in <code>posting_failures</code> (not silently dropped) with a repair command (<code>AccountingRepairCommand</code>) and an integrity/health screen to detect orphans and unbalanced journals.</li>
+<li><b>Module isolation:</b> all posting goes through <code>AccountingPoster</code> — core code contains no module imports, so removing the Accounting module never breaks the POS.</li>
+<li><b>Module permissions:</b> <code>RequireAccountingPermission</code> middleware gates accounting endpoints under <code>accounting/api/*</code>.</li>
+</ul>
+
+<h2>12. New Permissions Introduced</h2>
+<table>
+<tr><th style="width:28%">Code</th><th>Purpose</th></tr>
+<tr><td><code>sales.edit_completed</code></td><td>Edit COMPLETED sales (with mandatory reason + audit). <code>sales.edit</code> alone covers drafts only.</td></tr>
+<tr><td><code>sales.tax_override</code></td><td>Apply a non-default configured tax rate.</td></tr>
+<tr><td><code>sales.cash_without_register</code></td><td>Deliberate bypass for cash movements with no open drawer (all cash paths).</td></tr>
+<tr><td><code>sales.credit_override</code></td><td>Complete sales exceeding the customer's credit limit.</td></tr>
+<tr><td><code>sales.backdate</code></td><td>Record sales and sale payments with a past date.</td></tr>
+<tr><td><code>expense.backdate</code></td><td>Record expenses and expense payments with a past date.</td></tr>
+<tr><td><code>stock_adjustment.post</code></td><td>Post draft stock adjustments (with creator/approver SoD).</td></tr>
+<tr><td><code>pos_holds.manage</code></td><td>Administer held transactions (view/delete others' holds).</td></tr>
+</table>
+<p>All are covered by the <code>{ns}.manage</code> expansion and admin; existing roles need no changes unless the new capabilities are desired.</p>
+
+<h2>13. Database Schema Changes</h2>
+<table>
+<tr><th style="width:44%">Migration</th><th>Purpose</th></tr>
+<tr><td><code>2026_10_28_000000_add_client_request_id_for_idempotency</code></td><td><code>client_request_id</code> column + <code>UNIQUE(company_id, client_request_id)</code> on 15 transactional tables (sales, payments, returns, purchases, GRN, expenses, quotations, proformas, transfers, adjustments, holds, register movements, opening stock).</td></tr>
+<tr><td><code>2026_10_29_000000_link_payout_payments_to_registers</code></td><td><code>register_id</code> on outbound payment tables so cash payouts are attributed to a drawer and counted on Z-reports.</td></tr>
+<tr><td><code>2026_10_25_000000_add_impersonated_by_to_audit_logs</code></td><td>Records the real platform actor on audit rows written during impersonated sessions.</td></tr>
+<tr><td><code>2026_09_10_* / 2026_09_23_*</code></td><td>Register tables, <code>sales.register_id</code>, and account linkage for registers/refunds/advances.</td></tr>
+<tr><td>Accounting module migrations</td><td>Payment flag on accounts, journal server indexes, <code>acc_posting_failures</code> quarantine table.</td></tr>
+</table>
+
+<h2>14. Test Coverage Inventory</h2>
+<p>Hardening-specific feature suites (each documents its finding in a docblock):</p>
+<table>
+<tr><th style="width:38%">Suite</th><th>Coverage</th></tr>
+<tr><td><code>CashRegisterRequiredTest</code> / <code>CashPayoutRequiredTest</code></td><td>F7/P4 — drawer enforcement on every cash path + the deliberate bypass grant.</td></tr>
+<tr><td><code>CompletedSaleEditTest</code></td><td>F3 — completed-sale edit gating, reason, paid floor, audit.</td></tr>
+<tr><td><code>CreditLimitTest</code></td><td>F9 — limit enforcement under customer row lock, anonymous-due refusal, override.</td></tr>
+<tr><td><code>IdempotencyTest</code></td><td>F5 — replayed creates return the same row across sales, payments, returns, purchases, expenses, quotations, holds.</td></tr>
+<tr><td><code>GoodsReceivedNoteTest</code></td><td>P1–P3/P8 — binding, caps, batch laundering, supplier mismatch.</td></tr>
+<tr><td><code>PurchaseConcurrencyGuardTest</code></td><td>P6/P7 — locked balance caps, StateLock on PO update.</td></tr>
+<tr><td><code>PurchaseReportsReceivedOnlyTest</code></td><td>Received-value-only reporting across all purchase reports.</td></tr>
+<tr><td><code>StockTransferReceiveTest</code></td><td>T-series — cumulative receipt, remainder return, binding.</td></tr>
+<tr><td><code>StockAdjustmentImmutabilityTest</code></td><td>A-series — post permission, SoD, posted immutability, line audit.</td></tr>
+<tr><td><code>SalePaymentAuditTest</code></td><td>X2 — payment mutation audit trail + atomicity.</td></tr>
+<tr><td><code>PosRegisterMovementTest</code></td><td>X3 — payout reason/cap/lock/audit.</td></tr>
+<tr><td><code>PosHoldTest</code></td><td>X6 — hold recompute, owner-only delete, audit.</td></tr>
+<tr><td><code>SaleAttributionTest</code> / <code>SaleBackdateTest</code></td><td>X5 / X7 — attribution and date policy.</td></tr>
+<tr><td><code>SaleStockConcurrencyTest</code> / <code>SaleStockMovementEditTest</code></td><td>Atomic guarded decrements, oversell refusal, movement-ledger preservation on edit.</td></tr>
+<tr><td><code>SalesReturnTest</code></td><td>Return caps, stock restore, refund/due math, cancel reversal.</td></tr>
+<tr><td><code>TaxManagementTest</code></td><td>F2 — server-resolved rates, stored snapshots, override permission.</td></tr>
+<tr><td><code>ProductBarcodeUniquenessTest</code>, <code>ProductOpeningQuantityBaselineTest</code>, <code>ProductCatalogHardeningTest</code>, <code>ProductValidationBoundsTest</code>, <code>TableExportSafetyTest</code></td><td>Catalog P1–P10 + CSV injection.</td></tr>
+<tr><td><code>ExpenseSegregationTest</code>, <code>ExpensePaymentCapTest</code>, <code>ExpenseWorkflowGuardTest</code>, <code>ExpenseInputBoundsTest</code></td><td>Expense E1–E10.</td></tr>
+<tr><td><code>TenantBoundaryValidationTest</code>, <code>BranchScopingTest</code></td><td>Cross-tenant FK rejection and branch-access matrix.</td></tr>
+<tr><td>Modules: <code>PostingIntegrityTest</code>, <code>SaleVoidCascadeTest</code>, <code>PurchaseVoidCascadeTest</code></td><td>Journal lifecycle and void cascades.</td></tr>
+</table>
+<p><b>Verification record:</b> every phase ended with a full-suite run — the final state is <b>388 tests / 1,452 assertions passing</b> in the core suite, plus the Accounting module suite, with clean <code>php -l</code> on all touched files and clean <code>npm run build</code> after every frontend change.</p>
+
+<h2>15. Remaining Open Items &amp; Residual Risk</h2>
+<table>
+<tr><th style="width:16%">Item</th><th>Detail</th></tr>
+<tr><td class="open">F1 / X1 — client-trusted pricing</td><td><b>OPEN by requester decision.</b> <code>unit_price</code> and line/invoice discounts are still client-supplied with only <code>min:0</code>. The designed fix is ready to implement: a <code>sales.price_override</code> permission, server-side comparison against <code>selling_price</code>/<code>wholesale_price</code>, a below-cost gate for <code>sales.manage</code>, a discount ceiling (<code>POS_MAX_DISCOUNT_PCT</code>), override audit rows with a notification trigger, and locked price fields in the POS item modal. This remains the single open HIGH item in the program.</td></tr>
+<tr><td>F12 — tender-method rewrite</td><td>Mitigated rather than gated: payment method/account changes are now fully audited with before/after values and cash methods re-check the drawer. If stricter control is wanted, gate method changes behind <code>sales.manage</code>.</td></tr>
+<tr><td>Zero-price products</td><td>Products with <code>selling_price ≤ 0</code> act as free-priced items; if used as placeholders they are a residual price-manipulation hole under F1. Set real prices or add a <code>price_on_request</code> flag.</td></tr>
+<tr><td>Free-text fields</td><td><code>reference_no</code>/<code>notes</code> accept free text — enforce a "no card numbers" policy at the process level (PAN should never be stored).</td></tr>
+<tr><td>Seeding note</td><td>New permissions ship in <code>PermissionSeeder</code>; on existing installs seed the new rows carefully — the seeder <code>sync()</code>s the admin role, so use targeted <code>firstOrCreate</code> + attach where module permissions are involved.</td></tr>
+</table>
+
+<p style="margin-top:30px; color:#64748b; font-size:8pt;">Document generated from verified code state — every "FIXED" entry is backed by committed code and a passing test suite entry. File/line references available in the per-module audit reports.</p>
+
+</body>
+</html>

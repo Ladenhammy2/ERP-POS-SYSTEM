@@ -1,0 +1,84 @@
+<?php
+
+namespace Modules\Superadmin\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Support\TableParams;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Modules\Superadmin\Models\SaPackage;
+use Modules\Superadmin\Models\SaSetting;
+
+class PackageController extends Controller
+{
+    /** Public — active packages only, for the registration/pricing page. */
+    public function publicIndex(): JsonResponse
+    {
+        $packages = SaPackage::where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('price')
+            ->get(['id', 'name', 'description', 'price', 'interval', 'trial_days', 'branch_limit', 'user_limit', 'product_limit', 'invoice_limit', 'enabled_modules']);
+
+        return response()->json([
+            'data' => $packages,
+            'billing_currency' => SaSetting::billingCurrency(),
+        ]);
+    }
+
+    /** Superadmin — full list including inactive. */
+    public function index(Request $request): JsonResponse
+    {
+        $query = SaPackage::withCount('subscriptions')->orderBy('sort_order')->orderBy('price');
+
+        if ($search = trim((string) $request->input('search', ''))) {
+            $query->where('name', 'like', "%{$search}%");
+        }
+
+        return response()->json($query->paginate(TableParams::perPage($request, 25)));
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $package = SaPackage::create($request->validate($this->rules()));
+
+        return response()->json(['message' => 'Package created', 'data' => $package], 201);
+    }
+
+    public function update(Request $request, SaPackage $package): JsonResponse
+    {
+        $package->update($request->validate($this->rules()));
+
+        return response()->json(['message' => 'Package updated', 'data' => $package]);
+    }
+
+    public function destroy(SaPackage $package): JsonResponse
+    {
+        if ($package->subscriptions()->exists()) {
+            return response()->json(['message' => 'Package has subscriptions — deactivate it instead.'], 422);
+        }
+
+        $package->delete();
+
+        return response()->json(['message' => 'Package deleted']);
+    }
+
+    private function rules(): array
+    {
+        return [
+            'name' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'price' => 'required|numeric|min:0',
+            'interval' => 'required|in:month,year',
+            'trial_days' => 'nullable|integer|min:0|max:3650',
+            'grace_days' => 'nullable|integer|min:0|max:90',
+            'branch_limit' => 'nullable|integer|min:1',
+            'user_limit' => 'nullable|integer|min:1',
+            'product_limit' => 'nullable|integer|min:1',
+            'invoice_limit' => 'nullable|integer|min:1',
+            'enabled_modules' => 'nullable|array',
+            'enabled_modules.*' => 'string|max:50',
+            'is_active' => 'boolean',
+            'sort_order' => 'nullable|integer|min:0',
+        ];
+    }
+}

@@ -1,0 +1,22 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('meeting_user', function (Blueprint $table) {
+            $table->timestamp('started_notification_sent_at')->nullable()->after('reminder_30m_sent_at');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('meeting_user', function (Blueprint $table) {
+            $table->dropColumn('started_notification_sent_at');
+        });
+    }
+};

@@ -1,0 +1,10 @@
+{
+    "name": "Superadmin",
+    "alias": "superadmin",
+    "title": "Superadmin & Subscriptions",
+    "version": "1.0.0",
+    "description": "Multi-tenant SaaS layer — subscription packages with resource limits, offline billing and payment-proof approval, public company self-registration, business suspension and superadmin impersonation, coupons, affiliates, communicator broadcasts and expiry automation — plug-and-play module.",
+    "providers": [
+        "Modules\\Superadmin\\Providers\\SuperadminServiceProvider"
+    ]
+}

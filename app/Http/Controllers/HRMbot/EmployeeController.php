@@ -1,0 +1,352 @@
+<?php
+
+namespace App\Http\Controllers\HRMbot;
+
+use App\Http\Controllers\Concerns\ExportsTable;
+use App\Http\Controllers\Concerns\SortsTable;
+use App\Http\Controllers\Controller;
+
+use App\Models\Branch;
+use App\Models\HRMbot\Employee;
+use App\Models\HRMbot\AuditLog;
+use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use App\Support\BranchScope;
+use App\Support\TableParams;
+
+class EmployeeController extends Controller
+{
+    use ExportsTable, SortsTable;
+
+    public function index(Request $request): JsonResponse|\Symfony\Component\HttpFoundation\Response
+    {
+        $isTableRequest = $request->filled('page') || $request->filled('per_page')
+            || $request->filled('sort') || $request->filled('export');
+
+        if (! $isTableRequest) {
+            return response()->json([
+                'data' => Employee::with('department')->orderBy('first_name')->get(),
+            ]);
+        }
+
+        $query = Employee::with('department:id,name')->select('employees.*');
+        $search = trim((string) $request->input('search', ''));
+
+        if ($search !== '') {
+            $nameExpression = DB::getDriverName() === 'sqlite'
+                ? "first_name || ' ' || last_name"
+                : "CONCAT(first_name, ' ', last_name)";
+
+            $query->where(function ($q) use ($search, $nameExpression) {
+                $q->where('employees.employee_number', 'like', "%{$search}%")
+                    ->orWhere('employees.first_name', 'like', "%{$search}%")
+                    ->orWhere('employees.last_name', 'like', "%{$search}%")
+                    ->orWhereRaw("{$nameExpression} LIKE ?", ["%{$search}%"])
+                    ->orWhere('employees.email', 'like', "%{$search}%")
+                    ->orWhere('employees.phone', 'like', "%{$search}%")
+                    ->orWhere('employees.job_title', 'like', "%{$search}%")
+                    ->orWhereHas('department', function ($dq) use ($search) {
+                        $dq->where('departments.name', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        if ($request->filled('department_id')) {
+            $query->where('employees.department_id', $request->department_id);
+        }
+
+        if ($request->filled('status')) {
+            $query->where('employees.status', $request->status);
+        }
+
+        if ($request->filled('employment_type')) {
+            $query->where('employees.employment_type', $request->employment_type);
+        }
+
+        $this->applySort($query, $request, [
+            'employee_number' => 'employees.employee_number',
+            'name' => fn($q, $dir) => $q
+                ->orderBy('employees.first_name', $dir)
+                ->orderBy('employees.last_name', $dir),
+            'email' => 'employees.email',
+            'department' => fn($q, $dir) => $q
+                ->leftJoin('departments', 'departments.id', '=', 'employees.department_id')
+                ->orderBy('departments.name', $dir),
+            'job_title' => 'employees.job_title',
+            'status' => 'employees.status',
+            'salary_1' => 'employees.salary_1',
+            'salary_2' => 'employees.salary_2',
+            'created_at' => 'employees.created_at',
+        ], 'employees.first_name', 'asc');
+
+        if ($response = $this->maybeExport($request, $query, $this->exportColumns(), 'employees', 'Employees')) {
+            return $response;
+        }
+
+        $perPage = TableParams::perPage($request, 25);
+
+        return response()->json($query->paginate($perPage));
+    }
+
+    private function exportColumns(): array
+    {
+        return [
+            ['name' => 'employee_number', 'label' => 'Employee #', 'accessor' => fn($row) => $row->employee_number],
+            ['name' => 'name', 'label' => 'Name', 'accessor' => fn($row) => $row->name],
+            ['name' => 'email', 'label' => 'Email', 'accessor' => fn($row) => $row->email],
+            ['name' => 'department', 'label' => 'Department', 'accessor' => fn($row) => $row->department?->name],
+            ['name' => 'job_title', 'label' => 'Job Title', 'accessor' => fn($row) => $row->job_title],
+            ['name' => 'status', 'label' => 'Status', 'accessor' => fn($row) => $row->status],
+            ['name' => 'salary_1', 'label' => 'Salary 1', 'accessor' => fn($row) => trim($row->salary_1 . ' ' . $row->currency_1)],
+            ['name' => 'salary_2', 'label' => 'Salary 2', 'accessor' => fn($row) => trim($row->salary_2 . ' ' . $row->currency_2)],
+        ];
+    }
+
+    /**
+     * Lightweight search endpoint for employee autocomplete dropdowns.
+     */
+    public function search(Request $request): JsonResponse
+    {
+        $search = trim((string) $request->input('search', ''));
+        $limit = min((int) $request->input('limit', 30), 100);
+        $unlinkedOnly = $request->boolean('unlinked_only');
+        $currentUserId = $request->integer('current_user_id');
+        $includeInactive = $request->boolean('include_inactive');
+
+        $query = Employee::query()->with('department:id,name');
+
+        if ($unlinkedOnly) {
+            $query->where(function ($q) use ($currentUserId) {
+                $q->whereNull('user_id')->orWhere('user_id', $currentUserId);
+            });
+        }
+
+        // Assignment pickers (payslips, leave, allowances, …) only make sense
+        // for active staff — mirror departments' status='active' filter.
+        // ?include_inactive=1 opts out (report filters need leavers for
+        // historical filtering). The user already linked to
+        // current_user_id stays visible even when inactive.
+        if (! $includeInactive) {
+            $query->where(function ($q) use ($unlinkedOnly, $currentUserId) {
+                $q->where('status', 'active');
+                if ($unlinkedOnly && $currentUserId) {
+                    $q->orWhere('user_id', $currentUserId);
+                }
+            });
+        }
+
+        if ($search !== '') {
+            $nameExpression = DB::getDriverName() === 'sqlite'
+                ? "first_name || ' ' || last_name"
+                : "CONCAT(first_name, ' ', last_name)";
+
+            $query->where(function ($q) use ($search, $nameExpression) {
+                $q->where('first_name', 'like', "%{$search}%")
+                  ->orWhere('last_name', 'like', "%{$search}%")
+                  ->orWhereRaw("{$nameExpression} LIKE ?", ["%{$search}%"])
+                  ->orWhere('employee_number', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('phone', 'like', "%{$search}%");
+            });
+        }
+
+        $employees = $query->orderBy('first_name')->limit($limit)->get();
+
+        $result = $employees->map(function ($emp) {
+            return [
+                'id' => $emp->id,
+                'name' => $emp->name,
+                'first_name' => $emp->first_name,
+                'last_name' => $emp->last_name,
+                'employee_code' => $emp->employee_number,
+                'employee_number' => $emp->employee_number,
+                'email' => $emp->email,
+                'department' => $emp->department ? ['id' => $emp->department->id, 'name' => $emp->department->name] : null,
+            ];
+        });
+
+        return response()->json(['data' => $result]);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        // Idempotent create — a replayed POST returns the original row
+        // instead of a duplicate (see App\Support\Idempotent).
+        if ($existing = \App\Support\Idempotent::existing(Employee::class, $request)) {
+            return response()->json([
+                'message' => 'Employee created successfully',
+                'data' => $existing->load('department'),
+            ], 200);
+        }
+
+        $validated = $request->validate($this->rules() + [
+            \App\Support\Idempotent::FIELD => \App\Support\Idempotent::rule(),
+        ]);
+
+        BranchScope::assertCanAccess($validated['branch_id'] ?? null);
+
+        if ($request->hasFile('profile_picture')) {
+            $path = $request->file('profile_picture')->store('employees', 'public');
+            $validated['profile_picture'] = 'storage/' . $path;
+        }
+
+        $employee = \App\Support\Idempotent::run(
+            $request, Employee::class, fn () => Employee::create($validated)
+        );
+
+        $this->logAudit('created', $employee, null, $employee->getAttributes());
+
+        return response()->json([
+            'message' => 'Employee created successfully',
+            'data' => $employee->load('department'),
+        ], 201);
+    }
+
+    /**
+     * Lightweight label resolution for async selects; unlike show(), this
+     * is not an audit-worthy detail view.
+     */
+    public function lookup(Employee $employee): JsonResponse
+    {
+        return response()->json(['data' => [
+            'id' => $employee->id,
+            'name' => $employee->name,
+            'first_name' => $employee->first_name,
+            'last_name' => $employee->last_name,
+            'employee_number' => $employee->employee_number,
+            'employee_code' => $employee->employee_number,
+        ]]);
+    }
+
+    public function show(Employee $employee): JsonResponse
+    {
+        $this->logAudit('viewed', $employee);
+
+        return response()->json(['data' => $employee->load('department')]);
+    }
+
+    public function update(Request $request, Employee $employee): JsonResponse
+    {
+        $validated = $request->validate($this->rules($employee));
+
+        BranchScope::assertCanAccess($validated['branch_id'] ?? null);
+
+        if ($request->hasFile('profile_picture')) {
+            $path = $request->file('profile_picture')->store('employees', 'public');
+            $validated['profile_picture'] = 'storage/' . $path;
+        }
+
+        $oldValues = $employee->getAttributes();
+
+        $employee->update($validated);
+
+        $this->logAudit('updated', $employee, $oldValues, $employee->fresh()->getAttributes());
+
+        return response()->json([
+            'message' => 'Employee updated successfully',
+            'data' => $employee->load('department'),
+        ]);
+    }
+
+    public function destroy(Employee $employee): JsonResponse
+    {
+        $oldValues = $employee->getAttributes();
+        $employeeName = $employee->name;
+
+        $employee->delete();
+
+        $this->logAudit('deleted', null, $oldValues, null, $employeeName);
+
+        return response()->json([
+            'message' => 'Employee deleted successfully',
+        ]);
+    }
+
+    private function logAudit(string $action, ?Employee $employee, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null): void
+    {
+        $user = Auth::user();
+
+        AuditLog::create([
+            'company_id' => $employee?->company_id ?? session('current_company_id'),
+            'user_id' => $user?->id,
+            'module' => 'employee',
+            'action' => $action,
+            'subject_type' => 'Employee',
+            'subject_id' => $employee?->id,
+            'subject_name' => $subjectName ?? ($employee?->name ?? null),
+            'description' => $this->buildDescription($action, $employee?->name ?? $subjectName),
+            'old_values' => $oldValues,
+            'new_values' => $newValues,
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+        ]);
+    }
+
+    private function buildDescription(string $action, ?string $employeeName): string
+    {
+        $name = $employeeName ?? 'Unknown employee';
+
+        return match ($action) {
+            'created' => "Created employee \"{$name}\"",
+            'updated' => "Updated employee \"{$name}\"",
+            'deleted' => "Deleted employee \"{$name}\"",
+            'viewed' => "Viewed employee \"{$name}\"",
+            default => "{$action} employee \"{$name}\"",
+        };
+    }
+
+    private function rules(?Employee $employee = null): array
+    {
+        $id = $employee?->id;
+
+        return [
+            'employee_number' => ['required', 'string', \App\Support\TenantRule::unique('employees', 'employee_number')->ignore($id)],
+            'first_name' => ['required', 'string', 'max:255'],
+            'middle_name' => ['nullable', 'string', 'max:255'],
+            'last_name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', \App\Support\TenantRule::unique('employees', 'email')->ignore($id)],
+            'phone' => ['nullable', 'string'],
+            'gender' => ['nullable', Rule::in(['male', 'female', 'other'])],
+            'date_of_birth' => ['nullable', 'date'],
+            'national_id' => ['nullable', 'string'],
+            'address' => ['nullable', 'string'],
+            'emergency_contact_name' => ['nullable', 'string'],
+            'emergency_contact_phone' => ['nullable', 'string'],
+            'department_id' => ['nullable', \App\Support\TenantRule::exists('departments')],
+            'branch_id' => $this->companyHasBranches()
+                ? ['required', 'integer', \App\Support\TenantRule::exists('branches')]
+                : ['nullable', 'integer', \App\Support\TenantRule::exists('branches')],
+            'job_title' => ['required', 'string'],
+            'date_of_hire' => ['nullable', 'date'],
+            'employment_type' => ['required', Rule::in(['full_time', 'part_time', 'contract', 'intern'])],
+            'status' => ['required', Rule::in(['active', 'inactive'])],
+            'salary_1' => ['required', 'numeric', 'min:0'],
+            'currency_1' => ['required', 'string', 'max:5', ...\App\Support\TenantRule::currencyCode($employee?->currency_1)],
+            // Secondary salary and its currency are a pair — setting one
+            // without the other leaves an unrenderable amount/code.
+            'salary_2' => ['nullable', 'numeric', 'min:0', 'required_with:currency_2'],
+            'currency_2' => ['nullable', 'string', 'max:5', 'required_with:salary_2', ...\App\Support\TenantRule::currencyCode($employee?->currency_2)],
+            'bank_name' => ['nullable', 'string'],
+            'bank_account' => ['nullable', 'string'],
+            'tax_id' => ['nullable', 'string'],
+            'user_id' => ['nullable', \App\Support\TenantRule::companyUser(),
+                \App\Support\TenantRule::unique('employees', 'user_id')->ignore($id)],
+            'profile_picture' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ];
+    }
+
+    /**
+     * Employees must carry a branch once the company has any — a NULL
+     * branch_id would be invisible to every branch-restricted user.
+     */
+    private function companyHasBranches(): bool
+    {
+        $companyId = BranchScope::companyId();
+
+        return $companyId !== null
+            && Branch::where('company_id', $companyId)->exists();
+    }
+}

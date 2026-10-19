@@ -1,0 +1,10 @@
+{
+    "name": "Repair",
+    "alias": "repair",
+    "title": "Repair & Service",
+    "version": "1.0.0",
+    "description": "Device repair workshop — job-sheet intake, technician assignment, status tracking with automated customer notifications, brands/models, checklists, and billing through the core sales engine — plug-and-play module.",
+    "providers": [
+        "Modules\\Repair\\Providers\\RepairServiceProvider"
+    ]
+}

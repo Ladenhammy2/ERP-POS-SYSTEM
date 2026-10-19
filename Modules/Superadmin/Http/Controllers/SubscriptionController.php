@@ -1,0 +1,143 @@
+<?php
+
+namespace Modules\Superadmin\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Support\TableParams;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Modules\Superadmin\Jobs\SendEmail;
+use Modules\Superadmin\Models\SaCommission;
+use Modules\Superadmin\Models\SaCompanyMeta;
+use Modules\Superadmin\Models\SaPayment;
+use Modules\Superadmin\Models\SaReferral;
+use Modules\Superadmin\Models\SaSetting;
+use Modules\Superadmin\Models\SaSubscription;
+use Modules\Superadmin\Services\SubscriptionService;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class SubscriptionController extends Controller
+{
+    public function __construct(private SubscriptionService $service) {}
+
+    /** All subscriptions, server-paginated with filters. */
+    public function index(Request $request): JsonResponse
+    {
+        $query = SaSubscription::with(['company:id,name', 'package:id,name,price,interval'])
+            ->orderByDesc('id');
+
+        if ($status = $request->input('status')) {
+            $query->where('status', $status);
+        }
+        if ($packageId = $request->input('package_id')) {
+            $query->where('package_id', $packageId);
+        }
+        if ($search = trim((string) $request->input('search', ''))) {
+            $query->whereHas('company', fn ($q) => $q->where('name', 'like', "%{$search}%"));
+        }
+
+        return response()->json($query->paginate(TableParams::perPage($request, 25)));
+    }
+
+    /** Offline payments awaiting review (or filtered by status). */
+    public function payments(Request $request): JsonResponse
+    {
+        $query = SaPayment::with(['company:id,name', 'subscription.package:id,name'])
+            ->orderByDesc('id');
+
+        $query->where('status', $request->input('status', SaPayment::STATUS_PENDING));
+
+        if ($search = trim((string) $request->input('search', ''))) {
+            $query->where(function ($q) use ($search) {
+                $q->whereHas('company', fn ($c) => $c->where('name', 'like', "%{$search}%"))
+                    ->orWhere('reference', 'like', "%{$search}%");
+            });
+        }
+
+        return response()->json($query->paginate(TableParams::perPage($request, 25)));
+    }
+
+    /** Stream the payment proof — superadmin review only. */
+    public function proof(SaPayment $payment): StreamedResponse
+    {
+        return MySubscriptionController::streamProof($payment);
+    }
+
+    public function approve(Request $request, SaPayment $payment): JsonResponse
+    {
+        $request->validate(['note' => 'nullable|string|max:1000']);
+
+        $subscription = DB::transaction(function () use ($payment, $request) {
+            $locked = SaPayment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== SaPayment::STATUS_PENDING) {
+                abort(422, 'Payment already reviewed.');
+            }
+
+            $this->service->approvePayment($locked, Auth::id(), $request->input('note'));
+            $this->creditReferrer($locked->fresh());
+
+            return $locked->subscription()->with('package')->first();
+        });
+
+        $this->notifyOwner($payment->company_id, "Subscription activated",
+            "Hi,\n\nYour offline payment of ".SaSetting::billingCurrency()." {$payment->amount} has been approved. "
+            ."Your {$subscription?->package?->name} subscription is now active"
+            .($subscription?->ends_at ? " until {$subscription->ends_at->toDateTimeString()}" : '')
+            .".\n\nAll features are unlocked — welcome aboard.");
+
+        return response()->json(['message' => 'Payment approved — subscription activated.']);
+    }
+
+    public function reject(Request $request, SaPayment $payment): JsonResponse
+    {
+        $validated = $request->validate(['note' => 'required|string|max:1000']);
+
+        DB::transaction(function () use ($payment, $validated) {
+            $locked = SaPayment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== SaPayment::STATUS_PENDING) {
+                abort(422, 'Payment already reviewed.');
+            }
+
+            $this->service->rejectPayment($locked, Auth::id(), $validated['note']);
+        });
+
+        $packageName = $payment->subscription()->with('package:id,name')->first()?->package?->name ?? 'your package';
+        $this->notifyOwner($payment->company_id, "Payment declined",
+            "Hi,\n\nYour offline payment of ".SaSetting::billingCurrency()." {$payment->amount} for {$packageName} was declined.\n\n"
+            ."Reason: {$validated['note']}\n\n"
+            ."Please correct the issue and resubmit your proof of payment from the Subscription page.");
+
+        return response()->json(['message' => 'Payment rejected.']);
+    }
+
+    /** Mail the company's registered owner (if known). */
+    private function notifyOwner(int $companyId, string $subject, string $body): void
+    {
+        $email = SaCompanyMeta::where('company_id', $companyId)
+            ->with('owner:id,email')->first()?->owner?->email;
+
+        if ($email) {
+            SendEmail::dispatch($email, $subject, $body);
+        }
+    }
+
+    /** Approved payment on a referred company → commission for the affiliate. */
+    private function creditReferrer(SaPayment $payment): void
+    {
+        $referral = SaReferral::with('affiliate')->where('company_id', $payment->company_id)->first();
+        $affiliate = $referral?->affiliate;
+
+        if (! $affiliate?->is_active) {
+            return;
+        }
+
+        SaCommission::create([
+            'affiliate_id' => $affiliate->id,
+            'payment_id' => $payment->id,
+            'amount' => round((float) $payment->amount * ((float) $affiliate->commission_rate / 100), 4),
+            'status' => 'pending',
+        ]);
+    }
+}

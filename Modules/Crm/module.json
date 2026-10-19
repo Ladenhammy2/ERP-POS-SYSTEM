@@ -1,0 +1,10 @@
+{
+    "name": "Crm",
+    "alias": "crm",
+    "title": "CRM",
+    "version": "1.0.0",
+    "description": "CRM — leads, pipeline, follow-ups, proposals, campaigns, client portal and reports.",
+    "providers": [
+        "Modules\\Crm\\Providers\\CrmServiceProvider"
+    ]
+}

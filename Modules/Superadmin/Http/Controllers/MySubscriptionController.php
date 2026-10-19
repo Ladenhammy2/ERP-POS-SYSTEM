@@ -1,0 +1,209 @@
+<?php
+
+namespace Modules\Superadmin\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Models\Branch;
+use App\Models\Company;
+use App\Models\POSbot\Product;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Modules\Superadmin\Jobs\SendEmail;
+use Modules\Superadmin\Models\SaCoupon;
+use Modules\Superadmin\Models\SaPackage;
+use Modules\Superadmin\Models\SaPayment;
+use Modules\Superadmin\Models\SaSetting;
+use Modules\Superadmin\Models\SaSubscription;
+use Modules\Superadmin\Services\SubscriptionService;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * Tenant-facing subscription page — the current company's plan, usage
+ * vs limits, checkout and offline payment-proof upload.
+ */
+class MySubscriptionController extends Controller
+{
+    public function __construct(private SubscriptionService $service) {}
+
+    public function show(): JsonResponse
+    {
+        $companyId = (int) session('current_company_id');
+        $subscription = $this->service->currentFor($companyId)?->load(['package', 'payments' => fn ($q) => $q->orderByDesc('id')]);
+
+        $usage = $companyId ? [
+            'branch' => Branch::where('company_id', $companyId)->count(),
+            'user' => DB::table('company_user')->where('company_id', $companyId)->count(),
+            'product' => Product::where('company_id', $companyId)->count(),
+        ] : [];
+
+        return response()->json([
+            'data' => [
+                'subscription' => $subscription,
+                'status' => $this->service->effectiveStatus($companyId),
+                'usage' => $usage,
+                'packages' => SaPackage::where('is_active', true)->orderBy('sort_order')->orderBy('price')->get(),
+                'billing_currency' => SaSetting::billingCurrency(),
+                'payment_settings' => [
+                    'offline_enabled' => SaSetting::enabled('enable_offline_payment'),
+                    'offline_instructions' => SaSetting::get('offline_payment_details'),
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * Checkout — creates a pending subscription + a pending offline
+     * payment, optionally carrying the proof + payer note in one request.
+     * Alerts every superadmin that a payment awaits review.
+     */
+    public function checkout(Request $request): JsonResponse
+    {
+        if (! SaSetting::enabled('enable_offline_payment')) {
+            return response()->json(['message' => 'Offline payments are currently disabled.'], 422);
+        }
+
+        $validated = $request->validate([
+            'package_id' => 'required|exists:sa_packages,id',
+            'coupon' => 'nullable|string|max:50',
+            'reference' => 'nullable|string|max:255',
+            'note' => 'nullable|string|max:2000',
+            'proof' => 'nullable|file|mimes:jpeg,png,jpg,pdf|max:5120',
+        ]);
+
+        $companyId = (int) session('current_company_id');
+        $company = Company::findOrFail($companyId);
+        $package = SaPackage::where('is_active', true)->findOrFail($validated['package_id']);
+
+        $gross = (float) $package->price;
+        $discount = 0;
+        $couponId = null;
+
+        if (! empty($validated['coupon'])) {
+            $coupon = SaCoupon::where('code', $validated['coupon'])->first();
+            if (! $coupon || ! $coupon->isUsable()) {
+                return response()->json(['message' => 'Coupon is invalid or expired.'], 422);
+            }
+            $discount = $coupon->discountFor($gross);
+            $couponId = $coupon->id;
+            $coupon->increment('used_count');
+        }
+
+        $proofPath = $request->hasFile('proof')
+            ? $request->file('proof')->store('sa_payment_proofs')
+            : null;
+
+        [$subscription, $payment] = DB::transaction(function () use ($company, $package, $couponId, $discount, $gross, $validated, $proofPath) {
+            // A repeat checkout supersedes earlier pending subscriptions
+            // (and their unrejected payments) so only one is reviewable.
+            SaPayment::where('company_id', $company->id)
+                ->where('status', SaPayment::STATUS_PENDING)
+                ->update(['status' => SaPayment::STATUS_REJECTED, 'review_note' => 'Superseded by a new payment request.']);
+            SaSubscription::where('company_id', $company->id)
+                ->where('status', SaSubscription::STATUS_PENDING)
+                ->update(['status' => SaSubscription::STATUS_CANCELLED]);
+
+            $subscription = $this->service->checkout($company, $package, $couponId, $discount, max($gross - $discount, 0));
+
+            $payment = SaPayment::create([
+                'subscription_id' => $subscription->id,
+                'company_id' => $company->id,
+                'amount' => $subscription->price_paid,
+                'method' => 'offline',
+                'reference' => $validated['reference'] ?? null,
+                'payer_note' => $validated['note'] ?? null,
+                'proof_path' => $proofPath,
+                'status' => SaPayment::STATUS_PENDING,
+            ]);
+
+            return [$subscription, $payment];
+        });
+
+        $this->alertSuperadmins($company, $package, $payment);
+
+        return response()->json([
+            'message' => 'Payment submitted — your subscription will activate once an administrator verifies it.',
+            'data' => ['subscription' => $subscription->load('package'), 'payment' => $payment],
+        ], 201);
+    }
+
+    /** Attach a payment-proof document to a pending payment. */
+    public function uploadProof(Request $request, SaPayment $payment): JsonResponse
+    {
+        $companyId = (int) session('current_company_id');
+        if ($payment->company_id !== $companyId) {
+            return response()->json(['message' => 'Not found.'], 404);
+        }
+        if ($payment->status !== SaPayment::STATUS_PENDING) {
+            return response()->json(['message' => 'Payment already reviewed.'], 422);
+        }
+
+        $request->validate([
+            'proof' => 'required|file|mimes:jpeg,png,jpg,pdf|max:5120',
+            'reference' => 'nullable|string|max:255',
+            'note' => 'nullable|string|max:2000',
+        ]);
+
+        $hadProof = (bool) $payment->proof_path;
+        $path = $request->file('proof')->store('sa_payment_proofs');
+        $payment->update(array_filter([
+            'proof_path' => $path,
+            'reference' => $request->input('reference'),
+            'payer_note' => $request->input('note'),
+        ], fn ($v) => $v !== null));
+
+        // First proof on a bare pending payment → alert reviewers.
+        if (! $hadProof) {
+            $this->alertSuperadmins($payment->company, $payment->subscription?->package, $payment);
+        }
+
+        return response()->json(['message' => 'Payment proof uploaded — awaiting review.', 'data' => $payment]);
+    }
+
+    /** Stream the payment proof — owning tenant or superadmin only. */
+    public function proof(SaPayment $payment): StreamedResponse
+    {
+        if ($payment->company_id !== (int) session('current_company_id')) {
+            abort(404);
+        }
+
+        return self::streamProof($payment);
+    }
+
+    /**
+     * Proofs are stored on the private (local) disk; rows created before
+     * this change live on the public disk — fall back for them.
+     */
+    public static function streamProof(SaPayment $payment): StreamedResponse
+    {
+        abort_unless($payment->proof_path, 404);
+
+        foreach (['local', 'public'] as $disk) {
+            if (Storage::disk($disk)->exists($payment->proof_path)) {
+                return Storage::disk($disk)->response($payment->proof_path);
+            }
+        }
+
+        abort(404);
+    }
+
+    private function alertSuperadmins(Company $company, ?SaPackage $package, SaPayment $payment): void
+    {
+        $emails = User::where('is_superadmin', true)->pluck('email')->filter();
+
+        foreach ($emails as $email) {
+            SendEmail::dispatch(
+                $email,
+                "Offline payment received — {$company->name}",
+                "A business has submitted an offline payment for review.\n\n"
+                ."Business: {$company->name}\n"
+                ."Package: ".($package?->name ?? '—')."\n"
+                ."Amount: {$payment->amount}\n"
+                ."Reference: ".($payment->reference ?: '—')."\n\n"
+                ."Open Superadmin → Payments to review the proof and approve or decline."
+            );
+        }
+    }
+}

@@ -1,0 +1,24 @@
+<!DOCTYPE html><html><body>
+<div id="wrap"><div id="chart" style="height:300px;width:100%"></div></div>
+<script src="/pay/_apxtest.js"></script>
+<script>
+try {
+  const el = document.getElementById('chart');
+  const chart = new ApexCharts(el, {
+    chart:{type:'area',toolbar:{show:false}},
+    colors:['#00b4a0'],
+    dataLabels:{enabled:false},
+    stroke:{curve:'smooth',width:2},
+    fill:{type:'gradient',gradient:{shadeIntensity:1,opacityFrom:0.35,opacityTo:0.05,stops:[0,100]}},
+    xaxis:{categories:['Jan','Feb','Mar']},
+    yaxis:{labels:{formatter:(v)=>''+v}},
+    legend:{position:'top'},
+    tooltip:{y:{formatter:(v)=>''+v}},
+    markers:{size:4},
+    theme:{mode:'light'},
+    series:[{name:'Payroll', data:[10,20,30]}]
+  });
+  chart.render().then(()=>{ console.log('RENDER_OK svg='+!!el.querySelector('svg')); })
+    .catch(e=>console.log('RENDER_REJECT: '+e.message));
+} catch(e) { console.log('THREW: '+e.message); }
+</script></body></html>
