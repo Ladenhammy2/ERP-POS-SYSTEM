@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Illuminate\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Auth;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, SoftDeletes;
+    use HasFactory, Notifiable, SoftDeletes, MustVerifyEmail;
 
     /**
      * The attributes that are mass assignable.
@@ -58,8 +58,10 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'email_verification_required' => 'boolean',
             'password' => 'hashed',
             'is_superadmin' => 'boolean',
+            'force_password_change' => 'boolean',
             'locked_until' => 'datetime',
             'last_login_at' => 'datetime',
             'role_expires_at' => 'datetime',
@@ -130,7 +132,14 @@ class User extends Authenticatable
     public function accessibleCompanies()
     {
         if ($this->isSuperadmin()) {
-            return Company::orderBy('name', 'asc')->get();
+            // Attached tenants sort first — the seeder pins the platform
+            // owner to the default company, so login and pickers start
+            // there even after renames reshuffle alphabetical order.
+            $attachedIds = $this->companies()->pluck('companies.id')->all();
+
+            return Company::orderBy('name', 'asc')->get()
+                ->sortBy(fn (Company $company) => in_array($company->id, $attachedIds, true) ? 0 : 1)
+                ->values();
         }
 
         return $this->companies()->get()

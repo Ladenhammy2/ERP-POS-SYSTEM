@@ -10,8 +10,7 @@ use Modules\Accounting\Http\Controllers\AgeingReportController;
 use Modules\Accounting\Http\Controllers\JournalController;
 use Modules\Accounting\Http\Controllers\PaymentAccountController;
 use Modules\Accounting\Http\Controllers\ReconciliationController;
-use Modules\Accounting\Http\Controllers\ReportController;
-use Modules\Accounting\Http\Controllers\TransferController;
+use Modules\Accounting\Http\Controllers\ReportController;use Modules\Accounting\Http\Controllers\TransferController;
 
 /*
  * Accounting module endpoints — accounting/api/* prefix.
@@ -112,6 +111,12 @@ Route::prefix('accounting/api')->middleware(['web', 'auth'])->group(function () 
     Route::get('reconciliations/{statement}', [ReconciliationController::class, 'show'])
         ->middleware('accounting.permission:journals.view');
     Route::post('reconciliations/{statement}/lines', [ReconciliationController::class, 'importLines'])
+        ->middleware('accounting.permission:journals.create');
+    Route::delete('reconciliations/{statement}/lines/{line}', [ReconciliationController::class, 'destroyLine'])
+        ->middleware('accounting.permission:journals.create');
+    Route::post('reconciliations/{statement}/lines/{line}/write-off', [ReconciliationController::class, 'writeOff'])
+        ->middleware('accounting.permission:journals.create');
+    Route::post('reconciliations/{statement}/lines/{line}/unbook', [ReconciliationController::class, 'unbook'])
         ->middleware('accounting.permission:journals.create');
     Route::post('reconciliations/{statement}/auto-match', [ReconciliationController::class, 'autoMatch'])
         ->middleware('accounting.permission:journals.create');

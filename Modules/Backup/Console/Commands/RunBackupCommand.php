@@ -7,6 +7,8 @@ use Modules\Backup\Services\BackupService;
 
 class RunBackupCommand extends Command
 {
+    // scope-exempt: platform worker — operates on the whole database/filesystem, not tenant rows.
+
     protected $signature = 'backup:run';
 
     protected $description = 'Run a full database backup now (mysqldump → storage/app/backups)';

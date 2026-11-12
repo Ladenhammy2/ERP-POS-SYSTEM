@@ -411,6 +411,10 @@ export default function SalesReportPage({ permissions = [] }) {
             key: 'payment_status', label: 'Payment', sortable: true,
             render: (row) => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${PAYMENT_STATUS_BADGE[row.payment_status] || PAYMENT_STATUS_BADGE.UNPAID}`}>{(row.payment_status || '').replace(/_/g, ' ')}</span>,
         },
+        {
+            key: 'total_discount', label: 'Discount', className: 'text-right',
+            render: (row) => <span className="text-red-600 dark:text-red-400 whitespace-nowrap">{parseFloat(row.total_discount || 0) > 0 ? `-${formatCurrency(row.total_discount, currencyCode)}` : '—'}</span>,
+        },
         grandTotalColumn(),
         cashPaidColumn({ label: 'Paid' }),
         balanceDueColumn({ label: 'Balance' }),
@@ -459,6 +463,10 @@ export default function SalesReportPage({ permissions = [] }) {
     }), [formatCurrency, currencyCode]);
 
     const detailTotals = useMemo(() => ({
+        total_discount: (rows) => {
+            const t = rows.reduce((s, r) => s + parseFloat(r.total_discount || 0), 0);
+            return t > 0 ? `-${formatCurrency(t, currencyCode)}` : '—';
+        },
         grand_total: (rows) => formatCurrency(rows.reduce((s, r) => s + parseFloat(r.grand_total || 0), 0), currencyCode),
         amount_paid: (rows) => formatCurrency(rows.reduce((s, r) => s + parseFloat(r.amount_paid || 0), 0), currencyCode),
         balance_due: (rows) => formatCurrency(rows.reduce((s, r) => s + parseFloat(r.balance_due || 0), 0), currencyCode),
@@ -470,6 +478,7 @@ export default function SalesReportPage({ permissions = [] }) {
             case 'product':
                 return (
                     <DataTable
+                        card={false}
                         title="Product Performance"
                         columns={productColumns}
                         data={breakdowns.product || []}
@@ -486,6 +495,7 @@ export default function SalesReportPage({ permissions = [] }) {
             case 'category':
                 return (
                     <DataTable
+                        card={false}
                         title="Product Performance by Category"
                         columns={categoryColumns}
                         data={breakdowns.category || []}
@@ -502,6 +512,7 @@ export default function SalesReportPage({ permissions = [] }) {
             case 'brand':
                 return (
                     <DataTable
+                        card={false}
                         title="Product Performance by Brand"
                         columns={brandColumns}
                         data={breakdowns.brand || []}
@@ -518,6 +529,7 @@ export default function SalesReportPage({ permissions = [] }) {
             case 'customer':
                 return (
                     <DataTable
+                        card={false}
                         title="Sales by Customer"
                         columns={customerColumns}
                         data={breakdowns.customer || []}
@@ -534,6 +546,7 @@ export default function SalesReportPage({ permissions = [] }) {
             case 'branch':
                 return (
                     <DataTable
+                        card={false}
                         title="Sales by Branch / Location"
                         columns={branchColumns}
                         data={breakdowns.branch || []}
@@ -550,6 +563,7 @@ export default function SalesReportPage({ permissions = [] }) {
             case 'payment_method':
                 return (
                     <DataTable
+                        card={false}
                         title="Sales by Payment Method"
                         columns={paymentMethodColumns}
                         data={breakdowns.payment_method || []}
@@ -566,6 +580,7 @@ export default function SalesReportPage({ permissions = [] }) {
             case 'sales_person':
                 return (
                     <DataTable
+                        card={false}
                         title="Sales by Sales Person"
                         columns={salesPersonColumns}
                         data={breakdowns.sales_person || []}
@@ -631,7 +646,7 @@ export default function SalesReportPage({ permissions = [] }) {
                 />
                 <KpiCard
                     title="Total Discounts"
-                    value={summary ? `-${formatCurrency(summary.line_discounts, currencyCode)}` : '—'}
+                    value={summary ? `-${formatCurrency((summary.line_discounts || 0) + (summary.invoice_discounts || 0), currencyCode)}` : '—'}
                     icon={Percent}
                     color="amber"
                     loading={loadingSummary}
@@ -693,7 +708,7 @@ export default function SalesReportPage({ permissions = [] }) {
 
             {/* Charts Row 1: Trend + Status Distribution */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">
                         Sales & Profitability Trend {currencyCode ? `(${currencyCode})` : ''}
                     </h3>
@@ -705,7 +720,7 @@ export default function SalesReportPage({ permissions = [] }) {
                         <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>No data available.</div>
                     )}
                 </div>
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Sales by Status</h3>
                     {loadingCharts ? (
                         <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>Loading chart...</div>
@@ -719,7 +734,7 @@ export default function SalesReportPage({ permissions = [] }) {
 
             {/* Charts Row 2: Payment Status + Top Customers + Top Products */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Payment Status</h3>
                     {loadingCharts ? (
                         <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
@@ -729,7 +744,7 @@ export default function SalesReportPage({ permissions = [] }) {
                         <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>
                     )}
                 </div>
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Top 5 Customers</h3>
                     {loadingCharts ? (
                         <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
@@ -739,7 +754,7 @@ export default function SalesReportPage({ permissions = [] }) {
                         <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>
                     )}
                 </div>
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Top 5 Products (by Qty)</h3>
                     {loadingCharts ? (
                         <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
@@ -752,7 +767,7 @@ export default function SalesReportPage({ permissions = [] }) {
             </div>
 
             {/* Breakdown Tables — Tabbed */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"><div aria-hidden="true" className="h-1 bg-blue-500" />
                 {/* Tab header */}
                 <div className="border-b border-slate-200 dark:border-slate-700">
                     <nav className="flex gap-1 overflow-x-auto px-2">

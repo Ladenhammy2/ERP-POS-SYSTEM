@@ -7,6 +7,8 @@ use Modules\Crm\Services\CampaignDispatchService;
 
 class DispatchCampaignsCommand extends Command
 {
+    // scope-exempt: dispatch is per-row keyed — CampaignDispatchService pins each campaign/log by its own company_id.
+
     protected $signature = 'crm:dispatch-campaigns';
 
     protected $description = 'Send pending CRM campaign messages in batches (scheduled every 5 minutes).';

@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\SortsTable;
 use App\Http\Controllers\Controller;
 
 use App\Models\HRMbot\AuditLog;
+use App\Models\HRMbot\Employee;
 use App\Models\HRMbot\EmployeeShiftAssignment;
 use App\Models\HRMbot\ShiftDefinition;
 use App\Support\BranchScope;
@@ -116,6 +117,10 @@ class EmployeeShiftAssignmentController extends Controller
 
         $this->assertAssignableShift((int) $validated['shift_definition_id']);
 
+        // Employee-owned row — the assignment sits at the employee's
+        // branch so branch HR sees their own schedules.
+        $validated['branch_id'] = Employee::withoutGlobalScopes()->whereKey($validated['employee_id'])->value('branch_id');
+
         $assignment = DB::transaction(function () use ($validated) {
             $assignment = EmployeeShiftAssignment::create($validated);
             $this->logAudit('created', $assignment, null, $assignment->getAttributes());
@@ -171,8 +176,8 @@ class EmployeeShiftAssignmentController extends Controller
     private function rules(): array
     {
         return [
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
-            'shift_definition_id' => ['required', \App\Support\TenantRule::exists('shift_definitions')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
+            'shift_definition_id' => ['required', \App\Support\TenantRule::existsForBranch('shift_definitions')],
             'effective_from' => ['required', 'date'],
             'effective_to' => ['nullable', 'date', 'after_or_equal:effective_from'],
             'days_of_week' => ['nullable', 'array', 'max:7'],

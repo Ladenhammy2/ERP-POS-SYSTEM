@@ -52,9 +52,9 @@ class PurchasePaymentController extends Controller
             'payment_date' => ['required', 'date'],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'payment_method' => ['required', 'in:CASH,BANK_TRANSFER,CHEQUE,MOBILE_MONEY,CASH_UNLINKED'],
-            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule()],
+            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule(), AccountingPoster::paymentAccountBranchRule($purchaseOrder->branch_id)],
             'reference_no' => ['nullable', 'string', 'max:255'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $grandTotal = PurchaseOrder::receivedValueFor($purchaseOrder->id);
@@ -139,9 +139,9 @@ class PurchasePaymentController extends Controller
             'payment_date' => ['required', 'date'],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'payment_method' => ['required', 'in:CASH,BANK_TRANSFER,CHEQUE,MOBILE_MONEY,CASH_UNLINKED'],
-            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule()],
+            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule(), AccountingPoster::paymentAccountBranchRule($purchaseOrder->branch_id)],
             'reference_no' => ['nullable', 'string', 'max:255'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $newAmount = (float) $validated['amount'];

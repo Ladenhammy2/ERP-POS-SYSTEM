@@ -36,7 +36,7 @@ import {
     faExpand, faEye, faEyeSlash, faFile, faFileArrowDown,
     faFileCircleCheck, faFileExcel, faFileLines, faFilePen, faFilter,
     faFloppyDisk, faFolderTree, faGaugeHigh, faGear, faGears,
-    faGift, faGlobe, faGraduationCap, faHandHoldingDollar, faHandshake,
+    faGift, faGlobe, faGraduationCap, faGrip, faHandHoldingDollar, faHandshake,
     faHardDrive, faHashtag, faHeading, faHeart, faHeartPulse,
     faHelmetSafety, faHouse, faIdCard, faImage, faInbox,
     faItalic, faKey, faLandmark, faLayerGroup, faLink,
@@ -52,7 +52,7 @@ import {
     faRobot, faRocket, faRotate, faRotateLeft, faRotateRight,
     faRuler, faScaleBalanced, faScroll, faSeedling, faShield,
     faShieldHalved, faSitemap, faSliders, faSpinner, faStar,
-    faStore, faStrikethrough, faSun, faTableCellsLarge, faTableColumns,
+    faStore, faStrikethrough, faSun, faTableCells, faTableCellsLarge, faTableColumns,
     faTag, faTags, faTicket, faTrashCan, faTriangleExclamation,
     faTrophy, faTruck, faUnderline, faUpDown, faUpload,
     faUser, faUserCheck, faUserGear, faUserPlus, faUserXmark,
@@ -192,6 +192,7 @@ export const CircleDot = faIcon(farCircleDot);
 export const ClipboardList = faIcon(faClipboardList);
 export const Clock = faIcon(farClock);
 export const CloudOff = faIcon(faCloud);
+export const WifiOff = faIcon(faLinkSlash);
 export const CloudUpload = faIcon(faCloudArrowUp);
 export const Coffee = faIcon(faMugHot);
 export const Coins = faIcon(faCoins);
@@ -244,6 +245,9 @@ export const Key = faIcon(faKey);
 export const KeyRound = faIcon(faKey);
 export const Landmark = faIcon(faLandmark);
 export const Layers = faIcon(faLayerGroup);
+export const Grid2x2 = faIcon(faTableCellsLarge);
+export const Grid3x3 = faIcon(faTableCells);
+export const LayoutGrid = faIcon(faGrip);
 export const LayoutDashboard = faIcon(faTableCellsLarge);
 export const LayoutTemplate = faIcon(faObjectGroup);
 export const Link = faIcon(faLink);

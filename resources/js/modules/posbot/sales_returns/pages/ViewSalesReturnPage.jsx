@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
+import { printUrl } from '../../../../lib/printDoc';
 import {
     useToast, Button, FormContainer, FormSection,
-    useCurrencyFormatter, useCompanySettings, useDateFormatter,
+    useCurrencyFormatter, useCompanySettings, useDateFormatter, useLiveRefresh,
 } from '../../../../components/shared';
 import {
     ArrowLeft, Printer, Hash, Calendar, Users, Package, Calculator, CreditCard,
@@ -64,22 +65,23 @@ export default function ViewSalesReturnPage({ returnId, onCancel, permissions = 
     const { formatDate } = useDateFormatter();
     const currencyCode = settings?.default_currency_code || '';
 
-    const fetchReturn = async () => {
-        setLoading(true);
+    const fetchReturn = useCallback(async ({ silent = false } = {}) => {
+        if (!returnId) return;
+        if (!silent) setLoading(true);
         try {
             const res = await axios.get(`api/sales-returns/${returnId}`);
             setSalesReturn(res.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load sales return');
+            if (!silent) toast.error(err.response?.data?.message || 'Failed to load sales return');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
-    };
+    }, [returnId, toast]);
 
     useEffect(() => {
-        if (!returnId) return;
         fetchReturn();
-    }, [returnId, toast]);
+    }, [fetchReturn]);
+    useLiveRefresh(() => fetchReturn({ silent: true }));
 
     const markRefundPaid = async () => {
         setMarkingPaid(true);
@@ -95,28 +97,7 @@ export default function ViewSalesReturnPage({ returnId, onCancel, permissions = 
     };
 
     const printPdf = () => {
-        const url = `api/sales-returns/${returnId}/pdf`;
-        const existing = document.getElementById('print-pdf-iframe');
-        if (existing) existing.remove();
-        const iframe = document.createElement('iframe');
-        iframe.id = 'print-pdf-iframe';
-        iframe.style.position = 'fixed';
-        iframe.style.left = '-9999px';
-        iframe.style.top = '-9999px';
-        iframe.style.width = '1px';
-        iframe.style.height = '1px';
-        iframe.style.border = 'none';
-        iframe.src = url;
-        iframe.onload = () => {
-            try {
-                iframe.contentWindow?.focus();
-                iframe.contentWindow?.print();
-            } catch {
-                window.open(url, '_blank');
-                iframe.remove();
-            }
-        };
-        document.body.appendChild(iframe);
+        return printUrl(`api/sales-returns/${returnId}/pdf`, 'Sales Return');
     };
 
     if (loading) {

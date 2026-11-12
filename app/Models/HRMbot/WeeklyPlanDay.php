@@ -35,6 +35,8 @@ class WeeklyPlanDay extends Model
         'actual_priority',
         'actual_description',
         'execution_notes',
+        'execution_latitude',
+        'execution_longitude',
         'day_status',
         'day_submitted_at',
         'day_approved_by',
@@ -48,6 +50,8 @@ class WeeklyPlanDay extends Model
         'sort_order' => 'integer',
         'day_submitted_at' => 'datetime',
         'day_approved_at' => 'datetime',
+        'execution_latitude' => 'decimal:7',
+        'execution_longitude' => 'decimal:7',
     ];
 
     public function weeklyPlan(): BelongsTo

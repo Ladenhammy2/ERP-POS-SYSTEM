@@ -154,11 +154,20 @@ class SalesReturnController extends Controller
             'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
             'items.*.condition' => ['required', 'in:RESALABLE,DAMAGED,DEFECTIVE,EXPIRED,OTHER'],
             'reason' => ['required', 'in:CUSTOMER_RETURN,DAMAGED,WRONG_PRODUCT,DEFECTIVE,WRONG_SIZE,OTHER'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'refund_method' => ['nullable', 'in:CASH,BANK_TRANSFER,CHEQUE,MOBILE_MONEY,CASH_UNLINKED,STORE_CREDIT'],
             'payment_account_id' => ['nullable', \App\Support\AccountingPoster::paymentAccountRule()],
             'refund_reference_no' => ['nullable', 'string', 'max:255'],
         ]);
+
+        // The refund journal lands on the ORIGINAL sale's branch — the
+        // payout till must match it (or be company-level), checked here
+        // rather than mid-transaction at the journal gate.
+        $subjectBranch = \App\Models\POSbot\Sale::whereKey((int) $validated['sale_id'])->value('branch_id');
+        \App\Support\AccountingPoster::assertPaymentAccountForBranch(
+            $validated['payment_account_id'] ?? null,
+            $subjectBranch === null ? null : (int) $subjectBranch
+        );
 
         try {
             $salesReturn = \App\Support\Idempotent::run(
@@ -229,7 +238,7 @@ class SalesReturnController extends Controller
         }
 
         $validated = $request->validate([
-            'payment_account_id' => ['nullable', \App\Support\AccountingPoster::paymentAccountRule()],
+            'payment_account_id' => ['nullable', \App\Support\AccountingPoster::paymentAccountRule(), \App\Support\AccountingPoster::paymentAccountBranchRule($saleRefund->branch_id === null ? null : (int) $saleRefund->branch_id)],
             'reference_no' => ['nullable', 'string', 'max:255'],
             'paid_at' => ['nullable', 'date'],
         ]);

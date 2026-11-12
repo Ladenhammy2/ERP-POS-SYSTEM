@@ -442,7 +442,7 @@ class TrashController extends Controller
      */
     private function reDeductSaleStock(Sale $sale): void
     {
-        $sale->load(['items.product', 'items.batch']);
+        $sale->load(['items.product', 'items.batch', 'items.batchSplits.batch']);
         $branchId = $sale->branch_id ?: session('current_branch_id');
 
         foreach ($sale->items as $item) {
@@ -457,37 +457,48 @@ class TrashController extends Controller
             // stock has since been sold elsewhere must fail with a reason,
             // not silently clamp at zero and overstate inventory.
             $masterStock = MasterProductStock::getOrCreateForProduct($item->product_id, $branchId);
-            $originalQty = (float) $masterStock->quantity;
             if (! $masterStock->subtractQuantityIfAvailable($qty)) {
                 throw new HttpResponseException(response()->json([
                     'message' => "Cannot restore sale {$sale->invoice_no}: insufficient stock for product {$product->name}. Available: ".(float) $masterStock->fresh()->available_quantity.", Needed: {$qty}",
                 ], 422));
             }
 
-            StockMovement::log([
+            // Re-deduct per recorded portion — each split drains the lot it
+            // actually came from. Draining the full line from batch_id alone
+            // over-deducts the first batch on multi-lot lines. Legacy items
+            // (no split rows) fall back to the line's batch_id.
+            $splits = $item->batchSplits;
+            $portions = $splits->isNotEmpty()
+                ? $splits->map(fn ($s) => [
+                    'batch_id' => $s->batch_id,
+                    'quantity' => (float) $s->quantity,
+                    'batch_number' => $s->batch?->batch_number,
+                ])->all()
+                : ($item->batch_id
+                    ? [['batch_id' => $item->batch_id, 'quantity' => $qty,
+                        'batch_number' => $item->batch?->batch_number]]
+                    : []);
+
+            foreach ($portions as $portion) {
+                $batch = ProductBatch::find($portion['batch_id']);
+                if ($batch && ! $batch->subtractQuantityIfAvailable($portion['quantity'])) {
+                    throw new HttpResponseException(response()->json([
+                        'message' => "Cannot restore sale {$sale->invoice_no}: insufficient stock in batch {$batch->batch_number} for product {$product->name}. Available: ".(float) $batch->fresh()->current_quantity.", Needed: {$portion['quantity']}",
+                    ], 422));
+                }
+            }
+
+            foreach (\App\Models\POSbot\SaleItemBatch::movementPayloads($portions, $qty, (float) $masterStock->quantity, [
                 'product_id' => $item->product_id,
-                'batch_id' => $item->batch_id,
                 'branch_id' => $branchId,
                 'movement_type' => 'POS_SALE',
                 'reference_no' => $sale->invoice_no,
                 'reference_type' => 'SALE',
                 'party_name' => $sale->customer?->name ?? 'Walk-in Customer',
-                'original_qty' => $originalQty,
-                'quantity_delta' => -$qty,
-                'new_qty' => (float) $masterStock->quantity,
-                'unit_cost' => (float) $item->cost_price,
+                'unit_cost' => (float) $item->unit_cost,
                 'notes' => "Restored sale: {$sale->invoice_no}",
-            ]);
-
-            // Deduct from batch stock — same guard: clamping at zero would
-            // leave batch stock higher than what the restored sale sold.
-            if ($item->batch_id) {
-                $batch = ProductBatch::find($item->batch_id);
-                if ($batch && ! $batch->subtractQuantityIfAvailable($qty)) {
-                    throw new HttpResponseException(response()->json([
-                        'message' => "Cannot restore sale {$sale->invoice_no}: insufficient stock in batch {$batch->batch_number} for product {$product->name}. Available: ".(float) $batch->fresh()->current_quantity.", Needed: {$qty}",
-                    ], 422));
-                }
+            ]) as $movementPayload) {
+                StockMovement::log($movementPayload);
             }
         }
     }

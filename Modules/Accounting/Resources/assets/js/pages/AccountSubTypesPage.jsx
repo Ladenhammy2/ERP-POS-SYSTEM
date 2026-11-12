@@ -4,7 +4,7 @@ import { Tags, Plus, Pencil, Trash2, Ban, CheckCircle2, ScrollText } from 'lucid
 import { canImplied } from '../permissions';
 import {
     DataTable, FilterDropdown, Modal, Button, FormLabel,
-    DeleteConfirmation, useToast,
+    DeleteConfirmation, useToast, useLiveRefresh,
 } from '@shared';
 
 const TYPE_OPTIONS = [
@@ -39,15 +39,16 @@ export default function AccountSubTypesPage({ permissions = [], onOpenLedgerSubT
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(null);
 
-    const fetchSubTypes = useCallback(() => {
-        setLoading(true);
+    const fetchSubTypes = useCallback(({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         axios.get('accounting/api/account-sub-types')
             .then((res) => setSubTypes(res.data.data || []))
-            .catch(() => toast.error('Failed to load account sub-types'))
-            .finally(() => setLoading(false));
+            .catch(() => { if (!silent) toast.error('Failed to load account sub-types'); })
+            .finally(() => { if (!silent) setLoading(false); });
     }, [toast]);
 
     useEffect(() => { fetchSubTypes(); }, [fetchSubTypes]);
+    useLiveRefresh(() => fetchSubTypes({ silent: true }));
 
     const rows = useMemo(
         () => subTypes.filter((st) => !typeFilter || st.account_type === typeFilter),

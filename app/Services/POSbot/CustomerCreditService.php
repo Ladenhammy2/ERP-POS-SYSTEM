@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Auth;
 class CustomerCreditService
 {
     /** Credit issued (e.g. a sales-return refund taken as store credit). */
-    public function issue(Customer $customer, float $amount, string $sourceType, ?int $sourceId, ?string $notes = null): CustomerCreditTransaction
+    public function issue(Customer $customer, float $amount, string $sourceType, ?int $sourceId, ?string $notes = null, ?int $branchId = null): CustomerCreditTransaction
     {
         $locked = Customer::lockForUpdate()->findOrFail($customer->id);
         $locked->credit_balance = (float) $locked->credit_balance + $amount;
@@ -26,7 +26,9 @@ class CustomerCreditService
 
         return CustomerCreditTransaction::create([
             'company_id' => $locked->company_id,
-            'branch_id' => session('current_branch_id') ?: null,
+            // The ledger row lands on the SOURCE document's branch (sale,
+            // refund) — the caller passes it; session only as a fallback.
+            'branch_id' => $branchId ?? (session('current_branch_id') ?: null),
             'customer_id' => $locked->id,
             'type' => 'ISSUE',
             'amount' => $amount,
@@ -43,7 +45,7 @@ class CustomerCreditService
      * balance cannot cover the amount — the sale-payment transaction
      * rolls back with it.
      */
-    public function redeem(Customer $customer, float $amount, string $sourceType, ?int $sourceId, ?string $notes = null): CustomerCreditTransaction
+    public function redeem(Customer $customer, float $amount, string $sourceType, ?int $sourceId, ?string $notes = null, ?int $branchId = null): CustomerCreditTransaction
     {
         $locked = Customer::lockForUpdate()->findOrFail($customer->id);
 
@@ -60,7 +62,7 @@ class CustomerCreditService
 
         return CustomerCreditTransaction::create([
             'company_id' => $locked->company_id,
-            'branch_id' => session('current_branch_id') ?: null,
+            'branch_id' => $branchId ?? (session('current_branch_id') ?: null),
             'customer_id' => $locked->id,
             'type' => 'REDEEM',
             'amount' => $amount,
@@ -73,7 +75,7 @@ class CustomerCreditService
     }
 
     /** Credit restored (e.g. a redemption payment is deleted). */
-    public function restore(Customer $customer, float $amount, string $sourceType, ?int $sourceId, ?string $notes = null): CustomerCreditTransaction
+    public function restore(Customer $customer, float $amount, string $sourceType, ?int $sourceId, ?string $notes = null, ?int $branchId = null): CustomerCreditTransaction
     {
         $locked = Customer::lockForUpdate()->findOrFail($customer->id);
         $locked->credit_balance = (float) $locked->credit_balance + $amount;
@@ -81,7 +83,7 @@ class CustomerCreditService
 
         return CustomerCreditTransaction::create([
             'company_id' => $locked->company_id,
-            'branch_id' => session('current_branch_id') ?: null,
+            'branch_id' => $branchId ?? (session('current_branch_id') ?: null),
             'customer_id' => $locked->id,
             'type' => 'ADJUST',
             'amount' => $amount,

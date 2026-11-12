@@ -18,22 +18,30 @@ class EmployeeDeliveryController extends Controller
 {
     private function getEmployee(): ?Employee
     {
-        return Employee::where('user_id', Auth::id())->first();
+        $employee = Employee::withoutGlobalScope('branch')->where('user_id', Auth::id())->first();
+
+        // Inactive (terminated) employees lose ALL portal access even while
+        // their user account stays active.
+        if ($employee && $employee->status !== 'active') {
+            abort(403, 'Your employee account is inactive.');
+        }
+
+        return $employee;
     }
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $employee = $this->getEmployee();
         if (!$employee) {
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $deliveries = Delivery::where('employee_id', $employee->id)
-            ->with(['approver'])
+        $deliveries = Delivery::withoutGlobalScope('branch')->where('employee_id', $employee->id)
+            ->with(['approver:id,name'])
             ->orderBy('id', 'desc')
-            ->get();
+            ->paginate(min(max((int) $request->input('per_page', 50), 1), 200));
 
-        return response()->json(['data' => $deliveries]);
+        return response()->json($deliveries);
     }
 
     public function show($id): JsonResponse
@@ -43,9 +51,9 @@ class EmployeeDeliveryController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $delivery = Delivery::where('employee_id', $employee->id)
+        $delivery = Delivery::withoutGlobalScope('branch')->where('employee_id', $employee->id)
             ->where('id', $id)
-            ->with(['approver', 'trackings.changer'])
+            ->with(['approver:id,name', 'trackings.changer:id,name'])
             ->first();
 
         if (!$delivery) {
@@ -64,7 +72,7 @@ class EmployeeDeliveryController extends Controller
 
         $validated = $request->validate([
             'title' => ['nullable', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'pickup_location' => ['required', 'string', 'max:255'],
             'pickup_contact_name' => ['nullable', 'string', 'max:255'],
             'pickup_contact_phone' => ['nullable', 'string', 'max:50'],
@@ -72,19 +80,22 @@ class EmployeeDeliveryController extends Controller
             'delivery_contact_name' => ['nullable', 'string', 'max:255'],
             'delivery_contact_phone' => ['nullable', 'string', 'max:50'],
             'priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
-            'requested_date' => ['required', 'date'],
-            'cost' => ['nullable', 'numeric', 'min:0'],
+            // Backfill a few days is legitimate; distant-past dates are not.
+            'requested_date' => ['required', 'date', 'after_or_equal:' . now()->subDays(7)->toDateString()],
+            'cost' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'cost_currency' => ['nullable', 'string', ...\App\Support\TenantRule::currencyCode()],
             'invoice_number' => ['nullable', 'string', 'max:255'],
-            'invoice_total' => ['nullable', 'numeric', 'min:0'],
+            'invoice_total' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'requested_by' => ['nullable', 'string', 'max:255'],
-            'signature' => ['nullable', 'string'],
-            'notes' => ['nullable', 'string'],
+            // Signature is a canvas data-URL — nothing else belongs here.
+            'signature' => ['nullable', 'string', 'max:200000', 'starts_with:data:image/'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $delivery = DB::transaction(function () use ($validated, $employee) {
             $delivery = Delivery::create([
                 'employee_id' => $employee->id,
+                'branch_id' => $employee->branch_id,
                 'title' => $validated['title'] ?? null,
                 'description' => $validated['description'] ?? null,
                 'pickup_location' => $validated['pickup_location'],
@@ -107,6 +118,7 @@ class EmployeeDeliveryController extends Controller
 
             DeliveryTracking::create([
                 'delivery_id' => $delivery->id,
+                'branch_id' => $delivery->branch_id,
                 'status' => 'draft',
                 'notes' => 'Delivery request created',
                 'changed_by' => Auth::id(),
@@ -133,7 +145,7 @@ class EmployeeDeliveryController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $delivery = Delivery::where('employee_id', $employee->id)->where('id', $id)->first();
+        $delivery = Delivery::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$delivery) {
             return response()->json(['message' => 'Delivery not found.'], 404);
         }
@@ -146,7 +158,7 @@ class EmployeeDeliveryController extends Controller
 
         $validated = $request->validate([
             'title' => ['nullable', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'pickup_location' => ['required', 'string', 'max:255'],
             'pickup_contact_name' => ['nullable', 'string', 'max:255'],
             'pickup_contact_phone' => ['nullable', 'string', 'max:50'],
@@ -154,14 +166,14 @@ class EmployeeDeliveryController extends Controller
             'delivery_contact_name' => ['nullable', 'string', 'max:255'],
             'delivery_contact_phone' => ['nullable', 'string', 'max:50'],
             'priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
-            'requested_date' => ['required', 'date'],
-            'cost' => ['nullable', 'numeric', 'min:0'],
+            'requested_date' => ['required', 'date', 'after_or_equal:' . now()->subDays(7)->toDateString()],
+            'cost' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'cost_currency' => ['nullable', 'string', ...\App\Support\TenantRule::currencyCode($delivery->cost_currency)],
             'invoice_number' => ['nullable', 'string', 'max:255'],
-            'invoice_total' => ['nullable', 'numeric', 'min:0'],
+            'invoice_total' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'requested_by' => ['nullable', 'string', 'max:255'],
-            'signature' => ['nullable', 'string'],
-            'notes' => ['nullable', 'string'],
+            'signature' => ['nullable', 'string', 'max:200000', 'starts_with:data:image/'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $oldValues = $delivery->getAttributes();
@@ -205,7 +217,7 @@ class EmployeeDeliveryController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $delivery = Delivery::where('employee_id', $employee->id)->where('id', $id)->first();
+        $delivery = Delivery::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$delivery) {
             return response()->json(['message' => 'Delivery not found.'], 404);
         }
@@ -226,6 +238,7 @@ class EmployeeDeliveryController extends Controller
 
             DeliveryTracking::create([
                 'delivery_id' => $delivery->id,
+                'branch_id' => $delivery->branch_id,
                 'status' => 'pending_approval',
                 'notes' => 'Submitted for approval',
                 'changed_by' => Auth::id(),
@@ -250,7 +263,7 @@ class EmployeeDeliveryController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $delivery = Delivery::where('employee_id', $employee->id)->where('id', $id)->first();
+        $delivery = Delivery::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$delivery) {
             return response()->json(['message' => 'Delivery not found.'], 404);
         }
@@ -262,7 +275,7 @@ class EmployeeDeliveryController extends Controller
         }
 
         $validated = $request->validate([
-            'cancellation_reason' => ['nullable', 'string'],
+            'cancellation_reason' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $oldValues = $delivery->getAttributes();
@@ -275,6 +288,7 @@ class EmployeeDeliveryController extends Controller
 
             DeliveryTracking::create([
                 'delivery_id' => $delivery->id,
+                'branch_id' => $delivery->branch_id,
                 'status' => 'cancelled',
                 'notes' => $validated['cancellation_reason'] ?? 'Delivery cancelled by employee',
                 'changed_by' => Auth::id(),
@@ -299,7 +313,7 @@ class EmployeeDeliveryController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $delivery = Delivery::where('employee_id', $employee->id)->where('id', $id)->first();
+        $delivery = Delivery::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$delivery) {
             return response()->json(['message' => 'Delivery not found.'], 404);
         }

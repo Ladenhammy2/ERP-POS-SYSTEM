@@ -46,6 +46,10 @@ class Supplier extends Model
         'notification_opt_out' => 'boolean',
         'opening_balance' => 'decimal:2',
         'lead_time_days' => 'integer',
+        // Supplier payout details get the same at-rest protection as
+        // employee bank fields — supplier bank-change fraud starts with
+        // whoever can read the stored number.
+        'bank_account' => 'encrypted',
     ];
 
     public function purchaseOrders()

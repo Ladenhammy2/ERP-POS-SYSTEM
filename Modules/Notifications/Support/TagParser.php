@@ -14,7 +14,7 @@ class TagParser
      * rendering for an HTML (email) body, otherwise a customer named
      * "John <img onerror=…>" becomes stored XSS in the delivery log viewer.
      */
-    public const RAW_HTML_TAGS = ['{items_table}', '{products_table}'];
+    public const RAW_HTML_TAGS = ['{items_table}', '{products_table}', '{batches_table}'];
 
     /**
      * @param string $template Template text containing {tag} placeholders.
@@ -50,6 +50,8 @@ class TagParser
         $payment = $context['payment'] ?? [];
         $extra = $context['extra'] ?? [];
 
+        $precision = (int) ($business['precision'] ?? 2);
+
         $map = [
             '{business_name}' => $business['name'] ?? '',
             '{business_email}' => $business['email'] ?? '',
@@ -65,16 +67,16 @@ class TagParser
             '{quote_number}' => $doc['number'] ?? '',
             '{proforma_number}' => $doc['number'] ?? '',
             '{return_number}' => $doc['number'] ?? '',
-            '{total_amount}' => self::money($doc['total'] ?? null),
-            '{paid_amount}' => self::money($doc['paid'] ?? null),
-            '{due_amount}' => self::money($doc['due'] ?? null),
+            '{total_amount}' => self::money($doc['total'] ?? null, $precision),
+            '{paid_amount}' => self::money($doc['paid'] ?? null, $precision),
+            '{due_amount}' => self::money($doc['due'] ?? null, $precision),
             '{payment_status}' => ucfirst(strtolower((string) ($doc['payment_status'] ?? ''))),
             '{payment_no}' => $payment['number'] ?? '',
-            '{payment_amount}' => self::money($payment['amount'] ?? null),
+            '{payment_amount}' => self::money($payment['amount'] ?? null, $precision),
             '{payment_method}' => $payment['method'] ?? '',
             '{collected_by}' => $payment['collected_by'] ?? '',
-            '{items_table}' => self::itemsTable($context['items'] ?? []),
-            '{items_list}' => self::itemsList($context['items'] ?? []),
+            '{items_table}' => self::itemsTable($context['items'] ?? [], $precision),
+            '{items_list}' => self::itemsList($context['items'] ?? [], $precision),
             '{date}' => now()->toDateString(),
         ];
 
@@ -89,13 +91,13 @@ class TagParser
         return $map;
     }
 
-    private static function money($amount): string
+    private static function money($amount, int $precision = 2): string
     {
-        return $amount === null ? '' : number_format((float) $amount, 2);
+        return $amount === null ? '' : number_format((float) $amount, $precision);
     }
 
     /** HTML table of line items — for email bodies. */
-    private static function itemsTable(array $items): string
+    private static function itemsTable(array $items, int $precision = 2): string
     {
         if (empty($items)) {
             return '';
@@ -106,7 +108,7 @@ class TagParser
             $rows .= '<tr>'
                 .'<td style="padding:4px 8px;border:1px solid #ddd;">'.e($item['name'] ?? '').'</td>'
                 .'<td style="padding:4px 8px;border:1px solid #ddd;text-align:right;">'.e((string) ($item['qty'] ?? '')).'</td>'
-                .'<td style="padding:4px 8px;border:1px solid #ddd;text-align:right;">'.e(self::money($item['total'] ?? null)).'</td>'
+                .'<td style="padding:4px 8px;border:1px solid #ddd;text-align:right;">'.e(self::money($item['total'] ?? null, $precision)).'</td>'
                 .'</tr>';
         }
 
@@ -118,10 +120,10 @@ class TagParser
     }
 
     /** Plain-text item lines — for SMS/WhatsApp bodies. */
-    private static function itemsList(array $items): string
+    private static function itemsList(array $items, int $precision = 2): string
     {
         return collect($items)
-            ->map(fn ($i) => ($i['name'] ?? '').' x'.($i['qty'] ?? '').' = '.self::money($i['total'] ?? null))
+            ->map(fn ($i) => ($i['name'] ?? '').' x'.($i['qty'] ?? '').' = '.self::money($i['total'] ?? null, $precision))
             ->implode("\n");
     }
 }

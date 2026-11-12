@@ -25,6 +25,9 @@ export default function GeneralSettingsPage({ readOnly = false }) {
     const [form, setForm] = useState({
         default_pagination: 10,
         pos_idle_lock_minutes: 5,
+        page_live_refresh_seconds: 0,
+        pos_max_discount_percent: '',
+        attendance_geofence_required: false,
         default_currency_precision: 2,
         currency_symbol_position: 'after',
         invoice_header_color: '#2f93ee',
@@ -38,6 +41,9 @@ export default function GeneralSettingsPage({ readOnly = false }) {
             setForm({
                 default_pagination: defaultPagination,
                 pos_idle_lock_minutes: posIdleLockMinutes,
+                page_live_refresh_seconds: company.page_live_refresh_seconds ?? 0,
+                pos_max_discount_percent: company.pos_max_discount_percent ?? '',
+                attendance_geofence_required: !!company.attendance_geofence_required,
                 default_currency_precision: defaultCurrencyPrecision,
                 currency_symbol_position: currencySymbolPosition,
                 invoice_header_color: company.invoice_header_color || '#2f93ee',
@@ -47,8 +53,8 @@ export default function GeneralSettingsPage({ readOnly = false }) {
     }, [company, defaultPagination, defaultCurrencyPrecision, currencySymbolPosition, posIdleLockMinutes]);
 
     const handleChange = (e) => {
-        const { name, value } = e.target;
-        setForm((prev) => ({ ...prev, [name]: value }));
+        const { name, value, type, checked } = e.target;
+        setForm((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
     };
 
     const handleReceiptChange = (e) => {
@@ -72,6 +78,9 @@ export default function GeneralSettingsPage({ readOnly = false }) {
             await axios.put(`api/companies/${company.id}`, {
                 name: company.name,
                 ...form,
+                // Blank ceiling = uncapped; send null so it clears.
+                pos_max_discount_percent: form.pos_max_discount_percent === '' ? null : Number(form.pos_max_discount_percent),
+                page_live_refresh_seconds: Number(form.page_live_refresh_seconds) || 0,
             });
             toast.success('General settings saved successfully');
             await refresh();
@@ -123,6 +132,26 @@ export default function GeneralSettingsPage({ readOnly = false }) {
                         />
                         <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
                             Minutes of inactivity before the POS terminal locks and requires the cashier's password (1–480).
+                        </p>
+                    </div>
+                    <div>
+                        <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Page Live Refresh</FormLabel>
+                        <select
+                            name="page_live_refresh_seconds"
+                            value={form.page_live_refresh_seconds}
+                            onChange={handleChange}
+                            className={inputClass}
+                        >
+                            <option value={0}>Off</option>
+                            <option value={15}>Every 15 seconds</option>
+                            <option value={30}>Every 30 seconds</option>
+                            <option value={60}>Every 1 minute</option>
+                            <option value={120}>Every 2 minutes</option>
+                            <option value={300}>Every 5 minutes</option>
+                            <option value={600}>Every 10 minutes</option>
+                        </select>
+                        <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                            Automatically reloads table and dashboard data on every page at this interval. Pauses while the tab is hidden.
                         </p>
                     </div>
                     <div>
@@ -180,6 +209,44 @@ export default function GeneralSettingsPage({ readOnly = false }) {
                         <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
                             Used for the invoice table header row colour in printed invoice PDFs.
                         </p>
+                    </div>
+                </FormSection>
+
+                <FormSection title="POS & Attendance Controls" columns={2}>
+                    <div>
+                        <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Maximum Discount (%)</FormLabel>
+                        <input
+                            name="pos_max_discount_percent"
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="0.01"
+                            value={form.pos_max_discount_percent}
+                            onChange={handleChange}
+                            className={inputClass}
+                            placeholder="No limit"
+                        />
+                        <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
+                            Discounts above this limit on sales, quotations and proformas require the
+                            sales.discount_override permission. Leave empty for no cap.
+                        </p>
+                    </div>
+                    <div className="flex items-start gap-3 pt-2">
+                        <input
+                            type="checkbox"
+                            id="attendance_geofence_required"
+                            name="attendance_geofence_required"
+                            checked={form.attendance_geofence_required}
+                            onChange={handleChange}
+                            className={checkboxClass}
+                        />
+                        <label htmlFor="attendance_geofence_required" className="text-sm text-slate-700 dark:text-slate-300">
+                            Require geofenced punches
+                            <span className="block text-xs text-gray-500 dark:text-slate-400 mt-0.5">
+                                Web clock-ins outside every configured attendance location are refused
+                                instead of only flagged.
+                            </span>
+                        </label>
                     </div>
                 </FormSection>
 

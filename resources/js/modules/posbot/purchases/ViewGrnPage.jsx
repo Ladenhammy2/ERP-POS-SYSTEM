@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import {
     useToast, FormContainer, FormSection,
-    useCurrencyFormatter, useCompanySettings, useDateFormatter,
+    useCurrencyFormatter, useCompanySettings, useDateFormatter, useLiveRefresh,
 } from '../../../components/shared';
 import {
     Hash, Calendar, Truck, FileText, Package, Calculator, Printer, CreditCard, Barcode,
@@ -26,13 +26,17 @@ export default function ViewGrnPage({ grnId, onCancel, permissions = [] }) {
     const canPrintLabels = (enabledModules?.includes('Labels') ?? false)
         && (permissions.includes('label.view'));
 
-    useEffect(() => {
+    const fetchGrn = useCallback(({ silent = false } = {}) => {
         if (!grnId) return;
+        if (!silent) setLoading(true);
         axios.get(`api/grns/${grnId}`)
             .then((res) => setGrn(res.data.data))
-            .catch(() => toast.error('Failed to load GRN'))
-            .finally(() => setLoading(false));
+            .catch(() => { if (!silent) toast.error('Failed to load GRN'); })
+            .finally(() => { if (!silent) setLoading(false); });
     }, [grnId, toast]);
+
+    useEffect(() => { fetchGrn(); }, [fetchGrn]);
+    useLiveRefresh(() => fetchGrn({ silent: true }));
 
     if (loading) {
         return (

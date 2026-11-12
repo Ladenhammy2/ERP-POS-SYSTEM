@@ -39,6 +39,7 @@ class AttendanceEvent extends Model
 
     protected $fillable = [
         'company_id',
+        'branch_id',
         'employee_id',
         'shift_instance_id',
         'event_type',

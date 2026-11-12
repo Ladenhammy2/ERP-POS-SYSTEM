@@ -118,15 +118,15 @@ class EmployeeAllowanceController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
-            'allowance_id' => ['required', \App\Support\TenantRule::exists('allowances')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
+            'allowance_id' => ['required', \App\Support\TenantRule::existsForBranch('allowances')],
             'amount' => ['nullable', 'numeric', 'min:0'],
             'currency_code' => ['nullable', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode()],
             'start_date' => ['nullable', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             'recurrence_type' => ['nullable', Rule::in(['forever', 'fixed_period'])],
             'recurrence_months' => ['nullable', 'integer', 'min:1'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $validated = $this->applyRecurrenceDefaults($validated);
@@ -134,7 +134,9 @@ class EmployeeAllowanceController extends Controller
         $this->assertNoOverlappingAssignment($validated);
 
         $validated['company_id'] = Session::get('current_company_id');
-        $validated['branch_id'] = Session::get('current_branch_id');
+        // Employee-owned row — the assignment belongs at the employee's
+        // branch, not wherever the actor's session happens to be pinned.
+        $validated['branch_id'] = Employee::withoutGlobalScopes()->whereKey($validated['employee_id'])->value('branch_id');
 
         $assignment = DB::transaction(function () use ($validated) {
             $assignment = EmployeeAllowance::create($validated);
@@ -155,19 +157,21 @@ class EmployeeAllowanceController extends Controller
     public function update(Request $request, EmployeeAllowance $employeeAllowance): JsonResponse
     {
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
-            'allowance_id' => ['required', \App\Support\TenantRule::exists('allowances')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
+            'allowance_id' => ['required', \App\Support\TenantRule::existsForBranch('allowances')],
             'amount' => ['nullable', 'numeric', 'min:0'],
             'currency_code' => ['nullable', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode($employeeAllowance->currency_code)],
             'start_date' => ['nullable', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             'recurrence_type' => ['nullable', Rule::in(['forever', 'fixed_period'])],
             'recurrence_months' => ['nullable', 'integer', 'min:1'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $validated = $this->applyRecurrenceDefaults($validated);
         $this->assertNoOverlappingAssignment($validated, $employeeAllowance->id);
+        // Employee may have been re-pointed — re-stamp its branch.
+        $validated['branch_id'] = Employee::withoutGlobalScopes()->whereKey($validated['employee_id'])->value('branch_id');
         $oldValues = $employeeAllowance->getAttributes();
 
         $employeeAllowance = DB::transaction(function () use ($validated, $employeeAllowance, $oldValues) {

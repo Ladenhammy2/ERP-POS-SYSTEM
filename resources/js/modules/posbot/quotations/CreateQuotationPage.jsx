@@ -1,9 +1,11 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
+import { printUrl } from '../../../lib/printDoc';
 import {
     useToast, Button, FormContainer, FormSection, CartTable, Modal, useCurrencyFormatter, useCompanySettings, useDateFormatter, DateChooser, CustomerSelect, AsyncSelect, sanitizeInteger, blockNonIntegerKeys,
 } from '../../../components/shared';
 import { useIdempotentSubmit } from '../../../components/shared/useIdempotentSubmit';
+import { toastLoadError } from '../../../lib/loadError';
 import {
     Save, Rocket, Hash, Calendar, Users, FileText, Package,
     Calculator, AlertCircle, Send, Percent, UserCog, GitBranch,
@@ -231,28 +233,7 @@ export default function CreateQuotationPage({ quotationId, onCancel, permissions
     }, []);
 
     const printPdf = useCallback((url) => {
-        const existing = document.getElementById('print-pdf-iframe');
-        if (existing) existing.remove();
-
-        const iframe = document.createElement('iframe');
-        iframe.id = 'print-pdf-iframe';
-        iframe.style.position = 'fixed';
-        iframe.style.left = '-9999px';
-        iframe.style.top = '-9999px';
-        iframe.style.width = '1px';
-        iframe.style.height = '1px';
-        iframe.style.border = 'none';
-        iframe.src = url;
-        iframe.onload = () => {
-            try {
-                iframe.contentWindow?.focus();
-                iframe.contentWindow?.print();
-            } catch {
-                window.open(url, '_blank');
-                iframe.remove();
-            }
-        };
-        document.body.appendChild(iframe);
+        return printUrl(url, 'Quotation');
     }, []);
 
     const { formatCurrency } = useCurrencyFormatter();
@@ -303,9 +284,9 @@ export default function CreateQuotationPage({ quotationId, onCancel, permissions
                 setNotes(q.notes || '');
                 setExistingStatus(q.status || 'DRAFT');
                 setRows((q.items || []).map(mapQuotationItemToRow));
-                setInvoiceDiscountType('NONE');
-                setInvoiceDiscountValue('');
-                setOrderTaxRate('');
+                setInvoiceDiscountType(q.invoice_discount_type || 'NONE');
+                setInvoiceDiscountValue(q.invoice_discount_value ? String(q.invoice_discount_value) : '');
+                setOrderTaxRate(q.order_tax_rate ? String(q.order_tax_rate) : '');
             } else {
                 const [quoteRes, branchRes] = await Promise.all([
                     axios.get('api/quotations/next-quote-no'),
@@ -331,8 +312,8 @@ export default function CreateQuotationPage({ quotationId, onCancel, permissions
                 setInvoiceDiscountValue('');
                 setOrderTaxRate('');
             }
-        } catch {
-            toast.error(isEditMode ? 'Failed to load quotation for editing' : 'Failed to load initial data');
+        } catch (err) {
+            toastLoadError(toast, err, isEditMode ? 'Failed to load quotation for editing' : 'Failed to load initial data');
         } finally {
             setLoading(false);
         }
@@ -624,6 +605,9 @@ export default function CreateQuotationPage({ quotationId, onCancel, permissions
         quote_date: quoteDate,
         valid_until: validUntil,
         status,
+        invoice_discount_type: invoiceDiscountType,
+        invoice_discount_value: parseFloat(invoiceDiscountValue) || 0,
+        order_tax_rate: parseFloat(orderTaxRate) || 0,
         notes: notes || null,
         items: rows.filter((r) => r.product_id).map((r) => ({
             product_id: parseInt(r.product_id),

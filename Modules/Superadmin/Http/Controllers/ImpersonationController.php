@@ -32,9 +32,12 @@ class ImpersonationController extends Controller
         $request->session()->forget(['current_company_id', 'current_branch_id']);
 
         AuditLog::create([
-            // audit_logs.company_id is NOT NULL — attribute to the tenant
-            // that was being impersonated.
-            'company_id' => $leavingCompanyId ?? $leaving?->companies()->value('companies.id') ?? 1,
+            // Attribute to the tenant that was being impersonated; when
+            // it can't be resolved the row is a platform-level event —
+            // never fabricate a company id (audit_logs.company_id is
+            // nullable, and `?? 1` would pin the event on an unrelated
+            // tenant).
+            'company_id' => $leavingCompanyId ?? $leaving?->companies()->value('companies.id'),
             'user_id' => $impersonator->id,
             // Session key was already pulled — the auto-tag in
             // AuditLog::creating sees nothing; stamp it so the end

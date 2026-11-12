@@ -34,7 +34,14 @@ class InAppChannel
                 'message' => $message,
                 'template_for' => $log->template_for,
                 'module' => 'Notifications',
+                // The bell's company filter keys off data.company_id —
+                // without it the row reads as "user-level" and leaks into
+                // the other company's bell (same convention PushChannel).
+                'company_id' => $log->company_id,
             ], $payload)),
+            // R1 — the real column too (raw inserts bypass the
+            // NotificationSent listener that stamps notification->send()s).
+            'company_id' => $log->company_id,
             'read_at' => null,
             'created_at' => now(),
             'updated_at' => now(),

@@ -7,6 +7,8 @@ use Modules\Backup\Services\BackupService;
 
 class AutoBackupCommand extends Command
 {
+    // scope-exempt: platform worker — operates on the whole database/filesystem, not tenant rows.
+
     protected $signature = 'backup:auto';
 
     protected $description = 'Scheduled tick (every minute) — runs a dump when the configured interval has elapsed';

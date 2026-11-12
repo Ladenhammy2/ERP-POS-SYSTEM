@@ -99,9 +99,19 @@ class LogController extends Controller
     public function resend(Request $request, NtfLog $log): JsonResponse
     {
         $accessible = BranchScope::accessibleIds();
-        abort_if($accessible !== null && $log->branch_id !== null
-            && ! in_array($log->branch_id, $accessible), 403,
+        // NULL branch = company-level send — also outside a restricted
+        // slice, so it's 403 just like a foreign branch's row.
+        abort_if($accessible !== null
+            && ! in_array($log->branch_id, $accessible, true), 403,
             'You do not have access to this notification.');
+
+        // NTF-04 — an in-flight row already has a delivery claimant;
+        // re-queueing it would let a second job deliver the same message.
+        if (in_array($log->status, ['queued', 'sending'], true)) {
+            return response()->json([
+                'message' => 'This notification is already queued for delivery — wait for the attempt to finish.',
+            ], 422);
+        }
 
         if ($log->status === 'sent'
             && $log->created_at->gt(now()->subHours(self::RESEND_COOLDOWN_HOURS))) {
@@ -133,7 +143,8 @@ class LogController extends Controller
         NtfAudit::log('log_resent', 'NtfLog', $log->id, $log->template_for,
             "Notification #{$log->id} re-queued to {$log->recipient_address} (attempt #{$log->resend_count})",
             null,
-            ['channel' => $log->channel, 'recipient' => $log->recipient_address]);
+            ['channel' => $log->channel, 'recipient' => $log->recipient_address],
+            $log->branch_id);
 
         return response()->json(['message' => 'Notification re-queued.']);
     }

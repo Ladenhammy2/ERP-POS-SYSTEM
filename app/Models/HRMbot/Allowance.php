@@ -19,6 +19,7 @@ class Allowance extends Model
 
     protected $fillable = [
         'company_id',
+        'branch_id',
         'name',
         'code',
         'description',

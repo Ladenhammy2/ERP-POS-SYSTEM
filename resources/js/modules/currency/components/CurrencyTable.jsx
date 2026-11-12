@@ -4,12 +4,13 @@ import DeleteConfirmation from '../../../components/shared/DeleteConfirmation';
 import Button from '../../../components/shared/Button';
 import { Pencil, Trash2, Plus } from 'lucide-react';
 
-export default function CurrencyTable({ currencies, onAdd, onEdit, onDelete, loading, permissions = [] }) {
+export default function CurrencyTable({ currencies, onAdd, onEdit, onDelete, loading, permissions = [], user = null }) {
     const [deleting, setDeleting] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
 
-    // One code covers the whole resource — anyone who can see this page can act.
-    const canManage = permissions.includes('currencies.manage');
+    // Currencies are platform-wide reference data — the server rejects
+    // writes from non-superadmins, so the UI hides the affordances too.
+    const canManage = user?.is_superadmin === true;
 
     const requestDelete = (item) => {
         setItemToDelete(item);
@@ -46,21 +47,21 @@ export default function CurrencyTable({ currencies, onAdd, onEdit, onDelete, loa
                 </span>
             ),
         },
-        {
+        ...(canManage ? [{
             key: 'actions',
             label: 'Actions',
             sortable: false,
             render: (row) => (
                 <DataTable.ActionMenu
                     actions={[
-                        canManage && { label: 'Edit', icon: Pencil, variant: 'indigo', onClick: () => onEdit?.(row) },
-                        canManage && (row.references_count > 0
+                        { label: 'Edit', icon: Pencil, variant: 'indigo', onClick: () => onEdit?.(row) },
+                        (row.references_count > 0
                             ? { label: `Delete — in use (${row.references_count})`, icon: Trash2, danger: true, disabled: true, onClick: () => {} }
                             : { label: 'Delete', icon: Trash2, danger: true, disabled: deleting === row.id, onClick: () => requestDelete(row) }),
                     ]}
                 />
             ),
-        },
+        }] : []),
     ];
 
     return (

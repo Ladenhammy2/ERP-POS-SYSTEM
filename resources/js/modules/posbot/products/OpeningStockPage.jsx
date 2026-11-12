@@ -1,12 +1,12 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
-    useToast, Button, FormContainer, FormSection, Modal,
+    useToast, Button, CartTable, FormContainer, FormSection, Modal,
     useCurrencyFormatter, useCompanySettings, useDateFormatter, DateChooser, AsyncSelect, sanitizeInteger, blockNonIntegerKeys,
 } from '../../../components/shared';
 import { useIdempotentSubmit } from '../../../components/shared/useIdempotentSubmit';
 import {
-    PackageOpen, ArrowLeft, Plus, Trash2, Save, Rocket, AlertCircle,
+    PackageOpen, ArrowLeft, Plus, Save, Rocket, AlertCircle,
     Calendar, Hash, DollarSign, FileText, Package, GitBranch,
 } from 'lucide-react';
 
@@ -106,12 +106,143 @@ export default function OpeningStockPage({ product, onCancel }) {
     };
 
     const addRow = () => setRows((prev) => [...prev, emptyRow(productCost)]);
-    const removeRow = (idx) => setRows((prev) => prev.filter((_, i) => i !== idx));
 
     const autoBatch = (idx) => {
         const generated = 'BATCH-' + Date.now().toString(36).toUpperCase() + '-' + (idx + 1);
         updateRow(idx, 'batch_number', generated);
     };
+
+    // Shared CartTable columns — the first column doubles as the card header
+    // on mobile; `mobileSpan: 2` fields take a full row in the card grid.
+    const cartColumns = useMemo(() => [
+        {
+            key: 'line',
+            label: 'Item',
+            className: 'text-center',
+            cellClassName: 'text-center',
+            width: '4rem',
+            render: (row, u, idx) => (
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Line {idx + 1}</span>
+            ),
+        },
+        {
+            key: 'quantity',
+            label: 'Qty',
+            className: 'text-right',
+            cellClassName: 'text-right',
+            width: '8rem',
+            render: (row, u, idx, cls) => (
+                <input
+                    type="number"
+                    step="1"
+                    min="0"
+                    value={row.quantity}
+                    onChange={(e) => u('quantity', sanitizeInteger(e.target.value))}
+                    onKeyDown={blockNonIntegerKeys}
+                    placeholder="0"
+                    className={cls + ' text-right'}
+                />
+            ),
+        },
+        {
+            key: 'unit_cost',
+            label: 'Unit Cost',
+            className: 'text-right',
+            cellClassName: 'text-right',
+            width: '9rem',
+            render: (row, u, idx, cls) => (
+                <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={row.unit_cost}
+                    onChange={(e) => u('unit_cost', e.target.value)}
+                    placeholder="0.00"
+                    className={cls + ' text-right'}
+                />
+            ),
+        },
+        {
+            key: 'batch_number',
+            label: 'Batch / Lot #',
+            mobileSpan: 2,
+            width: '14rem',
+            render: (row, u, idx, cls) => (
+                <div className="flex items-center gap-1">
+                    <input
+                        value={row.batch_number}
+                        onChange={(e) => u('batch_number', e.target.value)}
+                        placeholder="BATCH-001"
+                        className={cls + ' flex-1 min-w-0'}
+                    />
+                    <button
+                        type="button"
+                        onClick={() => autoBatch(idx)}
+                        className="text-xs px-2 py-1.5 rounded bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-400 whitespace-nowrap"
+                    >
+                        Auto
+                    </button>
+                </div>
+            ),
+        },
+        {
+            key: 'mfg_date',
+            label: 'Mfg Date',
+            width: '10rem',
+            render: (row, u, idx, cls) => (
+                <DateChooser
+                    value={row.mfg_date}
+                    onChange={(val) => u('mfg_date', val)}
+                    maxDate={row.expiry_date || ''}
+                    placeholder="Select date"
+                    buttonClassName={cls}
+                />
+            ),
+        },
+        {
+            key: 'expiry_date',
+            label: 'Exp Date',
+            width: '10rem',
+            render: (row, u, idx, cls) => (
+                <DateChooser
+                    value={row.expiry_date}
+                    onChange={(val) => u('expiry_date', val)}
+                    minDate={row.mfg_date || ''}
+                    placeholder={product?.expiry_tracking ? 'Required' : 'Select date'}
+                    buttonClassName={cls + (product?.expiry_tracking && !row.expiry_date ? ' border-red-400' : '')}
+                />
+            ),
+        },
+        {
+            key: 'subtotal',
+            label: 'Subtotal',
+            className: 'text-right',
+            cellClassName: 'text-right',
+            mobileSpan: 2,
+            width: '8rem',
+            render: (row) => {
+                const subtotal = toFixed((parseFloat(row.quantity) || 0) * (parseFloat(row.unit_cost) || 0));
+                return (
+                    <div className="px-2.5 py-1.5 text-right text-sm text-slate-700 dark:text-slate-300 font-medium whitespace-nowrap">
+                        {subtotal > 0 ? formatCurrency(subtotal, currencyCode) : '—'}
+                    </div>
+                );
+            },
+        },
+        {
+            key: 'notes',
+            label: 'Notes',
+            mobileSpan: 2,
+            render: (row, u, idx, cls) => (
+                <input
+                    value={row.notes}
+                    onChange={(e) => u('notes', e.target.value)}
+                    placeholder="Rack A, Box #2..."
+                    className={cls}
+                />
+            ),
+        },
+    ], [product?.expiry_tracking, currencyCode, formatCurrency, toFixed]);
 
     const validate = (status) => {
         if (!product?.id) {
@@ -305,127 +436,24 @@ export default function OpeningStockPage({ product, onCancel }) {
                 )}
             </div>
 
-            {/* Item Entry Table */}
-            <fieldset className="border border-slate-300 dark:border-slate-700 rounded-lg p-4 bg-slate-50/50 dark:bg-slate-800/30 mb-6">
-                <legend className="px-2 text-sm font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
-                    <PackageOpen className="w-4 h-4" />
-                    Line Items
-                </legend>
-                <div className="overflow-x-auto mt-2">
-                    <table className="w-full text-sm border border-slate-200 dark:border-slate-700 rounded-lg">
-                        <thead className="bg-slate-50 dark:bg-slate-800/50">
-                            <tr>
-                                <th className="px-2 py-2 text-center font-medium text-slate-500 dark:text-slate-400 w-8">#</th>
-                                <th className="px-2 py-2 text-right font-medium text-slate-500 dark:text-slate-400 w-40">Qty</th>
-                                <th className="px-2 py-2 text-right font-medium text-slate-500 dark:text-slate-400 w-40">Unit Cost</th>
-                                <th className="px-2 py-2 text-left font-medium text-slate-500 dark:text-slate-400 w-60">Batch / Lot #</th>
-                                <th className="px-2 py-2 text-left font-medium text-slate-500 dark:text-slate-400 w-60">Mfg Date</th>
-                                <th className="px-2 py-2 text-left font-medium text-slate-500 dark:text-slate-400 w-60">Exp Date</th>
-                                <th className="px-2 py-2 text-right font-medium text-slate-500 dark:text-slate-400 w-28">Subtotal</th>
-                                <th className="px-2 py-2 text-left font-medium text-slate-500 dark:text-slate-400">Notes</th>
-                                <th className="px-2 py-2 text-center font-medium text-slate-500 dark:text-slate-400 w-10"></th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                            {rows.map((row, idx) => {
-                                const qty = parseFloat(row.quantity) || 0;
-                                const cost = parseFloat(row.unit_cost) || 0;
-                                const subtotal = toFixed(qty * cost);
-                                return (
-                                    <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
-                                        <td className="px-2 py-2 text-center text-slate-400 text-xs">{idx + 1}</td>
-                                        <td className="px-2 py-2">
-                                            <input
-                                                type="number"
-                                                step="1"
-                                                min="0"
-                                                value={row.quantity}
-                                                onChange={(e) => updateRow(idx, 'quantity', sanitizeInteger(e.target.value))}
-                                                onKeyDown={blockNonIntegerKeys}
-                                                placeholder="0"
-                                                className={inputCls + ' text-right'}
-                                            />
-                                        </td>
-                                        <td className="px-2 py-2">
-                                            <input
-                                                type="number"
-                                                step="any"
-                                                min="0"
-                                                value={row.unit_cost}
-                                                onChange={(e) => updateRow(idx, 'unit_cost', e.target.value)}
-                                                placeholder="0.00"
-                                                className={inputCls + ' text-right'}
-                                            />
-                                        </td>
-                                        <td className="px-2 py-2">
-                                            <div className="flex items-center gap-1">
-                                                <input
-                                                    value={row.batch_number}
-                                                    onChange={(e) => updateRow(idx, 'batch_number', e.target.value)}
-                                                    placeholder="BATCH-001"
-                                                    className={inputCls + ' w-28'}
-                                                />
-                                                <button
-                                                    type="button"
-                                                    onClick={() => autoBatch(idx)}
-                                                    className="text-xs px-2 py-1 rounded bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-400 whitespace-nowrap"
-                                                >
-                                                    Auto
-                                                </button>
-                                            </div>
-                                        </td>
-                                        <td className="px-2 py-2">
-                                            <DateChooser
-                                                value={row.mfg_date}
-                                                onChange={(val) => updateRow(idx, 'mfg_date', val)}
-                                                maxDate={row.expiry_date || ''}
-                                                placeholder="Select date"
-                                                buttonClassName={inputCls + ' w-32'}
-                                            />
-                                        </td>
-                                        <td className="px-2 py-2">
-                                            <DateChooser
-                                                value={row.expiry_date}
-                                                onChange={(val) => updateRow(idx, 'expiry_date', val)}
-                                                minDate={row.mfg_date || ''}
-                                                placeholder={product?.expiry_tracking ? 'Required' : 'Select date'}
-                                                buttonClassName={inputCls + ' w-32' + (product?.expiry_tracking && !row.expiry_date ? ' border-red-400' : '')}
-                                            />
-                                        </td>
-                                        <td className="px-2 py-2 text-right text-slate-700 dark:text-slate-300 font-medium whitespace-nowrap">
-                                            {subtotal > 0 ? formatCurrency(subtotal, currencyCode) : '—'}
-                                        </td>
-                                        <td className="px-2 py-2">
-                                            <input
-                                                value={row.notes}
-                                                onChange={(e) => updateRow(idx, 'notes', e.target.value)}
-                                                placeholder="Rack A, Box #2..."
-                                                className={inputCls}
-                                            />
-                                        </td>
-                                        <td className="px-2 py-2 text-center">
-                                            <button
-                                                type="button"
-                                                onClick={() => removeRow(idx)}
-                                                disabled={rows.length === 1}
-                                                className="text-red-400 hover:text-red-600 disabled:opacity-30 disabled:cursor-not-allowed"
-                                            >
-                                                <Trash2 className="w-4 h-4" />
-                                            </button>
-                                        </td>
-                                    </tr>
-                                );
-                            })}
-                        </tbody>
-                    </table>
-                </div>
+            {/* Item Entry — shared CartTable (labeled cards on mobile, table on desktop) */}
+            <div className="mb-6">
+                <CartTable
+                    title="Line Items"
+                    titleIcon={PackageOpen}
+                    hideSearch
+                    columns={cartColumns}
+                    rows={rows}
+                    onRowsChange={setRows}
+                    minRows={1}
+                />
                 <div className="mt-3">
                     <Button onClick={addRow} variant="secondary">
                         <Plus className="w-4 h-4 mr-1" />
                         Add Line Item
                     </Button>
                 </div>
-            </fieldset>
+            </div>
 
             {/* Summary Footer */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">

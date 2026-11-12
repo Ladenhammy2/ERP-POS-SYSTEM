@@ -41,6 +41,7 @@ class AuditLog extends Model
                 $log->impersonated_by = $impersonator;
             }
 
+            self::deriveSubjectBranch($log);
             self::stampChainHash($log);
         });
     }
@@ -53,6 +54,44 @@ class AuditLog extends Model
     public function save(array $options = [])
     {
         return \Illuminate\Support\Facades\DB::transaction(fn () => parent::save($options));
+    }
+
+    /**
+     * Attribute the row to the SUBJECT's branch, not the actor's session.
+     * Call sites pass the audited record's attributes in new_values /
+     * old_values — when they carry a branch_id it wins over the session
+     * stamp the company hook applies (a manager pinned to branch A
+     * approving branch B's request must log under B). An explicit
+     * branch_id that differs from the session is kept as written.
+     */
+    private static function deriveSubjectBranch(AuditLog $log): void
+    {
+        $sessionBranch = \Session::get('current_branch_id');
+        $explicit = $log->branch_id !== null
+            && (int) $log->branch_id !== (int) $sessionBranch;
+        if ($explicit) {
+            return;
+        }
+
+        $subjectBranch = null;
+        $found = false;
+        foreach ([$log->new_values, $log->old_values] as $values) {
+            if (is_array($values) && array_key_exists('branch_id', $values)) {
+                $subjectBranch = $values['branch_id'];
+                $found = true;
+                break;
+            }
+        }
+
+        // Subject attrs carry no branch → keep whatever the caller wrote
+        // (explicit value or the session stamp) — never flatten to NULL.
+        if (! $found) {
+            return;
+        }
+
+        $log->branch_id = $subjectBranch === null || $subjectBranch === ''
+            ? null
+            : (int) $subjectBranch;
     }
 
     private static function stampChainHash(AuditLog $log): void

@@ -14,8 +14,12 @@ use Symfony\Component\HttpFoundation\Response;
  * Write-lock + package-limit enforcement, pushed onto the `web` middleware
  * group by the module provider — so it vanishes with the module folder.
  *
- *  - Mutating requests for a company whose subscription is past expiry +
- *    grace get HTTP 402.
+ *  - A company whose subscription is past expiry + grace is LOCKED OUT:
+ *    every api/* call (reads included) gets HTTP 402 until payment —
+ *    except the ALWAYS_ALLOWED billing/identity paths and non-XHR page
+ *    loads (the SPA shell must boot to render the lock screen).
+ *  - A pending payment keeps the softer read-only lock (writes 402,
+ *    reads open) — the tenant has already paid and is awaiting review.
  *  - Create endpoints for limited resources (branches, users, products,
  *    invoices) get HTTP 402 when the package cap is reached.
  *  - Companies with no subscription (created before the module existed)
@@ -23,18 +27,29 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class EnforceSubscription
 {
-    /** path → limit resource for create endpoints */
+    /**
+     * path regex → limit resource for create endpoints. Regex, not exact
+     * match — conversion endpoints (quotation→sale, proforma→sale) carry
+     * the id in the path but mint the SAME limited resource, and a
+     * hardcoded exact map silently misses them (SA-12).
+     */
     private const LIMIT_ROUTES = [
-        'api/branches' => 'branch',
-        'api/users' => 'user',
-        'api/products' => 'product',
-        'api/sales' => 'invoice',
+        '#^api/branches$#' => 'branch',
+        '#^api/users$#' => 'user',
+        '#^api/products$#' => 'product',
+        // Bulk import creates N products in one request — the middleware
+        // does the cap-already-hit pre-check; the controller bounds the
+        // batch itself via limitHeadroom() (can't count rows here).
+        '#^api/products/import$#' => 'product',
+        '#^api/sales$#' => 'invoice',
+        '#^api/(quotations|proformas)/\d+/convert$#' => 'invoice',
     ];
 
-    /** Mutating endpoints a locked company must still reach. */
+    /** Endpoints a locked company must still reach. */
     private const ALWAYS_ALLOWED = [
         'api/login',
         'api/logout',
+        'api/user',             // identity probe — the lock screen needs it
         'api/company/switch',
         'api/branch/switch',
         'api/auth/change-password',
@@ -95,29 +110,39 @@ class EnforceSubscription
             ], 403);
         }
 
-        if (! $request->isMethod('POST') && ! $request->isMethod('PUT') && ! $request->isMethod('DELETE') && ! $request->isMethod('PATCH')) {
-            return $next($request);
-        }
+        $writable = $gate->writable($companyId);
 
-        if (! $gate->writable($companyId)) {
-            // A payment sitting in review gets a gentler lock message than
-            // a lapsed subscription — the tenant has already paid.
-            if ($gate->effectiveStatus($companyId) === 'pending') {
-                return response()->json([
-                    'message' => 'Your payment is pending verification by the administrator. Your account is read-only until it is approved.',
-                    'code' => 'subscription_pending',
-                ], 402);
+        // Lapsed subscription (expired/cancelled — anything non-writable
+        // that isn't a pending payment) locks the tenant out entirely:
+        // XHR reads AND writes get 402. Non-XHR page loads still pass so
+        // the SPA can boot and render its subscription lock screen.
+        if (! $writable && $gate->effectiveStatus($companyId) !== 'pending') {
+            if ($request->isMethod('GET') && ! $request->expectsJson()) {
+                return $next($request);
             }
 
             return response()->json([
-                'message' => 'Your subscription has expired. Please renew to continue making changes.',
+                'message' => 'Your subscription has expired. Please renew to continue using the system.',
                 'code' => 'subscription_expired',
             ], 402);
         }
 
+        if (! $request->isMethod('POST') && ! $request->isMethod('PUT') && ! $request->isMethod('DELETE') && ! $request->isMethod('PATCH')) {
+            return $next($request);
+        }
+
+        if (! $writable) {
+            // A payment sitting in review gets a gentler lock than a
+            // lapsed subscription — the tenant has already paid.
+            return response()->json([
+                'message' => 'Your payment is pending verification by the administrator. Your account is read-only until it is approved.',
+                'code' => 'subscription_pending',
+            ], 402);
+        }
+
         if ($request->isMethod('POST')) {
-            foreach (self::LIMIT_ROUTES as $route => $resource) {
-                if ($path === $route && ($message = $gate->limitExceeded($companyId, $resource))) {
+            foreach (self::LIMIT_ROUTES as $pattern => $resource) {
+                if (preg_match($pattern, $path) && ($message = $gate->limitExceeded($companyId, $resource))) {
                     return response()->json([
                         'message' => $message,
                         'code' => 'package_limit_reached',

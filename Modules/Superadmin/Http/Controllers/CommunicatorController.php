@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Modules\Superadmin\Jobs\SendEmail;
 use Modules\Superadmin\Models\SaCompanyMeta;
 use Modules\Superadmin\Models\SaSubscription;
+use Modules\Superadmin\Support\SaAudit;
 
 /**
  * Bulk mailer to business owners, filtered by package or subscription
@@ -19,7 +20,7 @@ class CommunicatorController extends Controller
     {
         $validated = $request->validate([
             'subject' => 'required|string|max:255',
-            'body' => 'required|string',
+            'body' => 'required|string|max:65535',
             'package_id' => 'nullable|exists:sa_packages,id',
             'subscription_status' => 'nullable|in:trial,active,pending,expired,cancelled',
             'active_only' => 'boolean',
@@ -46,6 +47,17 @@ class CommunicatorController extends Controller
             SendEmail::dispatch($owner->email, $validated['subject'], $validated['body']);
             $sent++;
         }
+
+        // SA-04 — mass-mail is a platform-wide action; the subject and
+        // scope go in the trail, never the body or recipient addresses.
+        SaAudit::write('broadcast_sent', 'Communicator', null, null,
+            "Broadcast \"{$validated['subject']}\" queued to {$sent} owner(s)",
+            null, [
+                'recipients' => $sent,
+                'package_id' => $validated['package_id'] ?? null,
+                'subscription_status' => $validated['subscription_status'] ?? null,
+                'active_only' => (bool) ($validated['active_only'] ?? false),
+            ]);
 
         return response()->json([
             'message' => "Message queued to {$sent} business owner(s).",

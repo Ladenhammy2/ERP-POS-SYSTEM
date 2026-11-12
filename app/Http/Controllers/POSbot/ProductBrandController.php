@@ -110,20 +110,29 @@ class ProductBrandController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'code' => ['nullable', 'string', 'max:100'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'logo' => ['nullable', 'string', 'max:255'],
             'website' => ['nullable', 'string', 'max:255'],
             'country' => ['nullable', 'string', 'max:100'],
             'is_active' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
         ]);
+
+        $branchId = BranchScope::writableBranchId(
+            $request,
+            session('current_branch_id') ? (int) session('current_branch_id') : null
+        );
+        if ($branchId === null) {
+            BranchScope::assertCanViewCompanyLevel();
+        }
 
         $slug = Str::slug($validated['name']);
 
-        $brand = DB::transaction(function () use ($validated, $slug) {
+        $brand = DB::transaction(function () use ($validated, $slug, $branchId) {
             $brand = ProductBrand::create(array_merge($validated, [
                 'slug' => $slug,
-                'branch_id' => session('current_branch_id'),
+                'branch_id' => $branchId,
             ]));
 
             $this->logAudit('created', $brand, null, $brand->getAttributes());
@@ -144,10 +153,12 @@ class ProductBrandController extends Controller
 
     public function update(Request $request, ProductBrand $productBrand): JsonResponse
     {
+        BranchScope::assertWritable($productBrand->branch_id);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'code' => ['nullable', 'string', 'max:100'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'logo' => ['nullable', 'string', 'max:255'],
             'website' => ['nullable', 'string', 'max:255'],
             'country' => ['nullable', 'string', 'max:100'],
@@ -173,9 +184,15 @@ class ProductBrandController extends Controller
 
     public function destroy(ProductBrand $productBrand): JsonResponse
     {
+        BranchScope::assertWritable($productBrand->branch_id);
+
         // The FK is nullOnDelete — deleting would silently clear the brand
-        // on every product (including trashed ones) with no warning.
-        if (Product::withTrashed()->where('brand_id', $productBrand->id)->exists()) {
+        // on every product (including trashed ones) with no warning. The
+        // check runs scope-free: a session pin must not hide foreign-branch
+        // products still using a shared brand.
+        if (Product::withTrashed()->withoutGlobalScopes()
+            ->where('company_id', $productBrand->company_id)
+            ->where('brand_id', $productBrand->id)->exists()) {
             return response()->json(['message' => 'Cannot delete a brand that is in use by products'], 422);
         }
 

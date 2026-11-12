@@ -69,10 +69,10 @@ class CompletedSaleEditTest extends TestCase
         return $user;
     }
 
-    private function createCompletedSale(User $user, Product $product): Sale
+    private function createCompletedSale(User $user, Product $product, ?int $customerId = null): Sale
     {
         $this->actingAs($user)->post('/api/sales', [
-            'customer_id' => null,
+            'customer_id' => $customerId,
             'sale_date' => now()->toDateString(),
             'price_type' => 'retail',
             'status' => 'COMPLETED',
@@ -187,7 +187,15 @@ class CompletedSaleEditTest extends TestCase
     {
         [$admin, $company] = $this->setupCompanyScope();
         $product = $this->makeProduct($company);
-        $sale = $this->createCompletedSale($admin, $product);
+        // The edit raises the total above the paid floor → the new due
+        // needs an owned receivable (walk-in credit is hard-rejected).
+        $customer = \App\Models\POSbot\Customer::create([
+            'company_id' => $company->id,
+            'name' => 'Credit Customer',
+            'credit_limit' => 1000000,
+            'is_active' => true,
+        ]);
+        $sale = $this->createCompletedSale($admin, $product, $customer->id);
 
         $response = $this->actingAs($admin)->putJson("/api/sales/{$sale->id}",
             $this->editPayload($sale, $product, ['edit_reason' => 'Customer returned one unit at the till']));

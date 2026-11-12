@@ -4,6 +4,7 @@ namespace Tests\Feature\POSbot;
 
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\POSbot\Customer;
 use App\Models\POSbot\GoodsReceivedNote;
 use App\Models\POSbot\MasterProductStock;
 use App\Models\POSbot\Product;
@@ -76,7 +77,12 @@ class TrashRestoreGuardTest extends TestCase
     private function completedSale(User $user, Product $product, float $qty): Sale
     {
         $response = $this->actingAs($user)->postJson('/api/sales', [
-            'customer_id' => null,
+            'customer_id' => Customer::create([
+                'company_id' => $product->company_id,
+                'name' => 'Customer ' . uniqid(),
+                'code' => 'CUST-' . uniqid(),
+                'is_active' => true,
+            ])->id,
             'sale_date' => '2026-10-30',
             'price_type' => 'retail',
             'status' => 'COMPLETED',

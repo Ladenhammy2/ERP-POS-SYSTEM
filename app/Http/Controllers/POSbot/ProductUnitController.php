@@ -115,14 +115,23 @@ class ProductUnitController extends Controller
             'code' => ['nullable', 'string', 'max:100'],
             'base_unit' => ['nullable', 'string', 'max:255'],
             'conversion_factor' => ['nullable', 'numeric', 'min:0'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'is_active' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
         ]);
 
-        $unit = DB::transaction(function () use ($validated) {
+        $branchId = BranchScope::writableBranchId(
+            $request,
+            session('current_branch_id') ? (int) session('current_branch_id') : null
+        );
+        if ($branchId === null) {
+            BranchScope::assertCanViewCompanyLevel();
+        }
+
+        $unit = DB::transaction(function () use ($validated, $branchId) {
             $unit = ProductUnit::create(array_merge($validated, [
-                'branch_id' => session('current_branch_id'),
+                'branch_id' => $branchId,
             ]));
 
             $this->logAudit('created', $unit, null, $unit->getAttributes());
@@ -143,13 +152,15 @@ class ProductUnitController extends Controller
 
     public function update(Request $request, ProductUnit $productUnit): JsonResponse
     {
+        BranchScope::assertWritable($productUnit->branch_id);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'short_name' => ['required', 'string', 'max:50'],
             'code' => ['nullable', 'string', 'max:100'],
             'base_unit' => ['nullable', 'string', 'max:255'],
             'conversion_factor' => ['nullable', 'numeric', 'min:0'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'is_active' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
         ]);
@@ -170,9 +181,14 @@ class ProductUnitController extends Controller
 
     public function destroy(ProductUnit $productUnit): JsonResponse
     {
+        BranchScope::assertWritable($productUnit->branch_id);
+
         // The FK is nullOnDelete — deleting would silently clear the unit
-        // on every product (including trashed ones) with no warning.
-        if (Product::withTrashed()->where('unit_id', $productUnit->id)->exists()) {
+        // on every product (including trashed ones) with no warning. The
+        // check runs scope-free so a session pin can't hide foreign usage.
+        if (Product::withTrashed()->withoutGlobalScopes()
+            ->where('company_id', $productUnit->company_id)
+            ->where('unit_id', $productUnit->id)->exists()) {
             return response()->json(['message' => 'Cannot delete a unit that is in use by products'], 422);
         }
 

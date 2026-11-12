@@ -16,7 +16,10 @@ class Activity extends Model
 
     protected static function branchScopeIncludesSharedRows(): bool
     {
-        return false;
+        // Company-social record — targeting lives in target_audience /
+        // attendee lists, never branch_id. branch_id is stamped NULL so
+        // every branch (restricted users included) can see these rows.
+        return true;
     }
 
     protected $fillable = [
@@ -84,10 +87,49 @@ class Activity extends Model
     }
 
     /**
-     * Promotes the oldest waitlisted participant to Attending when a seat is
-     * free. Returns the promoted row, or null when there's no capacity cap,
-     * no free seat, or nobody waitlisted. $excludeUserId keeps a just-
-     * demoted participant from instantly re-taking their own freed seat.
+     * Whether the user may see and RSVP to this activity. Membership =
+     * an existing participant row (invited or self-joined), OR an open
+     * audience (target_audience.departments empty), OR the user's
+     * department being targeted. Mirrors createAudienceParticipants —
+     * an empty department list means the whole company is invited.
+     */
+    public function isAudienceMember(User $user): bool
+    {
+        // Branch scope bypassed: an invitation must count even if a legacy
+        // participant row still carries a foreign-branch stamp — otherwise
+        // RSVP would miss it and hit the unique key on re-insert.
+        if ($this->participants()->withoutGlobalScope('branch')
+            ->where('user_id', $user->id)->exists()) {
+            return true;
+        }
+
+        $departmentIds = array_filter($this->target_audience['departments'] ?? []);
+        if (empty($departmentIds)) {
+            return true;
+        }
+
+        return $user->department_id !== null
+            && in_array($user->department_id, $departmentIds);
+    }
+
+    /**
+     * Seats consumed by all Attending participants — each attendee also
+     * occupies their declared plus_ones.
+     */
+    public function attendingSeatsUsed(?int $excludeUserId = null): int
+    {
+        return (int) $this->participants()->withoutGlobalScope('branch')
+            ->where('rsvp_status', 'Attending')
+            ->when($excludeUserId, fn ($q) => $q->where('user_id', '!=', $excludeUserId))
+            ->sum(\Illuminate\Support\Facades\DB::raw('1 + COALESCE(plus_ones, 0)'));
+    }
+
+    /**
+     * Promotes the first waitlisted participant whose seat count fits the
+     * remaining capacity (plus_ones included). Returns the promoted row,
+     * or null when there's no capacity cap, no fitting candidate, or
+     * nobody waitlisted. $excludeUserId keeps a just-demoted participant
+     * from instantly re-taking their own freed seat.
      */
     public function promoteNextWaitlisted(?int $excludeUserId = null): ?ActivityParticipant
     {
@@ -95,26 +137,30 @@ class Activity extends Model
             return null;
         }
 
-        $attending = $this->participants()->where('rsvp_status', 'Attending')->count();
-        if ($attending >= $this->max_capacity) {
+        $seatsUsed = $this->attendingSeatsUsed();
+        if ($seatsUsed >= $this->max_capacity) {
             return null;
         }
 
-        $waitlisted = $this->participants()
+        $waitlisted = $this->participants()->withoutGlobalScope('branch')
             ->where('rsvp_status', 'Waitlisted')
             ->when($excludeUserId, fn ($q) => $q->where('user_id', '!=', $excludeUserId))
             ->orderBy('id')
-            ->first();
+            ->get();
 
-        if (!$waitlisted) {
-            return null;
+        foreach ($waitlisted as $candidate) {
+            if ($seatsUsed + 1 + (int) $candidate->plus_ones > $this->max_capacity) {
+                continue;
+            }
+
+            $candidate->update([
+                'rsvp_status' => 'Attending',
+                'ticket_hash' => $candidate->ticket_hash ?? hash('sha256', $this->id . $candidate->user_id . time() . Str::random(16)),
+            ]);
+
+            return $candidate;
         }
 
-        $waitlisted->update([
-            'rsvp_status' => 'Attending',
-            'ticket_hash' => $waitlisted->ticket_hash ?? hash('sha256', $this->id . $waitlisted->user_id . time() . Str::random(16)),
-        ]);
-
-        return $waitlisted;
+        return null;
     }
 }

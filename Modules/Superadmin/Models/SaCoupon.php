@@ -34,6 +34,11 @@ class SaCoupon extends Model
         return true;
     }
 
+    public function redemptions()
+    {
+        return $this->hasMany(SaCouponRedemption::class, 'coupon_id');
+    }
+
     /** Discount for a given gross price. */
     public function discountFor(float $price): float
     {

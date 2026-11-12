@@ -16,6 +16,7 @@ class ShiftDefinition extends Model
 
     protected $fillable = [
         'company_id',
+        'branch_id',
         'name',
         'start_time',
         'end_time',

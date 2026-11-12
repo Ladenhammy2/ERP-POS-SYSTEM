@@ -41,6 +41,13 @@ class SaleController extends Controller
     use \App\Http\Controllers\Concerns\ExportsTable;
     use \App\Http\Controllers\Concerns\SortsTable;
 
+    /**
+     * Offline-synced sales may post their true occurred_at up to this many
+     * days back without sales.backdate — the window bounds how stale a
+     * replay can be while still being a plausible network outage.
+     */
+    private const OFFLINE_BACKDATE_DAYS = 7;
+
     protected function saleExportColumns(): array
     {
         return [
@@ -220,14 +227,14 @@ class SaleController extends Controller
     public function nextInvoiceNo(): JsonResponse
     {
         return response()->json([
-            'data' => ['invoice_no' => Sale::generateInvoiceNo()],
+            'data' => ['invoice_no' => Sale::peekInvoiceNo()],
         ]);
     }
 
     public function nextDraftNo(): JsonResponse
     {
         return response()->json([
-            'data' => ['invoice_no' => Sale::generateDraftNo()],
+            'data' => ['invoice_no' => Sale::peekDraftNo()],
         ]);
     }
 
@@ -325,8 +332,8 @@ class SaleController extends Controller
     public function customerProductPrice(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'customer_id' => ['required', 'integer', \App\Support\TenantRule::exists('customers')],
-            'product_ids' => ['required', 'string'],
+            'customer_id' => ['required', 'integer', \App\Support\TenantRule::existsForBranch('customers')],
+            'product_ids' => ['required', 'string', 'max:2000'],
         ]);
 
         $customerId = (int) $validated['customer_id'];
@@ -388,16 +395,16 @@ class SaleController extends Controller
 
         $validated = $request->validate([
             Idempotent::FIELD => Idempotent::rule(),
-            'customer_id' => ['nullable', \App\Support\TenantRule::exists('customers')],
+            'customer_id' => ['nullable', \App\Support\TenantRule::existsForBranch('customers')],
             'sales_person_id' => ['nullable', \App\Support\TenantRule::companyUser()],
             'sale_date' => ['required', 'date'],
             'due_date' => ['nullable', 'date', 'after_or_equal:sale_date'],
             'price_type' => ['nullable', 'in:retail,wholesale'],
             'status' => ['required', 'in:DRAFT,COMPLETED'],
             'branch_id' => ['nullable', 'integer', 'min:0'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.id' => ['nullable', 'integer'],
+            'items.*.id' => ['nullable', 'integer', 'min:1'],
             'items.*.product_id' => ['required', \App\Support\TenantRule::exists('products')],
             'items.*.batch_id' => ['nullable', \App\Support\TenantRule::exists('product_batches')],
             'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
@@ -412,21 +419,41 @@ class SaleController extends Controller
             'invoice_discount_value' => ['nullable', 'numeric', 'min:0'],
             'order_tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'order_tax_rate_id' => ['nullable', \App\Support\TenantRule::exists('tax_rates')->where('is_active', 1)],
-            'shipping_address' => ['nullable', 'string'],
+            'shipping_address' => ['nullable', 'string', 'max:500'],
             'shipping_charges' => ['nullable', 'numeric', 'min:0'],
             'shipping_status' => ['nullable', 'in:PENDING,IN_TRANSIT,DELIVERED,CANCELLED'],
             'delivered_to' => ['nullable', 'string', 'max:255'],
             'delivery_person' => ['nullable', 'string', 'max:255'],
             'shipping_document' => ['nullable', 'string', 'max:255'],
-            'payment' => ['nullable', 'array'],
+            'payment' => ['nullable', 'array', 'max:50'],
             'payment.enabled' => ['nullable', 'boolean'],
             'payment.method' => ['nullable', 'required_if:payment.enabled,true', 'in:CASH,BANK_TRANSFER,CHEQUE,MOBILE_MONEY,CASH_UNLINKED,STORE_CREDIT'],
             'payment.payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule()],
             'payment.reference_no' => ['nullable', 'string', 'max:255'],
             'payment.amount' => ['nullable', 'required_if:payment.enabled,true', 'numeric', 'min:0'],
             'payment.date' => ['nullable', 'required_if:payment.enabled,true', 'date'],
-            'payment.notes' => ['nullable', 'string'],
+            'payment.notes' => ['nullable', 'string', 'max:2000'],
+            // POS offline-sync fields — validated here but only honored
+            // when the request carries the server-side offline_sync
+            // attribute (set by OfflineSyncController on the fabricated
+            // request; Symfony attributes are not populated from client
+            // input, so a forged POST can never enable them).
+            'offline_ref' => ['nullable', 'string', 'max:64'],
+            'occurred_at' => ['nullable', 'date'],
+            'register_id' => ['nullable', 'integer', 'min:1'],
         ]);
+
+        $offlineSync = $request->attributes->get('offline_sync') === true;
+        $offlineRef = $offlineSync ? ($validated['offline_ref'] ?? null) : null;
+        $occurredAt = $offlineSync ? ($validated['occurred_at'] ?? null) : null;
+        // Forced-through stock issues accumulate on the request's attribute
+        // bag — the bag object is shared across nested closures, so warnings
+        // raised inside the sale transaction survive to the sync response.
+        $offlineWarn = function (string $msg) use ($request) {
+            $w = $request->attributes->get('offline_warnings', []);
+            $w[] = $msg;
+            $request->attributes->set('offline_warnings', $w);
+        };
 
         // Store credit settles from the customer's held balance — a walk-in
         // has none to redeem.
@@ -453,14 +480,34 @@ class SaleController extends Controller
         }
 
         // Client-controlled dates rewrite daily/Z reports — gated.
-        \App\Support\BackdatePolicy::assert($validated['sale_date'], 'sale date');
-        \App\Support\BackdatePolicy::assert($validated['payment']['date'] ?? null, 'payment date');
+        // Offline replays carry the genuine sale timestamp (not a backdating
+        // attempt): inside the configured window the assertion is relaxed and
+        // the exception is audit-logged; older timestamps still need
+        // sales.backdate, and a future occurred_at is never trusted.
+        $offlineWithinWindow = $offlineSync && $occurredAt
+            && \Carbon\Carbon::parse($occurredAt)->lte(now()->addDay())
+            && \Carbon\Carbon::parse($occurredAt)->gte(now()->subDays(self::OFFLINE_BACKDATE_DAYS)->startOfDay());
+        if (! $offlineWithinWindow) {
+            \App\Support\BackdatePolicy::assert($validated['sale_date'], 'sale date');
+            \App\Support\BackdatePolicy::assert($validated['payment']['date'] ?? null, 'payment date');
+        }
 
         [$itemTaxRates, $orderTaxRateModel] = $this->resolveTaxOverrides($validated);
 
         $invoiceDiscountType = $validated['invoice_discount_type'] ?? 'NONE';
         $invoiceDiscountValue = (float) ($validated['invoice_discount_value'] ?? 0);
         $shippingCharges = (float) ($validated['shipping_charges'] ?? 0);
+
+        // Terminal-computed prices/discounts are untrusted input — below-
+        // catalog or below-cost lines and discounts past the company cap
+        // require the matching override permission.
+        \App\Support\PricingPolicy::assert(
+            $validated['items'],
+            $validated['price_type'] ?? 'retail',
+            null,
+            Auth::user(),
+            ['invoice_discount_type' => $invoiceDiscountType, 'invoice_discount_value' => $invoiceDiscountValue]
+        );
 
         $isCompleted = $validated['status'] === 'COMPLETED';
         $branchId = \App\Support\BranchScope::writableBranchId($request, session('current_branch_id') ? (int) session('current_branch_id') : null);
@@ -474,10 +521,30 @@ class SaleController extends Controller
             ], 422);
         }
 
-        // For COMPLETED sales from POS, attach the active register
+        // For COMPLETED sales from POS, attach the active register.
+        // Offline replays carry the register that was open when the sale
+        // physically happened — it may be closed by now; the drawer linkage
+        // still keeps the cash on the right Z-report. The register must
+        // belong to the syncing user at the sale's branch.
         $registerId = null;
         $registerPaymentAccountId = null;
-        if ($isCompleted) {
+        $offlineRegister = null;
+        if ($isCompleted && $offlineSync && ! empty($validated['register_id'])) {
+            $offlineRegister = PosRegister::where('id', (int) $validated['register_id'])
+                ->where('company_id', \App\Support\BranchScope::companyId())
+                ->where('branch_id', $branchId)
+                ->where('user_id', Auth::id())
+                ->first();
+            if (! $offlineRegister) {
+                return response()->json([
+                    'message' => 'The register this offline sale was taken on is not valid for this user and branch.',
+                    'offline_register_invalid' => true,
+                ], 422);
+            }
+            $registerId = $offlineRegister->id;
+            $registerPaymentAccountId = $offlineRegister->payment_account_id;
+        }
+        if ($isCompleted && ! $registerId) {
             $activeRegister = PosRegister::getActiveForUser();
             if ($activeRegister) {
                 $registerId = $activeRegister->id;
@@ -488,63 +555,82 @@ class SaleController extends Controller
         // Cash must move through an open drawer — without one, the payment
         // would be invisible to every Z-report (sale_payments has no
         // register column; reconciliation joins via sale.register_id).
+        // Offline replays naming a verified register are exempt — the drawer
+        // was open when the cash was taken.
         if ($isCompleted
+            && ! $offlineRegister
             && ($validated['payment']['enabled'] ?? false)
             && (float) ($validated['payment']['amount'] ?? 0) > 0
             && in_array($validated['payment']['method'] ?? '', PosRegister::CASH_METHODS, true)) {
             PosRegister::assertDrawerForCash($validated['payment']['method']);
         }
 
-        // Pre-validate stock availability for COMPLETED sales
-        if ($isCompleted) {
-            foreach ($validated['items'] as $item) {
-                $product = Product::find($item['product_id']);
-                if (!$product->track_stock) {
-                    continue;
+        // Pre-validate stock availability for COMPLETED sales. Drafts reserve
+        // nothing, but a structurally invalid batch id (other product/branch)
+        // is corrupt either way — complete()/update() would reject or silently
+        // clear it, so refuse it up front.
+        foreach ($validated['items'] as $item) {
+            $product = Product::find($item['product_id']);
+            if (!$product->track_stock) {
+                continue;
+            }
+
+            $qty = (float) $item['quantity'];
+
+            if (!empty($item['batch_id'])) {
+                $batch = ProductBatch::find($item['batch_id']);
+                // A batch id only proves a batch exists — it must belong
+                // to this item's product, or stock is drained from the
+                // wrong product's batch while this product's master
+                // stock still decrements.
+                if ($batch && (int) $batch->product_id !== (int) $item['product_id']) {
+                    return response()->json([
+                        'message' => "Batch {$batch->batch_number} does not belong to product {$product->name}.",
+                    ], 422);
                 }
-
-                $qty = (float) $item['quantity'];
-
-                if (!empty($item['batch_id'])) {
-                    $batch = ProductBatch::find($item['batch_id']);
-                    // A batch id only proves a batch exists — it must belong
-                    // to this item's product, or stock is drained from the
-                    // wrong product's batch while this product's master
-                    // stock still decrements.
-                    if ($batch && (int) $batch->product_id !== (int) $item['product_id']) {
-                        return response()->json([
-                            'message' => "Batch {$batch->batch_number} does not belong to product {$product->name}.",
-                        ], 422);
-                    }
-                    if ($batch && (int) ($batch->branch_id ?? 0) !== (int) ($branchId ?? 0)) {
-                        return response()->json([
-                            'message' => "Batch {$batch->batch_number} for product {$product->name} belongs to a different branch.",
-                        ], 422);
-                    }
-                    // Hard expiry stop — expired stock never leaves the building.
+                if ($batch && (int) ($batch->branch_id ?? 0) !== (int) ($branchId ?? 0)) {
+                    return response()->json([
+                        'message' => "Batch {$batch->batch_number} for product {$product->name} belongs to a different branch.",
+                    ], 422);
+                }
+                if ($isCompleted) {
+                    // Hard expiry stop — expired stock never leaves the
+                    // building. Kept hard under offline sync too: posting a
+                    // sale that drew an expired batch is a compliance
+                    // violation, not an availability issue.
                     if ($batch && BatchExpiryPolicy::isExpired($batch)) {
                         return response()->json([
                             'message' => "Batch {$batch->batch_number} for product {$product->name} expired on {$batch->expiry_date->format('Y-m-d')}. Expired stock cannot be sold.",
                         ], 422);
                     }
                     if (!$batch || (float) $batch->current_quantity < $qty) {
-                        return response()->json([
-                            'message' => "Insufficient stock in batch {$batch?->batch_number} for product {$product->name}. Available: {$batch?->current_quantity}, Requested: {$qty}",
-                        ], 422);
+                        if ($offlineSync) {
+                            $offlineWarn("Insufficient stock in batch {$batch?->batch_number} for {$product->name} (sold offline).");
+                        } else {
+                            return response()->json([
+                                'message' => "Insufficient stock in batch {$batch?->batch_number} for product {$product->name}. Available: {$batch?->current_quantity}, Requested: {$qty}",
+                            ], 422);
+                        }
                     }
-                } else {
-                    $masterStock = MasterProductStock::getOrCreateForProduct($item['product_id'], $branchId);
-                    if ((float) $masterStock->available_quantity < $qty) {
+                }
+            } elseif ($isCompleted) {
+                $masterStock = MasterProductStock::getOrCreateForProduct($item['product_id'], $branchId);
+                if ((float) $masterStock->available_quantity < $qty) {
+                    if ($offlineSync) {
+                        $offlineWarn("Insufficient stock for {$product->name} (sold offline).");
+                    } else {
                         return response()->json([
                             'message' => "Insufficient stock for product {$product->name}. Available: {$masterStock->available_quantity}, Requested: {$qty}",
                         ], 422);
                     }
+                }
+                if (! $offlineSync) {
                     BatchExpiryPolicy::assertNotOnlyExpiredStock($product, $branchId, $qty);
                 }
             }
         }
 
-        $sale = Idempotent::run($request, Sale::class, fn () => DB::transaction(function () use ($request, $validated, $branchId, $isCompleted, $invoiceDiscountType, $invoiceDiscountValue, $orderTaxRateModel, $itemTaxRates, $shippingCharges, $registerId, $registerPaymentAccountId) {
+        $sale = Idempotent::run($request, Sale::class, fn () => DB::transaction(function () use ($request, $validated, $branchId, $isCompleted, $invoiceDiscountType, $invoiceDiscountValue, $orderTaxRateModel, $itemTaxRates, $shippingCharges, $registerId, $registerPaymentAccountId, $offlineSync, $offlineRef, $occurredAt, $offlineWarn) {
             // Mint inside the transaction — a failed sale never burns a
             // sequence slot (the counter rolls back with the txn).
             $invoiceNo = $isCompleted ? Sale::generateInvoiceNo() : Sale::generateDraftNo();
@@ -577,6 +663,9 @@ class SaleController extends Controller
                 'delivery_person' => $validated['delivery_person'] ?? null,
                 'shipping_document' => $validated['shipping_document'] ?? null,
                 'register_id' => $registerId,
+                'source' => $offlineSync ? 'pos_offline' : null,
+                'offline_ref' => $offlineRef,
+                'occurred_at' => $occurredAt,
                 'created_by' => Auth::id(),
             ]);
 
@@ -694,19 +783,35 @@ class SaleController extends Controller
                         if ($item['batch_id'] ?? null) {
                             // Explicitly chosen batch — deduct the whole line.
                             if (! $batch || ! $batch->subtractQuantityIfAvailable($qty)) {
-                                throw new HttpResponseException(response()->json([
-                                    'message' => "Insufficient stock in batch {$batch?->batch_number} for product {$product->name}. Available: ".($batch ? (float) $batch->fresh()->current_quantity : 0).", Requested: {$qty}",
-                                ], 422));
+                                if ($offlineSync && $batch) {
+                                    // The sale physically happened offline —
+                                    // post the draw anyway (balance may go
+                                    // negative) and flag it for review.
+                                    $batch->subtractQuantityUnchecked($qty);
+                                    $offlineWarn("Oversold batch {$batch->batch_number} for {$product->name} (offline sale).");
+                                } else {
+                                    throw new HttpResponseException(response()->json([
+                                        'message' => "Insufficient stock in batch {$batch?->batch_number} for product {$product->name}. Available: ".($batch ? (float) $batch->fresh()->current_quantity : 0).", Requested: {$qty}",
+                                    ], 422));
+                                }
                             }
                             $batchSplits = [['batch_id' => $batchId, 'quantity' => $qty, 'batch_number' => $batch->batch_number]];
                         } elseif ($fefoRemaining > 0) {
                             // FEFO consumed what sellable batches had — the
                             // uncovered remainder may only exist as expired
-                            // stock; refuse rather than sell it.
-                            BatchExpiryPolicy::assertNotOnlyExpiredStock($product, $branchId, $fefoRemaining);
+                            // stock; refuse rather than sell it. Offline
+                            // replays post anyway — expired batches are
+                            // never drawn, the master just goes negative.
+                            if ($offlineSync) {
+                                $offlineWarn("Oversold {$product->name} — sellable stock exhausted offline.");
+                            } else {
+                                BatchExpiryPolicy::assertNotOnlyExpiredStock($product, $branchId, $fefoRemaining);
+                            }
                         }
                     } else {
-                        BatchExpiryPolicy::assertNotOnlyExpiredStock($product, $branchId, $qty);
+                        if (! $offlineSync) {
+                            BatchExpiryPolicy::assertNotOnlyExpiredStock($product, $branchId, $qty);
+                        }
                     }
 
                     // Per-batch attribution — which lots actually supplied
@@ -715,34 +820,36 @@ class SaleController extends Controller
                         SaleItemBatch::recordFor($saleItem, $batchSplits);
                     }
 
-                    // Deduct from master stock — same atomic guard.
+                    // Deduct from master stock — same atomic guard. Offline
+                    // replays force the deduction through (negative allowed)
+                    // so the inventory truth reflects the physical sale.
                     $masterStock = MasterProductStock::getOrCreateForProduct($item['product_id'], $branchId);
                     if (! $masterStock->subtractQuantityIfAvailable($qty)) {
-                        throw new HttpResponseException(response()->json([
-                            'message' => "Insufficient stock for product {$product->name}. Available: ".(float) $masterStock->fresh()->available_quantity.", Requested: {$qty}",
-                        ], 422));
+                        if ($offlineSync) {
+                            $masterStock->subtractQuantityUnchecked($qty);
+                            $offlineWarn("Stock went negative for {$product->name} (offline oversell).");
+                        } else {
+                            throw new HttpResponseException(response()->json([
+                                'message' => "Insufficient stock for product {$product->name}. Available: ".(float) $masterStock->fresh()->available_quantity.", Requested: {$qty}",
+                            ], 422));
+                        }
                     }
-                    $originalQty = (float) $masterStock->quantity + $qty;
-
-                    // Log stock movement
+                    // Log stock movement — one row per consumed portion so
+                    // a multi-lot line attributes each draw to its lot
+                    // instead of stamping everything onto the first batch.
                     $customer = $validated['customer_id'] ? Customer::find($validated['customer_id']) : null;
-                    StockMovement::log([
+                    foreach (SaleItemBatch::movementPayloads($batchSplits, $qty, (float) $masterStock->quantity, [
                         'product_id' => $item['product_id'],
-                        'batch_id' => $batchId,
                         'branch_id' => $branchId,
                         'movement_type' => 'POS_SALE',
                         'reference_no' => $invoiceNo,
                         'reference_type' => 'SALE',
                         'party_name' => $customer?->name ?? 'Walk-in Customer',
-                        'original_qty' => $originalQty,
-                        'quantity_delta' => -$qty,
-                        'new_qty' => (float) $masterStock->quantity,
                         'unit_cost' => $unitCost,
-                        'notes' => "Sale: {$invoiceNo}" . ($batch ? ", Batch: {$batch->batch_number}" : '')
-                            . (count($batchSplits) > 1
-                                ? ' (split: ' . collect($batchSplits)->map(fn ($s) => "{$s['batch_number']}×{$s['quantity']}")->implode(' + ') . ')'
-                                : ''),
-                    ]);
+                        'notes' => "Sale: {$invoiceNo}",
+                    ]) as $movementPayload) {
+                        StockMovement::log($movementPayload);
+                    }
                 }
             }
 
@@ -800,7 +907,8 @@ class SaleController extends Controller
                         $appliedAmount,
                         'sale_payment',
                         $createdPayment->id,
-                        "Store credit redeemed on {$invoiceNo}"
+                        "Store credit redeemed on {$invoiceNo}",
+                        $sale->branch_id
                     );
                 }
 
@@ -839,6 +947,13 @@ class SaleController extends Controller
             // audit row, and a failed audit write rolls the sale back too.
             if ($sale->wasRecentlyCreated) {
                 $this->logAudit('created', $sale, null, $sale->fresh()->getAttributes());
+                if ($offlineSync) {
+                    $this->logAudit('offline_sync', $sale, null, [
+                        'offline_ref' => $offlineRef,
+                        'occurred_at' => $occurredAt,
+                        'warnings' => $request->attributes->get('offline_warnings', []),
+                    ]);
+                }
             }
 
             return $sale;
@@ -886,16 +1001,16 @@ class SaleController extends Controller
         }
 
         $validated = $request->validate([
-            'customer_id' => ['nullable', \App\Support\TenantRule::exists('customers')],
+            'customer_id' => ['nullable', \App\Support\TenantRule::existsForBranch('customers')],
             'sales_person_id' => ['nullable', \App\Support\TenantRule::companyUser()],
             'sale_date' => ['required', 'date'],
             'due_date' => ['nullable', 'date', 'after_or_equal:sale_date'],
             'price_type' => ['nullable', 'in:retail,wholesale'],
             'status' => ['required', 'in:DRAFT,COMPLETED'],
             'branch_id' => ['nullable', 'integer', 'min:0'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.id' => ['nullable', 'integer'],
+            'items.*.id' => ['nullable', 'integer', 'min:1'],
             'items.*.product_id' => ['required', \App\Support\TenantRule::exists('products')],
             'items.*.batch_id' => ['nullable', \App\Support\TenantRule::exists('product_batches')],
             'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
@@ -910,20 +1025,20 @@ class SaleController extends Controller
             'invoice_discount_value' => ['nullable', 'numeric', 'min:0'],
             'order_tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'order_tax_rate_id' => ['nullable', \App\Support\TenantRule::exists('tax_rates')->where('is_active', 1)],
-            'shipping_address' => ['nullable', 'string'],
+            'shipping_address' => ['nullable', 'string', 'max:500'],
             'shipping_charges' => ['nullable', 'numeric', 'min:0'],
             'shipping_status' => ['nullable', 'in:PENDING,IN_TRANSIT,DELIVERED,CANCELLED'],
             'delivered_to' => ['nullable', 'string', 'max:255'],
             'delivery_person' => ['nullable', 'string', 'max:255'],
             'shipping_document' => ['nullable', 'string', 'max:255'],
-            'payment' => ['nullable', 'array'],
+            'payment' => ['nullable', 'array', 'max:50'],
             'payment.enabled' => ['nullable', 'boolean'],
             'payment.method' => ['nullable', 'required_if:payment.enabled,true', 'in:CASH,BANK_TRANSFER,CHEQUE,MOBILE_MONEY,CASH_UNLINKED,STORE_CREDIT'],
             'payment.payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule()],
             'payment.reference_no' => ['nullable', 'string', 'max:255'],
             'payment.amount' => ['nullable', 'required_if:payment.enabled,true', 'numeric', 'min:0'],
             'payment.date' => ['nullable', 'required_if:payment.enabled,true', 'date'],
-            'payment.notes' => ['nullable', 'string'],
+            'payment.notes' => ['nullable', 'string', 'max:2000'],
             // A completed-sale rewrite must carry a reason — it lands in the
             // dedicated completed_sale_edited audit row and notification.
             'edit_reason' => in_array($sale->status, Sale::LIVE_STATUSES, true)
@@ -1038,6 +1153,17 @@ class SaleController extends Controller
         // their stored rate unless the request explicitly swaps it, and swaps
         // require sales.tax_override.
         [$itemTaxes, $orderTaxRateModel] = $this->resolveTaxOverrides($validated, $sale);
+
+        // Same price/discount authority as store() — lines already on the
+        // sale whose price and discount are untouched are exempt, so a
+        // cashier correcting a quantity can't re-trigger a manager's price.
+        \App\Support\PricingPolicy::assert(
+            $validated['items'],
+            $validated['price_type'] ?? ($sale->price_type ?? 'retail'),
+            $existingItemsById,
+            Auth::user(),
+            ['invoice_discount_type' => $invoiceDiscountType, 'invoice_discount_value' => $invoiceDiscountValue]
+        );
 
         $existingProductQuantities = [];
         $existingBatchQuantities = [];
@@ -1163,7 +1289,15 @@ class SaleController extends Controller
 
         $hasBranchOverride = $request->has('branch_id');
 
-        DB::transaction(function () use ($validated, $sale, $oldValues, $invoiceDiscountType, $invoiceDiscountValue, $invoiceDiscountAmount, $orderTaxRateModel, $orderTax, $orderTaxAmount, $itemTaxes, $shippingCharges, $branchId, $wasCompleted, $willBeCompleted, $existingPaymentsTotal, $paymentAmount, $paymentMethod, $finalGrandTotal, $existingItemsById, $submittedItemIds, $existingMovementMap, $existingMovementIds, $hasBranchOverride, $existingBatchQuantities, $activeRegister, $returnedQuantities) {
+        // An omitted customer_id keeps the stored one — a payload that
+        // doesn't resend it can't silently orphan a receivable. An
+        // explicit null still clears it (walk-in), which the credit
+        // check inside then rejects if any balance is due.
+        $updateCustomerId = array_key_exists('customer_id', $validated)
+            ? $validated['customer_id']
+            : $sale->customer_id;
+
+        DB::transaction(function () use ($validated, $sale, $oldValues, $invoiceDiscountType, $invoiceDiscountValue, $invoiceDiscountAmount, $orderTaxRateModel, $orderTax, $orderTaxAmount, $itemTaxes, $shippingCharges, $branchId, $wasCompleted, $willBeCompleted, $existingPaymentsTotal, $paymentAmount, $paymentMethod, $finalGrandTotal, $existingItemsById, $submittedItemIds, $existingMovementMap, $existingMovementIds, $hasBranchOverride, $existingBatchQuantities, $activeRegister, $returnedQuantities, $updateCustomerId) {
             // The invoice number a draft→completed update lands on is minted
             // BEFORE the deduction loop (movements must stamp the landing
             // INV-…, not the stale DRT-…) but INSIDE the transaction, so a
@@ -1295,7 +1429,7 @@ class SaleController extends Controller
 
             $keptMovementIds = [];
             if ($willBeCompleted) {
-                $customer = !empty($validated['customer_id']) ? Customer::find($validated['customer_id']) : null;
+                $customer = $updateCustomerId ? Customer::find($updateCustomerId) : null;
 
                 foreach ($processedItems as $processedItem) {
                     /** @var SaleItem $saleItem */
@@ -1412,33 +1546,33 @@ class SaleController extends Controller
                             'message' => "Insufficient stock for product {$product->name}. Available: ".(float) $masterStock->fresh()->available_quantity.", Requested: {$qty}",
                         ], 422));
                     }
-                    $originalQty = (float) $masterStock->quantity + $qty;
-
-                    $movementPayload = [
+                    $movementBase = [
                         'company_id' => $sale->company_id,
                         'product_id' => $saleItem->product_id,
-                        'batch_id' => $batchId,
                         'branch_id' => $branchId,
                         'movement_type' => 'POS_SALE',
                         'reference_no' => $finalInvoiceNo,
                         'reference_type' => 'SALE',
                         'party_name' => $customer?->name ?? 'Walk-in Customer',
-                        'original_qty' => $originalQty,
-                        'quantity_delta' => -$qty,
-                        'new_qty' => (float) $masterStock->quantity,
                         'unit_cost' => $processedItem['unit_cost'],
                         'user_id' => Auth::id(),
                         'user_name' => Auth::user()?->name,
-                        'notes' => "Sale: {$finalInvoiceNo}" . ($batch ? ", Batch: {$batch->batch_number}" : ''),
+                        'notes' => "Sale: {$finalInvoiceNo}",
                     ];
 
+                    // One movement per consumed portion; the mapped prior
+                    // movement absorbs the first payload in place, later
+                    // portions append — stale extra movements are pruned
+                    // by the keptMovementIds diff below.
                     $existingMovement = $processedItem['source_item_id'] ? ($existingMovementMap[$processedItem['source_item_id']] ?? null) : null;
-                    if ($existingMovement) {
-                        $existingMovement->update($movementPayload);
-                        $keptMovementIds[] = $existingMovement->id;
-                    } else {
-                        $movement = StockMovement::log($movementPayload);
-                        $keptMovementIds[] = $movement->id;
+                    foreach (SaleItemBatch::movementPayloads($batchSplits, $qty, (float) $masterStock->quantity, $movementBase) as $movementPayload) {
+                        if ($existingMovement) {
+                            $existingMovement->update($movementPayload);
+                            $keptMovementIds[] = $existingMovement->id;
+                            $existingMovement = null;
+                        } else {
+                            $keptMovementIds[] = StockMovement::log($movementPayload)->id;
+                        }
                     }
                 }
             }
@@ -1484,7 +1618,8 @@ class SaleController extends Controller
                         $appliedAmount,
                         'sale_payment',
                         $createdPayment->id,
-                        "Store credit redeemed on {$finalInvoiceNo}"
+                        "Store credit redeemed on {$finalInvoiceNo}",
+                        $sale->branch_id
                     );
                 }
                 $totalPaid += $appliedAmount;
@@ -1501,7 +1636,7 @@ class SaleController extends Controller
             // sale's existing balance so corrections aren't blocked.
             if ($willBeCompleted) {
                 CreditPolicy::assertCanExtend(
-                    $validated['customer_id'] ?? null,
+                    $updateCustomerId,
                     $balanceDue,
                     $sale->id,
                     $wasCompleted ? (float) $sale->balance_due : 0.0
@@ -1510,7 +1645,7 @@ class SaleController extends Controller
 
             // When a draft is being completed via edit, assign a real invoice number
             $updateData = [
-                'customer_id' => $validated['customer_id'] ?? null,
+                'customer_id' => $updateCustomerId,
                 'sales_person_id' => $validated['sales_person_id'] ?? null,
                 'sale_date' => $validated['sale_date'],
                 'due_date' => $validated['due_date'] ?? null,
@@ -1824,7 +1959,7 @@ class SaleController extends Controller
                             $item->batch_id = $fefo->id;
                             $item->save();
                         }
-                        $batchSplits[] = ['batch_id' => $fefo->id, 'quantity' => $take];
+                        $batchSplits[] = ['batch_id' => $fefo->id, 'quantity' => $take, 'batch_number' => $fefo->batch_number];
                         $fefoRemaining -= $take;
                         $fefoDeducted = true;
                     }
@@ -1841,7 +1976,7 @@ class SaleController extends Controller
                             'message' => "Insufficient stock in batch {$batch->batch_number} for product {$product->name}. Available: ".(float) $batch->fresh()->current_quantity.", Requested: {$qty}",
                         ], 422));
                     }
-                    $batchSplits[] = ['batch_id' => $item->batch_id, 'quantity' => $qty];
+                    $batchSplits[] = ['batch_id' => $item->batch_id, 'quantity' => $qty, 'batch_number' => $batch?->batch_number];
                 }
 
                 // Per-batch attribution — which lots actually supplied the
@@ -1857,8 +1992,6 @@ class SaleController extends Controller
                         'message' => "Insufficient stock for product {$product->name}. Available: ".(float) $masterStock->fresh()->available_quantity.", Requested: {$qty}",
                     ], 422));
                 }
-                $originalQty = (float) $masterStock->quantity + $qty;
-
                 // Get unit cost
                 $wac = (float) ($product->weighted_average_cost ?? 0);
                 $unitCost = $wac > 0 ? $wac : (float) ($product->cost_price ?? 0);
@@ -1867,23 +2000,21 @@ class SaleController extends Controller
                 $item->unit_cost = $unitCost;
                 $item->save();
 
-                StockMovement::log([
+                foreach (SaleItemBatch::movementPayloads($batchSplits, $qty, (float) $masterStock->quantity, [
                     'company_id' => $sale->company_id,
                     'product_id' => $item->product_id,
-                    'batch_id' => $item->batch_id,
                     'branch_id' => $branchId,
                     'movement_type' => 'POS_SALE',
                     'reference_no' => $invoiceNo,
                     'reference_type' => 'SALE',
                     'party_name' => $customerName,
-                    'original_qty' => $originalQty,
-                    'quantity_delta' => -$qty,
-                    'new_qty' => (float) $masterStock->quantity,
                     'unit_cost' => $unitCost,
                     'user_id' => Auth::id(),
                     'user_name' => Auth::user()?->name,
                     'notes' => "Sale completed from draft: {$invoiceNo}",
-                ]);
+                ]) as $movementPayload) {
+                    StockMovement::log($movementPayload);
+                }
             }
 
             $grandTotal = (float) $sale->grand_total;
@@ -1976,8 +2107,11 @@ class SaleController extends Controller
             // 4. Delete all payments
             $sale->payments()->delete();
 
-            // 5. Clear batch assignments and unit_cost on items (drafts don't track these)
+            // 5. Clear batch assignments and unit_cost on items (drafts don't
+            // track these) — and drop the split rows too, or the draft keeps
+            // displaying lots it no longer holds.
             foreach ($sale->items as $item) {
+                $item->batchSplits()->delete();
                 $item->update([
                     'batch_id' => null,
                     'unit_cost' => 0,
@@ -2075,6 +2209,9 @@ class SaleController extends Controller
                 'status' => 'DRAFT',
                 'payment_terms' => null,
                 'expected_ship_date' => null,
+                'invoice_discount_type' => $sale->invoice_discount_type ?: 'NONE',
+                'invoice_discount_value' => (float) $sale->invoice_discount_value,
+                'order_tax_rate' => (float) $sale->order_tax_rate,
                 'notes' => $sale->notes,
                 'created_by' => Auth::id(),
             ]);
@@ -2118,12 +2255,20 @@ class SaleController extends Controller
                 $grandTotal += $lineTotal;
             }
 
+            // Proformas carry no shipping — the doc total is the sale's
+            // total minus shipping (lines + invoice discount + order tax
+            // copy over verbatim).
+            $invoiceDiscountAmount = (float) $sale->invoice_discount_amount;
+            $orderTaxAmount = (float) $sale->order_tax_amount;
+
             $proforma->update([
                 'gross_subtotal' => $grossSubtotal,
                 'discount_total' => $discountTotal,
+                'invoice_discount_amount' => $invoiceDiscountAmount,
                 'net_subtotal' => $netSubtotal,
                 'tax_total' => $taxTotal,
-                'grand_total' => $grandTotal,
+                'order_tax_amount' => $orderTaxAmount,
+                'grand_total' => $grandTotal - $invoiceDiscountAmount + $orderTaxAmount,
             ]);
 
             // 4. Void the sale's journals BEFORE deleting payments — the
@@ -2219,6 +2364,9 @@ class SaleController extends Controller
                 'quote_date' => now()->toDateString(),
                 'valid_until' => $validUntil,
                 'status' => 'DRAFT',
+                'invoice_discount_type' => $sale->invoice_discount_type ?: 'NONE',
+                'invoice_discount_value' => (float) $sale->invoice_discount_value,
+                'order_tax_rate' => (float) $sale->order_tax_rate,
                 'notes' => $sale->notes,
                 'created_by' => Auth::id(),
             ]);
@@ -2262,12 +2410,20 @@ class SaleController extends Controller
                 $grandTotal += $lineTotal;
             }
 
+            // Quotations carry no shipping — the doc total is the sale's
+            // total minus shipping (lines + invoice discount + order tax
+            // copy over verbatim).
+            $invoiceDiscountAmount = (float) $sale->invoice_discount_amount;
+            $orderTaxAmount = (float) $sale->order_tax_amount;
+
             $quotation->update([
                 'gross_subtotal' => $grossSubtotal,
                 'discount_total' => $discountTotal,
+                'invoice_discount_amount' => $invoiceDiscountAmount,
                 'net_subtotal' => $netSubtotal,
                 'tax_total' => $taxTotal,
-                'grand_total' => $grandTotal,
+                'order_tax_amount' => $orderTaxAmount,
+                'grand_total' => $grandTotal - $invoiceDiscountAmount + $orderTaxAmount,
             ]);
 
             // Void the sale's journals BEFORE deleting payments — the

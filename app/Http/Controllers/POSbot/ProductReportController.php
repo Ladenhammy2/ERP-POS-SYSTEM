@@ -4,6 +4,7 @@ namespace App\Http\Controllers\POSbot;
 
 use App\Http\Controllers\Controller;
 use App\Support\BranchScope;
+use App\Support\InvoiceDiscount;
 use App\Models\POSbot\Product;
 use App\Models\POSbot\SaleItem;
 use App\Models\POSbot\PurchaseOrderItem;
@@ -52,6 +53,7 @@ class ProductReportController extends Controller
             ['key' => 'quantity', 'label' => 'Qty'],
             ['key' => 'unit_price', 'label' => 'Unit Price', 'format' => 'money'],
             ['key' => 'discount', 'label' => 'Discount', 'format' => 'money'],
+            ['key' => 'invoice_discount', 'label' => 'Invoice Discount', 'format' => 'money'],
             ['key' => 'tax', 'label' => 'Tax', 'format' => 'money'],
             ['key' => 'line_total', 'label' => 'Line Total', 'format' => 'money'],
             ['key' => 'profit', 'label' => 'Profit', 'format' => 'money'],
@@ -127,16 +129,17 @@ class ProductReportController extends Controller
         $productIds = (clone $productQuery)->pluck('id')->toArray();
 
         // --- Sales aggregates ---
-        $saleQuery = SaleItem::query();
+        $saleQuery = SaleItem::query()
+            ->join('sales', 'sale_items.sale_id', '=', 'sales.id')->whereNull('sales.deleted_at');
         $saleQuery = $this->applySaleFilters($request, $saleQuery);
         if (!empty($productIds)) $saleQuery->whereIn('product_id', $productIds);
 
         $saleTotals = (clone $saleQuery)->selectRaw("
             COUNT(DISTINCT product_id) as products_sold,
             SUM(quantity) as qty_sold,
-            SUM(net_base) as net_revenue,
+            SUM(net_base - " . InvoiceDiscount::saleItemShareSql() . ") as net_revenue,
             SUM(quantity * unit_cost) as cogs,
-            SUM(discount_amount) as total_discounts
+            SUM(discount_amount + " . InvoiceDiscount::saleItemShareSql() . ") as total_discounts
         ")->first();
 
         $netRevenue = (float) ($saleTotals->net_revenue ?? 0);
@@ -149,11 +152,14 @@ class ProductReportController extends Controller
         $purchaseQuery = $this->applyPurchaseFilters($request, $purchaseQuery);
         if (!empty($productIds)) $purchaseQuery->whereIn('product_id', $productIds);
 
-        $purchaseTotals = (clone $purchaseQuery)->selectRaw("
+        $purchaseTotals = (clone $purchaseQuery)
+            ->join('purchase_orders', 'purchase_order_items.purchase_order_id', '=', 'purchase_orders.id')
+            ->whereNull('purchase_orders.deleted_at')
+            ->selectRaw("
             COUNT(DISTINCT product_id) as products_purchased,
             SUM(ordered_qty) as qty_ordered,
             SUM(received_qty) as qty_received,
-            SUM(line_total * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as purchase_cost
+            SUM((line_total - " . InvoiceDiscount::purchaseItemShareSql() . ") * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as purchase_cost
         ")->first();
 
         // --- Stock aggregates ---
@@ -230,13 +236,14 @@ class ProductReportController extends Controller
         $brandDist = $this->buildDistribution($request, $productIds, 'brand');
 
         // --- Top by revenue / quantity / profit ---
-        $saleQuery = SaleItem::query();
+        $saleQuery = SaleItem::query()
+            ->join('sales', 'sale_items.sale_id', '=', 'sales.id')->whereNull('sales.deleted_at');
         $saleQuery = $this->applySaleFilters($request, $saleQuery);
         if (!empty($productIds)) $saleQuery->whereIn('product_id', $productIds);
 
         $topByRevenue = (clone $saleQuery)
             ->with('product:id,name')
-            ->select('product_id', DB::raw('SUM(net_base) as total'))
+            ->select('product_id', DB::raw('SUM(sale_items.net_base - ' . InvoiceDiscount::saleItemShareSql() . ') as total'))
             ->groupBy('product_id')
             ->orderByDesc('total')
             ->limit(10)
@@ -255,7 +262,7 @@ class ProductReportController extends Controller
         $topByProfit = (clone $saleQuery)
             ->with('product:id,name')
             ->select('product_id',
-                DB::raw('SUM(net_base) as net_revenue'),
+                DB::raw('SUM(sale_items.net_base - ' . InvoiceDiscount::saleItemShareSql() . ') as net_revenue'),
                 DB::raw('SUM(quantity * unit_cost) as cost')
             )
             ->groupBy('product_id')
@@ -304,7 +311,7 @@ class ProductReportController extends Controller
 
         $itemTrend = $saleQuery
             ->selectRaw("DATE_FORMAT(sales.sale_date, '{$dateFormat}') as period")
-            ->selectRaw('SUM(sale_items.net_base) as net_revenue')
+            ->selectRaw('SUM(sale_items.net_base - ' . InvoiceDiscount::saleItemShareSql() . ') as net_revenue')
             ->selectRaw('SUM(sale_items.quantity * sale_items.unit_cost) as cogs')
             ->selectRaw('SUM(sale_items.quantity) as qty')
             ->groupBy('period')
@@ -336,7 +343,8 @@ class ProductReportController extends Controller
 
     protected function buildDistribution(Request $request, array $productIds, string $type): array
     {
-        $saleQuery = SaleItem::query();
+        $saleQuery = SaleItem::query()
+            ->join('sales', 'sale_items.sale_id', '=', 'sales.id')->whereNull('sales.deleted_at');
         $saleQuery = $this->applySaleFilters($request, $saleQuery);
         if (!empty($productIds)) $saleQuery->whereIn('product_id', $productIds);
 
@@ -345,7 +353,7 @@ class ProductReportController extends Controller
 
         return (clone $saleQuery)
             ->with($relation)
-            ->select('product_id', DB::raw('SUM(net_base) as total'))
+            ->select('product_id', DB::raw('SUM(sale_items.net_base - ' . InvoiceDiscount::saleItemShareSql() . ') as total'))
             ->groupBy('product_id')
             ->get()
             ->groupBy(fn ($row) => ($type === 'category' ? $row->product?->category?->name : $row->product?->brand?->name) ?: $fallback)
@@ -453,7 +461,8 @@ class ProductReportController extends Controller
         }
 
         // --- Sales aggregates per product ---
-        $saleQuery = SaleItem::query();
+        $saleQuery = SaleItem::query()
+            ->join('sales', 'sale_items.sale_id', '=', 'sales.id')->whereNull('sales.deleted_at');
         $saleQuery = $this->applySaleFilters($request, $saleQuery);
         $saleAgg = (clone $saleQuery)
             ->whereIn('product_id', $productIds)
@@ -461,9 +470,9 @@ class ProductReportController extends Controller
                 'product_id',
                 DB::raw('SUM(quantity) as qty_sold'),
                 DB::raw('COUNT(DISTINCT sale_id) as order_count'),
-                DB::raw('SUM(net_base) as net_revenue'),
+                DB::raw('SUM(sale_items.net_base - ' . InvoiceDiscount::saleItemShareSql() . ') as net_revenue'),
                 DB::raw('SUM(quantity * unit_cost) as cogs'),
-                DB::raw('MAX(created_at) as last_sold_at')
+                DB::raw('MAX(sale_items.created_at) as last_sold_at')
             )
             ->groupBy('product_id')
             ->get()
@@ -473,13 +482,15 @@ class ProductReportController extends Controller
         $purchaseQuery = PurchaseOrderItem::query();
         $purchaseQuery = $this->applyPurchaseFilters($request, $purchaseQuery);
         $purchaseAgg = (clone $purchaseQuery)
+            ->join('purchase_orders', 'purchase_order_items.purchase_order_id', '=', 'purchase_orders.id')
+            ->whereNull('purchase_orders.deleted_at')
             ->whereIn('product_id', $productIds)
             ->select(
                 'product_id',
                 DB::raw('SUM(ordered_qty) as qty_ordered'),
                 DB::raw('SUM(received_qty) as qty_received'),
-                DB::raw('SUM(line_total * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as purchase_cost'),
-                DB::raw('MAX(created_at) as last_purchased_at')
+                DB::raw('SUM((line_total - ' . InvoiceDiscount::purchaseItemShareSql() . ') * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as purchase_cost'),
+                DB::raw('MAX(purchase_order_items.created_at) as last_purchased_at')
             )
             ->groupBy('product_id')
             ->get()
@@ -566,13 +577,14 @@ class ProductReportController extends Controller
             ->keyBy('id');
 
         // Sales per product
-        $saleQuery = SaleItem::query();
+        $saleQuery = SaleItem::query()
+            ->join('sales', 'sale_items.sale_id', '=', 'sales.id')->whereNull('sales.deleted_at');
         $saleQuery = $this->applySaleFilters($request, $saleQuery);
         $saleAgg = (clone $saleQuery)
             ->whereIn('product_id', $productIds)
             ->select('product_id',
                 DB::raw('SUM(quantity) as qty_sold'),
-                DB::raw('SUM(net_base) as net_revenue'),
+                DB::raw('SUM(sale_items.net_base - ' . InvoiceDiscount::saleItemShareSql() . ') as net_revenue'),
                 DB::raw('SUM(quantity * unit_cost) as cogs')
             )
             ->groupBy('product_id')
@@ -650,13 +662,14 @@ class ProductReportController extends Controller
             ->get()
             ->keyBy('id');
 
-        $saleQuery = SaleItem::query();
+        $saleQuery = SaleItem::query()
+            ->join('sales', 'sale_items.sale_id', '=', 'sales.id')->whereNull('sales.deleted_at');
         $saleQuery = $this->applySaleFilters($request, $saleQuery);
         $saleAgg = (clone $saleQuery)
             ->whereIn('product_id', $productIds)
             ->select('product_id',
                 DB::raw('SUM(quantity) as qty_sold'),
-                DB::raw('SUM(net_base) as net_revenue'),
+                DB::raw('SUM(sale_items.net_base - ' . InvoiceDiscount::saleItemShareSql() . ') as net_revenue'),
                 DB::raw('SUM(quantity * unit_cost) as cogs')
             )
             ->groupBy('product_id')
@@ -737,7 +750,7 @@ class ProductReportController extends Controller
                 'branches.name as branch_name',
                 'branches.code as branch_code',
                 DB::raw('SUM(sale_items.quantity) as qty_sold'),
-                DB::raw('SUM(sale_items.net_base) as net_revenue'),
+                DB::raw('SUM(sale_items.net_base - ' . InvoiceDiscount::saleItemShareSql() . ') as net_revenue'),
                 DB::raw('SUM(sale_items.quantity * sale_items.unit_cost) as cogs')
             )
             ->groupBy('sales.branch_id', 'branches.name', 'branches.code')
@@ -871,6 +884,9 @@ class ProductReportController extends Controller
             ? collect()
             : \App\Models\POSbot\GoodsReceivedNote::withoutGlobalScopes()
                 ->with('purchaseOrder:id,po_number')
+                // GRN numbers restart per company — pin the tenant so a
+                // colliding foreign GRN can't shadow the local lookup.
+                ->where('company_id', session('current_company_id'))
                 ->whereIn('grn_number', $grnRefs)->get()
                 ->mapWithKeys(fn ($g) => [$g->grn_number => $g->purchaseOrder?->po_number]);
 
@@ -904,6 +920,9 @@ class ProductReportController extends Controller
         $productIds = $this->productQuery($request)->pluck('id')->toArray();
 
         $saleQuery = SaleItem::query()
+            ->join('sales', 'sale_items.sale_id', '=', 'sales.id')->whereNull('sales.deleted_at')
+            ->select('sale_items.*')
+            ->addSelect(DB::raw(InvoiceDiscount::saleItemShareSql() . ' as invoice_discount_share'))
             ->with([
                 'product:id,name,sku,category_id',
                 'product.category:id,name',
@@ -916,10 +935,11 @@ class ProductReportController extends Controller
             $saleQuery->whereIn('product_id', $productIds);
         }
 
-        $saleRows = (clone $saleQuery)->orderByDesc('id')->get()->map(function ($item) {
+        $saleRows = (clone $saleQuery)->orderByDesc('sale_items.id')->get()->map(function ($item) {
             $qty = (float) $item->quantity;
             $unitCost = (float) $item->unit_cost;
-            $netRev = (float) $item->net_base;
+            $invoiceDiscountShare = (float) ($item->invoice_discount_share ?? 0);
+            $netRev = (float) $item->net_base - $invoiceDiscountShare;
 
             return [
                 'id' => 'S' . $item->id,
@@ -934,6 +954,7 @@ class ProductReportController extends Controller
                 'quantity' => $qty,
                 'unit_price' => (float) $item->unit_price,
                 'discount' => (float) $item->discount_amount,
+                'invoice_discount' => $invoiceDiscountShare,
                 'tax' => (float) $item->tax_amount,
                 'line_total' => (float) $item->line_total,
                 'profit' => $netRev - ($qty * $unitCost),
@@ -941,6 +962,10 @@ class ProductReportController extends Controller
         });
 
         $purchaseQuery = PurchaseOrderItem::query()
+            ->join('purchase_orders', 'purchase_order_items.purchase_order_id', '=', 'purchase_orders.id')
+            ->whereNull('purchase_orders.deleted_at')
+            ->select('purchase_order_items.*')
+            ->addSelect(DB::raw(InvoiceDiscount::purchaseItemShareSql() . ' as invoice_discount_share'))
             ->with([
                 'product:id,name,sku,category_id',
                 'product.category:id,name',
@@ -953,7 +978,7 @@ class ProductReportController extends Controller
             $purchaseQuery->whereIn('product_id', $productIds);
         }
 
-        $purchaseRows = (clone $purchaseQuery)->orderByDesc('id')->get()->map(function ($item) {
+        $purchaseRows = (clone $purchaseQuery)->orderByDesc('purchase_order_items.id')->get()->map(function ($item) {
             $orderedQty = (float) $item->ordered_qty;
             $receivedQty = (float) $item->received_qty;
             $ratio = $orderedQty > 0 ? min(1, $receivedQty / $orderedQty) : 0;
@@ -971,6 +996,7 @@ class ProductReportController extends Controller
                 'quantity' => $receivedQty,
                 'unit_price' => (float) $item->unit_cost,
                 'discount' => (float) $item->discount_amount * $ratio,
+                'invoice_discount' => (float) ($item->invoice_discount_share ?? 0) * $ratio,
                 'tax' => (float) $item->tax_amount * $ratio,
                 'line_total' => (float) $item->line_total * $ratio,
                 'profit' => null,

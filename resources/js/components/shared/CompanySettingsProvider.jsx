@@ -12,7 +12,22 @@ export function CompanySettingsProvider({ children }) {
         try {
             const res = await axios.get('api/company/current');
             setCompany(res.data.data);
+            // Mirror for the offline POS boot — currency/receipt/idle-lock
+            // settings must survive a reload with no network.
+            import('../../lib/offlineDb')
+                .then(({ offlineDb }) => offlineDb.meta.put({ key: 'boot:company', value: res.data.data }))
+                .catch(() => {});
         } catch (err) {
+            if (!err?.response) {
+                try {
+                    const { offlineDb } = await import('../../lib/offlineDb');
+                    const cached = await offlineDb.meta.get('boot:company');
+                    if (cached?.value) {
+                        setCompany(cached.value);
+                        return;
+                    }
+                } catch { /* no cache → fall through to null */ }
+            }
             setCompany(null);
         } finally {
             setLoading(false);
@@ -46,10 +61,15 @@ export function CompanySettingsProvider({ children }) {
         refresh: fetchCompany,
         defaultPagination: company?.default_pagination ? Number(company.default_pagination) : 10,
         posIdleLockMinutes: company?.pos_idle_lock_minutes ? Number(company.pos_idle_lock_minutes) : 5,
+        liveRefreshSeconds: company?.page_live_refresh_seconds ? Number(company.page_live_refresh_seconds) : 0,
         defaultCurrencyPrecision: company?.default_currency_precision ? Number(company.default_currency_precision) : 2,
         currencySymbolPosition: company?.currency_symbol_position || 'after',
         receiptSettings: company?.receipt_settings || {},
-        currencySymbol: company?.currency?.symbol || company?.default_currency_code || '',
+        // Display uses the ISO 4217 code ("KES", "USD") — stored symbols are
+        // ambiguous across currencies ("Sh" is shared by KES/UGX/TZS, "£" by
+        // GBP/EGP/SDG/SSP, "$"/"¥"/"Fr" by dozens). The symbol column remains
+        // as reference data on the Currency page only.
+        currencySymbol: company?.default_currency_code || company?.currency?.symbol || '',
         dateFormat: company?.date_format || 'd/m/Y',
         timeFormat: company?.time_format || 'H:i',
         timezone: company?.timezone || 'UTC',

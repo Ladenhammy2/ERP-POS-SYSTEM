@@ -34,9 +34,10 @@ export function useCurrencyFormatter() {
                 minimumFractionDigits: precision,
                 maximumFractionDigits: precision,
             });
-            // Use the company's currency symbol when available; fall back
-            // to the currency code passed by the caller (e.g. "USD").
-            const display = currencySymbol || currency;
+            // A caller-passed code (e.g. "USD" on a foreign-currency row)
+            // always wins over the company default — otherwise amounts in
+            // another currency would be labelled with the company's code.
+            const display = currency || currencySymbol;
             if (!display) return formatted;
             return position === 'before'
                 ? `${display} ${formatted}`

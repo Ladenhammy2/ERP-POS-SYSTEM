@@ -13,13 +13,15 @@ import {
     Briefcase,
     GitBranch,
 } from 'lucide-react';
-import { homeNavItem, hrmSections, hrmAllItems, posItems, moduleItems, accountItems } from '../../navigation/adminNavigation';
+import { homeNavItem, hrmSections, hrmAllItems, posItems, moduleItems, accountItems, navOwnerKey } from '../../navigation/adminNavigation';
 import { useEnabledModules, isModuleItemVisible } from '../../navigation/enabledModules';
 import useMediaQuery from './useMediaQuery';
 import { registerBackInterceptor } from '../../native/backButton';
 import { getAppVersion } from '../../native/appVersion';
 
-export default function Sidebar({ activeKey = 'dashboard', onNavigate, onLogout, collapsed: collapsedProp = false, mobileOpen = false, onMobileClose, permissions = [], companies = [], currentCompanyId = null, onSwitchCompany, branches = [], currentBranchId = null, onSwitchBranch, hasCompanyAccess = true, menuSections = null, user = null }) {
+export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavigate, onLogout, collapsed: collapsedProp = false, mobileOpen = false, onMobileClose, permissions = [], companies = [], currentCompanyId = null, onSwitchCompany, branches = [], currentBranchId = null, onSwitchBranch, hasCompanyAccess = true, menuSections = null, user = null }) {
+    // Tab-set pages (sales returns, proformas) highlight their owning entry.
+    const activeKey = navOwnerKey(rawActiveKey);
     const { theme, toggleTheme } = useTheme();
     const isDesktop = useMediaQuery('(min-width: 1024px)');
     // The collapsed icon rail is a desktop-only mode — the mobile drawer is
@@ -125,7 +127,7 @@ export default function Sidebar({ activeKey = 'dashboard', onNavigate, onLogout,
                     title={collapsed ? item.label : undefined}
                     className={`group w-full flex items-center justify-between px-3 py-3 lg:py-2.5 rounded-xl text-sm transition ${
                         isActive
-                            ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] font-medium'
+                            ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] font-medium relative before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]'
                             : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800'
                     }`}
                 >
@@ -153,7 +155,7 @@ export default function Sidebar({ activeKey = 'dashboard', onNavigate, onLogout,
                     title={collapsed ? item.label : undefined}
                     className={`group w-full flex items-center justify-between px-3 py-3 lg:py-2.5 rounded-xl text-sm transition ${
                         isActive
-                            ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] font-medium'
+                            ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] font-medium relative before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]'
                             : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800'
                     }`}
                 >
@@ -178,7 +180,7 @@ export default function Sidebar({ activeKey = 'dashboard', onNavigate, onLogout,
                                 onClick={(e) => handleClick(child.key, e)}
                                 className={`w-full flex items-center gap-3 px-3 py-2.5 lg:py-2 rounded-xl text-sm transition ${
                                     activeKey === child.key
-                                        ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] font-medium'
+                                        ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] font-medium relative before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]'
                                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800'
                                 }`}
                             >
@@ -351,7 +353,7 @@ export default function Sidebar({ activeKey = 'dashboard', onNavigate, onLogout,
                                                     onClick={() => setPosExpanded(!posExpanded)}
                                                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition mb-2 ${
                                                         isPosActive
-                                                            ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0]'
+                                                            ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] relative before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]'
                                                             : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                                                     }`}
                                                 >
@@ -364,7 +366,7 @@ export default function Sidebar({ activeKey = 'dashboard', onNavigate, onLogout,
                                             )}
                                             {collapsed && (
                                                 <div className="flex justify-center mb-2">
-                                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isPosActive ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0]' : 'text-slate-400'}`}>
+                                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isPosActive ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] relative before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]' : 'text-slate-400'}`}>
                                                         <ShoppingCart className="w-5 h-5" />
                                                     </div>
                                                 </div>
@@ -385,7 +387,7 @@ export default function Sidebar({ activeKey = 'dashboard', onNavigate, onLogout,
                                                     onClick={() => setHrmExpanded(!hrmExpanded)}
                                                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition mb-2 ${
                                                         isHrmActive
-                                                            ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0]'
+                                                            ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] relative before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]'
                                                             : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                                                     }`}
                                                 >
@@ -398,7 +400,7 @@ export default function Sidebar({ activeKey = 'dashboard', onNavigate, onLogout,
                                             )}
                                             {collapsed && (
                                                 <div className="flex justify-center mb-2">
-                                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isHrmActive ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0]' : 'text-slate-400'}`}>
+                                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isHrmActive ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] relative before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]' : 'text-slate-400'}`}>
                                                         <Bot className="w-5 h-5" />
                                                     </div>
                                                 </div>

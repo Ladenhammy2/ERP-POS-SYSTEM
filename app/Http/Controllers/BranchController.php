@@ -360,6 +360,12 @@ class BranchController extends Controller
             return response()->json(['message' => 'No company selected'], 400);
         }
 
+        // Minting a location is company-level config: a restricted user's
+        // new branch lands outside their assigned slice — invisible to them
+        // in every restricted view — while still appearing for everyone
+        // else. Same gate as destroy.
+        \App\Support\BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate($this->rules());
         $validated['company_id'] = $companyId;
 
@@ -389,7 +395,21 @@ class BranchController extends Controller
             ->where('company_id', $companyId)
             ->firstOrFail();
 
+        // A restricted branches.edit holder may only touch branches inside
+        // their slice — a foreign branch's config is not theirs to rewrite.
+        \App\Support\BranchScope::assertCanAccess($branch->id);
+
         $validated = $request->validate($this->rules($branch));
+
+        // Lifecycle/head-office are company-level levers: is_head_office
+        // CAS-clears the flag on every sibling branch, and is_active=false
+        // kills the location's pickers company-wide. Restricted actors may
+        // edit descriptive fields on their own branches only.
+        if (\App\Support\BranchScope::accessibleIds() !== null
+            && ((array_key_exists('is_head_office', $validated) && (bool) $validated['is_head_office'] !== (bool) $branch->is_head_office)
+                || (array_key_exists('is_active', $validated) && (bool) $validated['is_active'] !== (bool) $branch->is_active))) {
+            \App\Support\BranchScope::assertCanViewCompanyLevel();
+        }
 
         // Head-office CAS + update + audit atomically (#22).
         \Illuminate\Support\Facades\DB::transaction(function () use ($branch, $validated) {
@@ -458,9 +478,12 @@ class BranchController extends Controller
             return response()->json(['message' => 'Branch does not belong to current company'], 403);
         }
 
-        // Check user has access to this branch (unless admin or company-level user).
+        // Check user has access to this branch. hasCompanyAccess already
+        // covers superadmins and unrestricted members — a branch-RESTRICTED
+        // admin must not skip the check (isAdmin is a global role, not a
+        // company-scope override).
         $user = Auth::user();
-        if ($user && !$user->isAdmin() && !$user->hasCompanyAccess($companyId)) {
+        if ($user && !$user->hasCompanyAccess($companyId)) {
             $accessible = $user->accessibleBranchIds($companyId);
             if (is_array($accessible) && !in_array($branch->id, $accessible)) {
                 return response()->json(['message' => 'You do not have access to this branch'], 403);
@@ -514,14 +537,14 @@ class BranchController extends Controller
             'code' => ['nullable', 'string', 'max:50', $codeRule],
             'email' => 'nullable|email|max:255',
             'phone' => 'nullable|string|max:50',
-            'address' => 'nullable|string',
+            'address' => 'nullable|string|max:500',
             'city' => 'nullable|string|max:100',
             'state' => 'nullable|string|max:100',
             'postal_code' => 'nullable|string|max:20',
             'country' => 'nullable|string|max:100',
             'is_head_office' => 'boolean',
             'is_active' => 'boolean',
-            'description' => 'nullable|string',
+            'description' => 'nullable|string|max:2000',
         ];
     }
 

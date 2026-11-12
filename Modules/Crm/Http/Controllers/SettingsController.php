@@ -61,10 +61,10 @@ class SettingsController extends Controller
             // PII retention window — null means "never anonymize". A 30-day
             // floor stops someone pointing the eraser at live records.
             'contact_retention_days' => ['nullable', 'integer', 'min:30', 'max:36500'],
-            'email_gateway_config' => ['nullable', 'array'],
+            'email_gateway_config' => ['nullable', 'array', 'max:50'],
             'email_gateway_config.url' => $this->gatewayUrlRules(),
             'email_gateway_config.endpoint' => $this->gatewayUrlRules(),
-            'sms_gateway_config' => ['nullable', 'array'],
+            'sms_gateway_config' => ['nullable', 'array', 'max:50'],
             'sms_gateway_config.url' => $this->gatewayUrlRules(),
             'sms_gateway_config.endpoint' => $this->gatewayUrlRules(),
         ]);
@@ -236,7 +236,7 @@ class SettingsController extends Controller
     {
         AuditLog::create([
             'company_id' => $settings->company_id,
-            'branch_id' => session('current_branch_id'),
+            'branch_id' => null, // company-level config — never a branch stamp
             'user_id' => Auth::id(),
             'module' => 'crm_settings',
             'action' => 'updated',

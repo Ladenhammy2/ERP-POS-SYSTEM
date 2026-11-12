@@ -241,6 +241,7 @@ class PaymentAccountController extends Controller
 
             Journal::withoutGlobalScopes()
                 ->whereIn('id', $suspenseNets->keys()->all())
+                ->when($accessible !== null, fn ($q) => $q->whereIn('branch_id', $accessible ?: [-1]))
                 ->with('branch:id,name')
                 ->orderByDesc('entry_date')
                 ->limit(500)
@@ -283,7 +284,7 @@ class PaymentAccountController extends Controller
 
         $validated = $request->validate([
             'source_type' => ['required', Rule::in(['pos_sale_payment', 'purchase_payment', 'expense_payment', 'sales_return'])],
-            'source_id' => ['required', 'integer'],
+            'source_id' => ['required', 'integer', 'min:1'],
             'account_id' => ['nullable', $this->paymentAccountRule($companyId)],
         ]);
 
@@ -341,7 +342,7 @@ class PaymentAccountController extends Controller
         $account = $accountId ? Account::find($accountId) : null;
         AuditLog::create([
             'company_id' => $companyId,
-            'branch_id' => session('current_branch_id'),
+            'branch_id' => $payment->branch_id ?? session('current_branch_id'),
             'user_id' => Auth::id(),
             'module' => 'payment_account',
             'action' => $accountId ? 'link' : 'unlink',
@@ -378,7 +379,7 @@ class PaymentAccountController extends Controller
         $companyId = (int) session('current_company_id');
 
         $validated = $request->validate([
-            'journal_id' => ['required', 'integer'],
+            'journal_id' => ['required', 'integer', 'min:1'],
             'account_id' => ['required', $this->paymentAccountRule($companyId)],
             'client_request_id' => Idempotent::rule(),
         ]);
@@ -396,6 +397,17 @@ class PaymentAccountController extends Controller
             ->where('id', $validated['journal_id'])
             ->where('status', 'posted')
             ->firstOrFail();
+
+        // Same gate as link(): restricted users may only reclassify suspense
+        // journals inside their branches — the correction posts INTO the
+        // journal's own branch.
+        $accessible = BranchScope::accessibleIds();
+        abort_unless(
+            $accessible === null
+                || ($journal->branch_id !== null && in_array((int) $journal->branch_id, $accessible, true)),
+            403,
+            'This journal belongs to a branch outside your access.'
+        );
 
         $suspenseAccountId = Account::withoutGlobalScopes()
             ->where('company_id', $companyId)
@@ -442,7 +454,7 @@ class PaymentAccountController extends Controller
 
                 AuditLog::create([
                     'company_id' => $companyId,
-                    'branch_id' => session('current_branch_id'),
+                    'branch_id' => $journal->branch_id ?? session('current_branch_id'),
                     'user_id' => Auth::id(),
                     'module' => 'payment_account',
                     'action' => 'link_suspense',
@@ -563,6 +575,25 @@ class PaymentAccountController extends Controller
      */
     private function post(Request $request, array $validated, string $sourceType, array $lines, string $message, bool $guardBalance = false): JsonResponse
     {
+        $companyId = (int) session('current_company_id');
+        $account = Account::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->findOrFail($validated['account_id']);
+
+        // The money's location is the payment account's branch — the draft
+        // stamps THAT branch, never whatever the actor happens to be
+        // viewing. A branch-tagged account also gates the writer; a
+        // company-level account lets the actor's resolved branch through.
+        if ($account->branch_id !== null) {
+            BranchScope::assertCanAccess((int) $account->branch_id);
+            $branchId = (int) $account->branch_id;
+        } else {
+            $branchId = BranchScope::writableBranchId($request, session('current_branch_id'));
+        }
+        if (BranchScope::accessibleIds() !== null && $branchId === null) {
+            return response()->json(['message' => 'Select a branch before posting ' . $sourceType . 's.'], 422);
+        }
+
         if ($existing = Idempotent::existing(Journal::class, $request)) {
             return response()->json([
                 'message' => ucfirst($sourceType) . ' already saved as draft — it posts once approved',
@@ -573,13 +604,14 @@ class PaymentAccountController extends Controller
 
         try {
             $journal = Idempotent::run($request, Journal::class, fn () =>
-                DB::transaction(function () use ($validated, $sourceType, $lines, $guardBalance) {
+                DB::transaction(function () use ($validated, $sourceType, $lines, $guardBalance, $branchId) {
                     if ($guardBalance) {
                         $this->ledger->assertSufficientBalances($lines, (int) session('current_company_id'));
                     }
 
                     return $this->ledger->draft([
                         'entry_date' => $validated['entry_date'],
+                        'branch_id' => $branchId,
                         'memo' => $validated['memo'] ?? ucfirst($sourceType),
                         'source_type' => $sourceType,
                         'client_request_id' => $validated['client_request_id'] ?? null,
@@ -591,10 +623,9 @@ class PaymentAccountController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        $account = Account::find($validated['account_id']);
         AuditLog::create([
             'company_id' => session('current_company_id'),
-            'branch_id' => session('current_branch_id'),
+            'branch_id' => $account?->branch_id ?? session('current_branch_id'),
             'user_id' => Auth::id(),
             'module' => 'payment_account',
             'action' => $sourceType,

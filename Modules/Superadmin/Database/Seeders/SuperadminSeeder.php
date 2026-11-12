@@ -7,8 +7,10 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Cache;
 use Modules\Superadmin\Models\SaCompanyMeta;
 use Modules\Superadmin\Models\SaPackage;
+use Modules\Superadmin\Models\SaSubscription;
 
 class SuperadminSeeder extends Seeder
 {
@@ -25,6 +27,7 @@ class SuperadminSeeder extends Seeder
         static::seedPermissions();
         static::seedPackages();
         static::seedAccounts();
+        static::seedDefaultSubscription();
 
         foreach (Company::all() as $company) {
             static::seedForCompany($company->id);
@@ -74,9 +77,17 @@ class SuperadminSeeder extends Seeder
             ],
         ];
 
+        $canonical = [];
         foreach ($packages as $data) {
-            SaPackage::updateOrCreate(['name' => $data['name']], array_merge($data, ['is_active' => true]));
+            $canonical[] = $data['name'];
+            SaPackage::updateOrCreate(['name' => $data['name']], array_merge(['is_active' => true], $data));
         }
+
+        // Only the three plans exist — drop anything else, but never
+        // orphan a live subscription: in-use packages are left alone.
+        SaPackage::whereNotIn('name', $canonical)
+            ->whereDoesntHave('subscriptions')
+            ->delete();
     }
 
     /**
@@ -91,15 +102,53 @@ class SuperadminSeeder extends Seeder
         $superadmin = User::firstOrNew(['email' => 'superadmin@pay.com']);
 
         if (! $superadmin->exists) {
+            // SA-01 — the platform owner seeds with a known credential:
+            // the operator supplies SUPERADMIN_SEED_PASSWORD or the fixed
+            // default 12345678 is used. force_password_change requires
+            // rotation on first login either way — the fixed default is
+            // only safe because nobody can keep it past first sign-in.
+            $seedPassword = env('SUPERADMIN_SEED_PASSWORD');
+            $generated = $seedPassword === null || $seedPassword === '';
+            $seedPassword = $generated ? '12345678' : $seedPassword;
+
             $superadmin->fill([
                 'name' => 'Superadmin',
-                'password' => \Illuminate\Support\Facades\Hash::make('password'),
+                'password' => $seedPassword,
                 'role' => 'admin',
             ]);
-            $superadmin->forceFill(['is_superadmin' => true])->save();
+            $superadmin->forceFill([
+                'is_superadmin' => true,
+                'email_verified_at' => now(),
+                'force_password_change' => true,
+            ])->save();
+
+            if ($generated && app()->runningInConsole()) {
+                fwrite(STDERR, "\n  [SECURITY] Seeded superadmin@pay.com — password rotation\n"
+                    ."             is required at first login. Set SUPERADMIN_SEED_PASSWORD\n"
+                    ."             in .env before seeding to supply your own credential.\n\n");
+            }
         } else {
             // is_superadmin is not mass-assignable — set it explicitly.
-            $superadmin->forceFill(['is_superadmin' => true])->save();
+            // The seeded owner is pre-verified — installs can't hit a login
+            // block on an account with no mailbox to verify.
+            $superadmin->forceFill([
+                'is_superadmin' => true,
+                'email_verified_at' => $superadmin->email_verified_at ?? now(),
+            ])->save();
+
+            // Installs that shipped with a known default ('password',
+            // '12345678') and never rotated get flagged at reseed — the
+            // login gate then forces rotation instead of continuing on a
+            // known credential.
+            if (! $superadmin->force_password_change
+                && (\Illuminate\Support\Facades\Hash::check('password', $superadmin->password)
+                    || \Illuminate\Support\Facades\Hash::check('12345678', $superadmin->password))) {
+                $superadmin->forceFill(['force_password_change' => true])->save();
+                if (app()->runningInConsole()) {
+                    fwrite(STDERR, "  [SECURITY] superadmin@pay.com still uses a default password —"
+                        ." password rotation will be required at next login.\n");
+                }
+            }
         }
 
         $admin = User::where('email', 'admin@pay.com')->first();
@@ -109,12 +158,61 @@ class SuperadminSeeder extends Seeder
 
         $admin->forceFill(['is_superadmin' => false])->save();
 
-        $company = Company::where('name', 'SEHACORE LIMITED')->first()
+        // The seeded tenant resolves durably (rename-safe fallbacks) and
+        // BOTH seeded accounts attach to it — the superadmin's pivot is
+        // what pins its login landing company via accessibleCompanies'
+        // attached-first ordering.
+        $company = Company::where('name', 'SEHACORE LIMITED')
+            ->orWhere('legal_name', 'SEHACORE LIMITED')
+            ->orWhere('email', 'sehacoresupport@gmail.com')
+            ->first()
             ?? Company::orderBy('id')->first();
 
-        if ($company && ! $admin->companies()->where('companies.id', $company->id)->exists()) {
-            $admin->companies()->attach($company->id);
+        foreach ([$admin, $superadmin] as $account) {
+            if ($company && $account && ! $account->companies()->where('companies.id', $company->id)->exists()) {
+                $account->companies()->attach($company->id);
+            }
         }
+    }
+
+    /**
+     * The seeded tenant ships already on the free Starter plan — an
+     * ACTIVE subscription with no end date (permanent, same shape as
+     * BusinessController::assignPackage's NULL ends_at) so the demo
+     * company exercises the same package-gated path a real free tenant
+     * would. Only seeds when the company has NO subscription at all —
+     * reseeding never clobbers a manually assigned or upgraded plan.
+     */
+    public static function seedDefaultSubscription(): void
+    {
+        $company = Company::where('name', 'SEHACORE LIMITED')
+            ->orWhere('legal_name', 'SEHACORE LIMITED')
+            ->orWhere('email', 'sehacoresupport@gmail.com')
+            ->first()
+            ?? Company::orderBy('id')->first();
+
+        $starter = SaPackage::where('name', 'Starter')->first();
+
+        if (! $company || ! $starter) {
+            return;
+        }
+
+        if (SaSubscription::where('company_id', $company->id)->exists()) {
+            return;
+        }
+
+        SaSubscription::create([
+            'company_id' => $company->id,
+            'package_id' => $starter->id,
+            'status' => SaSubscription::STATUS_ACTIVE,
+            'starts_at' => now(),
+            'ends_at' => null,
+            'price_paid' => 0,
+        ]);
+
+        // The enabled-modules cache keys on the company's package — the
+        // new subscription's module set must bite immediately.
+        Cache::forget('modules:enabled:' . $company->id);
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace Tests\Feature\POSbot;
 
 use App\Models\Company;
+use App\Models\POSbot\Customer;
 use App\Models\POSbot\MasterProductStock;
 use App\Models\POSbot\Product;
 use App\Models\POSbot\Sale;
@@ -45,6 +46,16 @@ class SaleStockMovementEditTest extends TestCase
         ]);
     }
 
+    private function makeCustomer(Company $company): int
+    {
+        return Customer::create([
+            'company_id' => $company->id,
+            'name' => 'Customer ' . uniqid(),
+            'code' => 'CUST-' . uniqid(),
+            'is_active' => true,
+        ])->id;
+    }
+
     public function test_editing_completed_sale_updates_original_stock_movement_row(): void
     {
         [$user, $company] = $this->setupCompanyScope();
@@ -60,7 +71,7 @@ class SaleStockMovementEditTest extends TestCase
         ]);
 
         $createResponse = $this->actingAs($user)->post('/api/sales', [
-            'customer_id' => null,
+            'customer_id' => $this->makeCustomer($company),
             'sale_date' => '2026-08-25',
             'price_type' => 'retail',
             'status' => 'COMPLETED',
@@ -91,7 +102,7 @@ class SaleStockMovementEditTest extends TestCase
         $this->assertSame(95.0, (float) $originalMovement->new_qty);
 
         $updateResponse = $this->actingAs($user)->put("/api/sales/{$sale->id}", [
-            'customer_id' => null,
+            'customer_id' => $this->makeCustomer($company),
             'sale_date' => '2026-08-25',
             'price_type' => 'retail',
             'status' => 'COMPLETED',
@@ -149,7 +160,7 @@ class SaleStockMovementEditTest extends TestCase
         ]);
 
         $this->actingAs($user)->post('/api/sales', [
-            'customer_id' => null,
+            'customer_id' => $this->makeCustomer($company),
             'sale_date' => '2026-08-25',
             'price_type' => 'retail',
             'status' => 'DRAFT',
@@ -171,7 +182,7 @@ class SaleStockMovementEditTest extends TestCase
         $this->assertStringStartsWith('DRT', $draftNo);
 
         $this->actingAs($user)->put("/api/sales/{$sale->id}", [
-            'customer_id' => null,
+            'customer_id' => $this->makeCustomer($company),
             'sale_date' => '2026-08-25',
             'price_type' => 'retail',
             'status' => 'COMPLETED',

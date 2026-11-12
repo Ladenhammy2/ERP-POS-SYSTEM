@@ -195,7 +195,7 @@ class LeaveRequestController extends Controller
     public function workingDays(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'day_part' => ['nullable', \Illuminate\Validation\Rule::in(['full', 'first_half', 'second_half'])],
@@ -225,13 +225,13 @@ class LeaveRequestController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
-            'leave_type_id' => ['required', \App\Support\TenantRule::exists('leave_types')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
+            'leave_type_id' => ['required', \App\Support\TenantRule::existsForBranch('leave_types')],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'day_part' => ['nullable', \Illuminate\Validation\Rule::in(['full', 'first_half', 'second_half'])],
-            'reason' => ['nullable', 'string'],
-            'notes' => ['nullable', 'string'],
+            'reason' => ['nullable', 'string', 'max:2000'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $dayPart = $validated['day_part'] ?? 'full';
@@ -300,7 +300,7 @@ class LeaveRequestController extends Controller
             }
         }
 
-        $created = DB::transaction(function () use ($validated, $segments, $dayPart) {
+        $created = DB::transaction(function () use ($validated, $segments, $dayPart, $employee) {
             $requests = collect();
             foreach ($segments as $segment) {
                 $segDays = $dayPart !== 'full' ? $segment['days'] / 2 : $segment['days'];
@@ -354,13 +354,13 @@ class LeaveRequestController extends Controller
         }
 
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
-            'leave_type_id' => ['required', \App\Support\TenantRule::exists('leave_types')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
+            'leave_type_id' => ['required', \App\Support\TenantRule::existsForBranch('leave_types')],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'day_part' => ['nullable', \Illuminate\Validation\Rule::in(['full', 'first_half', 'second_half'])],
-            'reason' => ['nullable', 'string'],
-            'notes' => ['nullable', 'string'],
+            'reason' => ['nullable', 'string', 'max:2000'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $dayPart = $validated['day_part'] ?? 'full';
@@ -543,9 +543,11 @@ class LeaveRequestController extends Controller
                 'approved_at' => now(),
             ]);
 
-            // Auto-deduct from leave balance
-            $balance->used_days += (float) $leaveRequest->total_days;
-            $balance->save();
+            // Auto-deduct from leave balance — locked so two approvers
+            // can't lost-update used_days on concurrent approvals.
+            $lockedBalance = LeaveBalance::whereKey($balance->id)->lockForUpdate()->firstOrFail();
+            $lockedBalance->used_days += (float) $leaveRequest->total_days;
+            $lockedBalance->save();
 
             $this->logAudit('approved', $leaveRequest, $oldValues, $leaveRequest->fresh()->getAttributes());
         });
@@ -616,7 +618,7 @@ class LeaveRequestController extends Controller
         }
 
         $validated = $request->validate([
-            'rejection_reason' => ['nullable', 'string'],
+            'rejection_reason' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $oldValues = $leaveRequest->getAttributes();

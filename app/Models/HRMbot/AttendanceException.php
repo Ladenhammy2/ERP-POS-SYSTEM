@@ -22,6 +22,7 @@ class AttendanceException extends Model
 
     protected $fillable = [
         'company_id',
+        'branch_id',
         'employee_id',
         'attendance_daily_id',
         'shift_instance_id',

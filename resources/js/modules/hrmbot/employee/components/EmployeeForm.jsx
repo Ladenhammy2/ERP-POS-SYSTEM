@@ -13,7 +13,8 @@ export default function EmployeeForm({ employee, departments, onSubmit, onCancel
         first_name: '',
         middle_name: '',
         last_name: '',
-        profile_picture: '',
+        // profile_picture is upload-only — the file input carries it,
+        // never a form field (a raw storage key fails the image rule).
         email: '',
         phone: '',
         gender: '',
@@ -45,7 +46,7 @@ export default function EmployeeForm({ employee, departments, onSubmit, onCancel
                 first_name: employee.first_name || '',
                 middle_name: employee.middle_name || '',
                 last_name: employee.last_name || '',
-                profile_picture: employee.profile_picture || '',
+                // no profile_picture — see initial state note above
                 email: employee.email || '',
                 phone: employee.phone || '',
                 gender: employee.gender || '',
@@ -95,11 +96,9 @@ export default function EmployeeForm({ employee, departments, onSubmit, onCancel
     const [profilePicturePreview, setProfilePicturePreview] = useState(null);
 
     useEffect(() => {
-        if (employee?.profile_picture) {
-            setProfilePicturePreview(employee.profile_picture);
-        } else {
-            setProfilePicturePreview(null);
-        }
+        // photo_url is the scoped serve endpoint (profile_picture itself is
+        // a storage key, not a fetchable URL).
+        setProfilePicturePreview(employee?.photo_url || null);
     }, [employee]);
 
     const handleChange = (e) => {

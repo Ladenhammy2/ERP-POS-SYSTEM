@@ -430,6 +430,18 @@
                 <td class="label">Total Tax</td>
                 <td class="value">{{ $fmt($proforma->tax_total) }}</td>
             </tr>
+            @if((float) $proforma->invoice_discount_amount > 0)
+            <tr>
+                <td class="label">Invoice Discount</td>
+                <td class="value">-{{ $fmt($proforma->invoice_discount_amount) }}</td>
+            </tr>
+            @endif
+            @if((float) $proforma->order_tax_amount > 0)
+            <tr>
+                <td class="label">Order Tax</td>
+                <td class="value">{{ $fmt($proforma->order_tax_amount) }}</td>
+            </tr>
+            @endif
             <tr class="grand-total">
                 <td class="label">Grand Total</td>
                 <td class="value">{{ $fmt($proforma->grand_total) }}</td>

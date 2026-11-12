@@ -8,7 +8,7 @@ import { Construction } from 'lucide-react';
  */
 export default function ReportPlaceholderPage({ title, description, icon: Icon = Construction }) {
     return (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-12">
+        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-12"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-12 -mx-12 mb-4" />
             <div className="flex flex-col items-center justify-center text-center max-w-md mx-auto">
                 <div className="w-16 h-16 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center mb-4">
                     <Icon className="w-8 h-8 text-indigo-600 dark:text-indigo-400" />

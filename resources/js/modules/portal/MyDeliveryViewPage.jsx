@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../components/shared/ToastProvider';
-import { useCurrencyFormatter, useDateFormatter } from '../../components/shared';
+import { useCurrencyFormatter, useDateFormatter, useLiveRefresh } from '../../components/shared';
 import Button from '../../components/shared/Button';
 import Modal from '../../components/shared/Modal';
 import { StatusBadge, PriorityBadge, statusLabels } from '../hrmbot/delivery/components/deliveryStatus';
@@ -69,22 +69,21 @@ export default function MyDeliveryViewPage({ deliveryId, onBack }) {
     const { formatCurrency } = useCurrencyFormatter();
     const { formatDate, formatDateTime } = useDateFormatter();
 
-    const fetchDelivery = async () => {
+    const fetchDelivery = useCallback(async ({ silent = false } = {}) => {
         if (!deliveryId) return;
-        setLoading(true);
+        if (!silent) setLoading(true);
         try {
             const res = await axios.get(`api/self/deliveries/${deliveryId}`);
             setDelivery(res.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load delivery');
+            if (!silent) toast.error(err.response?.data?.message || 'Failed to load delivery');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
-    };
+    }, [deliveryId, toast]);
 
-    useEffect(() => {
-        fetchDelivery();
-    }, [deliveryId]);
+    useEffect(() => { fetchDelivery(); }, [fetchDelivery]);
+    useLiveRefresh(() => fetchDelivery({ silent: true }));
 
     const handleCancelSubmit = async () => {
         if (!cancelModal) return;

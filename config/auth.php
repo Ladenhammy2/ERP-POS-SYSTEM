@@ -112,6 +112,8 @@ return [
     |
     */
 
-    'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
+    // SA-05 — sensitive superadmin actions require a recent password
+    // confirmation; 5 minutes is the authorization window, not hours.
+    'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 300),
 
 ];

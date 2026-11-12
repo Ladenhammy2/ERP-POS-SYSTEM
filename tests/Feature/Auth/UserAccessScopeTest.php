@@ -51,7 +51,7 @@ class UserAccessScopeTest extends TestCase
     private function makeUser(array $attrs = []): User
     {
         return User::factory()->create([
-            'password' => bcrypt('secret-pass-1'),
+            'password' => bcrypt('S3cr!t12'),
             'status' => 'active',
             ...$attrs,
         ]);
@@ -87,7 +87,7 @@ class UserAccessScopeTest extends TestCase
         $role = $this->makeRole('clerk');
 
         $this->actingAs($actor)->postJson('/api/users', [
-            'name' => 'New', 'email' => 'new@x.com', 'password' => 'Secret123',
+            'name' => 'New', 'email' => 'new@x.com', 'password' => 'S3cret!3',
             'role' => $role->id, 'status' => 'active',
             'company_ids' => [$this->company->id],
         ])->assertForbidden();
@@ -105,7 +105,7 @@ class UserAccessScopeTest extends TestCase
         // No company/branch ids submitted → the old fallback attached the
         // whole session company; now it must copy the actor's own slice.
         $this->actingAs($actor)->postJson('/api/users', [
-            'name' => 'New', 'email' => 'new@x.com', 'password' => 'Secret123',
+            'name' => 'New', 'email' => 'new@x.com', 'password' => 'S3cret!3',
             'role' => $role->id, 'status' => 'active',
         ])->assertCreated();
 
@@ -122,7 +122,7 @@ class UserAccessScopeTest extends TestCase
         $role = $this->makeRole('clerk');
 
         $this->actingAs($actor)->postJson('/api/users', [
-            'name' => 'New', 'email' => 'new@x.com', 'password' => 'Secret123',
+            'name' => 'New', 'email' => 'new@x.com', 'password' => 'S3cret!3',
             'role' => $role->id, 'status' => 'active',
         ])->assertCreated();
 
@@ -253,7 +253,7 @@ class UserAccessScopeTest extends TestCase
     public function test_companies_search_hides_gateway_secrets(): void
     {
         $this->company->forceFill([
-            'email_gateway_config' => ['password' => 's3cr3t-pw', 'from_address' => 'ops@x.com'],
+            'email_gateway_config' => ['password' => 'S3cr!pw2', 'from_address' => 'ops@x.com'],
             'sms_gateway_config' => ['api_key' => 'k3y-123', 'endpoint' => 'https://gw.example'],
         ])->save();
 
@@ -263,7 +263,7 @@ class UserAccessScopeTest extends TestCase
 
         $res = $this->actingAs($actor)->getJson('/api/companies/search')->assertOk();
 
-        $this->assertStringNotContainsString('s3cr3t-pw', $res->getContent());
+        $this->assertStringNotContainsString('S3cr!pw2', $res->getContent());
         $this->assertStringNotContainsString('k3y-123', $res->getContent());
         $this->assertStringContainsString('ops@x.com', $res->getContent());
     }
@@ -510,7 +510,7 @@ class UserAccessScopeTest extends TestCase
         $this->actingAs($actor)->putJson("/api/users/{$target->id}", [
             'name' => $target->name, 'email' => $target->email,
             'role' => $role->id, 'status' => 'active',
-            'password' => 'BrandNewPass1',
+            'password' => 'Br@nd1x',
         ])->assertOk();
 
         $fresh = $target->fresh();

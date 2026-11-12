@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
+import { printUrl } from '../../../lib/printDoc';
 import {
-    useToast, useCurrencyFormatter, useCompanySettings, useDateFormatter, Button, Modal, FormSection, sanitizeInteger, blockNonIntegerKeys,
+    useToast, useCurrencyFormatter, useCompanySettings, useDateFormatter, Button, Modal, FormSection, sanitizeInteger, blockNonIntegerKeys, useLiveRefresh,
 } from '../../../components/shared';
 import {
     ArrowLeft, Printer, Pencil, MapPin, Calendar, Hash, Package, Truck, PackageCheck,
@@ -43,46 +44,26 @@ export default function ViewStockTransferPage({ transferId, onCancel, onEdit, pe
         return parts.join(' + ');
     };
 
-    const fetchTransfer = useCallback(async () => {
+    const fetchTransfer = useCallback(async ({ silent = false } = {}) => {
         if (!transferId) return;
-        setLoading(true);
+        if (!silent) setLoading(true);
         try {
             const res = await axios.get(`api/stock-transfers/${transferId}`);
             setTransfer(res.data.data);
         } catch {
-            toast.error('Failed to load transfer');
+            if (!silent) toast.error('Failed to load transfer');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     }, [transferId, toast]);
 
     useEffect(() => {
         fetchTransfer();
     }, [fetchTransfer]);
+    useLiveRefresh(() => fetchTransfer({ silent: true }));
 
     const printPdf = (url) => {
-        const existing = document.getElementById('print-pdf-iframe');
-        if (existing) existing.remove();
-
-        const iframe = document.createElement('iframe');
-        iframe.id = 'print-pdf-iframe';
-        iframe.style.position = 'fixed';
-        iframe.style.left = '-9999px';
-        iframe.style.top = '-9999px';
-        iframe.style.width = '1px';
-        iframe.style.height = '1px';
-        iframe.style.border = 'none';
-        iframe.src = url;
-        iframe.onload = () => {
-            try {
-                iframe.contentWindow?.focus();
-                iframe.contentWindow?.print();
-            } catch {
-                window.open(url, '_blank');
-                iframe.remove();
-            }
-        };
-        document.body.appendChild(iframe);
+        return printUrl(url, 'Stock Transfer');
     };
 
     const handlePrint = () => printPdf(`api/stock-transfers/${transferId}/pdf`);

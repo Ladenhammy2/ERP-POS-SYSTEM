@@ -34,6 +34,7 @@ class NotificationsTest extends TestCase
         $user = User::factory()->create(['role' => 'admin']);
         $user->companies()->attach($company);
         Session::put('current_company_id', $company->id);
+        Session::put('auth.password_confirmed_at', time());
 
         return $user;
     }
@@ -50,6 +51,7 @@ class NotificationsTest extends TestCase
         $user = User::factory()->create(['role' => 'staff']);
         $user->companies()->attach($company);
         Session::put('current_company_id', $company->id);
+        Session::put('auth.password_confirmed_at', time());
 
         return $user;
     }
@@ -222,6 +224,21 @@ class NotificationsTest extends TestCase
         $this->assertSame('Hi Jane, invoice INV-9 = 1,234.50', $out);
     }
 
+    public function test_tag_parser_money_uses_company_precision(): void
+    {
+        // Context without a business precision falls back to 2dp.
+        $two = TagParser::parse('{total_amount}', ['doc' => ['total' => 1234.567]]);
+        $this->assertSame('1,234.57', $two);
+
+        // A 3dp company (e.g. KWD/BHD) renders 3dp — N12 fix.
+        $three = TagParser::parse('{total_amount} / {items_list}', [
+            'business' => ['precision' => 3],
+            'doc' => ['total' => 1234.567],
+            'items' => [['name' => 'Widget', 'qty' => 2, 'total' => 9.9]],
+        ]);
+        $this->assertSame('1,234.567 / Widget x2 = 9.900', $three);
+    }
+
     // ─── Manual send / preview ───────────────────────────────────────
 
     public function test_preview_renders_parsed_bodies(): void
@@ -319,7 +336,7 @@ class NotificationsTest extends TestCase
         $company = $this->makeCompany();
         $admin = $this->makeAdmin($company);
         $settings = NtfSetting::forCompany($company->id);
-        $settings->update(['smtp_config' => ['host' => 'smtp.example.com', 'password' => 'real-secret']]);
+        $settings->update(['smtp_config' => ['host' => 'smtp.example.com', 'password' => 'R3al!x1']]);
 
         $masked = $settings->fresh()->masked();
         $this->assertSame('••••••••', $masked['smtp_config']['password']);
@@ -329,7 +346,7 @@ class NotificationsTest extends TestCase
             'smtp_config' => $masked['smtp_config'],
         ])->assertOk();
 
-        $this->assertSame('real-secret', $settings->fresh()->smtp_config['password']);
+        $this->assertSame('R3al!x1', $settings->fresh()->smtp_config['password']);
     }
 
     // ─── Console commands ────────────────────────────────────────────

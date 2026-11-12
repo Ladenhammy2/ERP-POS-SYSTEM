@@ -140,7 +140,7 @@ class DeductionController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:50', \App\Support\TenantRule::unique('deductions', 'code')],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'type' => ['required', Rule::in(['fixed', 'percentage'])],
             'amount' => ['nullable', 'numeric', 'min:0'],
             'percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],
@@ -173,7 +173,7 @@ class DeductionController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:50', \App\Support\TenantRule::unique('deductions', 'code')->ignore($deduction->id)],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'type' => ['required', Rule::in(['fixed', 'percentage'])],
             'amount' => ['nullable', 'numeric', 'min:0'],
             'percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],

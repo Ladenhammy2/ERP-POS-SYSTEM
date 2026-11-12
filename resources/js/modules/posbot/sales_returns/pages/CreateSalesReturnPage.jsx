@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
+import { printUrl } from '../../../../lib/printDoc';
 import {
     useToast, Button, FormContainer, FormSection,
     useCurrencyFormatter, useCompanySettings, useDateFormatter, DateChooser, Modal,
@@ -456,28 +457,7 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
     };
 
     const printPdf = (id) => {
-        const url = `api/sales-returns/${id}/pdf`;
-        const existing = document.getElementById('print-pdf-iframe');
-        if (existing) existing.remove();
-        const iframe = document.createElement('iframe');
-        iframe.id = 'print-pdf-iframe';
-        iframe.style.position = 'fixed';
-        iframe.style.left = '-9999px';
-        iframe.style.top = '-9999px';
-        iframe.style.width = '1px';
-        iframe.style.height = '1px';
-        iframe.style.border = 'none';
-        iframe.src = url;
-        iframe.onload = () => {
-            try {
-                iframe.contentWindow?.focus();
-                iframe.contentWindow?.print();
-            } catch {
-                window.open(url, '_blank');
-                iframe.remove();
-            }
-        };
-        document.body.appendChild(iframe);
+        return printUrl(`api/sales-returns/${id}/pdf`, 'Sales Return');
     };
 
     // ─── Search step (no sale loaded yet) ───────────────────────────

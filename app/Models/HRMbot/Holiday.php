@@ -14,6 +14,7 @@ class Holiday extends Model
 
     protected $fillable = [
         'company_id',
+        'branch_id',
         'name',
         'holiday_date',
         'is_recurring',

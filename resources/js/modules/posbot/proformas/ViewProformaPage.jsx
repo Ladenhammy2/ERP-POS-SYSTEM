@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
+import { printUrl } from '../../../lib/printDoc';
 import {
-    useToast, useCurrencyFormatter, useCompanySettings, useDateFormatter, Button, Modal,
+    useToast, useCurrencyFormatter, useCompanySettings, useDateFormatter, Button, Modal, useLiveRefresh,
 } from '../../../components/shared';
 import {
     ArrowLeft, Printer, Pencil, User, Calendar, Hash, FileText, Package,
@@ -30,46 +31,26 @@ export default function ViewProformaPage({ proformaId, onCancel, onEdit, onConve
     const { formatDate } = useDateFormatter();
     const currencyCode = settings?.default_currency_code || '';
 
-    const fetchProforma = useCallback(async () => {
+    const fetchProforma = useCallback(async ({ silent = false } = {}) => {
         if (!proformaId) return;
-        setLoading(true);
+        if (!silent) setLoading(true);
         try {
             const res = await axios.get(`api/proformas/${proformaId}`);
             setProforma(res.data.data);
         } catch {
-            toast.error('Failed to load proforma');
+            if (!silent) toast.error('Failed to load proforma');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     }, [proformaId, toast]);
 
     useEffect(() => {
         fetchProforma();
     }, [fetchProforma]);
+    useLiveRefresh(() => fetchProforma({ silent: true }));
 
     const printPdf = (url) => {
-        const existing = document.getElementById('print-pdf-iframe');
-        if (existing) existing.remove();
-
-        const iframe = document.createElement('iframe');
-        iframe.id = 'print-pdf-iframe';
-        iframe.style.position = 'fixed';
-        iframe.style.left = '-9999px';
-        iframe.style.top = '-9999px';
-        iframe.style.width = '1px';
-        iframe.style.height = '1px';
-        iframe.style.border = 'none';
-        iframe.src = url;
-        iframe.onload = () => {
-            try {
-                iframe.contentWindow?.focus();
-                iframe.contentWindow?.print();
-            } catch {
-                window.open(url, '_blank');
-                iframe.remove();
-            }
-        };
-        document.body.appendChild(iframe);
+        return printUrl(url, 'Proforma');
     };
 
     const handlePrint = () => {
@@ -412,6 +393,18 @@ export default function ViewProformaPage({ proformaId, onCancel, onEdit, onConve
                             <span className="text-sm text-slate-500 dark:text-slate-400">Total Tax</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">+{formatCurrency(proforma.tax_total, currencyCode)}</span>
                         </div>
+                        {Number(proforma.invoice_discount_amount || 0) > 0 && (
+                            <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                                <span className="text-sm text-slate-500 dark:text-slate-400">Invoice Discount</span>
+                                <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatCurrency(proforma.invoice_discount_amount, currencyCode)}</span>
+                            </div>
+                        )}
+                        {Number(proforma.order_tax_amount || 0) > 0 && (
+                            <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                                <span className="text-sm text-slate-500 dark:text-slate-400">Order Tax</span>
+                                <span className="text-sm font-medium text-slate-700 dark:text-slate-300">+{formatCurrency(proforma.order_tax_amount, currencyCode)}</span>
+                            </div>
+                        )}
                         <div className="flex items-center justify-between py-2">
                             <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Grand Total</span>
                             <span className="text-lg font-bold text-indigo-600 dark:text-indigo-400">{formatCurrency(proforma.grand_total, currencyCode)}</span>

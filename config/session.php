@@ -127,10 +127,15 @@ return [
     |
     */
 
-    'cookie' => env(
-        'SESSION_COOKIE',
-        Str::slug((string) env('APP_NAME', 'laravel')).'-session'
-    ),
+    /*
+    | APP_NAME is 'Laravel' on stock .env files, which makes the derived
+    | cookie name 'laravel-session' — the same name every other Laravel app
+    | on the host uses. On a shared dev host (localhost/*) the apps clobber
+    | each other's cookie mid-session → requests arrive as guest → 401 → the
+    | SPA's session-expired handler logs the user out. A fixed, unique name
+    | isolates this app regardless of APP_NAME.
+    */
+    'cookie' => env('SESSION_COOKIE', 'sehacore_session'),
 
     /*
     |--------------------------------------------------------------------------
@@ -169,7 +174,9 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    // SEC-008 — production defaults to Secure unless an operator
+    // explicitly opts out; local HTTP dev keeps working when unset.
+    'secure' => env('SESSION_SECURE_COOKIE', env('APP_ENV') === 'production'),
 
     /*
     |--------------------------------------------------------------------------

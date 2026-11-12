@@ -137,8 +137,16 @@ class IdempotencyTest extends TestCase
         [$user, $company] = $this->setupCompanyScope();
         $product = $this->makeTrackedProduct($company, 10);
 
-        // Completed sale on credit (payment disabled → balance due).
+        // Completed sale on credit (payment disabled → balance due) —
+        // credit needs an owned receivable, walk-ins are hard-rejected.
+        $customer = \App\Models\POSbot\Customer::create([
+            'company_id' => $company->id,
+            'name' => 'Credit Customer',
+            'credit_limit' => 1000000,
+            'is_active' => true,
+        ]);
         $this->actingAs($user)->postJson('/api/sales', $this->salePayload($product, 'sale-' . uniqid(), [
+            'customer_id' => $customer->id,
             'payment' => ['enabled' => false],
         ]))->assertStatus(201);
         $sale = Sale::firstOrFail();
@@ -331,8 +339,16 @@ class IdempotencyTest extends TestCase
         [$user, $company] = $this->setupCompanyScope();
         $product = $this->makeTrackedProduct($company, 10);
 
-        // Draft sale — no stock deducted yet.
+        // Draft sale — no stock deducted yet. Completing it mints an
+        // unpaid COMPLETED sale, so it needs a credit-bearing customer.
+        $customer = \App\Models\POSbot\Customer::create([
+            'company_id' => $company->id,
+            'name' => 'Credit Customer',
+            'credit_limit' => 1000000,
+            'is_active' => true,
+        ]);
         $this->actingAs($user)->postJson('/api/sales', $this->salePayload($product, 'sale-' . uniqid(), [
+            'customer_id' => $customer->id,
             'status' => 'DRAFT',
             'payment' => ['enabled' => false],
         ]))->assertStatus(201);

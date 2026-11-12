@@ -57,7 +57,9 @@ class SaSubscription extends Model
         }
 
         if ($this->status === self::STATUS_TRIAL) {
-            return $this->trial_ends_at === null || $this->trial_ends_at->isFuture();
+            // Fail closed: a trial with no end date is a data anomaly,
+            // not a permanent grant — the daily sweep then expires it.
+            return $this->trial_ends_at !== null && $this->trial_ends_at->isFuture();
         }
 
         return false;

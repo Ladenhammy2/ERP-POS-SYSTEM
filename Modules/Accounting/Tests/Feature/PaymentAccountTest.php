@@ -331,7 +331,15 @@ class PaymentAccountTest extends TestCase
         [$user, $company] = $this->setupCompanyScope();
         $account = $this->paymentAccount($company);
         $account->update(['current_balance' => 1000]);
-        $sale = $this->sale($company);
+        // Deleting the payment raises balance_due — a walk-in due sale
+        // fails the credit check, so the fixture names a customer.
+        $customer = \App\Models\POSbot\Customer::create([
+            'company_id' => $company->id,
+            'name' => 'Customer ' . uniqid(),
+            'code' => 'CUST-' . uniqid(),
+            'is_active' => true,
+        ]);
+        $sale = $this->sale($company, ['customer_id' => $customer->id]);
 
         $payment = SalePayment::create([
             'company_id' => $company->id,

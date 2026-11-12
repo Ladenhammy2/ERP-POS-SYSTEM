@@ -68,7 +68,7 @@ class RolePermissionHardeningTest extends TestCase
         unset($attrs['is_superadmin']);
 
         $user = User::factory()->create([
-            'password' => bcrypt('secret-pass-1'),
+            'password' => bcrypt('S3cr!t12'),
             'status' => 'active',
             ...$attrs,
         ]);
@@ -101,7 +101,7 @@ class RolePermissionHardeningTest extends TestCase
 
         $this->actingAs($actor)->postJson('/api/users', [
             'name' => 'Escalated', 'email' => 'esc@test.com',
-            'password' => 'Secret123', 'role' => $adminRoleId, 'status' => 'active',
+            'password' => 'S3cret!3', 'role' => $adminRoleId, 'status' => 'active',
         ])->assertForbidden();
 
         $this->assertDatabaseMissing('users', ['email' => 'esc@test.com']);
@@ -152,7 +152,7 @@ class RolePermissionHardeningTest extends TestCase
 
         $this->actingAs($admin)->postJson('/api/users', [
             'name' => 'Second Admin', 'email' => 'admin2@test.com',
-            'password' => 'Secret123', 'role' => $adminRoleId, 'status' => 'active',
+            'password' => 'S3cret!3', 'role' => $adminRoleId, 'status' => 'active',
         ])->assertCreated()->assertJsonPath('role_pending_approval', true);
 
         $target = User::where('email', 'admin2@test.com')->firstOrFail();
@@ -169,7 +169,7 @@ class RolePermissionHardeningTest extends TestCase
 
         $this->actingAs($super)->postJson('/api/users', [
             'name' => 'Second Admin', 'email' => 'admin2@test.com',
-            'password' => 'Secret123', 'role' => $adminRoleId, 'status' => 'active',
+            'password' => 'S3cret!3', 'role' => $adminRoleId, 'status' => 'active',
         ])->assertCreated();
 
         $this->assertSame('admin', User::where('email', 'admin2@test.com')->value('role'));
@@ -211,7 +211,7 @@ class RolePermissionHardeningTest extends TestCase
         $admin = $this->makeAdmin();
 
         $this->actingAs($admin)->postJson('/api/users', [
-            'name' => 'X', 'email' => 'x2@test.com', 'password' => 'Secret123',
+            'name' => 'X', 'email' => 'x2@test.com', 'password' => 'S3cret!3',
             'role' => $foreign->id, 'status' => 'active',
         ])->assertForbidden();
     }
@@ -243,7 +243,7 @@ class RolePermissionHardeningTest extends TestCase
         // But CAN assign it to a user (global roles are shared templates)
         $this->actingAs($admin)->postJson('/api/users', [
             'name' => 'Cashier', 'email' => 'cashier@test.com',
-            'password' => 'Secret123', 'role' => $platform->id, 'status' => 'active',
+            'password' => 'S3cret!3', 'role' => $platform->id, 'status' => 'active',
         ])->assertCreated();
     }
 
@@ -452,7 +452,7 @@ class RolePermissionHardeningTest extends TestCase
 
         $this->assertTrue($user->fresh()->hasPermission('sales.view'));
         $this->assertTrue($user->fresh()->hasPermission('sales.create'));
-        $this->assertFalse($user->fresh()->hasPermission('sales.credit_override'));
+        $this->assertFalse($user->fresh()->hasPermission('sales.price_override'));
         $this->assertFalse($user->fresh()->hasPermission('sales.edit_completed'));
         $this->assertFalse($user->fresh()->hasPermission('sales.backdate'));
     }
@@ -471,10 +471,10 @@ class RolePermissionHardeningTest extends TestCase
 
     public function test_explicit_grant_of_sensitive_code_still_works(): void
     {
-        $this->makeRole('override-role', ['sales.manage', 'sales.credit_override']);
+        $this->makeRole('override-role', ['sales.manage', 'sales.price_override']);
         $user = $this->makeUser(['role' => 'override-role']);
 
-        $this->assertTrue($user->fresh()->hasPermission('sales.credit_override'));
+        $this->assertTrue($user->fresh()->hasPermission('sales.price_override'));
     }
 
     // ---------------------------------------------------------------

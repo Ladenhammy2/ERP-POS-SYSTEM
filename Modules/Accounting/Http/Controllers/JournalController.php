@@ -22,6 +22,7 @@ use Illuminate\Validation\Rule;
 use Modules\Accounting\Models\Account;
 use Modules\Accounting\Models\Journal;
 use Modules\Accounting\Services\LedgerService;
+use Modules\Accounting\Services\ReconciliationService;
 use App\Support\TableParams;
 
 class JournalController extends Controller
@@ -134,13 +135,17 @@ class JournalController extends Controller
             ],
             'client_request_id' => Idempotent::rule(),
             'reference_number' => ['nullable', 'string', 'max:100'],
-            'memo' => ['nullable', 'string', 'max:1000'],
+            'memo' => ['nullable', 'string', 'max:1000', 'max:2000'],
             // FX capture — when the underlying document was in a foreign
             // currency, the journal records what it was and at what rate
             // it was converted (base = foreign × fx_rate).
             'currency_code' => ['nullable', 'string', 'size:3', 'exists:currencies,code'],
             'fx_rate' => ['required_with:currency_code', 'nullable', 'numeric', 'gt:0', 'max:999999999'],
             'foreign_amount' => ['required_with:currency_code', 'nullable', 'numeric', 'gt:0', 'max:999999999999'],
+            // Optional explicit target branch — 0 = company-level. Shape
+            // only here; existence/company/access all asserted inside
+            // writableBranchId() (403 on foreign branches), matching POS.
+            'branch_id' => ['nullable', 'integer', 'min:0'],
             'lines' => ['required', 'array', 'min:2', 'max:200'],
             'lines.*.account_id' => [
                 'required',
@@ -155,6 +160,14 @@ class JournalController extends Controller
             'lines.*.memo' => ['nullable', 'string', 'max:255'],
         ]);
 
+        // Branch-aware write: 0 = company-level (unrestricted only),
+        // positive = assertCanAccess. A restricted user with no working
+        // branch would mint a NULL draft they cannot see or approve.
+        $branchId = BranchScope::writableBranchId($request, session('current_branch_id'));
+        if (BranchScope::accessibleIds() !== null && $branchId === null) {
+            return response()->json(['message' => 'Select a branch before creating a journal entry.'], 422);
+        }
+
         // Idempotent replay — a retried submission returns its original
         // draft instead of booking a second one.
         if ($existing = Idempotent::existing(Journal::class, $request)) {
@@ -167,11 +180,12 @@ class JournalController extends Controller
 
         try {
             $journal = Idempotent::run($request, Journal::class, fn () =>
-                DB::transaction(function () use ($validated) {
+                DB::transaction(function () use ($validated, $branchId) {
                     $this->ledger->assertSufficientBalances($validated['lines'], (int) session('current_company_id'));
 
                     return $this->ledger->draft([
                         'entry_date' => $validated['entry_date'],
+                        'branch_id' => $branchId,
                         'reference_number' => $validated['reference_number'] ?? null,
                         'memo' => $validated['memo'] ?? null,
                         'source_type' => 'manual_journal',
@@ -224,6 +238,7 @@ class JournalController extends Controller
     {
         $this->logAudit('draft_discarded', $journal);
         $this->ledger->discardDraft($journal);
+        $this->releaseReconClaims($journal);
 
         return response()->json(['message' => "Draft {$journal->journal_no} discarded"]);
     }
@@ -238,14 +253,22 @@ class JournalController extends Controller
     {
         $validated = $request->validate([
             'entry_date' => ['required', 'date'],
-            'memo' => ['nullable', 'string'],
+            'memo' => ['nullable', 'string', 'max:2000'],
             'balances' => ['required', 'array', 'min:1'],
             'balances.*.account_id' => [
                 'required',
                 Rule::exists('acc_accounts', 'id')->where('company_id', (int) session('current_company_id')),
             ],
             'balances.*.amount' => ['required', 'numeric', 'min:0'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
         ]);
+
+        // Same branch write contract as store() — the opening journal
+        // lands where the actor is authorized to post.
+        $branchId = BranchScope::writableBranchId($request, session('current_branch_id'));
+        if (BranchScope::accessibleIds() !== null && $branchId === null) {
+            return response()->json(['message' => 'Select a branch before posting opening balances.'], 422);
+        }
 
         $companyId = (int) session('current_company_id');
         $accounts = Account::withoutGlobalScopes()
@@ -296,6 +319,7 @@ class JournalController extends Controller
                 'reference_number' => 'OPENING-BALANCES',
                 'source_type' => 'opening_balances',
                 'source_id' => 1,
+                'branch_id' => $branchId,
                 'memo' => $validated['memo'] ?? 'Opening balances',
                 'lines' => $lines,
             ]);
@@ -327,6 +351,7 @@ class JournalController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
+        $this->releaseReconClaims($journal);
         $this->logAudit('voided', $journal, ['reason' => $validated['reason'], 'reversal' => $reversal->journal_no]);
 
         return response()->json([
@@ -345,6 +370,7 @@ class JournalController extends Controller
             'company_id' => (int) session('current_company_id'),
             'branch_id' => session('current_branch_id'),
             'user_id' => (int) Auth::id(),
+            'access' => BranchScope::accessibleIds(),
             'search' => $search,
         ])), now()->addSeconds(60), function () use ($search) {
             $query = Account::query()->where('is_active', true);
@@ -360,6 +386,23 @@ class JournalController extends Controller
         });
 
         return response()->json($payload);
+    }
+
+    /**
+     * A voided/discarded journal releases its reconciliation claims —
+     * booked statement lines reopen and open-statement matches are freed.
+     * Failure must not block the void itself, so it fails soft.
+     */
+    private function releaseReconClaims(Journal $journal): void
+    {
+        try {
+            app(ReconciliationService::class)->releaseJournal($journal->id);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('recon release failed after journal void/discard', [
+                'journal_id' => $journal->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     private function logAudit(string $action, Journal $journal, array $extra = []): void

@@ -3,7 +3,7 @@ import axios from 'axios';
 import {
     useToast, Button, FormContainer, FormSection, FormLabel,
     Modal, DateChooser, useCurrencyFormatter, useDateFormatter, useCompanySettings,
-    PaymentFormModal,
+    PaymentFormModal, useLiveRefresh,
 } from '../../../components/shared';
 import { useIdempotentSubmit } from '../../../components/shared/useIdempotentSubmit';
 import {
@@ -87,21 +87,22 @@ export default function ViewExpensePage({ expenseId, onBack, onEdit, permissions
     const canCancel = permissions.includes('expense.cancel');
     const canPay = permissions.includes('expense.pay');
 
-    const fetchExpense = useCallback(async () => {
-        setLoading(true);
+    const fetchExpense = useCallback(async ({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         try {
             const res = await axios.get(`api/expenses/${expenseId}`);
             setExpense(res.data.data);
         } catch {
-            toast.error('Failed to load expense');
+            if (!silent) toast.error('Failed to load expense');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     }, [expenseId, toast]);
 
     useEffect(() => {
         fetchExpense();
     }, [fetchExpense]);
+    useLiveRefresh(() => fetchExpense({ silent: true }));
 
     const handlePrint = () => {
         window.open(`api/expenses/${expenseId}/pdf`, '_blank');

@@ -16,7 +16,10 @@ class ActivityUserPoint extends Model
 
     protected static function branchScopeIncludesSharedRows(): bool
     {
-        return false;
+        // Company-social record — targeting lives in target_audience /
+        // attendee lists, never branch_id. branch_id is stamped NULL so
+        // every branch (restricted users included) can see these rows.
+        return true;
     }
 
     protected $fillable = [

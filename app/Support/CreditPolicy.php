@@ -5,22 +5,27 @@ namespace App\Support;
 use App\Models\POSbot\Customer;
 use App\Models\POSbot\Sale;
 use Illuminate\Http\Exceptions\HttpResponseException;
-use Illuminate\Support\Facades\Auth;
 
 /**
  * Checkout credit enforcement.
  *
  * A COMPLETED sale with balance_due > 0 extends credit. customers.credit_limit
- * is the ceiling on (opening_balance + Σ unpaid balance_due); before this
- * policy the limit was only reported on, never enforced — and a walk-in
- * (customer_id = null) due sale created an unowned receivable.
- * Deactivated customers cannot take on NEW credit at all — the flag
- * freezes the account, bypassing pickers alone was never a guarantee
- * since a crafted request can still name the customer id.
+ * is the ceiling on (opening_balance + Σ unpaid balance_due); a NULL limit
+ * means unlimited. A walk-in (customer_id = null) due sale is rejected —
+ * credit needs an identity. Deactivated customers cannot take on NEW
+ * credit at all — the flag freezes the account; bypassing pickers alone
+ * was never a guarantee since a crafted request can still name the
+ * customer id.
  *
  * Must be called INSIDE the transaction that writes the sale: the customer
  * row is locked FOR UPDATE so two concurrent checkouts serialize on the
  * same available credit instead of both passing the check.
+ *
+ * The limit is a hard ceiling for EVERY account — no permission bypasses
+ * it (the old sales.credit_override grant was removed: an admin blanket
+ * grant made the limit decorative for exactly the accounts that sell the
+ * most). The sanctioned override is raising the customer's credit_limit —
+ * an audited master-data change — never a per-sale skip.
  */
 class CreditPolicy
 {
@@ -58,12 +63,6 @@ class CreditPolicy
                 'customer_inactive' => true,
                 'message' => "Customer {$customer->name} is inactive and cannot take on new credit.",
             ], 422));
-        }
-
-        // Deliberate grant — exact-match (F6): sales.manage does NOT
-        // imply it; admins pass via the isAdmin() bypass.
-        if (Auth::user()?->hasPermission('sales.credit_override')) {
-            return;
         }
 
         if (! $customerId) {

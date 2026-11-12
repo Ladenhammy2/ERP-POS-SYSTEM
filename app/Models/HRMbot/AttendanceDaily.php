@@ -25,6 +25,7 @@ class AttendanceDaily extends Model
 
     protected $fillable = [
         'company_id',
+        'branch_id',
         'employee_id',
         'shift_instance_id',
         'work_date',

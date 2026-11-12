@@ -905,6 +905,9 @@ class StockReportController extends Controller
             ? collect()
             : \App\Models\POSbot\GoodsReceivedNote::withoutGlobalScopes()
                 ->with('purchaseOrder:id,po_number')
+                // GRN numbers restart per company — pin the tenant so a
+                // colliding foreign GRN can't shadow the local lookup.
+                ->where('company_id', session('current_company_id'))
                 ->whereIn('grn_number', $grnRefs)->get()
                 ->mapWithKeys(fn ($g) => [$g->grn_number => $g->purchaseOrder?->po_number]);
 

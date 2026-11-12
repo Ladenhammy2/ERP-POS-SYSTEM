@@ -11,6 +11,7 @@ use Modules\Notifications\Models\NtfPushToken;
 use Modules\Notifications\Models\NtfSetting;
 use Modules\Notifications\Models\NtfTemplate;
 use Modules\Notifications\Support\ContextFactory;
+use Modules\Notifications\Support\ErrorScrubber;
 use Modules\Notifications\Support\MessageSanitizer;
 use Modules\Notifications\Support\TagParser;
 
@@ -164,10 +165,30 @@ class DispatchService
     }
 
     /**
-     * Execute one queued log row — invoked by SendNotificationJob.
+     * Execute one queued log row — invoked by SendNotificationJob (and
+     * directly by testEmail). NTF-04: the queued → sending transition is
+     * an ATOMIC conditional update — a resend racing the original job,
+     * or two resends, can only ever let one claimant through, so the
+     * same customer message can't deliver twice.
      */
     public function deliver(NtfLog $log): void
     {
+        if ($log->status !== 'queued') {
+            // sent/failed are terminal; 'sending' means another process
+            // already holds the claim — never redeliver on a stale copy.
+            return;
+        }
+
+        $claimed = NtfLog::withoutGlobalScopes()
+            ->whereKey($log->id)
+            ->where('status', 'queued')
+            ->update(['status' => 'sending']) > 0;
+
+        if (! $claimed) {
+            return;
+        }
+        $log->status = 'sending';
+
         $settings = NtfSetting::forCompany((int) $log->company_id);
 
         $sender = match ($log->channel) {
@@ -203,11 +224,7 @@ class DispatchService
     /** Gateway error bodies can echo request params — never store secrets. */
     private static function scrubError(string $message): string
     {
-        return substr(preg_replace(
-            '/(bearer|token|key|password|secret|authorization)[=: ]\S+/i',
-            '$1=***',
-            $message
-        ), 0, 500);
+        return ErrorScrubber::clean($message);
     }
 
     private function auditDeliveryFailure(NtfLog $log): void
@@ -388,26 +405,49 @@ class DispatchService
      */
     private function internalUsers(array $context, NtfSetting $settings)
     {
+        $companyId = (int) $settings->company_id;
+        $memberOfCompany = fn ($q) => $q->where(function ($m) use ($companyId) {
+            $m->whereHas('companies', fn ($c) => $c->where('companies.id', $companyId))
+                ->orWhereHas('branches', fn ($b) => $b->where('branches.company_id', $companyId));
+        });
+
         // Manual-send override wins, then module settings, then fallback.
-        $ids = $context['recipient']['user_ids'] ?? [];
+        $manualIds = $context['recipient']['user_ids'] ?? [];
+        $ids = $manualIds;
         if (empty($ids)) {
             $ids = $settings->internal_recipient_ids ?? [];
         }
 
         if (empty($ids)) {
-            $companyId = (int) $settings->company_id;
-            $users = User::withoutGlobalScopes()
-                ->where(function ($q) use ($companyId) {
-                    $q->whereHas('companies', fn ($c) => $c->where('companies.id', $companyId))
-                        ->orWhereHas('branches', fn ($b) => $b->where('branches.company_id', $companyId));
-                })
+            return User::withoutGlobalScopes()
+                ->where($memberOfCompany)
                 ->get()
-                ->filter(fn (User $u) => $u->isAdmin() || $u->hasPermission('notifications.manage'));
-
-            return $users->values();
+                // Company-wide figures (daily P&L, all-branch stock/expiry)
+                // go to unrestricted members only — a branch-restricted
+                // user's alert would leak the other branches' totals.
+                ->filter(fn (User $u) => $u->accessibleBranchIds($companyId) === null
+                    && ($u->isAdmin() || $u->hasPermission('notifications.manage')))
+                ->values();
         }
 
-        return User::withoutGlobalScopes()->whereIn('id', $ids)->get();
+        // Ids were validated when stored — re-check membership at send time
+        // so a user later removed from the company stops receiving alerts.
+        $users = User::withoutGlobalScopes()
+            ->whereIn('id', $ids)
+            ->where($memberOfCompany)
+            ->get();
+
+        // The stored settings list receives scheduled company-wide alerts
+        // (P&L, all-branch stock/expiry) — restricted members must not be
+        // on it. Manually-chosen user_ids are a direct message, not a bulk
+        // alert, so they stay membership-checked only.
+        if (empty($manualIds)) {
+            $users = $users
+                ->filter(fn (User $u) => $u->accessibleBranchIds($companyId) === null)
+                ->values();
+        }
+
+        return $users;
     }
 
     private static function fieldsFor(string $channel): array

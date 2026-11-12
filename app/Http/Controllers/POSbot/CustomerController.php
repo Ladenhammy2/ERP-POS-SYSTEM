@@ -164,7 +164,7 @@ class CustomerController extends Controller
 
     public function nextCode(): JsonResponse
     {
-        return response()->json(['data' => ['code' => $this->generateCustomerCode()]]);
+        return response()->json(['data' => ['code' => $this->peekCustomerCode()]]);
     }
 
     /**
@@ -174,22 +174,33 @@ class CustomerController extends Controller
     {
         $opening = (float) ($customer->opening_balance ?? 0);
 
+        // R6 — credit exposure is a company-level fact: the customer owes
+        // the company, not one branch. The earlier branch-sliced figure
+        // understated debt rung up at sibling locations (exactly where a
+        // credit-limit check would be gamed). Keep the slice as a
+        // secondary metric for the UI.
         $salesBalance = 0;
+        $branchSalesBalance = 0;
         if (\Schema::hasTable('sales')) {
-            $salesBalanceQuery = \DB::table('sales')->whereNull('sales.deleted_at')
+            $base = fn () => \DB::table('sales')->whereNull('sales.deleted_at')
                 ->where('customer_id', $customer->id)
+                ->where('company_id', $customer->company_id)
                 ->whereIn('status', \App\Models\POSbot\Sale::LIVE_STATUSES);
-            BranchScope::constrain($salesBalanceQuery, 'branch_id');
-            $salesBalance = (float) $salesBalanceQuery->sum('balance_due');
-        }
 
-        $totalOutstanding = $opening + $salesBalance;
+            $salesBalance = (float) $base()->sum('balance_due');
+
+            $branchQuery = $base();
+            BranchScope::constrain($branchQuery, 'branch_id');
+            $branchSalesBalance = (float) $branchQuery->sum('balance_due');
+        }
 
         return response()->json([
             'data' => [
                 'opening_balance' => $opening,
                 'sales_balance' => $salesBalance,
-                'total_outstanding' => $totalOutstanding,
+                'branch_sales_balance' => $branchSalesBalance,
+                'total_outstanding' => $opening + $salesBalance,
+                'branch_outstanding' => $opening + $branchSalesBalance,
                 'credit_limit' => $customer->credit_limit !== null ? (float) $customer->credit_limit : null,
                 'credit_balance' => (float) ($customer->credit_balance ?? 0),
             ],
@@ -206,25 +217,37 @@ class CustomerController extends Controller
             'alt_phone' => ['nullable', 'string', 'max:50'],
             'tax_number' => ['nullable', 'string', 'max:100'],
             'registration_number' => ['nullable', 'string', 'max:100'],
-            'address' => ['nullable', 'string'],
+            'address' => ['nullable', 'string', 'max:500'],
             'city' => ['nullable', 'string', 'max:100'],
             'state' => ['nullable', 'string', 'max:100'],
             'postal_code' => ['nullable', 'string', 'max:20'],
             'country' => ['nullable', 'string', 'max:100'],
-            'opening_balance' => ['nullable', 'numeric'],
-            'credit_limit' => ['nullable', 'numeric'],
+            'opening_balance' => ['nullable', 'numeric', 'max:999999999999'],
+            'credit_limit' => ['nullable', 'numeric', 'max:999999999999'],
             'payment_terms' => ['nullable', 'string', 'max:100'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'is_active' => ['nullable', 'boolean'],
             'notification_opt_out' => ['nullable', 'boolean'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
         ]);
+
+        // Submitted branch wins ('0' = company-level, unrestricted-gated),
+        // else the session pin — a NULL stamp on a restricted user would be
+        // a company-level write, so gate it instead of silently broadening.
+        $branchId = BranchScope::writableBranchId(
+            $request,
+            session('current_branch_id') ? (int) session('current_branch_id') : null
+        );
+        if ($branchId === null) {
+            BranchScope::assertCanViewCompanyLevel();
+        }
 
         $code = $this->generateCustomerCode();
 
-        $customer = DB::transaction(function () use ($validated, $code) {
+        $customer = DB::transaction(function () use ($validated, $code, $branchId) {
             $customer = Customer::create(array_merge($validated, [
                 'code' => $code,
-                'branch_id' => session('current_branch_id'),
+                'branch_id' => $branchId,
             ]));
 
             $this->logAudit('created', $customer, null, $customer->getAttributes());
@@ -245,6 +268,10 @@ class CustomerController extends Controller
 
     public function update(Request $request, Customer $customer): JsonResponse
     {
+        // Company-level customers (NULL branch) are shared config — only
+        // unrestricted users may rewrite them.
+        BranchScope::assertWritable($customer->branch_id);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'type' => ['nullable', 'in:individual,business'],
@@ -253,15 +280,15 @@ class CustomerController extends Controller
             'alt_phone' => ['nullable', 'string', 'max:50'],
             'tax_number' => ['nullable', 'string', 'max:100'],
             'registration_number' => ['nullable', 'string', 'max:100'],
-            'address' => ['nullable', 'string'],
+            'address' => ['nullable', 'string', 'max:500'],
             'city' => ['nullable', 'string', 'max:100'],
             'state' => ['nullable', 'string', 'max:100'],
             'postal_code' => ['nullable', 'string', 'max:20'],
             'country' => ['nullable', 'string', 'max:100'],
-            'opening_balance' => ['nullable', 'numeric'],
-            'credit_limit' => ['nullable', 'numeric'],
+            'opening_balance' => ['nullable', 'numeric', 'max:999999999999'],
+            'credit_limit' => ['nullable', 'numeric', 'max:999999999999'],
             'payment_terms' => ['nullable', 'string', 'max:100'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'is_active' => ['nullable', 'boolean'],
             'notification_opt_out' => ['nullable', 'boolean'],
         ]);
@@ -282,6 +309,8 @@ class CustomerController extends Controller
 
     public function destroy(Customer $customer): JsonResponse
     {
+        BranchScope::assertWritable($customer->branch_id);
+
         // The seeded Walk-in row is where anonymous (customer_id NULL)
         // sales fold in the customer reports — deleting it silently
         // orphans that attribution.
@@ -328,6 +357,20 @@ class CustomerController extends Controller
     {
         $companyId = session('current_company_id');
         $next = NumberSequence::nextForColumn(
+            "posbot.customer.code:{$companyId}",
+            (new Customer)->getTable(),
+            'code',
+            'CU-',
+            ['company_id' => $companyId]
+        );
+
+        return 'CU-' . str_pad($next, 4, '0', STR_PAD_LEFT);
+    }
+
+    private function peekCustomerCode(): string
+    {
+        $companyId = session('current_company_id');
+        $next = NumberSequence::peekForColumn(
             "posbot.customer.code:{$companyId}",
             (new Customer)->getTable(),
             'code',

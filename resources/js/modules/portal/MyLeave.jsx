@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
-import { DataTable, Modal, useToast, AsyncSelect, DateChooser } from '../../components/shared';
+import { DataTable, Modal, useToast, AsyncSelect, DateChooser, useLiveRefresh } from '../../components/shared';
 import { CalendarX, Plus } from 'lucide-react';
 
 export default function MyLeave() {
@@ -14,19 +14,20 @@ export default function MyLeave() {
     const [calendarDays, setCalendarDays] = useState(0);
     const toast = useToast();
 
-    const fetchData = () => {
-        setLoading(true);
+    const fetchData = useCallback(({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         Promise.all([
             axios.get('api/self/leave-balances').catch(() => null),
             axios.get('api/self/leave-requests').catch(() => null),
         ]).then(([lb, lr]) => {
             setBalances(lb?.data?.data || []);
             setRequests(lr?.data?.data || []);
-            setLoading(false);
+            if (!silent) setLoading(false);
         });
-    };
+    }, []);
 
-    useEffect(() => { fetchData(); }, []);
+    useEffect(() => { fetchData(); }, [fetchData]);
+    useLiveRefresh(() => fetchData({ silent: true }));
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -206,7 +207,7 @@ export default function MyLeave() {
                                 value={form.leave_type_id}
                                 onChange={(val) => setForm((prev) => ({ ...prev, leave_type_id: val }))}
                                 endpoint="api/leave-types/search"
-                                resolveEndpoint={(id) => `api/leave-types/${id}`}
+                                resolveEndpoint={(id) => `api/leave-types/${id}/lookup`}
                                 valueKey="id"
                                 itemLabel={(lt) => lt.name || `#${lt.id}`}
                                 itemSublabel={(lt) => lt.code || null}

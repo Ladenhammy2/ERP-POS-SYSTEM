@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { KpiCard, useToast, fetchAllPages } from '@shared';
+import { KpiCard, useToast, fetchAllPages, useLiveRefresh } from '@shared';
 import { canImplied } from '../permissions';
 import { Users, UserCheck, CalendarClock, AlertTriangle, FileText, RefreshCw, Loader2, TrendingUp } from 'lucide-react';
 
@@ -13,8 +13,8 @@ export default function CrmDashboardPage({ onOpenContact, permissions = [] }) {
     const [loading, setLoading] = useState(true);
     const [moving, setMoving] = useState(null);
 
-    const load = useCallback(async () => {
-        setLoading(true);
+    const load = useCallback(async ({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         try {
             const [dashRes, leadsRes] = await Promise.all([
                 axios.get('crm/api/dashboard'),
@@ -23,13 +23,14 @@ export default function CrmDashboardPage({ onOpenContact, permissions = [] }) {
             setStats(dashRes.data.data);
             setLeads(leadsRes);
         } catch (e) {
-            toast.error('Failed to load CRM dashboard');
+            if (!silent) toast.error('Failed to load CRM dashboard');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     }, [toast]);
 
     useEffect(() => { load(); }, [load]);
+    useLiveRefresh(() => load({ silent: true }));
 
     const moveLead = async (lead, stageId) => {
         if (!stageId || Number(stageId) === lead.life_stage_id) return;

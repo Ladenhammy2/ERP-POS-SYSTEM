@@ -14,31 +14,34 @@ use Modules\Notifications\Http\Controllers\TemplateController;
  */
 Route::prefix('notifications/api')->middleware(['web', 'auth'])->group(function () {
 
-    // Templates
+    // Templates — template edits shape every future message (phishing
+    // surface), so writes need a fresh password like other console
+    // mutations (NTF-08). The 423 retry+modal is handled app-wide.
     Route::get('templates', [TemplateController::class, 'index'])
         ->middleware('notification.permission:notifications.center');
     Route::put('templates/{trigger}', [TemplateController::class, 'update'])
-        ->middleware('notification.permission:notifications.manage');
+        ->middleware(['notification.permission:notifications.manage', 'password.confirm']);
 
-    // Settings + test email
+    // Settings + test email — gateway changes redirect every message
+    // AND its credentials; test-email is send-capable. Both confirmed.
     Route::get('settings', [SettingController::class, 'show'])
         ->middleware('notification.permission:notifications.center');
     Route::put('settings', [SettingController::class, 'update'])
-        ->middleware('notification.permission:notifications.manage');
+        ->middleware(['notification.permission:notifications.manage', 'password.confirm']);
     Route::post('settings/test-email', [SettingController::class, 'testEmail'])
-        ->middleware('notification.permission:notifications.manage');
+        ->middleware(['notification.permission:notifications.manage', 'password.confirm']);
 
-    // Delivery logs + resend
+    // Delivery logs + resend — resend re-fires a stored message.
     Route::get('logs', [LogController::class, 'index'])
         ->middleware('notification.permission:notifications.logs');
     Route::post('logs/{log}/resend', [LogController::class, 'resend'])
-        ->middleware('notification.permission:notifications.manage');
+        ->middleware(['notification.permission:notifications.manage', 'password.confirm']);
 
-    // Manual send + preview
+    // Manual send + preview — send is the phishing/spam primitive.
     Route::post('preview', [SendController::class, 'preview'])
         ->middleware('notification.permission:notifications.send');
     Route::post('send', [SendController::class, 'send'])
-        ->middleware('notification.permission:notifications.send');
+        ->middleware(['notification.permission:notifications.send', 'password.confirm']);
 
     // Mobile push — a user registers/removes their own device only.
     Route::post('push-tokens', [PushTokenController::class, 'store'])->middleware('throttle:20,1,push-tokens.');

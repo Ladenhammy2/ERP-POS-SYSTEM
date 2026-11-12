@@ -29,7 +29,9 @@ class SubscriptionGate
      */
     public function filterEnabled(array $names, ?int $companyId): array
     {
-        $subscription = $this->service->currentFor($companyId);
+        // governingFor — a pending checkout never changes the module set
+        // until its payment is approved.
+        $subscription = $this->service->governingFor($companyId);
         $allowed = $subscription?->package?->enabled_modules;
 
         if (! is_array($allowed)) {
@@ -59,7 +61,10 @@ class SubscriptionGate
      */
     public function limitExceeded(?int $companyId, string $resource): ?string
     {
-        $subscription = $this->service->currentFor($companyId);
+        // governingFor — a pending row has no billing window (null
+        // starts_at/ends_at would make invoiceCount count every sale
+        // ever) and its package limits don't apply until approved.
+        $subscription = $this->service->governingFor($companyId);
         $package = $subscription?->package;
         $limit = $package?->limitFor($resource);
 
@@ -80,6 +85,33 @@ class SubscriptionGate
         }
 
         return "Your {$package->name} package allows at most {$limit} {$resource}(s). Upgrade your subscription to continue.";
+    }
+
+    /**
+     * Remaining slots for a limited resource — NULL means uncapped
+     * (no subscription, or the package doesn't limit that resource).
+     * Bulk-create paths (imports, offline-sync replay) bound their
+     * batches against this instead of the boolean limitExceeded().
+     */
+    public function limitHeadroom(?int $companyId, string $resource): ?int
+    {
+        $subscription = $this->service->governingFor($companyId);
+        $package = $subscription?->package;
+        $limit = $package?->limitFor($resource);
+
+        if ($limit === null) {
+            return null;
+        }
+
+        $count = match ($resource) {
+            'branch' => Branch::where('company_id', $companyId)->count(),
+            'user' => DB::table('company_user')->where('company_id', $companyId)->count(),
+            'product' => Product::where('company_id', $companyId)->count(),
+            'invoice' => $this->invoiceCount($subscription),
+            default => 0,
+        };
+
+        return max(0, $limit - $count);
     }
 
     /** Completed sales inside the current billing window. */

@@ -9,6 +9,7 @@ use Modules\Notifications\Models\NtfSetting;
 use Modules\Notifications\Support\DailySummaryEmail;
 use Modules\Notifications\Support\DocumentPdf;
 use Modules\Notifications\Support\LineChartPng;
+use Modules\Notifications\Support\SafeGatewayUrl;
 
 class EmailChannel
 {
@@ -21,6 +22,10 @@ class EmailChannel
 
         if ($settings->email_mode === 'custom' && ! empty($settings->smtp_config['host'])) {
             $cfg = $settings->smtp_config;
+            // NTF-01 — the SMTP host is an outbound-connection target:
+            // re-resolve at send time so a post-save DNS flip can't
+            // point credentials at a metadata/internal endpoint.
+            SafeGatewayUrl::assertSafeHost((string) $cfg['host'], 'smtp_config.host');
             Config::set('mail.mailers.ntf_custom', [
                 'transport' => 'smtp',
                 'host' => $cfg['host'],

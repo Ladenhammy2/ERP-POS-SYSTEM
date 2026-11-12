@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
+import { printUrl } from '../../../lib/printDoc';
 import {
     useToast, DataTable, useCurrencyFormatter, useCompanySettings,
     useDateFormatter, useColumnPresets, DateRangePicker, DeleteConfirmation, Modal, Button, PaymentViewModal,
@@ -122,28 +123,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
     const todayInTimezone = useCallback(() => toDateInputValue(new Date()), [toDateInputValue]);
 
     const printPdf = useCallback((url) => {
-        const existing = document.getElementById('print-pdf-iframe');
-        if (existing) existing.remove();
-
-        const iframe = document.createElement('iframe');
-        iframe.id = 'print-pdf-iframe';
-        iframe.style.position = 'fixed';
-        iframe.style.left = '-9999px';
-        iframe.style.top = '-9999px';
-        iframe.style.width = '1px';
-        iframe.style.height = '1px';
-        iframe.style.border = 'none';
-        iframe.src = url;
-        iframe.onload = () => {
-            try {
-                iframe.contentWindow?.focus();
-                iframe.contentWindow?.print();
-            } catch {
-                window.open(url, '_blank');
-                iframe.remove();
-            }
-        };
-        document.body.appendChild(iframe);
+        return printUrl(url);
     }, []);
 
     // Server-side table: only the current page is loaded; search, filters,
@@ -358,6 +338,21 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                 );
             },
             exportValue: (row) => (row.price_type || 'retail').charAt(0).toUpperCase() + (row.price_type || 'retail').slice(1),
+        },
+        {
+            key: 'total_discount',
+            label: 'Discount',
+            className: 'text-right',
+            hideOnMobile: true,
+            render: (row) => {
+                const d = parseFloat(row.discount_total || 0) + parseFloat(row.invoice_discount_amount || 0);
+                return (
+                    <span className="text-red-600 dark:text-red-400 whitespace-nowrap">
+                        {d > 0 ? `-${formatCurrency(d, currencyCode)}` : '—'}
+                    </span>
+                );
+            },
+            exportValue: (row) => parseFloat(row.discount_total || 0) + parseFloat(row.invoice_discount_amount || 0),
         },
         grandTotalColumn(),
         cashPaidColumn(),

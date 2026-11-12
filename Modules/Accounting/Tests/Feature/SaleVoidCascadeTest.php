@@ -4,6 +4,7 @@ namespace Modules\Accounting\Tests\Feature;
 
 use Modules\Accounting\Models\Journal;
 use App\Models\Company;
+use App\Models\POSbot\Customer;
 use App\Models\POSbot\Product;
 use App\Models\POSbot\Sale;
 use App\Models\POSbot\SalePayment;
@@ -56,11 +57,18 @@ class SaleVoidCascadeTest extends TestCase
         ]);
     }
 
-    /** Completed $30 sale with a $10 inline payment. */
+    /** Completed $30 sale with a $10 inline payment — customer named so the credit policy accepts the unpaid balance. */
     private function completedSale(User $user, Product $product): Sale
     {
+        $customer = Customer::create([
+            'company_id' => $product->company_id,
+            'name' => 'Customer ' . uniqid(),
+            'code' => 'CUST-' . uniqid(),
+            'is_active' => true,
+        ]);
+
         $this->actingAs($user)->postJson('/api/sales', [
-            'customer_id' => null,
+            'customer_id' => $customer->id,
             'sale_date' => '2026-10-01',
             'price_type' => 'retail',
             'status' => 'COMPLETED',

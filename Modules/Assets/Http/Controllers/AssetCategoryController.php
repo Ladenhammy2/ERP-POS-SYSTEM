@@ -28,9 +28,11 @@ class AssetCategoryController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255', Rule::unique('ast_categories', 'name')->where('company_id', $companyId)],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'branch_id' => ['nullable', Rule::exists('branches', 'id')->where('company_id', $companyId)],
         ]);
+
+        \App\Support\BranchScope::assertWritable($validated['branch_id'] ?? null);
 
         $validated['created_by'] = Auth::id();
         $category = AssetCategory::create($validated);
@@ -40,11 +42,13 @@ class AssetCategoryController extends Controller
 
     public function update(Request $request, AssetCategory $category): JsonResponse
     {
+        \App\Support\BranchScope::assertWritable($category->branch_id);
+
         $companyId = (int) session('current_company_id');
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255', Rule::unique('ast_categories', 'name')->where('company_id', $companyId)->ignore($category->id)],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $category->update($validated);
@@ -54,6 +58,8 @@ class AssetCategoryController extends Controller
 
     public function destroy(AssetCategory $category): JsonResponse
     {
+        \App\Support\BranchScope::assertWritable($category->branch_id);
+
         if ($category->assets()->exists()) {
             return response()->json(['message' => 'Category has assets — reassign them first.'], 422);
         }

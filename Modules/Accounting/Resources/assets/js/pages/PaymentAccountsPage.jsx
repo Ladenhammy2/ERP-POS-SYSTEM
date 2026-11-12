@@ -5,7 +5,7 @@ import { canImplied } from '../permissions';
 import {
     DataTable, Modal, Button, FormLabel,
     AsyncSelect, DateChooser,
-    useCurrencyFormatter, useCompanySettings, useToast, useIdempotentSubmit,
+    useCurrencyFormatter, useCompanySettings, useToast, useIdempotentSubmit, useLiveRefresh,
 } from '@shared';
 
 const EMPTY_ACCOUNT_FORM = { account_number: '', name: '', account_sub_type: '', bank_account_number: '', description: '' };
@@ -41,8 +41,8 @@ export default function PaymentAccountsPage({ permissions = [], onOpenLedger, on
     const [saving, setSaving] = useState(false);
     const { requestId, rotateRequestId, guard } = useIdempotentSubmit();
 
-    const fetchAll = useCallback(() => {
-        setLoading(true);
+    const fetchAll = useCallback(({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         Promise.all([
             axios.get('accounting/api/payment-accounts'),
             axios.get('accounting/api/accounts'),
@@ -56,11 +56,12 @@ export default function PaymentAccountsPage({ permissions = [], onOpenLedger, on
                 setSubTypes(stRes.data.data || []);
                 setUnlinked(ulRes.data.data || []);
             })
-            .catch(() => toast.error('Failed to load payment accounts'))
-            .finally(() => setLoading(false));
+            .catch(() => { if (!silent) toast.error('Failed to load payment accounts'); })
+            .finally(() => { if (!silent) setLoading(false); });
     }, [toast]);
 
     useEffect(() => { fetchAll(); }, [fetchAll]);
+    useLiveRefresh(() => fetchAll({ silent: true }));
 
     const accountById = useMemo(() => {
         const map = new Map();

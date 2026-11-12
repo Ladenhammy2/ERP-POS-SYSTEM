@@ -17,7 +17,7 @@ class LoginRateLimitTest extends TestCase
         $user = User::factory()->create([
             'role' => 'admin',
             'email' => 'test@example.com',
-            'password' => bcrypt('correct-password'),
+            'password' => bcrypt('C0r!pw1'),
         ]);
         $company = Company::create([
             'name' => 'Test Company',
@@ -38,7 +38,7 @@ class LoginRateLimitTest extends TestCase
         for ($i = 0; $i < 4; $i++) {
             $response = $this->postJson('/api/login', [
                 'email' => 'test@example.com',
-                'password' => 'wrong-password',
+                'password' => 'Wr0ng!x',
             ]);
             $response->assertStatus(401);
         }
@@ -52,7 +52,7 @@ class LoginRateLimitTest extends TestCase
         for ($i = 0; $i < 5; $i++) {
             $response = $this->postJson('/api/login', [
                 'email' => 'test@example.com',
-                'password' => 'wrong-password',
+                'password' => 'Wr0ng!x',
             ]);
             $response->assertStatus(401);
         }
@@ -60,7 +60,7 @@ class LoginRateLimitTest extends TestCase
         // 6th attempt should be throttled.
         $response = $this->postJson('/api/login', [
             'email' => 'test@example.com',
-            'password' => 'wrong-password',
+            'password' => 'Wr0ng!x',
         ]);
 
         $response->assertStatus(429);
@@ -75,13 +75,13 @@ class LoginRateLimitTest extends TestCase
         for ($i = 0; $i < 5; $i++) {
             $this->postJson('/api/login', [
                 'email' => 'test@example.com',
-                'password' => 'wrong-password',
+                'password' => 'Wr0ng!x',
             ]);
         }
 
         $response = $this->postJson('/api/login', [
             'email' => 'test@example.com',
-            'password' => 'wrong-password',
+            'password' => 'Wr0ng!x',
         ]);
 
         $response->assertStatus(429);
@@ -94,7 +94,7 @@ class LoginRateLimitTest extends TestCase
 
         $this->postJson('/api/login', [
             'email' => 'test@example.com',
-            'password' => 'wrong-password',
+            'password' => 'Wr0ng!x',
         ]);
 
         $this->assertDatabaseHas('audit_logs', [
@@ -111,7 +111,7 @@ class LoginRateLimitTest extends TestCase
         $user = User::factory()->create([
             'role' => 'cashier',
             'email' => 'branch-only@example.com',
-            'password' => bcrypt('correct-password'),
+            'password' => bcrypt('C0r!pw1'),
         ]);
         $company = Company::create([
             'name' => 'Test Company',
@@ -127,7 +127,7 @@ class LoginRateLimitTest extends TestCase
 
         $this->postJson('/api/login', [
             'email' => 'branch-only@example.com',
-            'password' => 'wrong-password',
+            'password' => 'Wr0ng!x',
         ])->assertStatus(401); // not a 500 from the audit insert
 
         $this->assertDatabaseHas('audit_logs', [
@@ -147,13 +147,13 @@ class LoginRateLimitTest extends TestCase
         for ($i = 0; $i < 3; $i++) {
             $this->postJson('/api/login', [
                 'email' => 'test@example.com',
-                'password' => 'wrong-password',
+                'password' => 'Wr0ng!x',
             ]);
         }
 
         $response = $this->postJson('/api/login', [
             'email' => 'test@example.com',
-            'password' => 'correct-password',
+            'password' => 'C0r!pw1',
         ]);
 
         $response->assertStatus(200);
@@ -180,7 +180,7 @@ class LoginRateLimitTest extends TestCase
 
         $this->postJson('/api/login', [
             'email' => 'test@example.com',
-            'password' => 'correct-password',
+            'password' => 'C0r!pw1',
         ])->assertStatus(403)->assertJsonStructure(['message', 'csrf_token']);
     }
 
@@ -195,21 +195,21 @@ class LoginRateLimitTest extends TestCase
         for ($i = 0; $i < 4; $i++) {
             $this->postJson('/api/login', [
                 'email' => 'test@example.com',
-                'password' => 'wrong-password',
+                'password' => 'Wr0ng!x',
             ])->assertStatus(401);
         }
 
         // Success clears the bucket — the failures below count fresh.
         $this->postJson('/api/login', [
             'email' => 'test@example.com',
-            'password' => 'correct-password',
+            'password' => 'C0r!pw1',
         ])->assertStatus(200);
 
         // Without the clear these are attempts 6-9 → all would 429.
         for ($i = 0; $i < 4; $i++) {
             $this->postJson('/api/login', [
                 'email' => 'test@example.com',
-                'password' => 'wrong-password',
+                'password' => 'Wr0ng!x',
             ])->assertStatus(401);
         }
     }

@@ -19,7 +19,7 @@ class Employee extends Model
         return false;
     }
 
-    protected $appends = ['name'];
+    protected $appends = ['name', 'photo_url'];
 
     protected $fillable = [
         'employee_number',
@@ -60,6 +60,12 @@ class Employee extends Model
             'date_of_hire' => 'date:Y-m-d',
             'salary_1' => 'decimal:2',
             'salary_2' => 'decimal:2',
+            // PII at rest is ciphertext — a DB dump or backup leak must
+            // not expose identity/bank fields. Never written to audit
+            // old_values via these accessors: getAttributes() reads raw.
+            'national_id' => 'encrypted',
+            'bank_account' => 'encrypted',
+            'tax_id' => 'encrypted',
         ];
     }
 
@@ -76,6 +82,18 @@ class Employee extends Model
     public function getNameAttribute(): string
     {
         return trim($this->first_name . ' ' . $this->middle_name . ' ' . $this->last_name);
+    }
+
+    /**
+     * R3 — profile photos live on the private `local` disk and are served
+     * through the scoped `api/employees/{id}/photo` endpoint, so a photo
+     * URL only ever resolves inside the owner's company/branch slice.
+     * `profile_picture` keeps the raw storage key (new rows) or the
+     * legacy `storage/employees/…` public path (migrated lazily on serve).
+     */
+    public function getPhotoUrlAttribute(): ?string
+    {
+        return $this->profile_picture ? url("api/employees/{$this->id}/photo") : null;
     }
 
     public function employeeAllowances(): HasMany

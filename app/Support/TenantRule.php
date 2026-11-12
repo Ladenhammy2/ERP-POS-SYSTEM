@@ -79,6 +79,31 @@ class TenantRule
     }
 
     /**
+     * exists:table,id for company-owned rows that also carry a branch_id
+     * column (employees, payslips, leaves, …). The company pin is the same
+     * as exists(); additionally, a branch-restricted caller may only
+     * reference rows at one of their accessible branches or company-level
+     * (branch_id NULL — shared rows stay usable everywhere).
+     *
+     * Write paths that accept a request employee_id/… but never load the
+     * row through the global branch scope need this — plain exists() lets
+     * a restricted user write records against another branch's staff.
+     */
+    public static function existsForBranch(string $table, string $column = 'id'): Exists
+    {
+        $rule = static::exists($table, $column);
+        $accessible = BranchScope::accessibleIds();
+
+        if ($accessible === null) {
+            return $rule;   // unrestricted company member — company pin suffices
+        }
+
+        return $rule->where(fn ($q) => $q
+            ->whereIn('branch_id', $accessible)
+            ->orWhereNull('branch_id'));
+    }
+
+    /**
      * 422 when any given id sits on an `is_active = false` row in a
      * company-owned table (products, suppliers, …). `is_active` hides
      * records from pickers but the plain exists rule still accepts them —

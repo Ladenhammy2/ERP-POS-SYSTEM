@@ -193,6 +193,8 @@ class FollowupController extends Controller
 
     public function update(Request $request, CrmFollowup $followup): JsonResponse
     {
+        $this->authorizeFollowupVisible($followup);
+
         $companyId = (int) session('current_company_id');
         $oldValues = $followup->getAttributes();
 
@@ -224,6 +226,8 @@ class FollowupController extends Controller
 
     public function updateStatus(Request $request, CrmFollowup $followup): JsonResponse
     {
+        $this->authorizeFollowupVisible($followup);
+
         $validated = $request->validate([
             'status' => ['required', Rule::in(['scheduled', 'completed', 'cancelled', 'overdue'])],
         ]);
@@ -243,12 +247,34 @@ class FollowupController extends Controller
 
     public function destroy(CrmFollowup $followup): JsonResponse
     {
+        $this->authorizeFollowupVisible($followup);
+
         DB::transaction(function () use ($followup) {
             $this->logAudit('deleted', $followup);
             $followup->delete();
         });
 
         return response()->json(['message' => 'Follow-up deleted successfully.']);
+    }
+
+    /**
+     * Assigned-only tier on writes — mirrors ContactController:
+     * without crm.view_all a user may only mutate follow-ups they own
+     * (assigned to them or created by them). Bound-model scoping already
+     * 404s foreign branches/companies; this covers the same-slice case.
+     */
+    private function authorizeFollowupVisible(CrmFollowup $followup): void
+    {
+        $user = Auth::user();
+
+        abort_unless(
+            $user && (
+                $user->hasPermission('crm.view_all')
+                || $followup->assigned_to === $user->id
+                || $followup->created_by === $user->id
+            ),
+            404
+        );
     }
 
     private function assertRelatedVisible(?int $contactId, ?int $saleId): void
@@ -274,7 +300,7 @@ class FollowupController extends Controller
     {
         AuditLog::create([
             'company_id' => $followup->company_id ?? session('current_company_id'),
-            'branch_id' => $followup->branch_id ?? session('current_branch_id'),
+            'branch_id' => $followup->branch_id, // NULL stays NULL (company-level subject)
             'user_id' => Auth::id(),
             'module' => 'crm_followup',
             'action' => $action,

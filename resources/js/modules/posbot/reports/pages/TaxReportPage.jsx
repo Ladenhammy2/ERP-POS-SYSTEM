@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
     DataTable, DateRangePicker, FilterDropdown, KpiCard,
-    useCurrencyFormatter, useCompanySettings, useToast, BRANCH_FILTER,
+    useCurrencyFormatter, useCompanySettings, useToast, BRANCH_FILTER, useLiveRefresh,
 } from '../../../../components/shared';
 import { Percent, ArrowDownCircle, ArrowUpCircle, Scale, RotateCcw } from 'lucide-react';
 
@@ -13,12 +13,14 @@ export default function TaxReportPage({ permissions = [] }) {
     const currencyCode = settings?.default_currency_code || '';
 
     const [dateRange, setDateRange] = useState({ start: '', end: '' });
-    const [branchId, setBranchId] = useState('');
+    // 'all' = the filter's deterministic union default — starting here keeps
+    // the mount-time emit from changing state and re-firing the first fetch.
+    const [branchId, setBranchId] = useState('all');
     const [report, setReport] = useState(null);
     const [loading, setLoading] = useState(false);
 
-    const fetchReport = useCallback(() => {
-        setLoading(true);
+    const fetchReport = useCallback(({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         const params = {};
         if (dateRange.start) params.date_from = dateRange.start;
         if (dateRange.end) params.date_to = dateRange.end;
@@ -26,11 +28,12 @@ export default function TaxReportPage({ permissions = [] }) {
 
         axios.get('api/tax-reports', { params })
             .then((res) => setReport(res.data.data || null))
-            .catch(() => toast.error('Failed to load tax report'))
-            .finally(() => setLoading(false));
+            .catch(() => { if (!silent) toast.error('Failed to load tax report'); })
+            .finally(() => { if (!silent) setLoading(false); });
     }, [dateRange, branchId, toast]);
 
     useEffect(() => { fetchReport(); }, [fetchReport]);
+    useLiveRefresh(() => fetchReport({ silent: true }));
 
     const filterConfig = useMemo(() => [BRANCH_FILTER], []);
     const filterValues = useMemo(() => ({

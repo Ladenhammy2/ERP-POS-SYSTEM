@@ -27,6 +27,7 @@ import MyActivities from './MyActivities';
 import MyActivityViewPage from './MyActivityViewPage';
 import MyActivityBadges from './MyActivityBadges';
 import { NotificationsPage } from '../../components/shared';
+import { useEnabledModules } from '../../navigation/enabledModules';
 import {
     LayoutDashboard,
     User,
@@ -46,29 +47,30 @@ import {
     Activity,
     Award,
     LogOut,
+    Package,
 } from 'lucide-react';
 
 const portalMenuSections = [
     {
         label: 'Self Service',
         items: [
-            { label: 'Dashboard', icon: LayoutDashboard, key: 'portal_dashboard' },
+            { label: 'Dashboard', icon: LayoutDashboard, key: 'portal_dashboard', module: 'HRM' },
             { label: 'My Profile', icon: User, key: 'portal_profile' },
-            { label: 'My Payslips', icon: Receipt, key: 'portal_payslips' },
-            { label: 'My Leave', icon: CalendarX, key: 'portal_leave' },
-            { label: 'My Calendar', icon: Calendar, key: 'portal_calendar' },
-            { label: 'My Meetings', icon: Video, key: 'portal_meetings' },
-            { label: 'My Activities', icon: Activity, key: 'portal_activities' },
-            { label: 'My Badges', icon: Award, key: 'portal_activity_badges' },
+            { label: 'My Payslips', icon: Receipt, key: 'portal_payslips', module: 'HRM' },
+            { label: 'My Leave', icon: CalendarX, key: 'portal_leave', module: 'HRM' },
+            { label: 'My Calendar', icon: Calendar, key: 'portal_calendar', module: 'HRM' },
+            { label: 'My Meetings', icon: Video, key: 'portal_meetings', module: 'HRM' },
+            { label: 'My Activities', icon: Activity, key: 'portal_activities', module: 'HRM' },
+            { label: 'My Badges', icon: Award, key: 'portal_activity_badges', module: 'HRM' },
             { label: 'My Notifications', icon: Bell, key: 'portal_notifications' },
-            { label: 'My Advance Salary', icon: Wallet, key: 'portal_advance_salary' },
-            { label: 'My Weekly Plans', icon: CalendarClock, key: 'portal_weekly_plans' },
-            { label: 'My Deliveries', icon: Truck, key: 'portal_deliveries' },
+            { label: 'My Advance Salary', icon: Wallet, key: 'portal_advance_salary', module: 'HRM' },
+            { label: 'My Weekly Plans', icon: CalendarClock, key: 'portal_weekly_plans', module: 'HRM' },
+            { label: 'My Deliveries', icon: Truck, key: 'portal_deliveries', module: 'HRM' },
             { label: 'My Sales', icon: ShoppingCart, key: 'portal_sales' },
-            { label: 'My Documents', icon: FileText, key: 'portal_documents' },
-            { label: 'My Attendance', icon: Clock, key: 'portal_attendance' },
-            { label: 'My Corrections', icon: Edit3, key: 'portal_corrections' },
-            { label: 'My Allowances & Deductions', icon: Gift, key: 'portal_allowances' },
+            { label: 'My Documents', icon: FileText, key: 'portal_documents', module: 'HRM' },
+            { label: 'My Attendance', icon: Clock, key: 'portal_attendance', module: 'HRM' },
+            { label: 'My Corrections', icon: Edit3, key: 'portal_corrections', module: 'HRM' },
+            { label: 'My Allowances & Deductions', icon: Gift, key: 'portal_allowances', module: 'HRM' },
         ],
     },
     {
@@ -79,12 +81,32 @@ const portalMenuSections = [
     },
 ];
 
+// Render-level gate — sub-page keys resolve by nav-key prefix
+// (portal_weekly_plans.new, portal_deliveries.view, ...).
+const PORTAL_HRM_KEYS = new Set(
+    portalMenuSections
+        .flatMap((section) => section.items)
+        .filter((item) => item.module === 'HRM')
+        .map((item) => item.key)
+);
+
+const isPortalHrmKey = (key) =>
+    PORTAL_HRM_KEYS.has(key) || [...PORTAL_HRM_KEYS].some((navKey) => key.startsWith(`${navKey}.`));
+
+const ModuleUnavailable = () => (
+    <div className="flex flex-col items-center justify-center py-24 text-center">
+        <Package className="h-10 w-10 text-slate-300 dark:text-slate-600 mb-3" />
+        <p className="text-sm text-slate-500 dark:text-slate-400">This module isn't installed or enabled.</p>
+    </div>
+);
+
 const navKeyFromUrl = () => {
     const segment = window.location.pathname.slice(window.location.pathname.lastIndexOf('/') + 1);
     return segment || window.location.hash.replace('#', '');
 };
 
 export default function EmployeePortal({ user, onLogout }) {
+    const enabledModules = useEnabledModules();
     const [activeKey, setActiveKey] = useState(() => {
         return navKeyFromUrl() || 'portal_dashboard';
     });
@@ -114,6 +136,14 @@ export default function EmployeePortal({ user, onLogout }) {
     }, []);
 
     const navigate = (key) => setActiveKey(key);
+
+    // HRM gated off for this company → parked on a gated page? Send the
+    // employee to their profile (the only always-open landing).
+    useEffect(() => {
+        if (enabledModules && isPortalHrmKey(activeKey) && !enabledModules.includes('HRM')) {
+            setActiveKey('portal_profile');
+        }
+    }, [enabledModules, activeKey]);
 
     const pageTitle =
         activeKey === 'portal_profile' ? 'My Profile'
@@ -147,6 +177,11 @@ export default function EmployeePortal({ user, onLogout }) {
         : 'Dashboard';
 
     const renderContent = () => {
+        // HRM pages 403 server-side too — this covers the brief window
+        // before the redirect effect and direct URL landings.
+        if (isPortalHrmKey(activeKey) && !(enabledModules?.includes('HRM'))) {
+            return <ModuleUnavailable />;
+        }
         if (activeKey === 'portal_profile') return <MyProfile />;
         if (activeKey === 'portal_payslips') return <MyPayslips />;
         if (activeKey === 'portal_leave') return <MyLeave />;

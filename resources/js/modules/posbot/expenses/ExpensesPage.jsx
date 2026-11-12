@@ -604,7 +604,7 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
 
             {/* Cancel Modal */}
             <Modal
-                open={!!cancelItem}
+                isOpen={!!cancelItem}
                 onClose={() => setCancelItem(null)}
                 title="Cancel Expense"
                 size="sm"
@@ -646,7 +646,7 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
 
             {/* Reject Modal */}
             <Modal
-                open={!!rejectItem}
+                isOpen={!!rejectItem}
                 onClose={() => setRejectItem(null)}
                 title="Reject Expense"
                 size="sm"

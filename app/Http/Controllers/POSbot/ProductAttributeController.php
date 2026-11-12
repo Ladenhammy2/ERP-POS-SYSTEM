@@ -107,22 +107,31 @@ class ProductAttributeController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'label' => ['nullable', 'string', 'max:255'],
             'display_type' => ['required', 'in:buttons,swatches,dropdown,radio'],
-            'category_filter' => ['nullable', 'array'],
-            'category_filter.*' => ['integer'],
+            'category_filter' => ['nullable', 'array', 'max:500'],
+            'category_filter.*' => ['integer', 'min:1'],
             'is_active' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
-            'values' => ['nullable', 'array'],
+            'values' => ['nullable', 'array', 'max:500'],
             'values.*.value' => ['required', 'string', 'max:255'],
             'values.*.code' => ['nullable', 'string', 'max:100'],
             'values.*.color_hex' => ['nullable', 'string', 'max:20'],
             'values.*.sort_order' => ['nullable', 'integer', 'min:0'],
             'values.*.is_active' => ['nullable', 'boolean'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
         ]);
 
-        $attribute = DB::transaction(function () use ($validated) {
+        $branchId = BranchScope::writableBranchId(
+            $request,
+            session('current_branch_id') ? (int) session('current_branch_id') : null
+        );
+        if ($branchId === null) {
+            BranchScope::assertCanViewCompanyLevel();
+        }
+
+        $attribute = DB::transaction(function () use ($validated, $branchId) {
             $attribute = ProductAttribute::create([
                 'company_id' => session('current_company_id'),
-                'branch_id' => session('current_branch_id'),
+                'branch_id' => $branchId,
                 'name' => $validated['name'],
                 'label' => $validated['label'] ?? null,
                 'display_type' => $validated['display_type'],
@@ -137,7 +146,7 @@ class ProductAttributeController extends Controller
                     ProductAttributeValue::create([
                         'product_attribute_id' => $attribute->id,
                         'company_id' => session('current_company_id'),
-                        'branch_id' => session('current_branch_id'),
+                        'branch_id' => $branchId,
                         'value' => $val['value'],
                         'code' => $val['code'] ?? null,
                         'color_hex' => $val['color_hex'] ?? null,
@@ -168,16 +177,18 @@ class ProductAttributeController extends Controller
 
     public function update(Request $request, ProductAttribute $productAttribute): JsonResponse
     {
+        BranchScope::assertWritable($productAttribute->branch_id);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'label' => ['nullable', 'string', 'max:255'],
             'display_type' => ['required', 'in:buttons,swatches,dropdown,radio'],
-            'category_filter' => ['nullable', 'array'],
-            'category_filter.*' => ['integer'],
+            'category_filter' => ['nullable', 'array', 'max:500'],
+            'category_filter.*' => ['integer', 'min:1'],
             'is_active' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
-            'values' => ['nullable', 'array'],
-            'values.*.id' => ['nullable', 'integer'],
+            'values' => ['nullable', 'array', 'max:500'],
+            'values.*.id' => ['nullable', 'integer', 'min:1'],
             'values.*.value' => ['required', 'string', 'max:255'],
             'values.*.code' => ['nullable', 'string', 'max:100'],
             'values.*.color_hex' => ['nullable', 'string', 'max:20'],
@@ -218,7 +229,7 @@ class ProductAttributeController extends Controller
                     $created = ProductAttributeValue::create(array_merge($data, [
                         'product_attribute_id' => $productAttribute->id,
                         'company_id' => session('current_company_id'),
-                        'branch_id' => session('current_branch_id'),
+                        'branch_id' => $productAttribute->branch_id,
                     ]));
                     $incomingIds[] = $created->id;
                 }
@@ -242,6 +253,8 @@ class ProductAttributeController extends Controller
 
     public function destroy(ProductAttribute $productAttribute): JsonResponse
     {
+        BranchScope::assertWritable($productAttribute->branch_id);
+
         $oldValues = $productAttribute->load('values')->toArray();
         $name = $productAttribute->name;
 

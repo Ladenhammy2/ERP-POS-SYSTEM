@@ -166,10 +166,10 @@ class GoodsReceivedNoteController extends Controller
         $validated = $request->validate([
             Idempotent::FIELD => Idempotent::rule(),
             'purchase_order_id' => ['required', \App\Support\TenantRule::exists('purchase_orders')],
-            'supplier_id' => ['required', \App\Support\TenantRule::exists('suppliers')],
+            'supplier_id' => ['required', \App\Support\TenantRule::existsForBranch('suppliers')],
             'supplier_invoice_no' => ['nullable', 'string', 'max:255'],
             'received_date' => ['required', 'date'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.po_item_id' => ['required', \App\Support\TenantRule::existsForParent('purchase_order_items', 'purchase_orders', 'purchase_order_id')],
             'items.*.product_id' => ['required', \App\Support\TenantRule::exists('products')],
@@ -180,14 +180,13 @@ class GoodsReceivedNoteController extends Controller
             'items.*.batch_no' => ['nullable', 'string', 'max:255'],
             'items.*.mfg_date' => ['nullable', 'date'],
             'items.*.expiry_date' => ['nullable', 'date', 'after_or_equal:items.*.mfg_date'],
-            'items.*.receive_expired' => ['nullable', 'boolean'],
             'payment.enabled' => ['nullable', 'boolean'],
             'payment.method' => ['nullable', 'required_if:payment.enabled,true', 'in:CASH,BANK_TRANSFER,CHEQUE,MOBILE_MONEY,CASH_UNLINKED'],
             'payment.payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule()],
             'payment.reference_no' => ['nullable', 'string', 'max:255'],
             'payment.amount' => ['nullable', 'required_if:payment.enabled,true', 'numeric', 'min:0'],
             'payment.date' => ['nullable', 'required_if:payment.enabled,true', 'date'],
-            'payment.notes' => ['nullable', 'string'],
+            'payment.notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $po = PurchaseOrder::findOrFail($validated['purchase_order_id']);
@@ -228,17 +227,15 @@ class GoodsReceivedNoteController extends Controller
                     'message' => "MFG date must be before expiry date for product ID {$item['product_id']}.",
                 ], 422);
             }
-            // Receiving dead stock is a deliberate act — refuse silently
-            // landing already-expired batches unless explicitly confirmed.
-            // The batch still lands EXPIRED (unsellable) so it can't be
-            // sold; the confirm just stops an unnoticed typo'd date.
+            // A GRN never lands expired stock — a past expiry date is
+            // rejected outright (no confirm/override). Dead stock that must
+            // be booked for a return goes through a stock adjustment.
             if (!empty($item['expiry_date'])
-                && empty($item['receive_expired'])
                 && \Carbon\Carbon::parse($item['expiry_date'])->lt(BatchExpiryPolicy::today())) {
                 return response()->json([
-                    'receiving_expired' => true,
+                    'expired_expiry_date' => true,
                     'product_id' => $item['product_id'],
-                    'message' => "Expiry date {$item['expiry_date']} for product {$product?->name} is already in the past. The batch will be received as expired (unsellable) stock — confirm to proceed.",
+                    'message' => "Expiry date {$item['expiry_date']} for product {$product?->name} is already in the past. Expired stock cannot be received — correct the expiry date or reject the goods.",
                 ], 422);
             }
             $grossLine = (float) $item['receiving_now'] * (float) $item['gross_unit_cost'];
@@ -258,19 +255,21 @@ class GoodsReceivedNoteController extends Controller
         $paymentAmount = $paymentEnabled ? (float) ($validated['payment']['amount'] ?? 0) : 0;
         $incomingReceivedValue = 0.0;
 
+        $incomingPoItems = PurchaseOrderItem::where('purchase_order_id', $po->id)
+            ->get()
+            ->keyBy('id');
+
         foreach ($validated['items'] as $item) {
-            $recvQty = (float) $item['receiving_now'];
-            if ($recvQty <= 0) {
+            if ((float) $item['receiving_now'] <= 0) {
                 continue;
             }
 
-            $grossLine = $recvQty * (float) $item['gross_unit_cost'];
-            $discountAmount = $this->calculateDiscountAmount(
-                $grossLine,
-                $item['discount_type'],
-                (float) $item['discount_value']
-            );
-            $incomingReceivedValue += $grossLine - $discountAmount;
+            $incomingPoItem = $incomingPoItems->get((int) $item['po_item_id']);
+            if (! $incomingPoItem) {
+                continue; // the in-transaction match check rejects with 422
+            }
+
+            $incomingReceivedValue += $this->receiptLineFinancials($item, $incomingPoItem, $po)['landedLine'];
         }
 
         if ($paymentEnabled && $paymentAmount > 0) {
@@ -370,16 +369,15 @@ class GoodsReceivedNoteController extends Controller
                     }
                 }
 
-                $grossLine = $recvQty * $grossUnitCost;
-                $discountAmount = $this->calculateDiscountAmount(
-                    $grossLine,
-                    $item['discount_type'],
-                    (float) $item['discount_value']
-                );
-                $netUnitCost = $grossUnitCost > 0
-                    ? ($grossLine - $discountAmount) / $recvQty
-                    : 0;
-                $netLine = $grossLine - $discountAmount;
+                [
+                    'grossLine' => $grossLine,
+                    'discountAmount' => $discountAmount,
+                    'invoiceDiscountShare' => $invoiceDiscountShare,
+                    'orderTaxShare' => $orderTaxShare,
+                    'shippingShare' => $shippingShare,
+                    'landedLine' => $landedLine,
+                ] = $this->receiptLineFinancials($item, $poItem, $po);
+                $netUnitCost = $landedLine / $recvQty;
 
                 $product = Product::find($item['product_id']);
                 $batchId = null;
@@ -434,13 +432,13 @@ class GoodsReceivedNoteController extends Controller
                     }
                 }
 
-                // Topping up an expired batch adds dead stock — same
-                // deliberate-confirm gate as a past expiry date.
-                if ($batch && BatchExpiryPolicy::isExpired($batch) && empty($item['receive_expired'])) {
+                // Topping up an expired batch adds dead stock — same hard
+                // block as a past expiry date.
+                if ($batch && BatchExpiryPolicy::isExpired($batch)) {
                     throw new HttpResponseException(response()->json([
-                        'receiving_expired' => true,
+                        'expired_expiry_date' => true,
                         'product_id' => $item['product_id'],
-                        'message' => "Batch {$batchNo} already exists and has expired. The units will be received as expired (unsellable) stock — confirm to proceed.",
+                        'message' => "Batch {$batchNo} already exists and has expired. Expired stock cannot be received — use a different batch number with a valid expiry date.",
                     ], 422));
                 }
 
@@ -453,6 +451,9 @@ class GoodsReceivedNoteController extends Controller
                     'discount_type' => $item['discount_type'],
                     'discount_value' => $item['discount_value'],
                     'discount_amount' => $discountAmount,
+                    'invoice_discount_share' => $invoiceDiscountShare,
+                    'order_tax_share' => $orderTaxShare,
+                    'shipping_share' => $shippingShare,
                     'net_unit_cost' => $netUnitCost,
                     'batch_no' => $batchNo,
                     'mfg_date' => $item['mfg_date'] ?? null,
@@ -460,8 +461,8 @@ class GoodsReceivedNoteController extends Controller
                 ]);
 
                 $totalGross += $grossLine;
-                $totalDiscount += $discountAmount;
-                $totalNet += $netLine;
+                $totalDiscount += $discountAmount + $invoiceDiscountShare;
+                $totalNet += $landedLine;
 
                 if ($batch) {
                     // Top-up — never re-dated; cost blends (batch-level WAC)
@@ -799,7 +800,7 @@ class GoodsReceivedNoteController extends Controller
     public function nextGrnNumber(): JsonResponse
     {
         return response()->json([
-            'data' => ['grn_number' => GoodsReceivedNote::generateGrnNumber()],
+            'data' => ['grn_number' => GoodsReceivedNote::peekGrnNumber()],
         ]);
     }
 
@@ -818,5 +819,68 @@ class GoodsReceivedNoteController extends Controller
         }
 
         return 0;
+    }
+
+    /**
+     * Per-line receipt financials — the single computation shared by the
+     * pre-lock payment cap (incoming payable estimate) and the in-
+     * transaction item writer.
+     *
+     * Discount: percentage scales with the billed gross; a FIXED amount
+     * belongs to the ordered line once, so it is prorated by received
+     * ratio — otherwise every partial GRN would apply it again.
+     *
+     * Landed cost: billed net plus exclusive line tax and the line's
+     * value-weighted share of the order-level charges (invoice discount
+     * reduces cost; order tax and shipping add to it). net_unit_cost —
+     * and therefore batch cost, WAC and the Dr Inventory / Cr AP journal
+     * — carries the full cost of the goods, and cumulative receipts
+     * allocate each header charge exactly once.
+     *
+     * @return array{grossLine: float, discountAmount: float, netLine: float,
+     *     invoiceDiscountShare: float, orderTaxShare: float, shippingShare: float,
+     *     landedLine: float}
+     */
+    private function receiptLineFinancials(array $item, PurchaseOrderItem $poItem, PurchaseOrder $po): array
+    {
+        $recvQty = (float) $item['receiving_now'];
+        $grossLine = $recvQty * (float) $item['gross_unit_cost'];
+        $recvRatio = (float) $poItem->ordered_qty > 0
+            ? $recvQty / (float) $poItem->ordered_qty
+            : 0.0;
+
+        $discountAmount = match ($item['discount_type']) {
+            'PERCENTAGE' => $this->calculateDiscountAmount(
+                $grossLine,
+                'PERCENTAGE',
+                (float) $item['discount_value']
+            ),
+            'FIXED' => min($grossLine, (float) $item['discount_value'] * $recvRatio),
+            default => 0.0,
+        };
+        $netLine = $grossLine - $discountAmount;
+
+        $lineGrandTotal = (float) $po->net_subtotal + (float) $po->tax_total;
+        $billedLineTotal = $netLine * (1 + (float) $poItem->tax_rate / 100);
+        $headerWeight = $lineGrandTotal > 0
+            ? $billedLineTotal / $lineGrandTotal
+            : 0.0;
+        $invoiceDiscountShare = round((float) $po->invoice_discount_amount * $headerWeight, 4);
+        $orderTaxShare = round((float) $po->order_tax_amount * $headerWeight, 4);
+        $shippingShare = round((float) $po->shipping_charges * $headerWeight, 4);
+        $landedLine = round(
+            $billedLineTotal - $invoiceDiscountShare + $orderTaxShare + $shippingShare,
+            4
+        );
+
+        return compact(
+            'grossLine',
+            'discountAmount',
+            'netLine',
+            'invoiceDiscountShare',
+            'orderTaxShare',
+            'shippingShare',
+            'landedLine'
+        );
     }
 }

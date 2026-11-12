@@ -1,5 +1,15 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, memo } from 'react';
-import axios from 'axios';
+import posApi from '../../../lib/posApi';
+import { printUrl } from '../../../lib/printDoc';
+import { startConnectivity, isOnline } from '../../../lib/offlineConnectivity';
+import { refreshCatalog, searchCustomersLocal, catalogAge } from '../../../lib/offlineStore';
+import {
+    drainOutbox, counts as outboxCounts, allItems as outboxItems,
+    voidItem as voidOutboxItem, retryItem as retryOutboxItem,
+    saleDisplaySnapshot, OUTBOX_EVENT,
+} from '../../../lib/offlineOutbox';
+import { offlineReceiptHtml } from '../../../lib/offlineReceipt';
+import { setScope } from '../../../lib/offlineDb';
 import {
     useToast, useCurrencyFormatter, useCompanySettings, useDateFormatter,
     CustomerSelect, Button, Modal, DateChooser, CartTable, ReceiptPrintModal,
@@ -7,13 +17,51 @@ import {
 } from '../../../components/shared';
 import { useIdempotentSubmit } from '../../../components/shared/useIdempotentSubmit';
 import { useEnabledModules } from '../../../navigation/enabledModules';
+import { shortExpiryItems, shortExpiryFlag } from '../../../lib/shortExpiry';
 import {
     Search, ShoppingCart, Trash2, Plus, Minus, X, Package, User,
     CreditCard, Calculator, Receipt, Loader2, CheckCircle2, Tag,
     Wallet, ArrowRight, Percent, FileText, Calendar, Pause, Clock,
     Lock, Unlock, ArrowDownCircle, ArrowUpCircle, History, AlertTriangle,
-    ScanBarcode, MapPin, ChevronDown,
+    ScanBarcode, MapPin, ChevronDown, WifiOff, RefreshCw,
+    Grid2x2, Grid3x3, LayoutGrid,
 } from 'lucide-react';
+
+// Product card display sizes — a per-device density preference, persisted
+// in localStorage (never company state, never synced).
+const CARD_SIZES = {
+    sm: {
+        label: 'Small',
+        Icon: LayoutGrid,
+        grid: 'grid-cols-4 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 2xl:grid-cols-12',
+        pad: 'p-1.5',
+        name: 'text-[10px] min-h-[1.5rem]',
+        price: 'text-[11px]',
+        icon: 'w-5 h-5',
+        mb: 'mb-1',
+    },
+    md: {
+        label: 'Medium',
+        Icon: Grid3x3,
+        grid: 'grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10',
+        pad: 'p-2',
+        name: 'text-[11px] min-h-[1.75rem]',
+        price: 'text-xs',
+        icon: 'w-6 h-6',
+        mb: 'mb-1.5',
+    },
+    lg: {
+        label: 'Large',
+        Icon: Grid2x2,
+        grid: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6',
+        pad: 'p-3',
+        name: 'text-sm min-h-[2.25rem]',
+        price: 'text-sm',
+        icon: 'w-8 h-8',
+        mb: 'mb-2',
+    },
+};
+const CARD_SIZE_KEYS = Object.keys(CARD_SIZES);
 
 const PAYMENT_METHODS = [
     { value: 'CASH', label: 'Cash', icon: Wallet },
@@ -45,7 +93,7 @@ function fetchSearchProducts(search) {
     if (pendingSearches.has(key)) {
         return pendingSearches.get(key);
     }
-    const promise = axios.get('api/sales/search-products', { params: { search: key } })
+    const promise = posApi.get('api/sales/search-products', { params: { search: key } })
         .then((res) => {
             const data = res.data.data || [];
             searchCache.set(key, { data, ts: Date.now() });
@@ -91,7 +139,11 @@ function calcLine(row) {
 }
 
 // ─── Item Edit Modal (price, discount, notes) ─────────────────────────
-function ItemEditModal({ item, formatCurrency, currencyCode, onClose, onSave }) {
+// priceFloor = the product's catalog price for the active price_type —
+// without sales.price_override the input can't go below it (the server
+// enforces the same floor via PricingPolicy).
+function ItemEditModal({ item, formatCurrency, currencyCode, canPriceOverride, onClose, onSave }) {
+    const priceFloor = canPriceOverride ? 0 : (parseFloat(item.catalog_price) || 0);
     const [unitPrice, setUnitPrice] = useState(item.unit_price || '');
     const [discountType, setDiscountType] = useState(item.discount_type || 'NONE');
     const [discountValue, setDiscountValue] = useState(item.discount_value || '');
@@ -157,6 +209,11 @@ function ItemEditModal({ item, formatCurrency, currencyCode, onClose, onSave }) 
                         className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                         placeholder="0.00"
                     />
+                    {!canPriceOverride && priceFloor > 0 && (
+                        <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+                            Selling below {formatCurrency(priceFloor, currencyCode)} requires a manager's price override.
+                        </p>
+                    )}
                 </div>
 
                 {/* Discount Type */}
@@ -282,27 +339,36 @@ function ItemEditModal({ item, formatCurrency, currencyCode, onClose, onSave }) 
 
 // ─── Memoized ProductCard ─────────────────────────────────────────────
 // Only re-renders when its own props change, not when cart/search state changes.
-const ProductCard = memo(function ProductCard({ product, price, stock, outOfStock, currencyCode, formatCurrency, onAdd }) {
+const ProductCard = memo(function ProductCard({ product, price, stock, outOfStock, currencyCode, formatCurrency, onAdd, size }) {
+    const s = CARD_SIZES[size] || CARD_SIZES.md;
     const reorderLevel = product.reorder_level || 5;
     const isLowStock = !outOfStock && product.track_stock && stock <= reorderLevel;
+    const expiry = shortExpiryFlag(product);
 
     return (
         <button
             onClick={() => onAdd(product)}
             disabled={outOfStock}
-            className={`group relative flex flex-col items-center p-2 rounded-lg border transition text-center ${outOfStock ? 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 opacity-60 cursor-not-allowed' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 hover:shadow-md cursor-pointer'}`}
+            className={`group relative flex flex-col items-center ${s.pad} rounded-lg border transition text-center ${outOfStock ? 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 opacity-60 cursor-not-allowed' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 hover:shadow-md cursor-pointer'}`}
         >
-            <div className="w-full aspect-square mb-1.5 rounded-md bg-slate-100 dark:bg-slate-700 flex items-center justify-center overflow-hidden">
+            {expiry && (
+                <span
+                    title={`Batch ${expiry.batch_number} expires ${expiry.expiry_date}`}
+                    className="absolute top-1.5 left-1.5 px-1 py-0.5 text-[9px] font-bold rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-300">
+                    {expiry.days_left <= 0 ? 'EXP TODAY' : `EXP ${expiry.days_left}D`}
+                </span>
+            )}
+            <div className={`w-full aspect-square ${s.mb} rounded-md bg-slate-100 dark:bg-slate-700 flex items-center justify-center overflow-hidden`}>
                 {product.image ? (
                     <img src={product.image} alt={product.name} className="w-full h-full object-cover" loading="lazy" />
                 ) : (
-                    <Package className="w-6 h-6 text-slate-300 dark:text-slate-600" />
+                    <Package className={`${s.icon} text-slate-300 dark:text-slate-600`} />
                 )}
             </div>
-            <p className="text-[11px] font-medium text-slate-700 dark:text-slate-200 line-clamp-2 mb-0.5 min-h-[1.75rem] leading-tight">
+            <p className={`${s.name} font-medium text-slate-700 dark:text-slate-200 line-clamp-2 mb-0.5 leading-tight`}>
                 {product.name}
             </p>
-            <p className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
+            <p className={`${s.price} font-bold text-indigo-600 dark:text-indigo-400`}>
                 {formatCurrency(price, currencyCode)}
             </p>
             {product.track_stock && (
@@ -324,6 +390,7 @@ const ProductCard = memo(function ProductCard({ product, price, stock, outOfStoc
 const SearchResultRow = memo(function SearchResultRow({ product, price, stock, outOfStock, currencyCode, formatCurrency, onAdd }) {
     const reorderLevel = product.reorder_level || 5;
     const isLowStock = !outOfStock && product.track_stock && stock <= reorderLevel;
+    const expiry = shortExpiryFlag(product);
 
     return (
         <button
@@ -362,6 +429,13 @@ const SearchResultRow = memo(function SearchResultRow({ product, price, stock, o
                         {outOfStock ? 'Out of stock' : isLowStock ? `${stock} left` : `${stock} in stock`}
                     </span>
                 )}
+                {expiry && !outOfStock && (
+                    <span
+                        title={`Batch ${expiry.batch_number} expires ${expiry.expiry_date}`}
+                        className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 whitespace-nowrap">
+                        {expiry.days_left <= 0 ? 'Exp today' : `Exp ${expiry.days_left}d`}
+                    </span>
+                )}
                 <span className="text-sm font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">
                     {formatCurrency(price, currencyCode)}
                 </span>
@@ -375,7 +449,11 @@ const SearchResultRow = memo(function SearchResultRow({ product, price, stock, o
     );
 });
 
-export default function PosTerminalPage({ onBack, onViewSale }) {
+export default function PosTerminalPage({ onBack, onViewSale, user }) {
+    // The server enforces the same floor via PricingPolicy — this just
+    // floors the price input at the catalog price for non-managers.
+    const canPriceOverride = user?.is_admin === true
+        || (user?.permissions || []).includes('sales.price_override');
     const toast = useToast();
     const { formatCurrency, toFixed } = useCurrencyFormatter();
     const { settings, posIdleLockMinutes } = useCompanySettings();
@@ -402,6 +480,12 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
     const [searching, setSearching] = useState(false);
     const [showSearchDropdown, setShowSearchDropdown] = useState(false);
     const [selectedCategory, setSelectedCategory] = useState(null);
+    const [cardSize, setCardSize] = useState(() => {
+        try {
+            const v = localStorage.getItem('pos_terminal_card_size');
+            return CARD_SIZES[v] ? v : 'md';
+        } catch { return 'md'; }
+    });
     const [priceType, setPriceType] = useState('retail');
 
     // ─── Cart state ───────────────────────────────────────────────────────
@@ -415,16 +499,23 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
     useEffect(() => {
         setCustomerCredit(null);
         if (!customerId) return;
-        axios.get(`api/customers/${customerId}/balance`)
+        posApi.get(`api/customers/${customerId}/balance`)
             .then((res) => setCustomerCredit(parseFloat(res.data.data?.credit_balance ?? 0)))
             .catch(() => setCustomerCredit(null));
     }, [customerId]);
+
+    // Persist the card-size preference per device.
+    useEffect(() => {
+        try { localStorage.setItem('pos_terminal_card_size', cardSize); } catch {}
+    }, [cardSize]);
+
     const [invoiceNo, setInvoiceNo] = useState('');
     const [saleDate, setSaleDate] = useState(toDateInputValue(new Date()));
     const [notes, setNotes] = useState('');
-    const [paymentMethod, setPaymentMethod] = useState('CASH_UNLINKED');
+    const [paymentMethod, setPaymentMethod] = useState('CASH');
     const [paymentAccountId, setPaymentAccountId] = useState('');
     const [paymentAccounts, setPaymentAccounts] = useState([]);
+    const [paymentMethodDefaults, setPaymentMethodDefaults] = useState({});
     const [paymentAmount, setPaymentAmount] = useState('');
     const [orderTaxRate, setOrderTaxRate] = useState('');
     const [orderTaxRateId, setOrderTaxRateId] = useState('');
@@ -435,7 +526,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
     const { requestId, rotateRequestId, guard } = useIdempotentSubmit();
     const [showCheckout, setShowCheckout] = useState(false);
     const [lastSaleId, setLastSaleId] = useState(null);
-    const [expiredBatchWarning, setExpiredBatchWarning] = useState(null);
+    const [shortExpiryWarning, setShortExpiryWarning] = useState(null);
     const [pendingAction, setPendingAction] = useState(null);
 
     // ─── Register state ──────────────────────────────────────────────────
@@ -460,6 +551,18 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
     const [branchRequired, setBranchRequired] = useState(false);
     const [branchOptions, setBranchOptions] = useState([]);
     const [openBranchId, setOpenBranchId] = useState('');
+
+    // ─── Offline mode ────────────────────────────────────────────────────
+    // `online` follows the api/ping heartbeat, not navigator.onLine — a dead
+    // API behind live Wi-Fi still counts as offline here. The outbox badge
+    // drives the sync-review modal; catalogAge labels the snapshot.
+    const [online, setOnline] = useState(isOnline());
+    const [outboxState, setOutboxState] = useState({ pending: 0, failed: 0, synced: 0 });
+    const [snapshotAt, setSnapshotAt] = useState(null);
+    const [showSyncModal, setShowSyncModal] = useState(false);
+    const [syncQueue, setSyncQueue] = useState([]);
+    const [offlineCustomers, setOfflineCustomers] = useState([]);
+    const [offlineReceipt, setOfflineReceipt] = useState(null); // {html, ref}
 
     // ─── Terminal lock (entry + idle re-auth) ────────────────────────────
     const [locked, setLocked] = useState(true);
@@ -490,7 +593,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
         setUnlocking(true);
         setUnlockError('');
         try {
-            await axios.post('api/auth/verify-password', { password: unlockPassword });
+            await posApi.post('api/auth/verify-password', { password: unlockPassword }, { offline: { userId: user?.id } });
             setLocked(false);
             setUnlockedOnce(true);
             setUnlockPassword('');
@@ -509,6 +612,59 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
     const [hasCompanyAccess, setHasCompanyAccess] = useState(true);
     const [switchingBranch, setSwitchingBranch] = useState(false);
 
+    // The location every offline sale is pinned to — same expression the
+    // product grid uses (0 = Head Office for company-level users).
+    const offlineLocationId = currentBranchId ?? (hasCompanyAccess ? 0 : null);
+
+    // ─── Offline lifecycle ──────────────────────────────────────────────
+    // Heartbeat drives `online`; reconnect triggers catalog refresh + the
+    // ordered outbox drain. Scope pins every snapshot row to this
+    // company/branch/user so a switch can never leak data.
+    useEffect(() => {
+        startConnectivity();
+        const onConn = (e) => {
+            setOnline(e.detail.online);
+            if (e.detail.online) {
+                refreshCatalog({ branchId: offlineLocationId }).catch(() => {});
+                drainOutbox().catch(() => {});
+            }
+        };
+        window.addEventListener('pos:connectivity', onConn);
+        return () => window.removeEventListener('pos:connectivity', onConn);
+    }, [offlineLocationId]);
+
+    useEffect(() => {
+        setScope({
+            companyId: user?.current_company_id ?? 'x',
+            branchId: offlineLocationId ?? 'all',
+            userId: user?.id ?? 0,
+        });
+        catalogAge().then(setSnapshotAt).catch(() => {});
+        searchCustomersLocal('').then(setOfflineCustomers).catch(() => {});
+        if (isOnline()) {
+            refreshCatalog({ branchId: offlineLocationId })
+                .then(() => { catalogAge().then(setSnapshotAt).catch(() => {}); searchCustomersLocal('').then(setOfflineCustomers).catch(() => {}); })
+                .catch(() => {});
+            drainOutbox().catch(() => {});
+        }
+    }, [user?.id, user?.current_company_id, offlineLocationId]);
+
+    useEffect(() => {
+        const refresh = () => outboxCounts().then(setOutboxState).catch(() => {});
+        refresh();
+        window.addEventListener(OUTBOX_EVENT, refresh);
+        return () => window.removeEventListener(OUTBOX_EVENT, refresh);
+    }, []);
+
+    // Offline tenders: cash only — bank/cheque/mobile-money/store-credit all
+    // verify against live state. Coerce the selection when the link drops.
+    useEffect(() => {
+        if (!online && !['CASH', 'CASH_UNLINKED'].includes(paymentMethod)) {
+            setPaymentMethod('CASH');
+            setPaymentAccountId('');
+        }
+    }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
+
     // Payment accounts (register link + checkout) and CoA (movement contra)
     // — only fetched while the Accounting module is installed.
     const enabledModules = useEnabledModules();
@@ -516,17 +672,20 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
 
     useEffect(() => {
         if (!accountingEnabled) return;
-        axios.get('accounting/api/payment-accounts')
+        posApi.get('accounting/api/payment-accounts')
             .then((res) => setPaymentAccounts(res.data.data || []))
             .catch(() => setPaymentAccounts([]));
-        axios.get('accounting/api/accounts')
+        posApi.get('accounting/api/payment-accounts/method-defaults')
+            .then((res) => setPaymentMethodDefaults(res.data.data || {}))
+            .catch(() => setPaymentMethodDefaults({}));
+        posApi.get('accounting/api/accounts')
             .then((res) => setAllAccounts(res.data.data || []))
             .catch(() => setAllAccounts([]));
     }, [accountingEnabled]);
 
     const fetchActiveRegister = useCallback(() => {
         setLoadingRegister(true);
-        return axios.get('api/pos-registers/active')
+        return posApi.get('api/pos-registers/active')
             .then((res) => {
                 setActiveRegister(res.data.data);
                 setLoadingRegister(false);
@@ -539,17 +698,17 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
 
     // Configured order-level tax rates (service charge, freight tax, …)
     useEffect(() => {
-        axios.get('api/tax-rates/search')
+        posApi.get('api/tax-rates/search')
             .then((res) => setTaxRates(res.data.data || []))
             .catch(() => setTaxRates([]));
     }, []);
 
-    const fetchBranchOptions = () => axios.get('api/branches/accessible')
+    const fetchBranchOptions = () => posApi.get('api/branches/accessible')
         .then((res) => setBranchOptions(res.data.data || []))
         .catch(() => setBranchOptions([]));
 
     const fetchBranchContext = useCallback(() => {
-        axios.get('api/branches/search')
+        posApi.get('api/branches/search')
             .then((res) => {
                 setPosBranchOptions(res.data.data || []);
                 setHasCompanyAccess(res.data.has_company_access !== false);
@@ -574,9 +733,9 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
         try {
             // Head Office (0) = clear the session branch → NULL-branch sale.
             if (!next) {
-                await axios.post('api/branch/clear');
+                await posApi.post('api/branch/clear');
             } else {
-                await axios.post(`api/branch/switch/${next}`);
+                await posApi.post(`api/branch/switch/${next}`);
             }
             searchCache.clear();
             setCart([]);
@@ -603,14 +762,14 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
         setSaving(true);
         try {
             if (branchRequired && openBranchId) {
-                await axios.post(`api/branch/switch/${openBranchId}`);
+                await posApi.post(`api/branch/switch/${openBranchId}`);
                 fetchBranchContext();
             }
-            await axios.post('api/pos-registers/open', {
+            await posApi.post('api/pos-registers/open', {
                 opening_float: parseFloat(openingFloat) || 0,
                 payment_account_id: registerAccountId || null,
                 opening_notes: openingNotes || null,
-            });
+            }, { offline: { branchId: offlineLocationId } });
             toast.success('Register opened successfully');
             setShowOpenRegister(false);
             setOpeningFloat('');
@@ -632,10 +791,10 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
     const handleCloseRegister = () => guard(async () => {
         setSaving(true);
         try {
-            await axios.post(`api/pos-registers/${activeRegister.id}/close`, {
+            await posApi.post(`api/pos-registers/${activeRegister.id}/close`, {
                 closing_cash_count: parseFloat(closingCashCount) || 0,
                 closing_notes: closingNotes || null,
-            });
+            }, { offline: { branchId: offlineLocationId } });
             toast.success('Register closed successfully');
             setShowCloseRegister(false);
             setClosingCashCount('');
@@ -652,13 +811,13 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
     const handleAddMovement = () => guard(async () => {
         setSaving(true);
         try {
-            await axios.post(`api/pos-registers/${activeRegister.id}/movements`, {
+            await posApi.post(`api/pos-registers/${activeRegister.id}/movements`, {
                 client_request_id: requestId(),
                 type: movementType,
                 amount: parseFloat(movementAmount) || 0,
                 contra_account_id: movementContraId || null,
                 reason: movementReason || null,
-            });
+            }, { offline: { branchId: offlineLocationId } });
             toast.success(movementType === 'PAYIN' ? 'Cash added to register' : 'Cash removed from register');
             rotateRequestId();
             setShowMovement(false);
@@ -675,7 +834,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
 
     const fetchRegisterHistory = useCallback(() => {
         setLoadingHistory(true);
-        axios.get('api/pos-registers')
+        posApi.get('api/pos-registers')
             .then((res) => setRegisterHistory(res.data.data || []))
             .catch(() => toast.error('Failed to load register history'))
             .finally(() => setLoadingHistory(false));
@@ -707,7 +866,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
 
     // ─── Fetch categories ─────────────────────────────────────────────────
     useEffect(() => {
-        axios.get('api/product-categories/search', { params: { limit: 200 } })
+        posApi.get('api/product-categories/search', { params: { limit: 200 } })
             .then((res) => setCategories(res.data.data || []))
             .catch(() => toast.error('Failed to load categories'));
     }, [toast]);
@@ -736,7 +895,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
             const pages = [];
             for (let p = from; p < from + 3 && p <= cap; p++) pages.push(p);
             await Promise.all(pages.map((p) =>
-                axios.get('api/products', { params: { ...params, page: p } })
+                posApi.get('api/products', { params: { ...params, page: p } })
                     .then((res) => {
                         if (gen !== productGenRef.current) return;
                         const rows = res.data.data || [];
@@ -758,7 +917,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
         productGenRef.current++; // supersede any in-flight "load more" page
         setLoadingProducts(true);
         setVisibleCount(60);
-        axios.get('api/products', { params: { ...productQueryParams(), page: 1 } })
+        posApi.get('api/products', { params: { ...productQueryParams(), page: 1 } })
             .then((res) => {
                 setProducts(res.data.data || []);
                 setProductsPage(1);
@@ -777,7 +936,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
         const gen = productGenRef.current;
         loadingMoreRef.current = true;
         setLoadingMoreProducts(true);
-        axios.get('api/products', { params: { ...productQueryParams(), page: nextPage } })
+        posApi.get('api/products', { params: { ...productQueryParams(), page: nextPage } })
             .then((res) => {
                 if (gen !== productGenRef.current) return; // superseded by a fresh fetch
                 const rows = res.data.data || [];
@@ -816,21 +975,21 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
     const [loadingHolds, setLoadingHolds] = useState(false);
 
     const fetchHoldsCount = useCallback(() => {
-        axios.get('api/pos-holds/count')
+        posApi.get('api/pos-holds/count')
             .then((res) => setHoldsCount(res.data.data.count || 0))
             .catch(() => {});
     }, []);
 
     const fetchHolds = useCallback(() => {
         setLoadingHolds(true);
-        axios.get('api/pos-holds')
+        posApi.get('api/pos-holds')
             .then((res) => setHolds(res.data.data || []))
             .catch(() => toast.error('Failed to load held sales'))
             .finally(() => setLoadingHolds(false));
     }, [toast]);
 
     useEffect(() => {
-        axios.get('api/sales/next-invoice-no')
+        posApi.get('api/sales/next-invoice-no')
             .then((res) => setInvoiceNo(res.data.data.invoice_no))
             .catch(() => {});
         fetchHoldsCount();
@@ -890,6 +1049,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                 batch_label: '',
                 quantity: '1',
                 unit_price: String(price),
+                catalog_price: String(price),
                 discount_type: 'NONE',
                 discount_value: '',
                 tax_rate: String(product.tax_rate ?? 0),
@@ -1058,7 +1218,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
         setOrderTaxRateId('');
         setInvoiceDiscountType('NONE');
         setInvoiceDiscountValue('');
-        axios.get('api/sales/next-invoice-no')
+        posApi.get('api/sales/next-invoice-no')
             .then((res) => setInvoiceNo(res.data.data.invoice_no))
             .catch(() => {});
     }, []);
@@ -1215,67 +1375,58 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
     }, [cart]);
 
     // ─── Checkout ─────────────────────────────────────────────────────────
-    const getExpiredBatchItems = useCallback(() => {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const expired = [];
-        cart.forEach((row) => {
-            if (!row.product_id) return;
-            // Check selected batch
-            if (row.batch_id) {
-                const batch = (row.batches || []).find((b) => String(b.id) === String(row.batch_id));
-                if (batch && batch.expiry_date && new Date(batch.expiry_date + 'T00:00:00') < today) {
-                    expired.push({
-                        product_name: row.product_name,
-                        batch_number: batch.batch_number,
-                        expiry_date: batch.expiry_date,
-                        quantity: row.quantity,
-                    });
-                    return;
-                }
-            }
-            // Check all batches with stock for expired ones (POS doesn't have batch selection)
-            if (row.lot_batch_tracking && row.batches) {
-                row.batches.forEach((batch) => {
-                    if (batch.expiry_date && new Date(batch.expiry_date + 'T00:00:00') < today && (parseFloat(batch.current_quantity) || 0) > 0) {
-                        expired.push({
-                            product_name: row.product_name,
-                            batch_number: batch.batch_number,
-                            expiry_date: batch.expiry_date,
-                            quantity: row.quantity,
-                        });
-                    }
-                });
-            }
-        });
-        return expired;
-    }, [cart]);
+    // Batches FEFO will draw that expire within SHORT_EXPIRY_DAYS — the
+    // expired-batch check this replaced could never fire now that
+    // search-products only ships sellable (unexpired) batches.
+    const getShortExpiryItems = useCallback(() => shortExpiryItems(cart), [cart]);
+
+    // Cash payments default to the open register's drawer; other methods
+    // fall back to their tender.* company mapping. Both stay overridable.
+    const defaultAccountFor = useCallback((method) => {
+        if (method === 'CASH') {
+            return activeRegister?.payment_account_id ?? paymentMethodDefaults.CASH ?? '';
+        }
+        return paymentMethodDefaults[method] ?? '';
+    }, [activeRegister, paymentMethodDefaults]);
+
+    // Re-apply the method's default when the register or mappings arrive
+    // after mount — but never overwrite an explicit user choice.
+    useEffect(() => {
+        if (paymentMethod && !paymentAccountId) {
+            const def = defaultAccountFor(paymentMethod);
+            if (def) setPaymentAccountId(def);
+        }
+    }, [paymentMethod, paymentAccountId, defaultAccountFor]);
 
     const openCheckout = () => {
         setPaymentAmount(toFixed(totals.grandTotal));
         if (accountingEnabled) {
-            axios.get('accounting/api/payment-accounts')
+            posApi.get('accounting/api/payment-accounts')
                 .then((res) => setPaymentAccounts(res.data.data || []))
                 .catch(() => setPaymentAccounts([]));
+            posApi.get('accounting/api/payment-accounts/method-defaults')
+                .then((res) => setPaymentMethodDefaults(res.data.data || {}))
+                .catch(() => setPaymentMethodDefaults({}));
         }
+        setPaymentAccountId((prev) => prev || defaultAccountFor(paymentMethod));
         setShowCheckout(true);
     };
 
     const handleCheckoutClick = () => {
-        const expired = getExpiredBatchItems();
-        if (expired.length > 0) {
+        const expiring = getShortExpiryItems();
+        if (expiring.length > 0) {
             setPendingAction(() => openCheckout);
-            setExpiredBatchWarning(expired);
+            setShortExpiryWarning(expiring);
             return;
         }
         openCheckout();
     };
 
     const handleSaveAsDueClick = () => {
-        const expired = getExpiredBatchItems();
-        if (expired.length > 0) {
+        const expiring = getShortExpiryItems();
+        if (expiring.length > 0) {
             setPendingAction(() => () => handleSaveAsDue());
-            setExpiredBatchWarning(expired);
+            setShortExpiryWarning(expiring);
             return;
         }
         handleSaveAsDue();
@@ -1341,43 +1492,51 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                     notes: null,
                 },
             };
-            const res = await axios.post('api/sales', payload);
+            const offlineDisplay = saleDisplaySnapshot({
+                cart, totals: {
+                    subtotal: totals.grossSubtotal, tax: totals.taxTotal,
+                    discount: totals.discountTotal, grand: totals.grandTotal,
+                },
+                payment: payload.payment,
+                customer: { name: offlineCustomers.find((c) => c.id === Number(customerId))?.name || 'Walk-in Customer' },
+                register: activeRegister,
+            });
+            const res = await posApi.post('api/sales', payload, {
+                offline: {
+                    registerId: activeRegister?.id ?? null,
+                    branchId: offlineLocationId,
+                    display: offlineDisplay,
+                    changeGiven: Math.max(0, (paidAmount || totals.grandTotal) - totals.grandTotal),
+                },
+            });
             const savedSaleId = res.data.data.id;
+            const wasOffline = !!res.data.data.offline;
             setLastSaleId(savedSaleId);
             const changeGiven = (res.data.data?.payments || [])
                 .reduce((sum, p) => sum + (parseFloat(p.change_given) || 0), 0);
-            toast.success(changeGiven > 0
-                ? `Sale completed — change due: ${formatCurrency(changeGiven, currencyCode)}`
-                : 'Sale completed and invoice generated');
+            toast.success(wasOffline
+                ? `Sale ${res.data.data.invoice_no} recorded offline — will sync when reconnected`
+                : (changeGiven > 0
+                    ? `Sale completed — change due: ${formatCurrency(changeGiven, currencyCode)}`
+                    : 'Sale completed and invoice generated'));
             fetchActiveRegister();
 
             // Print receipt (thermal mode prints the roll receipt; the
-            // auto_print setting can disable automatic printing entirely)
+            // auto_print setting can disable automatic printing entirely).
+            // Offline sales have no server receipt yet — print the local
+            // provisional copy; reprint the real one after sync.
             if (autoPrintReceipt) {
-                if (thermalReceipt) {
+                if (wasOffline) {
+                    const html = offlineReceiptHtml(offlineDisplay, {
+                        companyName: settings?.name, currencySymbol: currencyCode,
+                        paperWidth: receiptPaperWidth, cashier: user?.name,
+                        occurredAt: new Date().toISOString(),
+                    });
+                    setOfflineReceipt({ html, ref: res.data.data.invoice_no });
+                } else if (thermalReceipt) {
                     setReceiptPreviewId(savedSaleId);
                 } else {
-                    const existing = document.getElementById('print-pdf-iframe');
-                    if (existing) existing.remove();
-                    const iframe = document.createElement('iframe');
-                    iframe.id = 'print-pdf-iframe';
-                    iframe.style.position = 'fixed';
-                    iframe.style.left = '-9999px';
-                    iframe.style.top = '-9999px';
-                    iframe.style.width = '1px';
-                    iframe.style.height = '1px';
-                    iframe.style.border = 'none';
-                    iframe.src = saleDocUrl(savedSaleId);
-                    iframe.onload = () => {
-                        try {
-                            iframe.contentWindow?.focus();
-                            iframe.contentWindow?.print();
-                        } catch {
-                            window.open(saleDocUrl(savedSaleId), '_blank');
-                            iframe.remove();
-                        }
-                    };
-                    document.body.appendChild(iframe);
+                    printUrl(saleDocUrl(savedSaleId), 'Receipt');
                 }
             }
 
@@ -1432,8 +1591,15 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                 shipping_document: null,
                 payment: { enabled: false },
             };
-            await axios.post('api/sales', payload);
-            toast.success('Sale saved as draft. No stock was deducted.');
+            await posApi.post('api/sales', payload, {
+                offline: {
+                    registerId: activeRegister?.id ?? null,
+                    branchId: offlineLocationId,
+                },
+            });
+            toast.success(isOnline()
+                ? 'Sale saved as draft. No stock was deducted.'
+                : 'Draft saved offline — will sync when reconnected.');
             rotateRequestId();
             clearCart();
         } catch (err) {
@@ -1488,7 +1654,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                     invoice_discount_value: invoiceDiscountValue || '',
                 },
             };
-            await axios.post('api/pos-holds', payload);
+            await posApi.post('api/pos-holds', payload, { offline: { branchId: offlineLocationId } });
             toast.success('Sale held successfully. Resume it later from the Held Sales list.');
             rotateRequestId();
             clearCart();
@@ -1502,7 +1668,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
 
     const handleResumeHold = async (holdId) => {
         try {
-            const res = await axios.get(`api/pos-holds/${holdId}`);
+            const res = await posApi.get(`api/pos-holds/${holdId}`);
             const hold = res.data.data;
             if (!hold || !hold.cart_payload) {
                 toast.error('Could not load held sale data');
@@ -1540,7 +1706,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
             // another cashier can only be deleted by its owner or a manager,
             // so a 403 here just leaves it parked for its owner.
             try {
-                await axios.delete(`api/pos-holds/${holdId}`);
+                await posApi.delete(`api/pos-holds/${holdId}`);
             } catch { /* resume still succeeded */ }
             setShowHoldsModal(false);
             fetchHoldsCount();
@@ -1553,7 +1719,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
     const handleDeleteHold = async (holdId) => {
         if (!confirm('Delete this held sale? This cannot be undone.')) return;
         try {
-            await axios.delete(`api/pos-holds/${holdId}`);
+            await posApi.delete(`api/pos-holds/${holdId}`);
             setHolds((prev) => prev.filter((h) => h.id !== holdId));
             fetchHoldsCount();
             toast.success('Held sale deleted');
@@ -1615,13 +1781,38 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                 shipping_document: null,
                 payment: { enabled: false },
             };
-            const res = await axios.post('api/sales', payload);
+            const offlineDisplay = saleDisplaySnapshot({
+                cart, totals: {
+                    subtotal: totals.grossSubtotal, tax: totals.taxTotal,
+                    discount: totals.discountTotal, grand: totals.grandTotal,
+                },
+                payment: null,
+                customer: { name: offlineCustomers.find((c) => c.id === Number(customerId))?.name || 'Walk-in Customer' },
+                register: activeRegister,
+            });
+            const res = await posApi.post('api/sales', payload, {
+                offline: {
+                    registerId: activeRegister?.id ?? null,
+                    branchId: offlineLocationId,
+                    display: offlineDisplay,
+                },
+            });
             const savedSaleId = res.data.data.id;
-            toast.success('Sale saved as due. Stock deducted, no payment collected.');
+            const wasOffline = !!res.data.data.offline;
+            toast.success(wasOffline
+                ? `Due sale ${res.data.data.invoice_no} recorded offline — will sync when reconnected`
+                : 'Sale saved as due. Stock deducted, no payment collected.');
             rotateRequestId();
             fetchActiveRegister();
             if (autoPrintReceipt) {
-                if (thermalReceipt) setReceiptPreviewId(savedSaleId);
+                if (wasOffline) {
+                    const html = offlineReceiptHtml(offlineDisplay, {
+                        companyName: settings?.name, currencySymbol: currencyCode,
+                        paperWidth: receiptPaperWidth, cashier: user?.name,
+                        occurredAt: new Date().toISOString(),
+                    });
+                    setOfflineReceipt({ html, ref: res.data.data.invoice_no });
+                } else if (thermalReceipt) setReceiptPreviewId(savedSaleId);
                 else printPdf(saleDocUrl(savedSaleId));
             }
             clearCart();
@@ -1660,7 +1851,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                     notes: r.notes || null,
                 })),
             };
-            const res = await axios.post('api/quotations', payload);
+            const res = await posApi.post('api/quotations', payload);
             const savedId = res.data.data.id;
             toast.success('Quotation created successfully. No stock was deducted.');
             rotateRequestId();
@@ -1701,7 +1892,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                     notes: r.notes || null,
                 })),
             };
-            const res = await axios.post('api/proformas', payload);
+            const res = await posApi.post('api/proformas', payload);
             const savedId = res.data.data.id;
             toast.success('Proforma invoice created successfully. No stock was deducted.');
             rotateRequestId();
@@ -1715,29 +1906,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
     });
 
     // ─── Print PDF helper (same pattern as CreateSalePage) ─────────────────
-    const printPdf = useCallback((url) => {
-        const existing = document.getElementById('print-pdf-iframe');
-        if (existing) existing.remove();
-        const iframe = document.createElement('iframe');
-        iframe.id = 'print-pdf-iframe';
-        iframe.style.position = 'fixed';
-        iframe.style.left = '-9999px';
-        iframe.style.top = '-9999px';
-        iframe.style.width = '1px';
-        iframe.style.height = '1px';
-        iframe.style.border = 'none';
-        iframe.src = url;
-        iframe.onload = () => {
-            try {
-                iframe.contentWindow?.focus();
-                iframe.contentWindow?.print();
-            } catch {
-                window.open(url, '_blank');
-                iframe.remove();
-            }
-        };
-        document.body.appendChild(iframe);
-    }, []);
+    const printPdf = useCallback((url) => printUrl(url), []);
 
     // ─── Visible products for grid (paginated rendering) ──────────────────
     // Only render the first `visibleCount` products to keep DOM small.
@@ -1840,6 +2009,31 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                     )}
                     {/* Divider */}
                     <div className="h-8 w-px bg-slate-200 dark:bg-slate-700" />
+                    {/* Offline status — heartbeat-driven; click opens the
+                        sync queue (pending items drain automatically on
+                        reconnect, failed ones surface here for review). */}
+                    <button
+                        onClick={() => {
+                            setShowSyncModal(true);
+                            outboxItems().then(setSyncQueue).catch(() => setSyncQueue([]));
+                        }}
+                        title={online
+                            ? 'Online — sales post immediately'
+                            : `Offline — selling from snapshot${snapshotAt ? ` taken ${new Date(snapshotAt).toLocaleString()}` : ''}`}
+                        className={`relative px-3 py-1.5 text-xs font-semibold rounded-lg border transition flex items-center gap-1.5 ${
+                            online
+                                ? 'text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
+                                : 'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border-amber-300 dark:border-amber-700'
+                        }`}
+                    >
+                        {online ? <RefreshCw className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
+                        <span className="hidden sm:inline">{online ? 'Online' : 'Offline'}</span>
+                        {(outboxState.pending + outboxState.failed) > 0 && (
+                            <span className={`absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center text-[10px] font-bold text-white rounded-full ${outboxState.failed ? 'bg-red-600' : 'bg-amber-500'}`}>
+                                {outboxState.pending + outboxState.failed}
+                            </span>
+                        )}
+                    </button>
                     {/* Held Sales Button with Badge */}
                     <button
                         onClick={() => {
@@ -1993,23 +2187,42 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                                 </div>
                             )}
                         </div>
-                        {/* Category Chips */}
-                        <div className="flex items-center gap-2 mt-3 overflow-x-auto pb-1">
-                            <button
-                                onClick={() => setSelectedCategory(null)}
-                                className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition ${!selectedCategory ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}`}
-                            >
-                                All
-                            </button>
-                            {categories.map((cat) => (
+                        {/* Category Chips + Card Size */}
+                        <div className="flex items-center gap-2 mt-3 pb-1">
+                            <div className="flex-1 flex items-center gap-2 overflow-x-auto">
                                 <button
-                                    key={cat.id}
-                                    onClick={() => setSelectedCategory(cat.id)}
-                                    className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition ${selectedCategory === cat.id ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}`}
+                                    onClick={() => setSelectedCategory(null)}
+                                    className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition ${!selectedCategory ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}`}
                                 >
-                                    {cat.name}
+                                    All
                                 </button>
-                            ))}
+                                {categories.map((cat) => (
+                                    <button
+                                        key={cat.id}
+                                        onClick={() => setSelectedCategory(cat.id)}
+                                        className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition ${selectedCategory === cat.id ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}`}
+                                    >
+                                        {cat.name}
+                                    </button>
+                                ))}
+                            </div>
+                            {/* Card size — Small / Medium / Large, kept per device */}
+                            <div className="flex-shrink-0 flex items-center rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
+                                {CARD_SIZE_KEYS.map((key) => {
+                                    const { Icon, label } = CARD_SIZES[key];
+                                    return (
+                                        <button
+                                            key={key}
+                                            type="button"
+                                            onClick={() => setCardSize(key)}
+                                            title={`${label} cards`}
+                                            className={`px-2 py-1.5 transition ${cardSize === key ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+                                        >
+                                            <Icon className="w-4 h-4" />
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </div>
                     </div>
 
@@ -2030,7 +2243,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                             </div>
                         ) : (
                             <>
-                                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-2">
+                                <div className={`grid ${CARD_SIZES[cardSize].grid} gap-2`}>
                                     {visibleProducts.map((product, idx) => {
                                         const props = productCardProps[idx];
                                         if (!props) return null;
@@ -2044,6 +2257,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                                                 currencyCode={currencyCode}
                                                 formatCurrency={formatCurrency}
                                                 onAdd={addToCart}
+                                                size={cardSize}
                                             />
                                         );
                                     })}
@@ -2059,7 +2273,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                 </div>
 
                 {/* ─── Right: Cart Panel ──────────────────────────────────── */}
-                <div className={`w-full max-w-5xl flex flex-col bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 ${mobileView === 'products' ? 'hidden lg:flex' : 'flex'}`}>
+                <div className={`w-full lg:w-[42rem] xl:w-[48rem] flex flex-col bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 ${mobileView === 'products' ? 'hidden lg:flex' : 'flex'}`}>
                     {/* Cart Header */}
                     <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800">
                         <div className="flex items-center gap-2">
@@ -2087,12 +2301,27 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                             <User className="w-4 h-4 text-slate-400" />
                             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Customer</span>
                         </div>
-                        <CustomerSelect
-                            value={customerId}
-                            onChange={(val) => setCustomerId(val)}
-                            valueKey="id"
-                            placeholder="— Walk-in Customer —"
-                        />
+                        {online ? (
+                            <CustomerSelect
+                                value={customerId}
+                                onChange={(val) => setCustomerId(val)}
+                                valueKey="id"
+                                placeholder="— Walk-in Customer —"
+                            />
+                        ) : (
+                            // Offline: the async picker hits the network — the
+                            // cached snapshot serves the same list instead.
+                            <select
+                                value={customerId}
+                                onChange={(e) => setCustomerId(e.target.value)}
+                                className="w-full px-3 py-2.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            >
+                                <option value="">— Walk-in Customer —</option>
+                                {offlineCustomers.map((c) => (
+                                    <option key={c.id} value={c.id}>{c.name}{c.code ? ` (${c.code})` : ''}</option>
+                                ))}
+                            </select>
+                        )}
                     </div>
 
                     {/* Cart Items — Shared CartTable */}
@@ -2113,6 +2342,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                             item={editingItem}
                             formatCurrency={formatCurrency}
                             currencyCode={currencyCode}
+                            canPriceOverride={canPriceOverride}
                             onClose={() => setEditingItem(null)}
                             onSave={(updates) => {
                                 setCart((prev) => prev.map((r) =>
@@ -2333,6 +2563,10 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                                 <div className="grid grid-cols-2 gap-2">
                                     {PAYMENT_METHODS
                                         .filter((m) => m.value !== 'STORE_CREDIT' || !!customerId)
+                                        // Offline tenders are cash only — the
+                                        // other methods verify against live
+                                        // balances/accounts.
+                                        .filter((m) => online || m.value === 'CASH' || m.value === 'CASH_UNLINKED')
                                         .map((m) => {
                                         const Icon = m.icon;
                                         const creditHint = m.value === 'STORE_CREDIT' && customerCredit !== null
@@ -2341,7 +2575,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                                         return (
                                             <button
                                                 key={m.value}
-                                                onClick={() => setPaymentMethod(m.value)}
+                                                onClick={() => { setPaymentMethod(m.value); setPaymentAccountId(defaultAccountFor(m.value)); }}
                                                 className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm transition ${paymentMethod === m.value ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-medium' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300'}`}
                                             >
                                                 <Icon className="w-4 h-4" />
@@ -2891,22 +3125,22 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                 </div>
             )}
 
-            {expiredBatchWarning && (
-                <Modal isOpen={true} onClose={() => { setExpiredBatchWarning(null); setPendingAction(null); }} title="Expired Product Warning" size="md">
+            {shortExpiryWarning && (
+                <Modal isOpen={true} onClose={() => { setShortExpiryWarning(null); setPendingAction(null); }} title="Short-Expiry Product Warning" size="md">
                     <div className="space-y-4">
-                        <div className="flex items-start gap-3 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
-                            <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
+                        <div className="flex items-start gap-3 p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+                            <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
                             <div>
-                                <p className="text-sm font-medium text-red-700 dark:text-red-300">
-                                    You are about to sell expired products
+                                <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
+                                    You are about to sell short-expiry products
                                 </p>
-                                <p className="text-xs text-red-600 dark:text-red-400 mt-1">
-                                    The following items have batches that have passed their expiry date. Please verify before proceeding.
+                                <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+                                    The following items draw from batches expiring within 30 days. Please verify before proceeding.
                                 </p>
                             </div>
                         </div>
                         <div className="space-y-2 max-h-60 overflow-y-auto">
-                            {expiredBatchWarning.map((item, idx) => (
+                            {shortExpiryWarning.map((item, idx) => (
                                 <div key={idx} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
                                     <div>
                                         <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{item.product_name}</p>
@@ -2914,8 +3148,8 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                                             Batch: {item.batch_number} • Qty: {item.quantity}
                                         </p>
                                     </div>
-                                    <span className="text-xs font-medium text-red-600 dark:text-red-400 px-2 py-1 rounded-full bg-red-100 dark:bg-red-900/30">
-                                        Expired: {item.expiry_date}
+                                    <span className="text-xs font-medium text-amber-700 dark:text-amber-400 px-2 py-1 rounded-full bg-amber-100 dark:bg-amber-900/30">
+                                        {item.days_left < 0 ? `Expired: ${item.expiry_date}` : item.days_left === 0 ? 'Expires today' : `${item.days_left}d left (${item.expiry_date})`}
                                     </span>
                                 </div>
                             ))}
@@ -2923,7 +3157,7 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                         <div className="flex justify-end gap-2 pt-1">
                             <button
                                 type="button"
-                                onClick={() => { setExpiredBatchWarning(null); setPendingAction(null); }}
+                                onClick={() => { setShortExpiryWarning(null); setPendingAction(null); }}
                                 className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 bg-transparent border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition"
                             >
                                 Cancel
@@ -2932,11 +3166,11 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                                 type="button"
                                 onClick={() => {
                                     const action = pendingAction;
-                                    setExpiredBatchWarning(null);
+                                    setShortExpiryWarning(null);
                                     setPendingAction(null);
                                     if (action) action();
                                 }}
-                                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition"
+                                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700 transition"
                             >
                                 <AlertTriangle className="w-4 h-4" />
                                 Confirm Sale
@@ -3007,6 +3241,107 @@ export default function PosTerminalPage({ onBack, onViewSale }) {
                 url={receiptPreviewId ? `api/sales/${receiptPreviewId}/receipt` : ''}
                 paperWidth={receiptPaperWidth}
             />
+
+            {/* ─── Sync Queue Modal ─── */}
+            <Modal isOpen={showSyncModal} onClose={() => setShowSyncModal(false)} title="Offline Sync Queue" size="lg">
+                <div className="space-y-2">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Sales recorded while offline sync automatically when the connection returns.
+                        Snapshot: {snapshotAt ? new Date(snapshotAt).toLocaleString() : 'none yet'}.
+                        {outboxState.failed > 0 && (
+                            <span className="text-red-600 dark:text-red-400 font-medium"> {outboxState.failed} item(s) need review.</span>
+                        )}
+                    </p>
+                    <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                        {syncQueue.length === 0 && (
+                            <p className="py-8 text-center text-sm text-slate-400">Queue is empty.</p>
+                        )}
+                        {syncQueue.map((item) => (
+                            <div key={item.seq} className="py-2.5 flex items-center gap-3">
+                                <span className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                                    item.status === 'SYNCED' ? 'bg-green-500'
+                                    : item.status === 'FAILED' ? 'bg-red-500'
+                                    : item.status === 'VOIDED' ? 'bg-slate-300'
+                                    : 'bg-amber-500'
+                                }`} />
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">
+                                        {item.offline_ref || item.type}
+                                        <span className="ml-2 text-xs font-normal text-slate-400">
+                                            {item.type.replace(/_/g, ' ')} · {new Date(item.created_at).toLocaleString()}
+                                        </span>
+                                    </p>
+                                    {item.result?.invoice_no && (
+                                        <p className="text-xs text-green-600 dark:text-green-400">→ {item.result.invoice_no}</p>
+                                    )}
+                                    {item.error && (
+                                        <p className="text-xs text-red-600 dark:text-red-400">{item.error}</p>
+                                    )}
+                                </div>
+                                <div className="flex items-center gap-1 flex-shrink-0">
+                                    {item.display && (
+                                        <button
+                                            onClick={() => setOfflineReceipt({
+                                                html: offlineReceiptHtml(item.display, {
+                                                    companyName: settings?.name, currencySymbol: currencyCode,
+                                                    paperWidth: receiptPaperWidth, cashier: user?.name,
+                                                    occurredAt: item.occurred_at,
+                                                }),
+                                                ref: item.result?.invoice_no || item.offline_ref,
+                                            })}
+                                            className="p-1.5 text-slate-400 hover:text-indigo-500"
+                                            title="Receipt"
+                                        >
+                                            <Receipt className="w-4 h-4" />
+                                        </button>
+                                    )}
+                                    {item.status === 'FAILED' && (
+                                        <>
+                                            <button
+                                                onClick={async () => { await retryOutboxItem(item.seq); drainOutbox().catch(() => {}); setSyncQueue(await outboxItems()); }}
+                                                className="px-2 py-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded"
+                                            >
+                                                Retry
+                                            </button>
+                                            <button
+                                                onClick={async () => { await voidOutboxItem(item.seq); setSyncQueue(await outboxItems()); }}
+                                                className="px-2 py-1 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 rounded"
+                                            >
+                                                Void
+                                            </button>
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    {(outboxState.pending > 0 || outboxState.failed > 0) && online && (
+                        <Button onClick={async () => { await drainOutbox().catch(() => {}); setSyncQueue(await outboxItems()); }}>
+                            Sync Now
+                        </Button>
+                    )}
+                </div>
+            </Modal>
+
+            {/* ─── Offline Receipt Preview ─── */}
+            {offlineReceipt && (
+                <Modal isOpen={true} onClose={() => setOfflineReceipt(null)} title={`Receipt ${offlineReceipt.ref || ''}`} size="md">
+                    <iframe
+                        title="Offline receipt"
+                        srcDoc={offlineReceipt.html}
+                        className="w-full bg-white rounded border border-slate-200 dark:border-slate-700"
+                        style={{ height: '420px' }}
+                    />
+                    <div className="flex justify-end gap-2 mt-3">
+                        <Button onClick={() => {
+                            const f = document.querySelector('iframe[title="Offline receipt"]');
+                            try { f?.contentWindow?.focus(); f?.contentWindow?.print(); } catch { /* noop */ }
+                        }}>
+                            Print
+                        </Button>
+                    </div>
+                </Modal>
+            )}
         </div>
     );
 }

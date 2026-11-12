@@ -62,7 +62,7 @@ class UserController extends Controller
     private function indexQuery(Request $request)
     {
         $companyId = Session::get('current_company_id');
-        $query = User::with(['department', 'companies', 'branches', 'roleModel'])->select('users.*');
+        $query = User::with($this->scopedUserLoads())->select('users.*');
 
         if ($companyId) {
             $query->where(function ($q) use ($companyId) {
@@ -176,12 +176,12 @@ class UserController extends Controller
             'role' => ['required', 'exists:roles,id'],
             'role_expires_at' => ['nullable', 'date'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
-            'department_id' => ['nullable', \App\Support\TenantRule::exists('departments')],
-            'company_ids' => ['nullable', 'array'],
+            'department_id' => ['nullable', \App\Support\TenantRule::existsForBranch('departments')],
+            'company_ids' => ['nullable', 'array', 'max:500'],
             'company_ids.*' => ['exists:companies,id'],
-            'branch_ids' => ['nullable', 'array'],
+            'branch_ids' => ['nullable', 'array', 'max:500'],
             'branch_ids.*' => ['exists:branches,id'],
-            'employee_id' => ['nullable', \App\Support\TenantRule::exists('employees')],
+            'employee_id' => ['nullable', \App\Support\TenantRule::existsForBranch('employees')],
         ]);
 
         if ($deny = $this->assertRoleAssignable((int) $validated['role'])) {
@@ -267,7 +267,7 @@ class UserController extends Controller
             'message' => $needsApproval
                 ? 'User created — role assignment is pending approval by another manager'
                 : 'User created successfully',
-            'data' => $user->load(['department', 'companies', 'branches', 'roleModel']),
+            'data' => $user->load($this->scopedUserLoads()),
             'role_pending_approval' => $needsApproval,
         ], 201);
     }
@@ -302,7 +302,7 @@ class UserController extends Controller
 
         $this->logAudit('viewed', $user);
 
-        return response()->json(['data' => $user->load(['department', 'companies', 'branches', 'roleModel'])]);
+        return response()->json(['data' => $user->load($this->scopedUserLoads())]);
     }
 
     public function update(Request $request, User $user): JsonResponse
@@ -332,12 +332,12 @@ class UserController extends Controller
             'role' => [\Illuminate\Validation\Rule::requiredIf(fn () => $user->role !== '__pending__'), 'nullable', 'exists:roles,id'],
             'role_expires_at' => ['nullable', 'date'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
-            'department_id' => ['nullable', \App\Support\TenantRule::exists('departments')],
-            'company_ids' => ['nullable', 'array'],
+            'department_id' => ['nullable', \App\Support\TenantRule::existsForBranch('departments')],
+            'company_ids' => ['nullable', 'array', 'max:500'],
             'company_ids.*' => ['exists:companies,id'],
-            'branch_ids' => ['nullable', 'array'],
+            'branch_ids' => ['nullable', 'array', 'max:500'],
             'branch_ids.*' => ['exists:branches,id'],
-            'employee_id' => ['nullable', \App\Support\TenantRule::exists('employees')],
+            'employee_id' => ['nullable', \App\Support\TenantRule::existsForBranch('employees')],
         ]);
 
         if (empty($validated['password'])) {
@@ -470,10 +470,31 @@ class UserController extends Controller
                 ))));
             }
 
+            // Clear a stale department tag — a department belongs to one
+            // company; once the user's membership there is revoked the tag
+            // would silently mis-target activity audiences (SCOPE-005).
+            if ($user->department_id) {
+                $deptCompanyId = \App\Models\HRMbot\Department::withoutGlobalScopes()
+                    ->whereKey($user->department_id)
+                    ->value('company_id');
+                if ($deptCompanyId && ! $user->accessibleCompanies()->contains('id', $deptCompanyId)) {
+                    $user->forceFill(['department_id' => null])->saveQuietly();
+                }
+            }
+
             // Handle employee linking
             if ($request->has('employee_id')) {
-                // Unlink any previous employee linked to this user
-                Employee::where('user_id', $user->id)->where('id', '!=', $request->input('employee_id'))->update(['user_id' => null]);
+                // Unlink any previous employee linked to this user — company-
+                // pinned but NOT branch-scoped: an employee row at a foreign
+                // branch is invisible under the global scope, so a scoped
+                // unlink would silently leave it attached → the user ends up
+                // dual-linked and self-service's `where(user_id)->first()`
+                // binds whichever row the planner returns first.
+                Employee::withoutGlobalScopes()
+                    ->where('company_id', Session::get('current_company_id'))
+                    ->where('user_id', $user->id)
+                    ->where('id', '!=', $request->input('employee_id'))
+                    ->update(['user_id' => null]);
                 // Link the new employee (or unlink if null)
                 if ($request->filled('employee_id')) {
                     Employee::where('id', $request->input('employee_id'))->update(['user_id' => $user->id]);
@@ -494,7 +515,7 @@ class UserController extends Controller
             'message' => $queueForApproval
                 ? 'User updated — role assignment is pending approval by another manager'
                 : 'User updated successfully',
-            'data' => $user->load(['department', 'companies', 'branches', 'roleModel']),
+            'data' => $user->load($this->scopedUserLoads()),
             'role_pending_approval' => $queueForApproval,
         ]);
     }
@@ -537,6 +558,36 @@ class UserController extends Controller
     }
 
     /**
+     * Pivot eager-loads are actor-scoped: the companies/branches relations
+     * must not leak grant topology the viewer can't see. A target's OTHER
+     * tenants (foreign `company_user`/`branch_user` rows) are hidden, and
+     * for a restricted actor the in-company `branches` load is narrowed to
+     * their accessible slice — matching the merge-preserve contract that a
+     * manager "can never notice" grants outside their slice.
+     */
+    private function scopedUserLoads(): array
+    {
+        $companyId = Session::get('current_company_id');
+        $accessible = $companyId
+            ? (Auth::user()->accessibleBranchIds($companyId))
+            : [];
+
+        return [
+            'department',
+            'companies' => fn ($q) => $companyId
+                ? $q->where('companies.id', $companyId)
+                : $q->whereRaw('1 = 0'),
+            'branches' => function ($q) use ($companyId, $accessible) {
+                $q->where('branches.company_id', $companyId ?? -1);
+                if ($accessible !== null) {
+                    $q->whereIn('branches.id', $accessible);
+                }
+            },
+            'roleModel',
+        ];
+    }
+
+    /**
      * Company IDs the actor can operate in: their direct companies plus
      * the companies of any assigned branches.
      *
@@ -567,8 +618,25 @@ class UserController extends Controller
             ->merge($target->branches()->pluck('branches.company_id'))
             ->unique();
 
-        if ($targetCompanies->intersect($this->accessibleCompanyIds($actor))->isNotEmpty()) {
-            return null;
+        $shared = $targetCompanies->intersect($this->accessibleCompanyIds($actor));
+
+        if ($shared->isEmpty()) {
+            return $this->deny('out-of-scope user', $target);
+        }
+
+        // AC4 — a shared tenant isn't enough for a branch-restricted actor:
+        // user management over an account must stay inside the actor's own
+        // slice. For every shared company where the actor is restricted, the
+        // target must hold at least one of the actor's accessible branches —
+        // otherwise a branch manager could password-reset/deactivate staff
+        // belonging only to foreign branches (or company-level members).
+        $targetBranchIds = $target->branches()->pluck('branches.id')->map(fn ($id) => (int) $id);
+
+        foreach ($shared as $companyId) {
+            $allowed = $actor->accessibleBranchIds((int) $companyId);
+            if ($allowed === null || $targetBranchIds->intersect($allowed)->isNotEmpty()) {
+                return null; // unrestricted leg, or a shared branch
+            }
         }
 
         return $this->deny('out-of-scope user', $target);
@@ -899,7 +967,7 @@ class UserController extends Controller
 
         return response()->json([
             'message' => "Role \"{$role->name}\" approved and granted",
-            'data' => $user->fresh()->load(['department', 'companies', 'branches', 'roleModel']),
+            'data' => $user->fresh()->load($this->scopedUserLoads()),
         ]);
     }
 
@@ -944,7 +1012,7 @@ class UserController extends Controller
 
         return response()->json([
             'message' => "Pending role \"{$pending}\" rejected",
-            'data' => $user->fresh()->load(['department', 'companies', 'branches', 'roleModel']),
+            'data' => $user->fresh()->load($this->scopedUserLoads()),
         ]);
     }
 

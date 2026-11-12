@@ -25,7 +25,7 @@
 
         /* Company head */
         .co-head { text-align: center; padding-bottom: 10px; border-bottom: 1px solid #9ca3af; }
-        .co-logo { height: 42px; margin-bottom: 5px; }
+        .co-logo { height: 42px; display: block; margin: 0 auto 5px; }
         .co-name { font-size: 16px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; color: #111827; }
         .co-line { font-size: 9.5px; color: #4b5563; margin-top: 2px; }
 

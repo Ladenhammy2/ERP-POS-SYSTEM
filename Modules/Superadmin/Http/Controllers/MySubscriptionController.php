@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Modules\Superadmin\Jobs\SendEmail;
 use Modules\Superadmin\Models\SaCoupon;
+use Modules\Superadmin\Models\SaCouponRedemption;
 use Modules\Superadmin\Models\SaPackage;
 use Modules\Superadmin\Models\SaPayment;
 use Modules\Superadmin\Models\SaSetting;
@@ -31,6 +32,10 @@ class MySubscriptionController extends Controller
     public function show(): JsonResponse
     {
         $companyId = (int) session('current_company_id');
+        // currentFor (latest row incl. pending) is intentional here —
+        // DISPLAY only: the in-flight checkout's payment must stay
+        // visible for the "awaiting review" block. Access control uses
+        // governingFor underneath (writable/effectiveStatus).
         $subscription = $this->service->currentFor($companyId)?->load(['package', 'payments' => fn ($q) => $q->orderByDesc('id')]);
 
         $usage = $companyId ? [
@@ -79,33 +84,52 @@ class MySubscriptionController extends Controller
 
         $gross = (float) $package->price;
         $discount = 0;
-        $couponId = null;
+        $coupon = null;
 
         if (! empty($validated['coupon'])) {
+            // Only existence is checked here — usability MUST be judged by
+            // the atomic consume inside the transaction. An early
+            // isUsable() read is both the SA-03 TOCTOU and would wrongly
+            // 422 a same-coupon retry whose own pending checkout still
+            // holds the last use (the tx releases it before consuming).
             $coupon = SaCoupon::where('code', $validated['coupon'])->first();
-            if (! $coupon || ! $coupon->isUsable()) {
+            if (! $coupon) {
                 return response()->json(['message' => 'Coupon is invalid or expired.'], 422);
             }
             $discount = $coupon->discountFor($gross);
-            $couponId = $coupon->id;
-            $coupon->increment('used_count');
         }
 
         $proofPath = $request->hasFile('proof')
             ? $request->file('proof')->store('sa_payment_proofs')
             : null;
 
-        [$subscription, $payment] = DB::transaction(function () use ($company, $package, $couponId, $discount, $gross, $validated, $proofPath) {
+        [$subscription, $payment] = DB::transaction(function () use ($company, $package, $coupon, $discount, $gross, $validated, $proofPath) {
             // A repeat checkout supersedes earlier pending subscriptions
             // (and their unrejected payments) so only one is reviewable.
+            // This runs FIRST: cancelPending releases the superseded
+            // attempt's coupon use, which a same-coupon retry needs to
+            // re-take below when max_uses is already reached.
             SaPayment::where('company_id', $company->id)
                 ->where('status', SaPayment::STATUS_PENDING)
                 ->update(['status' => SaPayment::STATUS_REJECTED, 'review_note' => 'Superseded by a new payment request.']);
             SaSubscription::where('company_id', $company->id)
                 ->where('status', SaSubscription::STATUS_PENDING)
-                ->update(['status' => SaSubscription::STATUS_CANCELLED]);
+                ->get()
+                ->each(fn ($sub) => $this->service->cancelPending($sub));
 
-            $subscription = $this->service->checkout($company, $package, $couponId, $discount, max($gross - $discount, 0));
+            $subscription = $this->service->checkout($company, $package, $coupon?->id, $discount, max($gross - $discount, 0));
+
+            // SA-03 + SA-08 — the conditional increment can never push
+            // used_count past max_uses, and the ledger's unique
+            // (coupon_id, company_id) key makes one-redemption-per-tenant
+            // atomic. A failed consume aborts the whole checkout.
+            if ($coupon && ! $this->service->consumeCoupon($coupon, $company->id, $subscription->id)) {
+                $alreadyRedeemed = SaCouponRedemption::where('coupon_id', $coupon->id)
+                    ->where('company_id', $company->id)->exists();
+                abort(422, $alreadyRedeemed
+                    ? 'You have already redeemed this coupon.'
+                    : 'Coupon is invalid or expired.');
+            }
 
             $payment = SaPayment::create([
                 'subscription_id' => $subscription->id,
@@ -147,12 +171,18 @@ class MySubscriptionController extends Controller
         ]);
 
         $hadProof = (bool) $payment->proof_path;
+        $replacedProof = $payment->proof_path;
         $path = $request->file('proof')->store('sa_payment_proofs');
         $payment->update(array_filter([
             'proof_path' => $path,
             'reference' => $request->input('reference'),
             'payer_note' => $request->input('note'),
         ], fn ($v) => $v !== null));
+
+        // SA-11 — replacing a proof must not orphan the previous file.
+        if ($replacedProof) {
+            self::deleteProofFile($replacedProof);
+        }
 
         // First proof on a bare pending payment → alert reviewers.
         if (! $hadProof) {
@@ -182,11 +212,34 @@ class MySubscriptionController extends Controller
 
         foreach (['local', 'public'] as $disk) {
             if (Storage::disk($disk)->exists($payment->proof_path)) {
-                return Storage::disk($disk)->response($payment->proof_path);
+                // CSP sandbox + nosniff — a proof image/PDF must never
+                // execute script in the app's origin (uploaded content).
+                $response = Storage::disk($disk)->response($payment->proof_path);
+                $response->headers->set('Content-Security-Policy', 'sandbox');
+                $response->headers->set('X-Content-Type-Options', 'nosniff');
+
+                return $response;
             }
         }
 
         abort(404);
+    }
+
+    /**
+     * Remove a proof file wherever it lives — new rows store on the
+     * private local disk; legacy rows may sit on public.
+     */
+    public static function deleteProofFile(?string $path): void
+    {
+        if (! $path || str_contains($path, '..')) {
+            return;
+        }
+
+        foreach (['local', 'public'] as $disk) {
+            if (Storage::disk($disk)->exists($path)) {
+                Storage::disk($disk)->delete($path);
+            }
+        }
     }
 
     private function alertSuperadmins(Company $company, ?SaPackage $package, SaPayment $payment): void

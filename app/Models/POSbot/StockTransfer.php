@@ -94,4 +94,14 @@ class StockTransfer extends Model
 
         return $prefix.str_pad($next, 5, '0', STR_PAD_LEFT);
     }
+
+    public static function peekTransferNo(?int $companyId = null): string
+    {
+        $companyId = $companyId ?? session('current_company_id');
+        $prefix = "STR-".now()->year."-";
+        $key = 'posbot.stock_transfer:'.$prefix.($companyId ? 'c'.$companyId.':' : '');
+        $next = NumberSequence::peekForColumn($key, (new static)->getTable(), 'transfer_number', $prefix, $companyId ? ['company_id' => $companyId] : []);
+
+        return $prefix.str_pad($next, 5, '0', STR_PAD_LEFT);
+    }
 }

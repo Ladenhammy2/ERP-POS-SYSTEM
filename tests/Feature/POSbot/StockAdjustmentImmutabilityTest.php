@@ -460,4 +460,58 @@ class StockAdjustmentImmutabilityTest extends TestCase
             ->assertStatus(200);
         $this->assertNotNull($header->fresh()->deleted_at);
     }
+
+    public function test_adjustment_detail_returns_line_and_header_money_values(): void
+    {
+        [$admin, $company, $branch] = $this->setupScope();
+        $product = $this->makeProduct($company); // cost_price 5
+        $this->seedStock($product, $branch, $company, 100);
+
+        $batch = \App\Models\POSbot\ProductBatch::create([
+            'company_id' => $company->id,
+            'branch_id' => $branch->id,
+            'product_id' => $product->id,
+            'batch_number' => 'LOT-1',
+            'initial_quantity' => 50,
+            'current_quantity' => 50,
+            'unit_cost' => 3,
+        ]);
+
+        $payload = [
+            'branch_id' => $branch->id,
+            'adjustment_date' => '2026-10-30',
+            'status' => 'draft',
+            'items' => [
+                // Unbatched — values at the product catalog cost (5): 4 × 5 = 20
+                ['product_id' => $product->id, 'direction' => 'SUBTRACT', 'adjusted_quantity' => 4, 'reason' => 'SHRINKAGE'],
+                // Bound batch — values at the batch's own cost (3): 6 × 3 = 18
+                ['product_id' => $product->id, 'batch_id' => $batch->id, 'direction' => 'SUBTRACT', 'adjusted_quantity' => 6, 'reason' => 'EXPIRED'],
+            ],
+        ];
+
+        $this->actingAs($admin)->postJson('/api/stock-adjustments', $payload)->assertStatus(201);
+        $header = StockAdjustmentHeader::latest('id')->firstOrFail();
+
+        $res = $this->actingAs($admin)->getJson("/api/stock-adjustments/{$header->id}")->assertOk();
+        $data = $res->json('data');
+
+        $this->assertEqualsWithDelta(5.0, (float) $data['items'][0]['unit_cost'], 0.0001);
+        $this->assertEqualsWithDelta(20.0, (float) $data['items'][0]['line_value'], 0.0001);
+        $this->assertEqualsWithDelta(3.0, (float) $data['items'][1]['unit_cost'], 0.0001);
+        $this->assertEqualsWithDelta(18.0, (float) $data['items'][1]['line_value'], 0.0001);
+        $this->assertEqualsWithDelta(38.0, (float) $data['value_written_off'], 0.0001);
+        $this->assertEqualsWithDelta(0.0, (float) $data['value_added'], 0.0001);
+        $this->assertEqualsWithDelta(-38.0, (float) $data['net_value'], 0.0001);
+        $this->assertEqualsWithDelta(38.0, (float) $data['total_value'], 0.0001);
+
+        // The listing rows carry the same total.
+        $list = $this->actingAs($admin)->getJson('/api/stock-adjustments')->assertOk();
+        $row = collect($list->json('data'))->firstWhere('id', $header->id);
+        $this->assertEqualsWithDelta(38.0, (float) $row['total_value'], 0.0001);
+
+        // And the stock picker exposes the costs the form needs.
+        $stock = $this->actingAs($admin)->getJson("/api/stock-adjustments/product-stock?product_id={$product->id}&branch_id={$branch->id}")->assertOk();
+        $this->assertEqualsWithDelta(5.0, (float) $stock->json('data.cost_price'), 0.0001);
+        $this->assertEqualsWithDelta(3.0, (float) collect($stock->json('data.batches'))->firstWhere('id', $batch->id)['unit_cost'], 0.0001);
+    }
 }

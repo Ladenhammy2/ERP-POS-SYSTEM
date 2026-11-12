@@ -60,7 +60,7 @@ class ExpenseSegregationTest extends TestCase
     private function expensePayload(array $overrides = []): array
     {
         return array_merge([
-            'expense_date' => '2026-10-28',
+            'expense_date' => now()->toDateString(),
             'description' => 'Office supplies',
             'amount' => 100,
             'status' => 'SUBMITTED',
@@ -87,7 +87,7 @@ class ExpenseSegregationTest extends TestCase
             'initial_payment' => [
                 'amount' => 50,
                 'payment_method' => 'CASH',
-                'payment_date' => '2026-10-28',
+                'payment_date' => now()->toDateString(),
             ],
         ]));
 

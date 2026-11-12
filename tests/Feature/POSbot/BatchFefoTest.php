@@ -3,6 +3,7 @@
 namespace Tests\Feature\POSbot;
 
 use App\Models\Company;
+use App\Models\POSbot\Customer;
 use App\Models\POSbot\MasterProductStock;
 use App\Models\POSbot\Product;
 use App\Models\POSbot\ProductBatch;
@@ -51,6 +52,16 @@ class BatchFefoTest extends TestCase
         ]);
     }
 
+    private function makeCustomer(Company $company): int
+    {
+        return Customer::create([
+            'company_id' => $company->id,
+            'name' => 'Customer ' . uniqid(),
+            'code' => 'CUST-' . uniqid(),
+            'is_active' => true,
+        ])->id;
+    }
+
     private function createBatch(Company $company, Product $product, string $no, ?string $expiry, float $qty): ProductBatch
     {
         return ProductBatch::create([
@@ -87,6 +98,7 @@ class BatchFefoTest extends TestCase
 
         $sale = Sale::create([
             'company_id' => $company->id,
+            'customer_id' => $this->makeCustomer($company),
             'invoice_no' => Sale::generateInvoiceNo(),
             'sale_date' => now()->toDateString(),
             'status' => 'DRAFT',
@@ -227,7 +239,7 @@ class BatchFefoTest extends TestCase
         ]);
 
         $this->actingAs($user)->putJson("/api/sales/{$sale->id}", [
-            'customer_id' => null,
+            'customer_id' => $this->makeCustomer($company),
             'sale_date' => now()->toDateString(),
             'price_type' => 'retail',
             'status' => 'COMPLETED',
@@ -268,6 +280,7 @@ class BatchFefoTest extends TestCase
 
         $sale = Sale::create([
             'company_id' => $company->id,
+            'customer_id' => $this->makeCustomer($company),
             'invoice_no' => Sale::generateInvoiceNo(),
             'sale_date' => now()->toDateString(),
             'status' => 'DRAFT',
@@ -321,7 +334,7 @@ class BatchFefoTest extends TestCase
         ]);
 
         $this->actingAs($user)->postJson('/api/sales', [
-            'customer_id' => null,
+            'customer_id' => $this->makeCustomer($company),
             'sale_date' => now()->toDateString(),
             'price_type' => 'retail',
             'status' => 'COMPLETED',
@@ -361,7 +374,7 @@ class BatchFefoTest extends TestCase
         ]);
 
         $this->actingAs($user)->postJson('/api/sales', [
-            'customer_id' => null,
+            'customer_id' => $this->makeCustomer($company),
             'sale_date' => now()->toDateString(),
             'price_type' => 'retail',
             'status' => 'COMPLETED',
@@ -429,7 +442,7 @@ class BatchFefoTest extends TestCase
         ]);
 
         $this->actingAs($user)->postJson('/api/sales', [
-            'customer_id' => null,
+            'customer_id' => $this->makeCustomer($company),
             'sale_date' => now()->toDateString(),
             'price_type' => 'retail',
             'status' => 'COMPLETED',

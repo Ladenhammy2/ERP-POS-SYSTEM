@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { useToast, Button, DataTable } from '../../../components/shared';
+import { useToast, Button, DataTable, useLiveRefresh } from '../../../components/shared';
 import { Plus, Pencil, Trash2, Building2, AlertTriangle } from 'lucide-react';
 
 export default function CompanyPage({ onAdd, onEdit, user, permissions = [] }) {
@@ -24,21 +24,20 @@ export default function CompanyPage({ onAdd, onEdit, user, permissions = [] }) {
         || permissions.includes('companies.edit')
         || permissions.includes('companies.manage');
 
-    const fetchCompanies = async () => {
-        setLoading(true);
+    const fetchCompanies = useCallback(async ({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         try {
             const res = await axios.get('api/companies');
             setCompanies(res.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load companies');
+            if (!silent) toast.error(err.response?.data?.message || 'Failed to load companies');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
-    };
+    }, [toast]);
 
-    useEffect(() => {
-        fetchCompanies();
-    }, []);
+    useEffect(() => { fetchCompanies(); }, [fetchCompanies]);
+    useLiveRefresh(() => fetchCompanies({ silent: true }));
 
     const openDelete = (row) => {
         setItemToDelete(row);

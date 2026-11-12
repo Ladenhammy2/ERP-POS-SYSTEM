@@ -164,5 +164,57 @@ trait BelongsToCompany
                 }
             }
         });
+
+        // ------------------------------------------------------------------
+        // R2 — tenant-drift guardrail. company_id is fillable on tenant
+        // models (services stamp it explicitly), so a write path that feeds
+        // raw request input could smuggle a foreign tenant id. Inside a
+        // tenant HTTP context, the request's resolved company is the only
+        // legal value:
+        //  - creating with a mismatched company_id → normalized to context;
+        //  - updating that re-dirties company_id → reverted to the row's own.
+        // Exempt: no context company (portal/device/registration requests
+        // where the subject carries the pin) and the superadmin, who may
+        // deliberately write into a chosen tenant. branch_id stays a
+        // legitimate input — its validation lives in BranchScope::assert* /
+        // writableBranchId at the controller layer.
+        // ------------------------------------------------------------------
+        $normalizeCompany = function ($model, bool $creating) {
+            $contextCompany = \App\Support\BranchScope::companyId();
+            if (! $contextCompany) {
+                return;
+            }
+            // No authenticated actor → no tenant to anchor normalization
+            // to (public paths, fixtures, unauthenticated flows). The
+            // superadmin is exempt — it deliberately writes into chosen
+            // tenants.
+            $user = Auth::user();
+            if (! $user || $user->isSuperadmin()) {
+                return;
+            }
+            if ($creating) {
+                if ($model->company_id && (int) $model->company_id !== (int) $contextCompany) {
+                    \Illuminate\Support\Facades\Log::warning('tenant-scope: normalized foreign company_id on create', [
+                        'model' => get_class($model),
+                        'attempted_company_id' => $model->company_id,
+                        'context_company_id' => $contextCompany,
+                        'user_id' => $user?->id,
+                    ]);
+                    $model->company_id = $contextCompany;
+                }
+            } elseif ($model->isDirty('company_id')) {
+                \Illuminate\Support\Facades\Log::warning('tenant-scope: reverted company_id drift on update', [
+                    'model' => get_class($model),
+                    'model_id' => $model->getKey(),
+                    'attempted_company_id' => $model->company_id,
+                    'original_company_id' => $model->getOriginal('company_id'),
+                    'user_id' => $user?->id,
+                ]);
+                $model->company_id = $model->getOriginal('company_id');
+            }
+        };
+
+        static::creating(fn ($model) => $normalizeCompany($model, true));
+        static::updating(fn ($model) => $normalizeCompany($model, false));
     }
 }

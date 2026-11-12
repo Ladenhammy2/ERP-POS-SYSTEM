@@ -39,6 +39,7 @@ class TimesheetAggregator
             ],
             [
                 'company_id' => $employee->company_id,
+                'branch_id' => $employee->branch_id,
                 'total_worked_minutes' => $dailyRecords->sum('worked_minutes'),
                 'total_overtime_minutes' => $dailyRecords->sum('overtime_minutes'),
                 'total_late_minutes' => $dailyRecords->sum('late_minutes'),

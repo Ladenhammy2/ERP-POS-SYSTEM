@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
-    KpiCard, LineChart, PieChart, DataTable, useCurrencyFormatter, useCompanySettings, useDateFormatter, BRANCH_FILTER, ContextFilterStrip,
+    KpiCard, LineChart, PieChart, DataTable, useCurrencyFormatter, useCompanySettings, useDateFormatter, BRANCH_FILTER, ContextFilterStrip, useLiveRefresh,
 } from '../../../components/shared';
 import {
     ShoppingCart,
@@ -39,11 +39,14 @@ export default function PosHomePage() {
     const [topSuppliers, setTopSuppliers] = useState([]);
     const [loadingTopSuppliers, setLoadingTopSuppliers] = useState(true);
     const [dateRange, setDateRange] = useState({ start: '', end: '' });
-    const [contextFilters, setContextFilters] = useState({}); // { company_id?, branch_id? }
-    const [reorderFilters, setReorderFilters] = useState({});
-    const [expiryFilters, setExpiryFilters] = useState({});
-    const [salesFilters, setSalesFilters] = useState({});
-    const [purchaseFilters, setPurchaseFilters] = useState({});
+    // Filter states start at the strip's deterministic default ('all' =
+    // accessible union). Emitting it post-mount re-triggers every widget
+    // fetch — the classic double-load — so the first request carries it.
+    const [contextFilters, setContextFilters] = useState({ branch_id: 'all' });
+    const [reorderFilters, setReorderFilters] = useState({ branch_id: 'all' });
+    const [expiryFilters, setExpiryFilters] = useState({ branch_id: 'all' });
+    const [salesFilters, setSalesFilters] = useState({ branch_id: 'all' });
+    const [purchaseFilters, setPurchaseFilters] = useState({ branch_id: 'all' });
     const { formatCurrency, formatAmount } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
     const { formatDate } = useDateFormatter();
@@ -51,7 +54,9 @@ export default function PosHomePage() {
 
     // Date + company/branch filtered sections: stats, recent sales, recent
     // purchases. Context params are validated server-side by BranchScope.
-    const fetchFilteredData = useCallback(() => {
+    // `silent` = live-refresh tick — keep showing current values instead of
+    // flashing skeletons on every interval.
+    const fetchFilteredData = useCallback(({ silent = false } = {}) => {
         const params = {};
         if (dateRange.start && dateRange.end) {
             params.date_from = dateRange.start;
@@ -60,74 +65,84 @@ export default function PosHomePage() {
         if (contextFilters.company_id) params.company_id = contextFilters.company_id;
         if (contextFilters.branch_id) params.branch_id = contextFilters.branch_id;
 
-        setLoading(true);
+        if (!silent) setLoading(true);
         axios
             .get('api/pos/dashboard/stats', { params })
             .then((res) => setStats(res.data.data))
             .catch(() => setStats(null))
-            .finally(() => setLoading(false));
+            .finally(() => { if (!silent) setLoading(false); });
 
-        setLoadingRecentSales(true);
+        if (!silent) setLoadingRecentSales(true);
         axios
             .get('api/pos/dashboard/recent-sales', { params })
             .then((res) => setRecentSales(res.data.data || []))
             .catch(() => setRecentSales([]))
-            .finally(() => setLoadingRecentSales(false));
+            .finally(() => { if (!silent) setLoadingRecentSales(false); });
 
-        setLoadingRecentPurchases(true);
+        if (!silent) setLoadingRecentPurchases(true);
         axios
             .get('api/pos/dashboard/recent-purchases', { params })
             .then((res) => setRecentPurchases(res.data.data || []))
             .catch(() => setRecentPurchases([]))
-            .finally(() => setLoadingRecentPurchases(false));
+            .finally(() => { if (!silent) setLoadingRecentPurchases(false); });
     }, [dateRange.start, dateRange.end, contextFilters.company_id, contextFilters.branch_id]);
 
     // Trend, alerts, top customers/suppliers — also follow the context filters
-    useEffect(() => {
+    const fetchContextData = useCallback(({ silent = false } = {}) => {
         const params = {};
         if (contextFilters.company_id) params.company_id = contextFilters.company_id;
         if (contextFilters.branch_id) params.branch_id = contextFilters.branch_id;
 
-        setLoadingTrend(true);
+        if (!silent) setLoadingTrend(true);
         axios
             .get('api/pos/dashboard/monthly-sales-trend', { params })
             .then((res) => setTrend(res.data.data))
             .catch(() => setTrend(null))
-            .finally(() => setLoadingTrend(false));
+            .finally(() => { if (!silent) setLoadingTrend(false); });
 
-        setLoadingReorder(true);
+        if (!silent) setLoadingReorder(true);
         axios
             .get('api/pos/dashboard/stock-reorder-alerts', { params })
             .then((res) => setReorderAlerts(res.data.data || []))
             .catch(() => setReorderAlerts([]))
-            .finally(() => setLoadingReorder(false));
+            .finally(() => { if (!silent) setLoadingReorder(false); });
 
-        setLoadingExpiry(true);
+        if (!silent) setLoadingExpiry(true);
         axios
             .get('api/pos/dashboard/expiry-alerts', { params })
             .then((res) => setExpiryAlerts(res.data.data || []))
             .catch(() => setExpiryAlerts([]))
-            .finally(() => setLoadingExpiry(false));
+            .finally(() => { if (!silent) setLoadingExpiry(false); });
 
-        setLoadingTopCustomers(true);
+        if (!silent) setLoadingTopCustomers(true);
         axios
             .get('api/pos/dashboard/top-customers', { params })
             .then((res) => setTopCustomers(res.data.data || []))
             .catch(() => setTopCustomers([]))
-            .finally(() => setLoadingTopCustomers(false));
+            .finally(() => { if (!silent) setLoadingTopCustomers(false); });
 
-        setLoadingTopSuppliers(true);
+        if (!silent) setLoadingTopSuppliers(true);
         axios
             .get('api/pos/dashboard/top-suppliers', { params })
             .then((res) => setTopSuppliers(res.data.data || []))
             .catch(() => setTopSuppliers([]))
-            .finally(() => setLoadingTopSuppliers(false));
+            .finally(() => { if (!silent) setLoadingTopSuppliers(false); });
     }, [contextFilters.company_id, contextFilters.branch_id]);
+
+    useEffect(() => {
+        fetchContextData();
+    }, [fetchContextData]);
 
     // Re-fetch filtered data whenever the date range changes
     useEffect(() => {
         fetchFilteredData();
     }, [fetchFilteredData]);
+
+    // Company live-refresh — silently reload every widget on the tick.
+    useLiveRefresh(() => {
+        fetchFilteredData({ silent: true });
+        fetchContextData({ silent: true });
+    });
 
     const renderMoney = (amount) => {
         if (amount == null) return '—';
@@ -350,6 +365,7 @@ export default function PosHomePage() {
 
             {/* Monthly Sales Trend Chart */}
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6">
+                <div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-4 sm:-mt-6 -mx-4 sm:-mx-6 mb-4" />
                 <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-1">
                     This Month's Sales
                 </h3>
@@ -372,7 +388,7 @@ export default function PosHomePage() {
             {/* Top 5 Customers + Top 5 Suppliers — side by side pie charts */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Top 5 Customers */}
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"><div aria-hidden="true" className="h-1 bg-blue-500" />
                     <div className="flex items-center justify-between p-4 border-b border-slate-100 dark:border-slate-800">
                         <div className="flex items-center gap-2">
                             <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
@@ -402,7 +418,7 @@ export default function PosHomePage() {
                 </div>
 
                 {/* Top 5 Suppliers */}
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"><div aria-hidden="true" className="h-1 bg-blue-500" />
                     <div className="flex items-center justify-between p-4 border-b border-slate-100 dark:border-slate-800">
                         <div className="flex items-center gap-2">
                             <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
@@ -433,7 +449,7 @@ export default function PosHomePage() {
             </div>
 
             {/* Recent Sales — full width */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"><div aria-hidden="true" className="h-1 bg-blue-500" />
                 <div className="flex items-center justify-between p-4 border-b border-slate-100 dark:border-slate-800">
                     <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
@@ -539,7 +555,7 @@ export default function PosHomePage() {
             </div>
 
             {/* Recent Purchases — full width */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"><div aria-hidden="true" className="h-1 bg-blue-500" />
                 <div className="flex items-center justify-between p-4 border-b border-slate-100 dark:border-slate-800">
                     <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
@@ -647,7 +663,7 @@ export default function PosHomePage() {
             {/* Stock Reorder Alerts + Expiry Alerts — side by side */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Stock Reorder Alerts */}
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"><div aria-hidden="true" className="h-1 bg-blue-500" />
                     <div className="flex items-center justify-between p-4 border-b border-slate-100 dark:border-slate-800">
                         <div className="flex items-center gap-2">
                             <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
@@ -729,7 +745,7 @@ export default function PosHomePage() {
                 </div>
 
                 {/* Expiry Alerts */}
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"><div aria-hidden="true" className="h-1 bg-blue-500" />
                     <div className="flex items-center justify-between p-4 border-b border-slate-100 dark:border-slate-800">
                         <div className="flex items-center gap-2">
                             <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">

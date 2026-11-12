@@ -206,7 +206,7 @@ class SystemMonitorTest extends TestCase
     {
         $company = $this->company();
 
-        // 4 wrong-password attempts (login_failed) + 2 locked refusals
+        // 4 Wr0ng!x attempts (login_failed) + 2 locked refusals
         // (login_denied) — the rule counts both denial flavours.
         for ($i = 0; $i < 4; $i++) {
             DB::table('audit_logs')->insert([
@@ -450,14 +450,21 @@ class SystemMonitorTest extends TestCase
     public function test_manual_ban_and_unban_endpoints(): void
     {
         $company = $this->company();
-        $manager = $this->viewer(['system_monitor.manage']);
-        $manager->companies()->attach($company);
+        // SM1 — manual bans enforce globally and pre-auth, so place/lift
+        // is superadmin-only; tenant manage holders are refused.
+        $manager = User::factory()->create(['is_superadmin' => true]);
+        $tenantMgr = $this->viewer(['system_monitor.manage']);
+        $tenantMgr->companies()->attach($company);
         $viewer = $this->viewer(['system_monitor.view']);
         $viewer->companies()->attach($company);
         $session = ['current_company_id' => $company->id];
 
-        // View can read the list but cannot mutate it.
+        // View can read the list but cannot mutate it — and neither can a
+        // tenant's monitor manager (platform-level control).
         $this->actingAs($viewer)->withSession($session)
+            ->postJson('system-monitor/api/blocked-ips', ['ip_address' => '198.51.100.7'])
+            ->assertStatus(403);
+        $this->actingAs($tenantMgr)->withSession($session)
             ->postJson('system-monitor/api/blocked-ips', ['ip_address' => '198.51.100.7'])
             ->assertStatus(403);
 

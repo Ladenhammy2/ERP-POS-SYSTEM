@@ -22,6 +22,7 @@ class AttendanceCorrection extends Model
 
     protected $fillable = [
         'company_id',
+        'branch_id',
         'employee_id',
         'attendance_daily_id',
         'exception_id',

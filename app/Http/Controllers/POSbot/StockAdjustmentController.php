@@ -38,7 +38,7 @@ class StockAdjustmentController extends Controller
             ->select('stock_adjustment_headers.*')
             ->leftJoin('branches', 'stock_adjustment_headers.branch_id', '=', 'branches.id')
             ->leftJoin('users as adjustment_creators', 'stock_adjustment_headers.created_by', '=', 'adjustment_creators.id')
-            ->with(['items.product:id,name,sku', 'creator:id,name', 'branch:id,name,code']);
+            ->with(['items.product:id,name,sku,cost_price', 'items.batch:id,unit_cost', 'creator:id,name', 'branch:id,name,code']);
 
         if ($request->filled('status')) {
             $query->where('stock_adjustment_headers.status', $request->status);
@@ -119,6 +119,7 @@ class StockAdjustmentController extends Controller
             ['name' => 'branch', 'label' => 'Branch / Location', 'accessor' => fn($row) => $row->branch->name ?? 'Head Office'],
             ['name' => 'total_items', 'label' => 'Items', 'accessor' => fn($row) => $row->total_items],
             ['name' => 'net_quantity', 'label' => 'Net Qty', 'accessor' => fn($row) => $row->net_quantity],
+            ['name' => 'total_value', 'label' => 'Adj. Value', 'accessor' => fn($row) => $row->total_value],
             ['name' => 'created_by', 'label' => 'Added By', 'accessor' => fn($row) => $row->creator->name ?? ''],
             ['name' => 'status', 'label' => 'Status', 'accessor' => fn($row) => $row->status],
             ['name' => 'created_at', 'label' => 'Added On', 'accessor' => fn($row) => $row->created_at],
@@ -142,7 +143,7 @@ class StockAdjustmentController extends Controller
             Idempotent::FIELD => Idempotent::rule(),
             'branch_id' => ['nullable', 'integer', 'min:0'],
             'adjustment_date' => ['required', 'date'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', 'in:draft,posted'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', \App\Support\TenantRule::exists('products')],
@@ -265,7 +266,7 @@ class StockAdjustmentController extends Controller
         $validated = $request->validate([
             'branch_id' => ['nullable', 'integer', 'min:0'],
             'adjustment_date' => ['required', 'date'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', 'in:draft,posted'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', \App\Support\TenantRule::exists('products')],
@@ -497,9 +498,6 @@ class StockAdjustmentController extends Controller
                         'message' => "Batch {$batch->batch_number} holds {$batch->current_quantity} — cannot write off {$adjQty}.",
                     ], 422));
                 }
-                if ((float) $batch->fresh()->current_quantity <= 0) {
-                    $batch->update(['status' => 'DEPLETED']);
-                }
                 $logSubtract($batchId, $adjQty);
                 return;
             }
@@ -520,9 +518,6 @@ class StockAdjustmentController extends Controller
                 $take = min($remaining, (float) $fifoBatch->current_quantity);
                 if (! $fifoBatch->subtractQuantityIfAvailable($take)) {
                     continue; // raced — try the next batch
-                }
-                if ((float) $fifoBatch->fresh()->current_quantity <= 0) {
-                    $fifoBatch->update(['status' => 'DEPLETED']);
                 }
                 $logSubtract($fifoBatch->id, $take);
                 $remaining -= $take;
@@ -644,8 +639,8 @@ class StockAdjustmentController extends Controller
     public function pdf(StockAdjustmentHeader $stockAdjustmentHeader)
     {
         $stockAdjustmentHeader->load([
-            'items.product:id,name,sku,barcode',
-            'items.batch:id,batch_number,mfg_date,expiry_date',
+            'items.product:id,name,sku,barcode,cost_price',
+            'items.batch:id,batch_number,mfg_date,expiry_date,unit_cost',
             'branch:id,name,code,phone,email,address,city,state',
             'creator:id,name',
         ]);
@@ -711,7 +706,7 @@ class StockAdjustmentController extends Controller
 
     public function nextReference(): JsonResponse
     {
-        return response()->json(['data' => ['reference_no' => $this->generateReferenceNo()]]);
+        return response()->json(['data' => ['reference_no' => $this->peekReferenceNo()]]);
     }
 
     public function productStock(Request $request): JsonResponse
@@ -732,16 +727,21 @@ class StockAdjustmentController extends Controller
 
         $masterStock = MasterProductStock::getOrCreateForProduct($request->product_id, $branchId);
 
+        // Every batch holding stock is listed — including expired ones:
+        // batch-targeted write-off is the remediation path for expiry.
         $batches = ProductBatch::where('product_id', $request->product_id)
             ->where('current_quantity', '>', 0)
-            ->where('status', 'ACTIVE')
             ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId), fn ($q) => $q->whereNull('branch_id'))
-            ->get(['id', 'batch_number', 'current_quantity']);
+            ->orderByRaw('expiry_date IS NULL')
+            ->orderBy('expiry_date', 'asc')
+            ->orderBy('id', 'asc')
+            ->get(['id', 'batch_number', 'expiry_date', 'current_quantity', 'unit_cost']);
 
         return response()->json([
             'data' => [
                 'current_stock' => (float) $masterStock->quantity,
                 'available_stock' => (float) $masterStock->available_quantity,
+                'cost_price' => (float) (Product::find($request->product_id)?->cost_price ?? 0),
                 'batches' => $batches,
             ],
         ]);
@@ -752,6 +752,21 @@ class StockAdjustmentController extends Controller
         $date = now()->format('Ymd');
         $companyId = session('current_company_id');
         $next = NumberSequence::nextForColumn(
+            "posbot.stock_adjustment:{$companyId}:{$date}",
+            (new StockAdjustmentHeader)->getTable(),
+            'reference_no',
+            "ADJ-{$date}-",
+            ['company_id' => $companyId]
+        );
+
+        return 'ADJ-' . $date . '-' . str_pad($next, 3, '0', STR_PAD_LEFT);
+    }
+
+    private function peekReferenceNo(): string
+    {
+        $date = now()->format('Ymd');
+        $companyId = session('current_company_id');
+        $next = NumberSequence::peekForColumn(
             "posbot.stock_adjustment:{$companyId}:{$date}",
             (new StockAdjustmentHeader)->getTable(),
             'reference_no',

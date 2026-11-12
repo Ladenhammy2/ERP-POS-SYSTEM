@@ -3,6 +3,7 @@
 namespace Modules\Accounting\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Support\BranchScope;
 use Modules\Accounting\Models\AccountMapping;
 use Modules\Accounting\Models\Account;
 use App\Models\HRMbot\AuditLog;
@@ -70,7 +71,7 @@ class AccountMappingController extends Controller
         $companyId = (int) session('current_company_id');
 
         $validated = $request->validate([
-            'mappings' => ['required', 'array'],
+            'mappings' => ['required', 'array', 'max:200'],
             'mappings.*.key' => ['required', Rule::in(array_keys(self::MAPPING_KEYS))],
             'mappings.*.account_id' => [
                 'required',
@@ -82,6 +83,16 @@ class AccountMappingController extends Controller
             ],
             'mappings.*.branch_id' => ['nullable', \App\Support\TenantRule::exists('branches')],
         ]);
+
+        // Every mapping entry is a write into a specific branch's (or the
+        // company-level) posting map — a restricted user may only touch
+        // their accessible branches.
+        foreach ($validated['mappings'] as $mapping) {
+            $branchId = $mapping['branch_id'] ?? null;
+            $branchId === null
+                ? BranchScope::assertCanViewCompanyLevel()
+                : BranchScope::assertCanAccess((int) $branchId);
+        }
 
         // Mappings steer every future posting — redirecting tender.cash or
         // sale.revenue is the highest-leverage write in the module, so each
@@ -123,21 +134,25 @@ class AccountMappingController extends Controller
             ];
         }
 
-        if ($changes !== []) {
+        // One audit row per affected branch — a bulk save can span several
+        // branches (and company-level), and a session-branch stamp would
+        // misattribute changes made for other locations.
+        // (Collection keys cast '0' to int — compare numerically.)
+        foreach (collect($changes)->groupBy(fn ($c) => (string) ($c['branch_id'] ?? '0')) as $branchKey => $branchChanges) {
             AuditLog::create([
                 'company_id' => $companyId,
-                'branch_id' => session('current_branch_id'),
+                'branch_id' => (int) $branchKey === 0 ? null : (int) $branchKey,
                 'user_id' => Auth::id(),
                 'module' => 'account_mapping',
                 'action' => 'updated',
                 'subject_type' => 'AccountMapping',
                 'subject_id' => null,
                 'subject_name' => 'Account mappings',
-                'description' => 'Account mappings changed: ' . collect($changes)->map(fn ($c) =>
+                'description' => 'Account mappings changed: ' . $branchChanges->map(fn ($c) =>
                     "{$c['key']} → " . ($accountNames[$c['to']] ?? "#{$c['to']}")
                 )->implode(', '),
-                'old_values' => collect($changes)->mapWithKeys(fn ($c) => [$c['key'] => $c['from']]),
-                'new_values' => collect($changes)->mapWithKeys(fn ($c) => [$c['key'] => $c['to']]),
+                'old_values' => $branchChanges->mapWithKeys(fn ($c) => [$c['key'] => $c['from']]),
+                'new_values' => $branchChanges->mapWithKeys(fn ($c) => [$c['key'] => $c['to']]),
                 'ip_address' => request()->ip(),
                 'user_agent' => request()->userAgent(),
             ]);

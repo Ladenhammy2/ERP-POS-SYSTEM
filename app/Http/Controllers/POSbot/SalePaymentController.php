@@ -9,6 +9,7 @@ use App\Models\POSbot\PosRegister;
 use App\Models\POSbot\Sale;
 use App\Models\POSbot\SalePayment;
 use App\Support\AccountingPoster;
+use App\Support\CreditPolicy;
 use App\Support\Idempotent;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
@@ -60,9 +61,9 @@ class SalePaymentController extends Controller
             'payment_date' => ['required', 'date'],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'payment_method' => ['required', 'in:CASH,BANK_TRANSFER,CHEQUE,MOBILE_MONEY,CASH_UNLINKED,STORE_CREDIT'],
-            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule()],
+            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule(), AccountingPoster::paymentAccountBranchRule($sale->branch_id)],
             'reference_no' => ['nullable', 'string', 'max:255'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'collected_by' => $this->collectedByRule($sale),
         ]);
 
@@ -149,7 +150,8 @@ class SalePaymentController extends Controller
                     $appliedAmount,
                     'sale_payment',
                     $payment->id,
-                    "Store credit redeemed on {$sale->invoice_no}"
+                    "Store credit redeemed on {$sale->invoice_no}",
+                    $sale->branch_id
                 );
             }
 
@@ -238,9 +240,9 @@ class SalePaymentController extends Controller
             'payment_date' => ['required', 'date'],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'payment_method' => ['required', 'in:CASH,BANK_TRANSFER,CHEQUE,MOBILE_MONEY,CASH_UNLINKED'],
-            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule()],
+            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule(), AccountingPoster::paymentAccountBranchRule($sale->branch_id)],
             'reference_no' => ['nullable', 'string', 'max:255'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'collected_by' => $this->collectedByRule($sale),
         ]);
 
@@ -278,9 +280,18 @@ class SalePaymentController extends Controller
             $activeRegister = PosRegister::assertDrawerForCash($validated['payment_method']);
         }
 
-        DB::transaction(function () use ($sale, $payment, $validated, $newAmount, $activeRegister) {
+        DB::transaction(function () use ($sale, $payment, $validated, $newAmount, $activeRegister, $effectiveTotal, $projectedTotalPaid) {
             // Serialize against concurrent payments/deletes on this sale.
             $sale->newQuery()->whereKey($sale->id)->lockForUpdate()->first();
+
+            // Shrinking the payment re-extends credit — the restored due
+            // must fit the customer's ceiling, same as checkout.
+            CreditPolicy::assertCanExtend(
+                $sale->customer_id,
+                round(max(0, $effectiveTotal - $projectedTotalPaid), 4),
+                $sale->id,
+                (float) $sale->balance_due
+            );
 
             $oldValues = $payment->getAttributes();
 
@@ -332,6 +343,18 @@ class SalePaymentController extends Controller
         DB::transaction(function () use ($sale, $payment) {
             $sale->newQuery()->whereKey($sale->id)->lockForUpdate()->first();
 
+            // Deleting a payment re-extends credit — the restored due
+            // must fit the customer's ceiling, same as checkout.
+            $effectiveTotal = $this->effectiveTotal($sale);
+            $otherPaymentsTotal = (float) SalePayment::where('sale_id', $sale->id)
+                ->where('id', '!=', $payment->id)->sum('amount');
+            CreditPolicy::assertCanExtend(
+                $sale->customer_id,
+                round(max(0, $effectiveTotal - $otherPaymentsTotal), 4),
+                $sale->id,
+                (float) $sale->balance_due
+            );
+
             $oldValues = $payment->getAttributes();
 
             // Deleting a store-credit redemption hands the money back to
@@ -343,7 +366,8 @@ class SalePaymentController extends Controller
                     (float) $payment->amount,
                     'sale_payment_delete',
                     $payment->id,
-                    "Store credit restored — payment {$payment->payment_no} deleted"
+                    "Store credit restored — payment {$payment->payment_no} deleted",
+                    $sale->branch_id
                 );
             }
 

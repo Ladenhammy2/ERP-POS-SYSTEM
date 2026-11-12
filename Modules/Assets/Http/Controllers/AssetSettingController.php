@@ -30,6 +30,10 @@ class AssetSettingController extends Controller
 
     public function update(Request $request): JsonResponse
     {
+        // Module settings are company-level config — prefixes, the
+        // auto-expense toggle and notify recipients apply tenant-wide.
+        \App\Support\BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'asset_prefix' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9_-]+$/'],
             'allocation_prefix' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9_-]+$/'],
@@ -37,10 +41,10 @@ class AssetSettingController extends Controller
             'maintenance_prefix' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9_-]+$/'],
             'notify_sent_maintenance' => ['nullable', 'boolean'],
             'notify_assigned_maintenance' => ['nullable', 'boolean'],
-            'notify_recipients' => ['nullable', 'array'],
+            'notify_recipients' => ['nullable', 'array', 'max:500'],
             'notify_recipients.*' => ['integer', \App\Support\TenantRule::companyUser()],
             'create_expense_on_completion' => ['nullable', 'boolean'],
-            'expense_category_id' => ['nullable', 'integer', \App\Support\TenantRule::exists('expense_categories')],
+            'expense_category_id' => ['nullable', 'integer', \App\Support\TenantRule::existsForBranch('expense_categories')],
         ]);
 
         foreach ($validated as $key => $value) {

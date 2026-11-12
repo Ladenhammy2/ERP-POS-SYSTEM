@@ -1,5 +1,402 @@
 # Project Notes
 
+## Caching
+
+Four layers, different lifetimes:
+
+- **Framework caches** (deploy-time, `bootstrap/cache/`): `config:cache`,
+  `route:cache` (Laravel 11+ serializes closure routes — `routes/web.php`
+  closures are fine, BUT the route file never executes under cache, so a
+  closure can never call a function declared in web.php — global helpers
+  like `pay_finalize_login`/`pay_audit_auth_event` live in
+  `app/helpers.php`, required from `bootstrap/app.php`), `view:cache`,
+  `event:cache`. Post-deploy sequence is
+  in `DEPLOYMENT.md` §7 with the APP_KEY guard. Deliberately NOT run on the
+  dev box — cached config hides `.env` edits and cached routes hide new
+  endpoints during development. `optimize:clear` resets.
+- **Application cache** — `CACHE_STORE=database` (`cache` table):
+  - `lookup:*` picker searches — 60s, keyed company+branch+user+params
+  - `modules:enabled:{companyId|none}` + `modules:manifests` — 5 min
+    (module toggles are deploy events; self-heals, `cache:clear` forces)
+  - `company:current:{id}` — 10 min, forgotten on `Company::saved`
+    (booted hook in `Company` model); caches the **redacted** array so
+    gateway secrets never enter the cache store
+  - `user:perm:{userId}:{role}` — 60s; role in key auto-invalidates
+    grants, TTL covers permission-set edits
+- **Rule: never cache display/transactional endpoints** (lists, reports,
+  dashboards, `api/pos/dashboard/*`) — page live-refresh exists to show
+  fresh data; a server-side cache would silently fight it. Cache only
+  near-static lookups whose staleness is invisible to users.
+- **Browser** — `public/.htaccess` sends `Cache-Control: immutable,
+  max-age=1y` for `/build/assets/*` (Vite content-hashed → safe). Shell
+  HTML and `manifest.json` are never pinned.
+- **OPcache** — php.ini level, commented out locally; enable on the
+  production host via `zend_extension=opcache` + `opcache.validate_
+  timestamps=0` (rely on deploy clears).
+
+## Session-expiry & transient load failures
+
+"Failed to load initial data" was never one bug — the toast is what any
+mount-time `Promise.all` shows when ANY request fails. Root causes and
+the handling now in place:
+
+- **Dead session → 401s** (SESSION_LIFETIME=120 idle) — the dominant
+  "sometimes". `installSessionRecovery` (lib/csrfRecovery.js) is a global
+  axios response interceptor. It VERIFIES before ejecting: a 401 triggers a
+  shared `api/user` probe and only a probe-401 dispatches
+  `app:session-expired` → `app.jsx` drops to the login screen (resets the
+  URL too). A lone transient 401 keeps the session and just rejects the
+  request. The handler no-ops logged-out, so `api/login`'s own 401s and
+  the mount `api/user` probe are harmless. The "is this the probe itself"
+  check is an **exact** `api/user` match — `api/users/search` /
+  `api/users/{id}/lookup` are ordinary endpoints (a prefix match used to
+  eject on their transient 401s with no second opinion). The transient
+  401s themselves were the threaded-SAPI env leak — see *APP_KEY* below.
+  No named `login` route exists —
+  `bootstrap/app.php` sets `redirectGuestsTo('/')` so non-Ajax hits on
+  authed routes redirect to the SPA shell instead of
+  `RouteNotFoundException` 500s.
+- **Session cookie name is fixed: `sehacore_session`** (config/session.php
+  `cookie` default; SESSION_COOKIE env still wins). Stock `APP_NAME=Laravel`
+  derives `laravel-session` — shared by EVERY Laravel app on the host, so
+  on dev (htdocs has several) the apps clobber each other's cookie →
+  mid-session guest 401s → "logs out by itself". The verify-probe above is
+  the second line of defence; never revert to the slug-derived default.
+- **`.env` mid-write → MissingAppKeyException bursts** — the index.php
+  boot guard now injects the parsed `APP_KEY` into `$_SERVER`/`$_ENV`/
+  `putenv`, so Dotenv's own `safeLoad()` catching a truncated read an
+  instant later still resolves `config('app.key')`. Console/queue/scheduler
+  boots bypass index.php entirely — the OS-level APP_KEY env var (below)
+  remains the only full coverage.
+- **429 rate-limit bursts** (`throttle:api-read` 120/min per user across
+  every `api/*` + `<module>/api/*` GET — live-refresh adds ~32 req/min on
+  the POS dashboard alone at a 15s interval). Deliberate ceiling
+  (BlanketApiThrottleTest pins it) — the fix is honest messaging:
+  `lib/loadError.js` `toastLoadError(toast, err, fallback)` stays silent
+  on 401 (interceptor handles UX), surfaces the server's own message for
+  other 4xx (429 "Too many requests"), keeps the generic fallback for
+  5xx/network. Used by the six "Failed to load initial data" create
+  pages — reuse it for any new mount-time fetch.
+
+## Batch expiry policy (sell paths)
+
+`App\Support\BatchExpiryPolicy` is the single rule: **expired stock never
+reaches the client**. `scopeSellable` filters `product_batches` in
+`api/sales/search-products` (sale form AND POS terminal), FEFO skips
+expired batches, `assertSellable` 422s explicit expired picks, and
+`assertNotOnlyExpiredStock` 422s a sale only coverable by expired units
+(write-off via stock adjustment is the escape hatch). "Expired" =
+expiry_date < today in the **company timezone** (`today()` resolves it —
+client-side `new Date()` checks use the browser clock, fine for warnings,
+never authoritative).
+
+Consequence: frontend checks for `expiry < today` on `row.batches` are
+dead code — the payload can't contain one. What the client CAN show is
+the **short-expiry warning**: `lib/shortExpiry.js#shortExpiryItems(rows)`
+flags batches the sale will draw that expire within `SHORT_EXPIRY_DAYS`
+(30 — same window as `api/pos/dashboard/expiry-alerts`). Explicit picks
+check their batch; "Auto (FEFO)" rows walk the ordered list consuming
+until the row qty is covered. Wired on CreateSalePage save-COMPLETED and
+POS checkout/save-as-due via the amber Short-Expiry modal (confirm to
+proceed — it warns, it doesn't block; blocking stays backend's job).
+
+## Double-fetch on mount (fixed)
+
+Async defaults resolving *after* the first request used to make every page
+fetch twice — skeleton flash + a discarded request. Guardrails now:
+
+- `useServerTable` defers its first `load` one macrotask (pending timer is
+  cancelled if deps change first), so mount-time filter auto-selects land
+  in the same request; and it waits for `api/company/current` when the
+  caller didn't pin `defaultPageSize` — `default_pagination` no longer
+  supersedes the fallback-size first fetch.
+- `FilterDropdown`'s `branch_id → 'all'` emit runs at mount (never async)
+  — combined with the deferral above, table + emit = ONE request.
+- Pages that seed their own filter state must start with the filter's
+  deterministic default (`{ branch_id: 'all' }`) or the mount emit
+  re-fires their fetch — done in `PosHomePage`, `CustomerLedgerView`,
+  `SupplierLedgerView`, `TaxReportPage`. Same rule for any new
+  `ContextFilterStrip`/branch-filtered page.
+- Residual, by design: non-branch `autoSelectCurrent` emits need the
+  options' `meta.currentId`, so those filters still emit post-load — rare
+  and the second fetch is semantically required.
+
+## Offline POS (terminal only)
+
+Scope: **only the POS terminal sells offline** — every other page stays
+online-only. Layers, in order of trust:
+
+- **PWA shell** (`vite-plugin-pwa`, `main.jsx` → `lib/serviceWorker.js`):
+  precaches the build, `NetworkFirst` on navigations (fresh shell online,
+  last-cached offline). API responses are never SW-cached — IndexedDB is
+  the data path. Registration is manual, NOT `virtual:pwa-register` — that
+  helper resolves `./sw.js` against the PAGE url (`/pay/sw.js` → SPA
+  fallback HTML → silent registration failure). `import.meta.url` inside
+  the bundle resolves the real `/build/sw.js` at any mount path, with the
+  app-root scope — which only works because `public/.htaccess` sends
+  `Service-Worker-Allowed: /` on the `build/sw.js` response; a scope
+  above the script's directory is rejected without it. Update flow
+  replicates `autoUpdate`: SKIP_WAITING on install + reload on activate.
+  Sibling guard: `lib/chunkReloadGuard.js` reloads once on
+  `vite:preloadError` / lazy-import fetch failures — a page open across
+  a `vite build` (emptyOutDir) or deploy otherwise dies on its next
+  navigation (sessionStorage cooldown prevents reload loops).
+- **Heartbeat** (`lib/offlineConnectivity.js`): `api/ping` every 15s (5s
+  while down). `navigator.onLine` is never trusted — a dead API behind
+  live Wi-Fi is offline here. Sub-500 responses count as reachable (a 401
+  is a dead session, not a dead network).
+- **Snapshot** (`GET api/pos/offline-catalog` → Dexie `pos_offline`):
+  sellable products in the exact `search-products` shape (branch-pinned
+  FEFO batches, expired lots excluded), customers, tax rates, payment
+  accounts/defaults, active register. Every row carries a
+  `c{company}:b{branch}:u{user}` scope — a tenant/branch/user switch never
+  reads another scope's data. Point-in-time copy; the server re-validates
+  everything at sync.
+- **Adapter** (`lib/posApi.js`): the terminal's axios calls route through
+  it — online = pass-through (cacheable GETs mirrored into IDB); offline =
+  local reads + outbox writes. Unmapped actions (quotations, proformas,
+  branch switch, customer create) reject `OfflineBlocked`. Offline tenders
+  are CASH/CASH_UNLINKED only; the page coerces the selection on drop.
+- **Outbox** (`lib/offlineOutbox.js`): append-only `PENDING → SYNCED |
+  FAILED | VOIDED` queue; `client_request_id` rides `Idempotent` so
+  retries can't double-post. Local stock drawdown keeps this device's
+  snapshot honest (restored on void). Deleting a local hold voids its
+  queued create. `occurred_local_date` carries the cashier's calendar day —
+  a UTC substring would post near-midnight sales on the wrong date.
+- **Sync** (`POST api/offline/sync`, ≤200 items): FIFO replay through the
+  SAME controllers via `Request::create` (the `SaleExchangeService`
+  pattern) — every policy (expiry, credit, pricing, branch scope,
+  idempotency) applies identically. Provenance arrives as envelope fields
+  injected by the controller — the payload can never smuggle
+  `offline_ref`/`occurred_at`/`register_id`. `sale_date`/`payment.date`
+  come from `occurred_local_date`. Provisional `OFF-{device}-{n}` refs map
+  to real `INV-` at sync (returned per-item); they never touch the
+  sequence.
+- **Server authority** (`SaleController::store`): the `offline_sync`
+  Symfony attribute unlocks the deltas — HTTP clients can't forge it:
+  `register_id` verified user+company+branch (drawer may be closed by
+  replay time — linkage still lands on the right Z-report), backdate
+  relaxed ≤ `OFFLINE_BACKDATE_DAYS` (7) from `occurred_at` with an
+  `offline_sync` audit row, availability failures become `offline_warnings`
+  + `subtractQuantityUnchecked` (signed columns — oversell posts negative
+  for review, the sale physically happened). **Expired stock still hard-
+  rejects** — availability is negotiable, expiry is not. Per-item
+  permission map mirrors ROUTE_MAP (`hold` → pos_holds.manage OR
+  pos_terminal.view, register ops → pos_register.manage).
+- **Boot fallbacks**: `app.jsx` and `CompanySettingsProvider` cache
+  `boot:user`/`boot:company` in IDB — an offline reload boots into the
+  cached identity/settings (network-error only, never for real 401s).
+  Terminal unlock verifies `api/auth/verify-password` online and stores a
+  device+user+password SHA-256 for offline re-unlock.
+- **Known limits**: holds created offline are device-local until synced;
+  quotations/proformas/customer-create are online-only; offline receipts
+  are provisional client-rendered copies (reprint the server copy after
+  sync); `has_variants` products sell base-product-only offline.
+
+## Per-company module gating
+
+Two layers — code presence never implies availability:
+
+- **Global toggle** — `modules_statuses.json` maps module name → bool.
+  `App\Support\Modules::enabled()` boots only truthy manifests
+  (routes/providers/views/bindings). Per-installation, same for all
+  companies.
+- **Per-company allowlist** — `sa_packages.enabled_modules` (JSON,
+  `null` = all). `SubscriptionGate::filterEnabled` intersects the
+  global list with the package of the subscription that **governs**
+  the company (`SubscriptionService::governingFor` = newest
+  `sa_subscriptions` row that is NOT `pending` — a pending checkout
+  is an in-flight payment request, never billing state; `currentFor`
+  = newest row by id is kept only for display so the billing page can
+  show the awaiting-review payment). `Superadmin` is always appended.
+  Companies with NO non-pending subscription get everything —
+  restriction requires an assigned package.
+- **Enforcement is server-side**, not nav-hiding: `api/modules/enabled`
+  (5-min cache `modules:enabled:{companyId}`) feeds the SPA's
+  `useEnabledModules`, but `RequireAccountingPermission` re-checks
+  `filterEnabled` on every `accounting/api/*` request BEFORE the
+  permission check — a gated company's admin gets 403 even holding
+  `accounting.*` codes. Other modules must repeat this pattern in
+  their route middleware.
+- **HRM is a virtual core module** — it lives outside `Modules/` (core
+  code: `app/Http/Controllers/HRMbot`, `resources/js/modules/hrmbot`),
+  so `Modules::CORE_MODULES` registers it for gating: `enabledNames()`
+  and `ModuleController::manifests()` merge it in (always "installed"
+  globally; packages allowlist it per company). `Modules::enabled()`
+  stays plug-in-only — seeders/providers iterate it, don't merge.
+  Server-side enforcement is `EnforceModuleAccess` (web group, after
+  `EnsureEmailVerified`, before `ApiRateLimit`): `MODULE_PATHS` maps
+  every HRM `api/*` prefix — incl. the `api/self/*` HRM subset —
+  segment-boundary matched → 403 `module_disabled` when the session
+  company's package excludes HRM (resolved via the shared
+  `Modules::cachedEnabledNamesFor`, same cache key the assign flow
+  busts). Frontend: `adminNavigation` stamps `module: 'HRM'` on every
+  `hrmSections` item + portal items (Sidebar/`isModuleItemVisible`
+  hides them), `isHrmKey()`/`isPortalHrmKey` render-guard sub-page
+  keys (`employee.add`, `portal_weekly_plans.new`, …) to
+  `ModuleUnavailable` — non-HRM `reports.audit_trail`,
+  `portal_profile`, `portal_sales` stay open.
+- **Management UI** (superadmin only): Packages tab edits each
+  package's module checklist (all-checked = `null`, auto-grants
+  future modules); Businesses tab "Assign package" creates an ACTIVE
+  subscription directly — no payment — via
+  `POST superadmin/api/businesses/{company}/assign-package`
+  (`package_id`, optional `ends_at`; NULL = permanent, never
+  write-locks). Assignment busts `modules:enabled:{id}` so the new
+  allowlist bites immediately.
+- **Expired = full lockout, not read-only** (`EnforceSubscription`,
+  `web` group): once `SubscriptionGate::writable` is false and the
+  effective status isn't `pending`, EVERY `api/*` call — reads
+  included — gets 402 `subscription_expired` until payment. Escape
+  hatches: `ALWAYS_ALLOWED` paths (login/logout/`api/user`/switches/
+  change-password/`superadmin/api/*`/`api/modules`/`api/company/
+  current`/`api/companies/search`) plus non-XHR page loads (the SPA
+  must boot to render the lock screen). `pending` keeps the
+  read-only shape (writes 402 `subscription_pending`, reads open) —
+  but a pending row only *blocks* a company whose governing plan is
+  already dead (expired/never-paid); a **live** tenant mid-upgrade
+  keeps full access until the payment is decided. Rejecting a
+  payment cancels its pending subscription when a prior plan exists
+  to resurface (`rejectPayment`) — it stays pending only when it's
+  the company's sole row (cancelling that would read as a legacy
+  no-subscription install = unrestricted). No-subscription
+  companies stay unrestricted (legacy). Frontend: `api/company/current`
+  appends a live (uncached) `subscription` block — `SubscriptionGate`
+  in `app.jsx` wraps Dashboard + EmployeePortal, shows the lock screen
+  (`company.subscription.status === 'expired'`) with the embedded
+  `my.subscription` billing page for owners and a contact-the-owner
+  message for employees; superadmins are never locked.
+- **Canonical plans** — exactly Starter / Standard / Premium are
+  seeded. `seedPackages` also prunes any package outside that list
+  that has NO subscriptions (in-use extras are kept — never orphan
+  a subscription). `SuperadminSeeder::seedDefaultSubscription` then
+  gives the **seeded tenant** (SEHACORE LIMITED, resolved rename-safely
+  like `seedAccounts`) a permanent ACTIVE Starter subscription —
+  ends_at NULL, price_paid 0 — so fresh installs exercise the gated
+  path like a real free tenant. It only seeds when the company has NO
+  subscription at all: reseeding never clobbers an assigned/upgraded
+  plan, and companies registered later still flow through their own
+  trial/checkout.
+- **No such thing as a permanent trial** — `startTrial` always writes a
+  concrete `trial_ends_at` (`now() + max(0, trial_days)`). `trial_days
+  = 0` means "no free period": the trial ends at signup, the tenant
+  gets only the package's `grace_days` to pay, then locks like any
+  expired subscription. `isLive()` fails closed on TRIAL rows with
+  NULL `trial_ends_at` (data anomaly, swept to `expired` by
+  `expireOverdue`) — NULL-means-permanent applies ONLY to
+  `ends_at` on ACTIVE subscriptions (assign-package, seeded Starter).
+
+## Superadmin console security (SA-01…SA-09)
+
+The `superadmin` module is the platform-owner console
+(`superadmin/api/*`, `is_superadmin` flag, `superadmin` middleware).
+Cross-cutting rules added by the audit remediation:
+
+- **Every console WRITE needs `password.confirm`** — packages,
+  businesses (suspend/activate/impersonate/assign-package), payment
+  approve/reject, settings, coupons, affiliates, commissions/pay, and
+  communicator/send all require a session `auth.password_confirmed_at`
+  newer than `AUTH_PASSWORD_TIMEOUT` (env, default **300s** — the old
+  Laravel default was 3h). `POST api/auth/verify-password` mints the
+  marker (throttle:password-change, failure + success both audited);
+  **login never sets it**. A missing/stale marker → **423**;
+  `lib/passwordConfirm.js` intercepts 423 globally, raises
+  `PasswordConfirmGate` (mounted in `app.jsx`), shares one modal across a
+  burst of queued 423s, and replays the original request. Reads stay
+  confirm-free. `superadmin` runs before `password.confirm`, so a
+  non-superadmin still gets 403, not a password prompt.
+- **All console mutations write `audit_logs`** via
+  `Modules\Superadmin\Support\SaAudit::write()` — payment reviews,
+  package/coupon/affiliate CRUD, commission mark-paid, settings changes,
+  broadcasts (subject + recipient scope, never bodies/addresses), and the
+  existing business actions. `company_id` is nullable on `audit_logs`
+  (preserved-on-delete); tenant actions pass the affected company,
+  platform rows may be NULL or the actor's session company. Payment
+  reviews write inside their `lockForUpdate` transaction.
+- **Coupons are ledgered and atomic** — `consumeCoupon()` (inside the
+  checkout tx) does a conditional `used_count < max_uses` UPDATE and a
+  `sa_coupon_redemptions` insert (`unique(coupon_id, company_id)` — one
+  redemption per tenant per code, atomic). `cancelPending()` /
+  `releaseCoupon()` return the use + delete the ledger row when a pending
+  attempt is rejected or superseded, so only standing redemptions count
+  and declined tenants can retry. `coupons/apply` never consumes and
+  answers "already redeemed" when a live ledger row exists. Deleting a
+  redeemed coupon is refused (deactivate instead).
+- **State guards** — suspend/activate refuse no-op transitions (422, no
+  phantom audit row); `assign-package` 422s while a payment review is
+  pending for that company; `commissions/{id}/pay` row-locks and requires
+  `status=pending`.
+- **Bulk mail bound** — `communicator/send` carries
+  `throttle:10,1` per operator on top of `password.confirm`.
+- **CSP is enforced in production** — `CSP_ENFORCE=true` in
+  `.env.production`; `SecurityHeaders` swaps Report-Only → enforce.
+  `report-uri /api/csp-report` keeps collecting after enforcement; dev
+  stays Report-Only and Vite-hot relaxes script/connect-src only while
+  `vite --hot` runs.
+- **Every numeric/date input is bounded** (SA-10) — package price/
+  limits/sort_order, coupon amount/max_uses/expires_at (future, ≤20y),
+  assign-package `ends_at` (not past, ≤50y), affiliate commission_rate
+  0–100. Server stays authoritative on price (checkout uses the
+  package's stored price, never a submitted total).
+- **Payment proofs have a lifecycle** (SA-11) — `uploadProof` deletes
+  the file it replaces; `streamProof` serves with `CSP: sandbox` +
+  `nosniff` (user-uploaded content can't script the app origin);
+  `MySubscriptionController::deleteProofFile` is the single delete
+  path (both disks, `..` guard). Daily `superadmin:purge-payment-proofs`
+  (`--days=90`) removes rejected-payment proofs past retention —
+  `updated_at` keyed since superseded rows are rejected WITHOUT a
+  review — plus any `sa_payment_proofs/` file no row references.
+  **Approved-payment proofs are never purged** — they're the audit
+  trail for money received.
+- **Package limits are enforced per-resource, not per-path** (SA-12) —
+  `SubscriptionGate::limitHeadroom(companyId, resource)` returns
+  remaining slots (NULL = uncapped). `EnforceSubscription::LIMIT_ROUTES`
+  is regex-matched (exact-path maps silently miss `quotations/{id}/
+  convert`, `proformas/{id}/convert`, `products/import`) — adding a new
+  create endpoint for a limited resource (branch/user/product/invoice)
+  means extending the map AND checking bulk/headroom paths.
+  **Offline sync bypasses all middleware** — `OfflineSyncController`
+  replays items via direct controller calls, so it bounds sale items
+  against invoice headroom itself and decrements per synced sale.
+  `ProductImportController` refuses files larger than remaining product
+  headroom (402 `package_limit_reached`).
+
+## Page live refresh
+
+`companies.page_live_refresh_seconds` (0/NULL = off) is the company-scoped
+auto-refresh interval, set on the General Settings page. Flow:
+`api/company/current` → `CompanySettingsProvider.liveRefreshSeconds` →
+`LiveRefreshProvider` (mounted in `app.jsx` around both Dashboard and
+EmployeePortal). Each tick bumps a context value AND dispatches a window
+`app:live-refresh` event; ticks are skipped while the tab is hidden.
+
+- `useServerTable` subscribes internally — every DataTable page silently
+  re-fetches in place (silent = no loading flash, failed background ticks
+  keep existing rows; page/filters/search/sort preserved). Form input is
+  never touched.
+- Non-`useServerTable` display pages subscribe with
+  `useLiveRefresh(() => fetchX({ silent: true }))` — fetch functions take a
+  `{ silent }` option that skips `setLoading` and error toasts. Already
+  wired: `PosHomePage`, Dashboard.jsx widgets, all report pages (incl.
+  Tax/CustomerDetail/SupplierDetail/ledgers/LeaveReport), the View* detail
+  pages (sale/PO/GRN/transfer/return/quotation/proforma/expense/adjustment/
+  product/payslip/delivery/weekly-plan/meeting/activity/document +
+  customer/supplier detail + both ledger views), config lists (currencies,
+  roles, permissions, companies), every portal list + view page, and module
+  display pages (CRM dashboard/reports, chart of accounts,
+  payment accounts, periods, sub-types, asset categories, backups,
+  reconciliation, superadmin dashboard, my subscription).
+- Deliberately NOT wired: form/action pages (create/edit, POS terminal,
+  template editor — refreshing would clobber input) and SystemMonitor
+  online/terminals tabs (own polling). A plain
+  `window.addEventListener('app:live-refresh', fn)` also works — prefer it
+  in high-level components (e.g. `Dashboard` widgets) so context ticks
+  don't re-render the whole page tree.
+- Module seeders: `DatabaseSeeder` calls each enabled module's
+  `Modules\<Name>\Database\Seeders\<Name>Seeder` — the class must match the
+  module's `name` in `module.json` exactly (e.g. Assets → `AssetsSeeder`),
+  or the `class_exists` guard silently skips it.
+
 ## After dropping tables / re-migrating
 
 The `sessions` table migration (`0001_01_01_000003_create_sessions_table.php`) is
@@ -16,11 +413,8 @@ php artisan cache:clear
 php artisan route:clear
 php artisan view:clear
 
-npm run deploy:build
-
 php artisan queue:work database --stop-when-empty
-
-
+php artisan tinker --execute='App\Models\User::where("email","superadmin@pay.com")->first()->forceFill(["password"=>"YOUR_NEW_PASSWORD","force_password_change"=>false])->save();'
 
 unzip -p backup.zip | mysql -h 127.0.0.1 -u u137213770_sehacore -p u137213770_sehacore
 ```
@@ -37,8 +431,23 @@ This prevents:
 That error means `config('app.key')` was NULL at request time — for these
 requests `.env` contributed nothing (the `production.ERROR` log prefix is the
 fingerprint: `APP_ENV=local` in `.env`, so `production` is the hardcoded
-fallback in `config/app.php`). Two causes:
+fallback in `config/app.php`). Three causes:
 
+- **Threaded-SAPI env leak (the real culprit on XAMPP — FIXED)** — Apache
+  mpm_winnt + PHP TS run every concurrent request in one process sharing
+  one environment. Laravel's default putenv adapter wrote `.env` values
+  there; PHP removes them when *that* request ends. A concurrent request
+  whose Dotenv saw `APP_KEY` "already set" (immutable repo → skipped its
+  own `$_ENV` write) then resolved it as null a moment later. Symptom:
+  under parallel bursts (every page mount) random requests 500
+  (MissingAppKey, often **unlogged** — logging config was gone too) or
+  **401 on a perfectly valid session** while siblings in the same second
+  succeed; the SPA then "logs out" but a reload is logged in. Fix:
+  `Env::disablePutenv()` at the top of `bootstrap/app.php` (env lives in
+  per-request `$_ENV`/`$_SERVER` only) and `public/index.php`'s guard
+  reads `$_SERVER['APP_KEY']`, never `getenv()`, and no longer `putenv()`s
+  the parsed key. Reproduced 12/180 failures → 0/450 after. Keep it: any
+  code that `putenv()`s per request re-opens the race.
 - **Stale `bootstrap/cache/config.php`** — `config:cache`/`optimize` run while
   `.env` was unreadable bakes `'key' => null` permanently; while the cache file
   exists `.env` is never read. `php artisan config:clear` recovers. Do NOT run
@@ -89,7 +498,32 @@ locations — **restrictive whenever any exist for that company**.
 - `User::accessibleCompanies()` = `company_user` companies + companies
   reached through branch assignments. Use it for switchers/payloads
   (login, `api/user`, `api/auth/profile`, `api/companies`) — never the
-  raw `companies` relation.
+  raw `companies` relation. For superadmins it still returns every
+  company, but `company_user` rows (name-ordered) come first — the
+  pivot is what pins the landing company at login
+  (`pay_finalize_login` picks `->first()`), so it survives renames
+  that would otherwise reshuffle alphabetical order.
+- The seeded default tenant is resolved **durably** in
+  `CompanyUserSeeder`/`SuperadminSeeder` — canonical name →
+  `legal_name` → `email` → oldest company, and the row is created only
+  when nothing resolves — so renaming `SEHACORE LIMITED` in production
+  can never orphan the association or spawn a duplicate tenant.
+  `CompanyUserSeeder` and `SuperadminSeeder` both attach
+  `superadmin@pay.com` + `admin@pay.com` to it idempotently.
+- **Seeded platform owner — known default, forced rotation (SA-01).**
+  `seedAccounts` sets the superadmin password from
+  `SUPERADMIN_SEED_PASSWORD` or falls back to the fixed default
+  `12345678` and flags `users.force_password_change` — the default is
+  only safe because it can never survive past first login; reseeds
+  re-flag accounts still on a known default (`password`/`12345678`).
+  `ForcePasswordChange` (web group, after `EnforceModuleAccess`)
+  403s every `*/api/*` path for flagged accounts except
+  `api/user`/`api/logout`/`api/csrf-token`/`api/csp-report`/
+  `api/auth/change-password`; the SPA's `ForcePasswordChangeScreen`
+  handles rotation and the endpoint clears the flag. Safety nets:
+  reseeding flags a `superadmin@pay.com` still matching `'password'`,
+  and `pay_finalize_login` flags it lazily at login — existing
+  unrotated installs pick up the gate without a reseed.
 - `BelongsToCompany` applies two global scopes: `company` (session
   `current_company_id`, `1=0` outside console without it) and `branch`
   (session `current_branch_id` narrow → else restricted `whereIn` →
@@ -109,6 +543,42 @@ locations — **restrictive whenever any exist for that company**.
     — `$narrowTo` accepts a `Request` (validated) or a trusted int.
   - Any endpoint accepting `branch_id` MUST call `assertCanAccess`
     first — unvalidated request branch ids are an IDOR hole.
+- **Tenant-drift guard (R2):** `company_id` stays fillable on tenant
+  models (services stamp it), so `BelongsToCompany` enforces the request's
+  resolved company on writes — a `creating` with a mismatched `company_id`
+  is normalized to the context company (logged), an `updating` that
+  re-dirties `company_id` is reverted to the row's own (logged). Exempt:
+  no context company (portal/device/registration), no authenticated user,
+  and the superadmin. `branch_id` remains a legitimate input — its
+  validation is `assertWritable`/`writableBranchId` per controller.
+- **Console/queue scope declaration (R4):** global scopes are inert under
+  `runningInConsole()` — every command/job chooses its boundary explicitly.
+  `tests/Feature/ConsoleScopeLintTest.php` fails any file under
+  `app/Console`, `app/Jobs`, `Modules/*/Console`, `Modules/*/Jobs` that
+  touches models/`DB::` without referencing `company` or carrying a
+  `// scope-exempt: <reason>` marker. Per-row-keyed workers (job payloads
+  carrying ids) and platform workers (backup, metrics, mailers) take the
+  marker; anything else must pin `company_id`/`branch_id` in code.
+- **Private media (R3):** employee photos (`employee-photos/`) and
+  activity media (`activity-media/`) live on the `local` disk and are
+  served ONLY through scoped endpoints — `GET api/employees/{e}/photo`
+  (employees.view) and `GET api/activity-media/{m}/file` (auth+scope;
+  ROUTE_MAP GET override — participants lack `activities.manage`). Stored
+  values are raw local keys; `Employee::photo_url` / `ActivityMedia::
+  file_url` accessors resolve them to the endpoints; legacy public paths
+  (`storage/employees/*`, `/storage/activity-media/*`) are migrated to
+  private storage lazily on first serve. Never write media back to
+  `public`.
+- **Notification bell (R1):** `notifications.company_id` is a real
+  column — a `NotificationSent` listener stamps it from
+  `data.company_id` (payload authority) or the acting session company.
+  `NotificationController::scopeToCompany` filters on the column with a
+  `data->company_id` fallback for legacy rows; NULL in both = user-level
+  alert, visible in every company.
+- `Customer::balance` (R6) reports **company-wide** exposure
+  (`total_outstanding` = opening + all unpaid sales across branches) —
+  credit exposure is owed to the company, not one location. The branch
+  slice survives as `branch_outstanding`/`branch_sales_balance`.
 - `UserController` access pivots are actor-scoped end to end:
   - `store` never auto-attaches the session company when `branch_ids`
     are provided; with BOTH empty it copies the actor's own slice —
@@ -121,6 +591,34 @@ locations — **restrictive whenever any exist for that company**.
   - `update` **merges** pivots: submitted ids replace only the actor's
     manageable slice — grants outside it (foreign companies/branches)
     are preserved, not wiped or required to be re-submitted.
+  - `assertUserInScope` is company-AND-slice gated (AC4): a shared
+    company admits the target only when the actor is unrestricted in
+    that company OR the target holds ≥1 of the actor's accessible
+    branches — restricted managers can't touch foreign-branch-only
+    users or company-level members (covers show/lookup/update/destroy/
+    unlock/approveRole/rejectRole).
+  - The employee re-link on `update` runs `withoutGlobalScopes` +
+    `company_id` pin (AC5) — a foreign-branch `employees.user_id` link
+    must not survive as an invisible dual-link.
+  - Pivot eager-loads are actor-scoped via `scopedUserLoads()` (AC6):
+    `companies` resolves session-company membership only; `branches`
+    resolves session-company grants narrowed to `accessibleBranchIds`
+    for restricted actors — foreign-tenant grant topology never ships
+    in user payloads, matching merge-preserve's "can never notice".
+- **Admin-section write gates (AC1–AC3):**
+  - `CompanyController::update` requires `hasCompanyAccess` —
+    branch-derived membership alone can't edit company-wide config.
+  - `BranchController::store` requires `assertCanViewCompanyLevel`
+    (a restricted user's new branch is invisible to themselves);
+    `update` adds `assertCanAccess($branch)` + `is_head_office`/
+    `is_active` changes require `assertCanViewCompanyLevel` (the HO
+    CAS clears siblings company-wide, deactivate kills the location).
+  - `Role::isWritableBy` requires `hasCompanyAccess` (AC7) — role
+    definitions are tenant-wide config; restricted actors keep
+    `visibleTo` reads but can't create/edit/delete/assign. `store`
+    for tenant actors requires `assertCanViewCompanyLevel`.
+  - `PermissionController::index` `roles_count` is `visibleTo`-scoped
+    (AC8) — foreign-tenant usage never leaks even as a bare number.
 - `branch_id` is mass-assignable and **required on `employees` and
   `departments` once the company has any branch** (`TenantRule::exists(
   'branches')` + `assertCanAccess`) — a NULL row would be invisible to
@@ -199,10 +697,292 @@ locations — **restrictive whenever any exist for that company**.
 - **Company suspension (`companies.is_active`) is enforced:**
   `User::accessibleCompanies()` excludes suspended companies for
   non-superadmins (index, pickers, switch targets, `api/user`
-  companies), `EnforceUserScope` forgets the session scope and 403s
-  when the session company is suspended, and `is_active` is stripped
-  from non-superadmin update payloads — suspension is a superadmin
-  lever. Superadmins retain full access to suspended tenants.
+  companies), `EnforceUserScope` 403s `company_suspended` when the
+  session company is suspended (JSON) and serves the
+  `superadmin::suspended` view on non-XHR page loads — identity/
+  logout/switch paths stay open. The session pointer is dropped only
+  when the user has a healthy company to land on (multi-company
+  escape); single-company suspended members keep it so every request
+  re-renders the suspended screen. `is_active` is stripped from
+  non-superadmin update payloads — suspension is a superadmin lever.
+  Superadmins retain full access to suspended tenants.
+  `EnforceSubscription`'s suspended branch is the same contract,
+  reached only when the scope middleware passed first.
+
+- **`users.role = 'admin'` is NOT a membership test.** `users.role` is
+  global per user — every tenant's company admin carries it, and
+  `hasPermission()`/`isAdmin()` pass for all of them. Any query picking
+  users for a company (assignee pools, report rows, recipient lists) must
+  gate on membership — `company_user` for that company OR `branch_user`
+  on one of its branches — never `role = admin` (CRM auto-assign and the
+  follow-up matrix leaked other tenants' admins this way;
+  `CrmBoundaryTest` covers both).
+- **`api/devices/events` trusts `_device_id` only from `device.auth`.**
+  Session users pass that middleware untouched, so `DeviceEventController`
+  drops any client-supplied `_device_id` when `Auth::check()` — a session
+  caller must prove the device with its `api_key`. Otherwise a user could
+  name another tenant's device id and write punches into that company
+  (`DeviceIngestTenantTest`).
+- **Branch-scoped caches must key on the caller's accessible set**, not
+  just `company_id` — a warm company-level entry served an all-branches
+  payload to restricted users (Repair `lookup/customers` + statuses; both
+  now key `BranchScope::accessibleIds()`). `rep_statuses` itself is
+  **company-level — it has no `branch_id` column**; keep it on
+  `TenantRule::exists()` and treat the extra key component as harmless.
+  Read endpoints must not call `getOrCreateForProduct` with a null
+  branch — `repair lookup/products` sums `available_quantity` over the
+  scoped union instead of minting a ghost company-level stock row.
+- **Employee-owned HRM rows carry the employee's `branch_id`, never the
+  actor's session branch.** Every create path (attendance clock-in/out/
+  breaks + sync replay, `DeviceEventIngestor`, `AttendanceCalculation-
+  Engine`, `AnomalyDetector`, `TimesheetAggregator`, corrections,
+  allowances/deductions, shift assignments, leave balances, payslip
+  items, deliveries + tracking, advance-salary deductions, weekly plans,
+  employee documents) stamps
+  `Employee::withoutGlobalScopes()->whereKey($id)->value('branch_id')` —
+  the scope-free read is correct ONLY after `existsForBranch`/scoped
+  validation already proved the employee is in the caller's company.
+  The pattern must survive an unrestricted actor pinned to another
+  branch: a scoped `Employee::find` returns null there and would stamp
+  NULL, hiding the row from the employee's own branch. All 11 models +
+  `payroll_periods`/`shift_definitions`/`allowances`/`deductions` list
+  `branch_id` in `$fillable` so explicit stamps actually persist
+  (controllers always `create($validated)`, so request `branch_id`
+  values can't slip through unvalidated).
+- **`existsForBranch` covers every branch-tagged reference table**, not
+  just employees/departments: `payroll_periods`, `leave_types`,
+  `shift_definitions`, `allowances`, `deductions`, `attendance_
+  locations`, `expense_categories`, `warranty_policies`,
+  `document_types`, `activity_badges`, `holidays`, `rep_brands`,
+  `customers`, `suppliers` on every write path (sales, POs, quotations,
+  proformas, job sheets, weekly plans, product supplier/expense
+  supplier, GRN, sale exchanges, POS holds). Company-only tables like
+  `rep_statuses` keep `exists()`.
+- **Account-mapping writes are branch-gated**: every submitted
+  `mappings.*.branch_id` runs `assertCanAccess` (positive id) or
+  `assertCanViewCompanyLevel` (NULL/absent) before `updateOrCreate`, and
+  the audit writes one row **per affected branch** — a bulk save can
+  span locations. `PostingService` failure audits stamp `branch_id`
+  NULL (company-level system event — the actor's session says nothing
+  about which document failed).
+- **Journal writes resolve through `writableBranchId($request,
+  session('current_branch_id'))`** on store, opening-balances and
+  transfers: 0 → company-level gated by `assertCanViewCompanyLevel`,
+  positive → `assertCanAccess`, and a restricted caller with no resolved
+  branch gets a 422 instead of minting a NULL draft they cannot see.
+  The `branch_id` validation rule is `['nullable','integer','min:0']` —
+  shape only; `exists('branches')` would reject the `0` company-level
+  convention before the authorization layer runs (POS convention).
+- **Accounting branch contract (A-series):**
+  - `LedgerService::post/draft` resolve `branch_id` via
+    `array_key_exists` — an explicit `null` means company-level and must
+    NEVER fall back to `session('current_branch_id')` (a NULL-branch
+    source document would otherwise be stamped wherever the actor sits).
+  - `LedgerService::reverse` calls `assertJournalBranchAccess` like
+    `approve`/`discardDraft` — Journal keeps shared-row visibility, so
+    without the gate a restricted user could void a company-level
+    posted journal.
+  - `createLines` blocks a branch-tagged account whose `branch_id`
+    differs from the journal's — a branch-A draft may only move
+    company-level (NULL) or branch-A accounts.
+  - Deposit/withdraw (`PaymentAccountController::post`) derives the
+    journal branch from the payment ACCOUNT's branch (assertCanAccess
+    when tagged), falling to `writableBranchId` for company-level
+    accounts — restricted users can't touch foreign payment accounts.
+  - `linkSuspense` asserts the suspense journal's branch; the
+    `unlinked` list and integrity `suspenseIssues` are sliced by
+    `accessibleIds`.
+  - Recon statements derive their branch from the payment ACCOUNT
+    (tagged → `assertCanAccess`, company-level → `writableBranchId`,
+    restricted users can never mint NULL); match candidates and claims
+    are sliced by `accessibleIds` — a journal line on a foreign-branch
+    journal is 403, and `acc_recon_matches.journal_line_id` carries a
+    UNIQUE index so a claim is global and race-safe.
+  - Company-wide levers are unrestricted-only: acc-period close/reopen,
+    account update/destroy on NULL-branch accounts, and all
+    account-sub-type mutations call `assertCanViewCompanyLevel`.
+  - Posting-failure alerts (`PostingService::notifyFailure`) go only to
+    `accessibleBranchIds() === null` members — a branch-restricted
+    admin must not see company-wide failure details.
+- **CRM proposal attachments are tenant-bound by path**: uploads land in
+  `crm/proposal-attachments/{company_id}/`; attach/send accept only a
+  path under the session company's prefix OR one already referenced by
+  a company-owned proposal/template (legacy flat files), else 422 —
+  `ProposalAttachment::assertAccessible`.
+- **CRM slice rules (C9–C14):**
+  - Company-wide *detection* is fine, but preview payloads are
+    slice-scoped — `findDuplicates` returns null PII for contacts the
+    caller can't see; `proposal-templates/render` resolves the contact
+    through the scoped query (foreign-branch ids 404).
+  - Proposals honor a submitted `branch_id` (validated company-branch
+    `exists` + `BranchGuard`); explicit `null` = company-level.
+  - The assigned-only tier covers WRITES too —
+    `FollowupController::{update,updateStatus,destroy}` require
+    `crm.view_all` OR follow-up ownership (assigned_to/created_by).
+  - `crm_campaigns` is deliberately branchless: the audience resolves
+    company-wide, so every campaign write needs
+    `assertCanViewCompanyLevel` (reads stay on `crm.view`).
+  - CRM audit `branch_id` attribution: subject's own `branch_id`
+    verbatim (NULL stays NULL), contact's branch for portal-login
+    writes, NULL for all company-level config/campaign/export events —
+    never the actor's session branch.
+- **Repair slice rules (RP9–RP14):**
+  - `rep_job_sheets` accepts `branch_id` at intake (`min:0`, `0` =
+    company-level) resolved via `BranchScope::writableBranchId`;
+    restricted users resolving to NULL get `422 {branch_required}` —
+    the model hard-narrows, so a NULL ticket would be invisible to its
+    creator. `branch_id` is `prohibited` on update (re-branching would
+    strand part reservations).
+  - In-use guards on shared masters are scope-free: brand/model
+    deactivation, status terminal/release changes + deletes, and
+    checklist deletes check `RepJobSheet::withoutGlobalScopes()`
+    pinned to `company_id` — a pinned session or restricted slice
+    can't hide foreign-branch usage.
+  - Every repair `payment_account_id` (invoice payments, collectPayment,
+    deposit receive/refund) also passes
+    `AccountingPoster::paymentAccountBranchRule($subjectBranch)` —
+    the account's `branch_id` must equal the money's branch or be NULL
+    (same contract `LedgerService::createLines` enforces at posting;
+    now a validation error, not a mid-tx 422).
+  - `repair.settings.manage`/`repair.brands.manage` writes (settings,
+    statuses, checklists, IMEI flags, brands, models) require
+    `assertCanViewCompanyLevel` — company-level objects aren't mutable
+    by a branch-restricted holder.
+  - `RepairAudit::log` stamps the subject's `branch_id` verbatim —
+    NULL stays NULL, never the actor's session branch.
+- **GRN-number resolution pins `company_id`** — `GRN-2026-0001` exists
+  in every tenant; unscoped `whereIn('grn_number', …)` let a foreign
+  company's colliding GRN shadow the related-PO column (stock movement
+  + stock/product report lookups).
+- **The notification bell is company-filtered** — `api/notifications`
+  lists only rows whose `data.company_id` matches the session company
+  (or is absent — user-level/security alerts always show), and
+  `unread_count` + `read-all` follow the same filter (`read-all` clears
+  only the session company's visible set). **Every producer that writes
+  bell rows MUST embed `company_id` in `data`** — `InAppChannel` and the
+  four `App\Notifications` classes do; an untagged row reads as
+  user-level and leaks into every company the user belongs to.
+- **Notifications module slice rules (N14–N19):**
+  - `logs/{log}/resend` gates on `in_array(log.branch_id,
+    accessibleIds, strict)` — NULL-branch (company-level) sends are
+    outside a restricted slice (403); foreign-branch logs 404 at
+    binding. The `BelongsToCompany` scope alone is not the check —
+    `ntf_logs` shares NULL rows by design.
+  - `notifications.manage` writes to company-level config — settings
+    update, test-email, template upserts — require
+    `assertCanViewCompanyLevel`; reads stay open.
+  - `internal_recipient_ids` (stored) AND the fallback pool both filter
+    to `accessibleBranchIds() === null` — scheduled internal alerts
+    carry all-branch figures. Manual `user_ids` sends stay
+    membership-checked only (a direct message, not a bulk alert).
+  - `NtfAudit::log` takes the subject's `branchId` — NULL default for
+    company-level module acts; send/resend pass the log/model branch.
+  - **Gateway URLs are SSRF targets — `Support\SafeGatewayUrl` is the
+    single rule.** It resolves the host (A+AAAA, IPv4-mapped IPv6
+    unwrapped, `localhost` named) and refuses link-local/metadata
+    (`169.254.0.0/16`, `0.0.0.0/8`, `100.100.100.200`,
+    `metadata.google.internal`) while allowing RFC1918/LAN http and
+    requiring https for public or unresolvable hosts. `SettingController`
+    calls it at save; `SmsChannel`/`WhatsAppChannel` call
+    `httpRequest()` at SEND time (`withoutRedirecting` — a 302 must
+    never re-open the target) and `EmailChannel` runs `assertSafeHost`
+    on `smtp_config.host`. Never validate a gateway URL string-only —
+    DNS resolves at request time.
+  - **Secret handling has two single-sourced helpers.** `SecretMasker`
+    (`••••••••` API echo / `***` audit) masks every leaf of
+    `headers`/`extra_params` plus a widened key list — `masked()`
+    output must round-trip through `restoreMasked` unchanged.
+    `ErrorScrubber::clean()` bounds and strips credential-shaped
+    fragments (incl. JSON `"k":"v"`) before gateway errors reach
+    `ntf_logs.error_message`.
+  - **`deliver()` claims `queued → sending` atomically** — a second
+    deliverer (resend racing the job) loses the conditional UPDATE and
+    returns; `resend()` refuses in-flight rows, the job's `failed()`
+    frees crashed `sending` rows. Never dispatch straight at a row a
+    queue worker might already hold.
+  - **`password.confirm` guards the send-capable writes** — template
+    upserts, settings updates, test-email, manual send and log resend
+    all require a fresh `auth.password_confirmed_at`. When adding
+    notification endpoints, ask "can this redirect or fire messages?"
+    — if yes, it needs the confirm middleware too.
+  - **`test-email` is self-only for tenant users** (superadmin may hit
+    foreign addresses); **`email_from_address` on the platform mailer
+    must share `mail.from.address`'s domain** — custom mode is exempt
+    only when an SMTP host is actually configured.
+  - **`DocumentPdf::asset()` is folder-confined** — DB logo/letterhead
+    paths must stay under `logos/`/`letterheads/` with no `..` and a
+    `realpath` check under the public/storage roots. Upload handlers
+    keep server-minting names; the consumer never trusts the column.
+- **Scheduled internal alerts are unrestricted-member only** —
+  `DispatchService::internalUsers` fallback filters
+  `accessibleBranchIds() === null` (company-wide P&L/stock figures must
+  not reach a branch-restricted slice), and stored
+  `internal_recipient_ids` are re-checked against company membership at
+  send time so removed users stop receiving alerts.
+- **`/api/branch/switch` has no admin bypass** — `isAdmin()` is global;
+  only `hasCompanyAccess()`/superadmin skip the accessible-set check.
+- **HRM slice rules (H1–H5):**
+  - Payroll-period `branch_id` is a validated field resolved via
+    `writableBranchId` (`0` = company-level, unrestricted-gated); a
+    restricted user resolving to NULL gets 422 `branch_required`, and
+    update/close on a NULL-branch period requires
+    `assertCanViewCompanyLevel` — a NULL period covers every branch.
+  - `payment_account_id` on payslip store/update/mark-paid and
+    advance-salary approve runs `paymentAccountBranchRule($subjectBranch)`
+    — the till's branch must equal the money's branch or be NULL
+    (field-level 422, not a mid-transaction posting failure).
+  - HRM company-level masters — leave types, holidays, shift
+    definitions, attendance locations, attendance devices (incl.
+    `regenerate-key`), document types, activity badges — gate writes on
+    `assertCanViewCompanyLevel` and stamp `branch_id = NULL` on create;
+    their engines apply them company-wide regardless, so a session
+    stamp would lie. Departments stay branch-ownable
+    (`exists`+`assertCanAccess`); payroll periods follow their own
+    contract above.
+  - `AuditLog::creating` derives `branch_id` from the subject's
+    `new_values`/`old_values` `branch_id` whenever the caller didn't set
+    an explicit value — audits attribute the SUBJECT's branch, not the
+    actor's session (NULL stays honest for branch-less subjects).
+- **POS slice rules (P1–P6):**
+  - `BranchScope::assertWritable(?int $branchId)` is the shared write
+    gate — NULL (company-level) → `assertCanViewCompanyLevel`, real id →
+    `assertCanAccess`. Use it on `update`/`destroy` of any shared-NULL
+    master so restricted users can't mutate company-level rows.
+  - Expenses and pos-holds resolve `branch_id` via `writableBranchId`
+    (`0` = company-level, unrestricted-gated) and 422 `branch_required`
+    for restricted users resolving NULL — both models hard-narrow, so a
+    NULL stamp would mint an invisible row.
+  - `payment_account_id` on every POS money endpoint pairs
+    `paymentAccountRule()` with `paymentAccountBranchRule($subjectBranch)`
+    (validation-time) or `assertPaymentAccountForBranch` (post-resolution,
+    e.g. register open / return / exchange where the subject branch is
+    computed mid-method): sale/expense/PO/refund/register branch match or
+    NULL account. `sale_items`-keyed flows resolve the sale's branch
+    before asserting.
+  - Shared-NULL catalog masters — products, customers, suppliers, brands,
+    categories, units, attributes, tax rates, warranty policies, expense
+    categories — accept `branch_id` on create via `writableBranchId`
+    (restricted-NULL → 403) and gate `update`/`destroy` via
+    `assertWritable`; `branch_id` is create-only on customers/suppliers/
+    products (re-branching strands stock/credit rows). Attribute values
+    always stamp the attribute's branch. Catalog in-use delete checks run
+    `withoutGlobalScopes` + company pin — a session pin must not hide
+    foreign-branch products still using the master.
+  - `SalesReturnService` + `CustomerCreditService` stamp the SUBJECT
+    document's branch verbatim (sale/refund), never `?: session` — a
+    company-level document's restock/credit lands at NULL, not the
+    actor's current pin. Credit callers pass the source branch via the
+    `?int $branchId` parameter.
+- **Document-branch movements**: every `StockMovement::log` call passes
+  the record's own `branch_id` (quotation/proforma convert included) —
+  the log's session-branch fallback stamps movements onto whatever the
+  user happens to be viewing, not where the document lives.
+- **Assets module `branch_id` filters AND writes** call
+  `assertCanAccess` / `assertCanViewCompanyLevel` (`'none'` company-level
+  filter) — a foreign id 403s instead of returning an empty list, and a
+  restricted user can't write assets/categories into another branch.
+- **`api/dashboard/stats` leave summary follows `applyContext`** — the
+  `?company_id=` picker company, not the session company.
 
 ## Tenant-safe validation
 
@@ -210,6 +990,17 @@ Never use plain `exists:table,id` for company-owned tables — it validates
 against every tenant. Use `App\Support\TenantRule`:
 
 - `TenantRule::exists('customers')` — tables with a `company_id` column.
+- `TenantRule::existsForBranch('employees')` — company pin PLUS the
+  caller's branch slice: restricted users may only reference rows at an
+  accessible branch or company-level (NULL). Unrestricted users get the
+  plain exists rule. REQUIRED whenever a request `employee_id`/`department_id`
+  is written without loading the row through the global branch scope —
+  applied to every `employees`/`departments` reference (attendance punches
+  + sync, corrections, deliveries, allowances/deductions, leave
+  requests/balances, payslip store/generate, shift assignments, weekly
+  plans, dept head, activity audiences, user↔employee/dept links).
+  `attendance_daily`/`attendance_exceptions` carry no `branch_id` — pin
+  them via `->where('employee_id', …)` to the already-checked employee.
 - `TenantRule::existsForParent('sale_items', 'sales', 'sale_id')` — child
   tables without `company_id`, scoped through the parent row.
 - `TenantRule::companyUser()` — `users` (no `company_id`; membership is via
@@ -252,7 +1043,16 @@ in-use-guarded by that map, `index`/`show` ship `references_count`,
 `search` is `is_active`-only (existing references still resolve via
 unfiltered `lookup` + `company.currency`), and `currencies.manage`
 sits on `security.platform_permissions` — keep it there; tenant
-writes to a global catalog hit every tenant. Write-side consumers
+writes to a global catalog hit every tenant. Reads are split:
+`GET api/currencies` + `GET api/currencies/{x}` map to the grantable
+`currencies.view` (tenant roles may browse the list; the page shows
+no Actions column or Add button unless `user.is_superadmin`), and
+`CurrencyController::assertSuperadmin()` 403s store/update/destroy
+for every non-superadmin regardless of the map. The ROUTE_MAP
+ordering matters — `GET|api/currencies/search => null` must stay
+AFTER `GET|api/currencies/{x}` so the open picker feed isn't
+swallowed by the `{x}` wildcard (same-depth method rules resolve
+last-in-map). Write-side consumers
 validate via `TenantRule::currencyCode($grandfathered)` —
 `exists:currencies,code` + `is_active` (own unchanged code
 grandfathered on update, `assertActive` convention). Any new
@@ -261,6 +1061,16 @@ consumer storing a currency code MUST use it, never a bare
 must use `valueKey="code"` — its `resolveEndpoint` only fires for
 `valueKey='id'`, so passing a `/lookup` resolver there is dead code
 unless binding switches to `{currency:code}`.
+
+**Money display uses the ISO code, not `currency.symbol`.**
+`CompanySettingsProvider.currencySymbol` resolves to
+`default_currency_code` first (symbol is only a no-code fallback):
+stored symbols are ambiguous across currencies ("Sh" is shared by
+KES/UGX/TZS, "£" by GBP/EGP/SDG/SSP, "$"/"¥"/"Fr" by dozens), so every
+amount renders like `KES 1,500.00`. `formatCurrency(val, code)` honors a
+caller-passed code over the company default so foreign-currency rows
+never wear the company's label. The `symbol` column remains reference
+data shown on the Currency admin page only.
 
 `is_active` is a separate axis — `exists` deliberately does NOT filter
 on it (a document edited after its party was deactivated must stay
@@ -329,7 +1139,22 @@ quotation `convert`) enforces `App\Support\BatchExpiryPolicy`:
   `restoreFrom` reverses reversals (sale update/destroy/makeDraft/
   makeProforma/convertToQuotation) per-lot, with `batch_id` fallback for
   legacy unsplit items. Rewritten `sale_items` wipe stale splits on update
-  (`batchSplits()->delete()` before re-deduct) and on `complete()`.
+  (`batchSplits()->delete()` before re-deduct), on `complete()`, and on
+  `revertToDraft` (drafts carry no attribution).
+- **Per-portion stock movements** — every sale stock-out path logs one
+  `StockMovement` per consumed portion via
+  `SaleItemBatch::movementPayloads($splits, $qty, $masterAfter, $fields)`:
+  FEFO order, each row carrying its own `batch_id`/`quantity_delta`/
+  running `new_qty`, unbatched remainder last (`batch_id` null). Never a
+  single line row stamped with the first batch — that misattributes
+  multi-lot draws. Applied on store/update/complete/quotation+proforma
+  convert/trash restore. `TrashController::reDeductSaleStock` likewise
+  re-deducts **per split portion** (guarded decrement per lot), falling
+  back to `batch_id` for legacy unsplit items — draining the whole line
+  from the first batch corrupted multi-lot restores.
+- Draft `store()` validates a submitted `batch_id` structurally (must
+  belong to the product and the sale branch) even though drafts reserve
+  nothing — expiry/quantity checks stay gated on COMPLETED.
 - **GRN batch resolution** — identity is `(product, batch_number,
   branch)`; dates are attributes, not matchers. Matching number +
   matching dates → top-up (`current`+`initial` qty grow, `unit_cost`
@@ -337,22 +1162,41 @@ quotation `convert`) enforces `App\Support\BatchExpiryPolicy`:
   derived batch `{batch_no}-{grn_number}` is minted (never 422, never
   re-dates the original); repeat receipts find the derived sibling by
   `LIKE {no}-%` + exact-date match and top it up. Expired existing
-  batch or past `expiry_date` → 422 `receiving_expired` unless
-  `items.*.receive_expired` (the Receive-PO page confirms+resubmits).
+  batch or past `expiry_date` → **hard 422 `expired_expiry_date`** — a
+  GRN never lands expired stock; there is no confirm/override (the old
+  `receive_expired` flag is gone; the Receive-PO page floors the picker
+  at today and pre-validates). "Expired" = strictly before
+  `BatchExpiryPolicy::today()` (company TZ) — expiring today receives.
+  Opening Stock keeps its own confirm gate (it books historical stock).
   `grn_items.batch_no` stores the **resolved** number (incl. auto
   `GRN-{n}-{pid}`), which is what `ReceiptStockGuard`/delete reversal
   key on — auto-named items keep the conservative "any unbatched sale
   may have drawn from it" block.
+- **Stock-adjustment valuation** — items expose `unit_cost`
+  (`batch.unit_cost` when a batch is named, else `product.cost_price`)
+  and `line_value` (`adjusted_quantity × unit_cost`) as appended
+  accessors; headers append `value_added` / `value_written_off` /
+  `net_value` / `total_value` (Σ line values by direction). Same cost
+  basis the P&L applies to adjustments — entry form, view page, list
+  column, quick-view modal and the PDF all read these. `product-stock`
+  returns `cost_price` + per-batch `unit_cost` so the form values rows
+  live. Index eager-loads `items.product:…,cost_price` +
+  `items.batch:id,unit_cost` — keep those selects when touching the
+  query or values serialise as 0 / N+1.
 
 ## Credit enforcement on sale paths
 
 `App\Support\CreditPolicy::assertCanExtend($customerId, $newDue,
 $excludeSaleId, $previousDue)` runs inside the transaction wherever a
 COMPLETED sale would carry `balance_due > 0` — `SaleController`
-store/update/complete plus quotation and proforma `convert`. It locks the
-customer row `FOR UPDATE` and compares `opening_balance + Σ COMPLETED
-sales.balance_due` (company-wide, `withoutGlobalScopes` — exposure ignores
-branch restriction) + the new due against `customers.credit_limit`.
+store/update/complete plus quotation and proforma `convert`, repair
+invoicing, and sale-exchange (replays through `store`). Payment
+`update`/`destroy` also run it: shrinking or deleting a payment
+re-extends the receivable, so the restored due must fit the ceiling too.
+It locks the customer row `FOR UPDATE` and compares `opening_balance +
+Σ live-status sales.balance_due` (company-wide, `withoutGlobalScopes` —
+exposure ignores branch restriction) + the new due against
+`customers.credit_limit`.
 
 - `credit_limit` NULL = unlimited (matches the customer reports).
 - `customer_id` NULL + due > 0 → `422 customer_required` — anonymous
@@ -362,13 +1206,196 @@ branch restriction) + the new due against `customers.credit_limit`.
 - Edits that keep or lower an already-over-limit due are allowed (a
   correction is not new credit).
 - `customers.is_active = false` + a due *increase* → `422
-  customer_inactive` — deactivation freezes credit. Even
-  `sales.credit_override` cannot bypass it (reactivating is the
-  permissioned, audited way back). Paid sales and due-lowering edits
-  are unaffected.
-- `sales.credit_override` is the deliberate bypass — **exact-match
-  (F6): `sales.manage` does NOT imply it**; admins pass via the
-  `isAdmin()` bypass. See *SoD override codes* below.
+  customer_inactive` — deactivation freezes credit (reactivating is
+  the permissioned, audited way back). Paid sales and due-lowering
+  edits are unaffected.
+- **The limit is a hard ceiling for every account — admin and
+  superadmin included; no permission bypasses it.** The former
+  `sales.credit_override` grant was removed (seeder, exact-match list,
+  live rows): the admin blanket made the ceiling decorative for the
+  very accounts doing the selling. The sanctioned override is raising
+  `customers.credit_limit` — an audited master-data change.
+
+## Price & discount authority (SEC-001)
+
+`items.*.unit_price`, `items.*.discount_*` and `invoice_discount_*` are
+client input — never trusted. `App\Support\PricingPolicy::assert($items,
+$priceType, $existingItems, $actor, $document)` runs on every sale-facing
+write path (`SaleController` store/update, `QuotationController`
+store/update, `ProformaController` store/update) before totals are
+computed:
+
+- Below the catalog price for the document's `price_type`
+  (`selling_price` / `wholesale_price`) or below `cost_price` → 403
+  `pricing_override_required` unless the actor holds
+  `sales.price_override` (exact-match; `sales.manage` never implies it).
+- Line and invoice discounts above `companies.pos_max_discount_percent`
+  require `sales.discount_override`; NULL/≥100 = uncapped. Discount
+  percentages are measured against the post-line base for the invoice
+  level, per-line base otherwise; FIXED values convert to % of base.
+- Update-path exemption is content-based — a resubmitted line identical
+  to a stored item (same product/price/discount) is exempt so quantity
+  edits don't re-gate a manager-set price (quotation/proforma update
+  deletes + recreates items, so id-matching would never exempt).
+- New permissions are seeded in `PermissionSeeder` and listed in
+  `security.exact_match_permissions`. The POS terminal floors the
+  item-edit price input at the catalog price for non-override users
+  (`catalog_price` rides on the cart row) — advisory only.
+- `GeneralSettingsPage` exposes `pos_max_discount_percent` +
+  `attendance_geofence_required` under "POS & Attendance Controls".
+
+## Security hardening notes (SEC-002 … SEC-009)
+
+- **PII at rest (SEC-002):** `employees.national_id`, `bank_account`,
+  `tax_id` and `suppliers.bank_account` carry the `encrypted` cast;
+  `2026_10_21_010000` widened them to TEXT and re-encrypts plaintext
+  rows idempotently (values that decrypt are skipped). Audit rows store
+  ciphertext via `getAttributes()` — never log accessor reads.
+- **Attendance integrity (SEC-006):** web self-punches
+  (`api/self/attendance/*`) only accept `verification_method ∈
+  {GPS, MANUAL}` — a browser cannot claim RFID/FINGERPRINT. When
+  `companies.attendance_geofence_required` is set AND the company has
+  active `attendance_locations`, a punch without coordinates or outside
+  every radius is 422-refused (and audit-logged `geofence_refused`);
+  the anomaly flagger still catches the unenforced companies.
+- **Gateway error bodies (SEC-007):** `SmsChannel`, `WhatsAppChannel`
+  and `CampaignDispatchService` strip `token|key|password|secret|…`
+  patterns and cap upstream response bodies at 200 chars before they
+  reach `ntf_logs.error_message` / thrown exceptions.
+- **Session hardening (SEC-008):** `session.secure` defaults to true
+  when `APP_ENV=production` (env-overridable); `.env.example` carries
+  the deploy checklist (APP_DEBUG off, SESSION_ENCRYPT, SECURE_COOKIE,
+  CSP_ENFORCE).
+- **Proxy trust (deploy-gated):** `bootstrap/app.php` calls
+  `trustProxies` ONLY when `TRUSTED_PROXIES` is set — blank (default)
+  = direct connections, spoofed `X-Forwarded-*` ignored so clients
+  can't rotate per-IP buckets or poison audit IPs. Set it to the
+  nginx/LB CIDRs (comma-separated) behind a proxy or every visitor
+  shares one rate-limit bucket; `*` only when the edge guarantees
+  proxy-only ingress (Cloudflare-locked origin). Header mask trusts
+  FOR/HOST/PROTO/PORT/PREFIX — FOR for `request->ip()`, HOST+PROTO so
+  TLS-terminating proxies mint correct https signed URLs. **Verify at
+  deploy:** the feature does nothing unless the env value names your
+  actual proxy addresses.
+- **Self-registration (SEC-004/009):** `superadmin/api/register` is
+  capped at **20 provisions/day/IP** (`register-daily:` bucket) on top of
+  the 10/min throttle — deliberately loose for carrier-grade NAT pools;
+  the scarce resource is the verified inbox (one token = one inbox =
+  one account, `users.email` UNIQUE), not the IP. **Proof-of-inbox
+  happens BEFORE provisioning** —
+  `register` requires a `verification_token` minted by
+  `register/verify-code`: `register/send-code` mails a 6-digit code
+  (cache `reg-otp:{sha256(email)}`, HMAC-SHA256'd with the app key —
+  a cache-store reader can't brute the 6-digit space — 10-min TTL,
+  3 sends/hr/email, **6/day/email**, **25/day/IP**, non-enumerating —
+  taken addresses get the same
+  notice mail as register), a correct code deletes the OTP and stores
+  `reg-token:{random48} → email` (1h). `register` `Cache::pull`s the
+  token — single-use, bound to the address — and provisions the owner
+  **unverified** (`email_verified_at` null, `email_verification_required`
+  set — NO session is created). The OTP is **bound to the requesting
+  session** (`sid` in the cache payload): `verify-code` refuses guesses
+  from any other session BEFORE the attempt counter, so a stranger who
+  knows the address can neither burn nor brute-force the victim's code
+  (send-code also won't clobber a <2-min-old OTP — a foreign resend
+  can't rotate the binding). Within the owning session 5 wrong codes
+  still burns the OTP — self-inflicted only, caps guessing at 5/1M.
+  Email rules
+  on send-code AND register: `email:rfc,dns` (MX/A must resolve — catches
+  `x@fake-domain` and null-MX domains like `*.test`/`example.com`) +
+  `NotDisposableEmail` (denylist of ~45 throwaway providers — OTP alone
+  can't catch "real inbox, throwaway owner"). `package_id` is **required**
+  and must point at an active package — no silent default plan, every
+  provisioned tenant starts a trial on the plan it picked. Emails are
+  stored lowercased end-to-end (same canonical form the token/limiter
+  keys use) so identity survives a case-sensitive collation. The
+  email/username `exists()` pre-check is TOCTOU — the real arbiter is
+  the DB's unique indexes (`users_email_unique`,
+  `users_username_unique`); a raced insert's
+  `UniqueConstraintViolationException` converts to the SAME
+  non-enumerating 201 as the pre-check path.
+- **Activation link (the second gate):** after `register` succeeds the
+  owner can't sign in — `api/login` 403s `email_unverified` — until the
+  mailed "Activate Account" link is clicked AND confirmed. **Two hops**
+  so mail-scanner prefetches can't activate accounts: the emailed GET
+  `sa.verify-email` (signed, `sha1(email)`-pinned, **10-minute** expiry
+  via `sendLink`) never mutates — it mints a second signed URL for
+  POST `sa.verify-email-confirm` inheriting the same `expires`, then
+  redirects to `/?activate_url=…`. The SPA's activation panel fires the
+  POST only on a human click (Safe Links/Gmail can't POST + have no
+  XSRF cookie → doubly blocked). `confirm()` does the real work:
+  `email_verified_at` set, flag cleared, `email_verified` audit row.
+  Expired GET → `/?verify_error=1`; expired confirm URL → 403 → the
+  panel shows "request a new one". Resend via public
+  `superadmin/api/email/resend` (non-enumerating, shares the 3/hr
+  per-user limiter with the authed resend). The wizard's success screen
+  tells the user to check their inbox instead of auto-logging them in.
+  The mailed link renders as an
+  "Activate Account" button in an HTML mail (`SendEmail`'s optional
+  `$htmlBody`), lands on `/?verified=1` (success banner) or
+  `/?verify_error=1` (tampered/expired — `InvalidSignatureException` is
+  caught in `bootstrap/app.php`). Any session holding an unverified
+  flagged user still reaches the resend-capable verify screen: the
+  `web`-group `EnsureEmailVerified` middleware 403s other `api/*` calls
+  while `api/user` returns `email_unverified`. **Trial clock starts at
+  activation, not registration:** `confirm()` rebases a single-user
+  self-registered tenant's never-paid subscription (`ends_at` null) —
+  `trial` OR `expired` status → fresh `trial` with `starts_at`/`trial_
+  ends_at` = now + package trial_days. The owner/single-member guards
+  (sa_company_meta.owner_user_id, users count = 1) keep it from touching
+  admin-built companies whose running trial other users rely on.
+  **Daily sweep** — `superadmin:purge-unverified-tenants` (provider
+  schedule, `--days=7`): force-deletes `email_verification_required`
+  users older than the window (incl. already-trashed rows that still
+  occupy the unique email index), then deletes any company left with
+  zero members — tenant tables cascade on `companies`, audit rows
+  survive via SET NULL for forensics. Resend:
+  `superadmin/api/email/resend-verification` (auth, 3/hour/user) for
+  live sessions, `superadmin/api/email/resend` (public, non-enumerating,
+  shares the same per-user limiter + per-IP throttle) for logged-out
+  owners. **Registration answers duplicate emails/usernames with the
+  identical 201** — nothing is provisioned and the existing owner gets
+  a throttled notice mail instead (no enumeration oracle). **`register`
+  order of operations:** normalize email → clear session tenant scope →
+  20/day per-IP cap → package lookup → duplicate email/username check →
+  only then `Cache::pull` the verification token — abuse checks run
+  BEFORE the single-use token is consumed so a dup/429 retry can't
+  burn it (the duplicate path returns the same `trial` payload shape as
+  a real provision). The optional logo is moved to `public/logos`
+  BEFORE the transaction (filesystem can't roll back) and only its DB
+  reference writes inside — a failed provision deletes the file, so
+  nothing is orphaned either way. `currency_code` validates against
+  `currencies.is_active` — a deactivated currency can't be registered
+  with. The controller also clears the session's tenant
+  scope before provisioning so the drift guard can't rewrite seed
+  rows to a stale company. **Everything the tenant needs is atomic:**
+  `DB::transaction` covers company, branch, owner, meta, module seed
+  rows, `startTrial` AND the referral row — a company with no
+  subscription is unrestricted-forever under module gating, so a
+  subscription write failing post-commit used to orphan a plan-less
+  tenant. Only queued mail (activation link, welcome) dispatches
+  post-commit — jobs inside a tx could fire before the rows land or
+  mail about a rolled-back tenant. A `tenant_registered` audit row
+  (module `auth`, subject the new Company, request IP + user agent)
+  lands inside the same transaction — the only forensic record tying
+  a tenant to its signup origin.
+- **Self-referral is never commissionable:** registration skips the
+  `sa_referrals` row (silently — identical response) when the affiliate's
+  account is the new owner, matches the owner email, or is the signed-in
+  requester; `SubscriptionController::creditReferrer` re-checks at payout
+  and withholds the commission if the affiliate's account is a member of
+  the paying tenant or its email is the tenant's registration email —
+  covers rows written before the guard or by other paths.
+- **Validation bounds convention:** every typed rule carries a ceiling —
+  `string` gets `max:` (255 short / 500 addresses / 2000 notes / 65535
+  TEXT bodies), `numeric` gets `max:`/`between:` (lat `-90..90`, lng
+  `-180..180`, money `max:999999999999`), `integer` gets `min:0|1`,
+  `array` gets an element `max:`. **Exception: `branch_id` rules use
+  `min:0`, never `min:1`** — `0` is the Head Office sentinel honored by
+  `resolvedBranchId`/`writableBranchId`/`constrain`; a `min:1` 422s the
+  documented `?branch_id=0` convention. Write endpoints that only take
+  a route-bound `{id}` need no validation — tenancy + permission
+  middleware own those.
 
 ## Sales returns, store credit & exchanges
 
@@ -430,6 +1457,22 @@ employees, allowances, deductions, leave_types). The idempotent
 `Schema::hasIndex` guard pattern in `010100` skips tables already
 converted — reuse it for any new per-company unique.
 
+**`next-*` preview endpoints must NEVER allocate** — form-mount
+"next number" fetches (`api/sales/next-invoice-no`, `next-draft-no`,
+`customers/next-code`, `products/next-sku`, `suppliers/next-code`,
+`opening-stock|stock-adjustments/next-reference`, `expenses/
+next-number`, `grns/next-grn-number`, `quotations/next-quote-no`,
+`proformas/next-proforma-no`, `stock-transfers/next-transfer-no`,
+`purchase-orders/next-po-number`) all use the `peek*` variants
+(`NumberSequence::peekForColumn` / model `peek*No()`), which read the
+counter without bumping it. Calling the real `generate*`/`nextForColumn`
+from a preview permanently burns a slot per page open — that was the
+invoice-number gap bug (0002 → 0008 → 0013…). Real allocation happens
+only inside the create/update `DB::transaction` so rollbacks return the
+number (nested savepoint). When adding a new numbered document: write
+the `generate*` allocator for writes AND a `peek*` for the preview
+endpoint — keep key/prefix/column identical between them.
+
 ## SoD override codes (deliberate bypasses)
 
 These codes punch through segregation-of-duties or physical-safety
@@ -442,7 +1485,6 @@ Only `admin` holds them in the seeded data.
 | Code | Bypasses | Exact-match (manage can't imply) | Hold for |
 |---|---|---|---|
 | `sales.cash_without_register` | cash movement with no open drawer | yes | manager/float holder |
-| `sales.credit_override` | customer credit-limit ceiling | yes | credit manager |
 | `sales.tax_override` | line tax-rate change off the product default | yes | finance/admin |
 | `sales.edit_completed` | editing a COMPLETED sale | yes | admin/manager corrections |
 | `stock_transfer.manage` | creator-receive + deviating unit costs | n/a — is a `.manage` | inventory manager |
@@ -592,6 +1634,32 @@ specified` in the log). Keep the config cached:
   production URL) or `npm run cap:build:dev` (LAN dev URL). Loading
   `capacitor.config.ts` requires the `typescript` dev dependency — keep it
   installed.
+
+## Native printing (Android)
+
+- `window.print()`/`iframe.print()` are silent no-ops in the WebView;
+  `window.open` returns null (no multi-window support). All printing funnels
+  through `cordova-plugin-printer` (vendored into
+  `android/capacitor-cordova-android-plugins/.../printer/`) via
+  `resources/js/native/print.js` — installed by `installNativePrintShim()` in
+  `main.jsx`, which patches `Window.prototype.print`.
+- **JS call-site rule**: URL documents (PDF/HTML endpoints) use
+  `printUrl(url)` from `lib/printDoc.js` (fetches + hands base64/HTML to the
+  plugin); page prints use `window.print()` → serialized via
+  `printableHtmlFor()` — pages with large DOMs should expose the
+  `thermal-receipt-print-root` id so only the print subtree is shipped
+  (whole-SPA serialization is what OOM-killed the app originally).
+- **Java rule**: every failure must invoke the `OnPrintFinishCallback`
+  (`false`) — the JS promise awaits it, a swallowed failure hangs the caller
+  invisibly. `Log.e("Printer", ...)` carries the real reason to logcat.
+- No system print service (`getSystemService(PRINT_SERVICE)` null — common
+  on stripped-down OEM ROMs) → `PrintManager.openExternally` writes the
+  document to `cacheDir/print/` and fires `ACTION_VIEW`/`ACTION_SEND` through
+  the existing `FileProvider` (`cache-path` in `file_paths.xml` covers it),
+  so the user still gets the document in a PDF viewer/browser.
+- JS-side: `printHtml`/`printUrlNative` alert once-per-session on failure
+  (`nativePrintFailed`/`nativePrintUnavailable`) — never leave a print tap
+  with zero user feedback.
 
 ## Mobile push (FCM)
 
@@ -744,6 +1812,75 @@ specified` in the log). Keep the config cached:
   session key is pulled first. The audit-trail page shows a "via
   impersonation" marker via the `impersonator` relation.
 
+## Employee self-service portal (`/api/self/*`)
+
+- **Two identity gates.** Employee-keyed endpoints resolve
+  `Employee::withoutGlobalScope('branch')->where('user_id', Auth::id())`
+  under the session-company scope — a record in another tenant is a
+  404, never data. User-keyed endpoints (meetings, activities, badges,
+  sales) keep the `assertEmployeeActiveIfExists` gate: an employee
+  record that exists must be `active`, non-employee users (organizers,
+  admins) are unaffected. `employees.status != 'active'` = FULL portal
+  lockout (403 on every surface) even while `users.status` stays active.
+- **Owned reads bypass the `'branch'` scope (SCOPE-002/004).** Every
+  `/api/self/*` query pinned to the resolved employee / `Auth::id()`
+  applies `withoutGlobalScope('branch')` — company scope stays; the
+  ownership pin is strictly narrower than any branch slice, so history
+  stamped under a previous `branch_id` (branch transfer) or a legacy
+  NULL-branch `employees` row can't blackout its owner's data. The two
+  cross-row reads stay scoped: `employees/search` (directory) and
+  `api/self/customers/*` (shared masters pickers).
+- **Activities/meetings are company-social rows (SCOPE-001).** All
+  activity-domain models (`Activity`, `ActivityParticipant`,
+  `ActivityFeedback`, `ActivityMedia`, `ActivityUserPoint`,
+  `ActivityUserBadge`) return `branchScopeIncludesSharedRows()=true`
+  and `branch_id` is stamped NULL — targeting lives in
+  `target_audience` + attendee lists, never a branch stamp. Never write
+  `session('current_branch_id')` onto these rows. Migration
+  `2026_12_25_000000` backfilled existing rows.
+- **Punches are a server-side state machine** — no double clock-in, no
+  orphan clock-out/break-end, 60 s same-type debounce, refusal on
+  approved-leave days, all inside `Employee::lockForUpdate()` in the
+  company timezone. `CalculateAttendanceJob` dispatches post-commit.
+- **Engagement points dedupe by event.** `activity_point_events`
+  (`unique(user_id, activity_id, event)`) is written via
+  `insertOrIgnore` before the `activity_user_points` upsert — every
+  `awardPoints` call site passes its event key (`rsvp_attending`,
+  `feedback`, `media`, `check_in`, `badge_award`); repeats no-op.
+  Activity capacity consumes `1 + plus_ones` per attendee under a
+  row lock; waitlist promotion (`promoteNextWaitlisted`) fits the
+  first candidate that fits remaining seats.
+- **Activity audience is enforced, not decorative:**
+  `Activity::isAudienceMember` = existing participant row OR empty
+  `target_audience.departments` OR `users.department_id` targeted —
+  non-members 404 on list/show/RSVP/feedback/media (never confirms
+  existence). `rsvp_deadline` 422s late RSVPs.
+- **Portal media is moderated.** Self-service uploads land
+  `is_approved=false`: invisible to other attendees, `GET
+  api/activity-media/{m}/file` 404s for anyone but the uploader and
+  `activities.manage` holders. Admins review via the activity media
+  tab (`?include_pending=1` on the index + approve/delete).
+- **Payload minimalism:** activity show ships counts + the caller's
+  `my_participant` (own `ticket_hash` for the QR — never the roster's);
+  meeting attendees serialize `id,name` only; payslip reads gate
+  `status IN (approved, paid)`; `api/employees/search` mirrors the
+  `api/users/search` permission gate and never ships `email`.
+- **Corrections bound:** 90-day lookback, max 5 pending per employee,
+  refused against closed (soft-deleted) payroll periods. Advance
+  `requested_month` is bounded to the current + next-3 months.
+- **Every list paginates** (`per_page` ≤ 200, `all` capped); every
+  date/status filter is `date`/`in`-validated — array probes 422.
+- **Picker resolves are open like their searches** —
+  `api/leave-types/{id}/lookup` joined the `null`-permission lookup
+  family (SCOPE-003; `MyLeave` resolves selected labels through it,
+  never `show()` which requires `leave.view`).
+- **`users.department_id` hygiene (SCOPE-005):** `UserController::update`
+  clears the tag when the department's company leaves the user's
+  accessible set — a stale foreign-company tag would silently
+  mis-target activity audiences.
+- **Regression suite:** `tests/Feature/HRMbot/PortalSecurityTest.php`
+  (PORTAL-001…019 + SCOPE-001…005, 26 tests, two-tenant setup).
+
 ## Company / branch scoping (business / location model)
 
 Multi-tenancy follows the UltimatePOS dual-level model:
@@ -753,8 +1890,9 @@ Multi-tenancy follows the UltimatePOS dual-level model:
 - **Session keys:** `current_company_id` and `current_branch_id`. Set via
   `POST api/companies/{id}/switch`, `POST api/branch/switch/{id}`,
   `POST api/branch/clear`. `EnforceUserScope` (web middleware) auto-seeds the
-  company (active-only for non-superadmins), drops suspended session
-  companies (forget + 403), drops stale/cross-company branch selections, and
+  company (active-only for non-superadmins), 403s suspended session
+  companies (dropping the pointer only when a healthy tenant exists to
+  land on), drops stale/cross-company branch selections, and
   auto-seeds `current_branch_id` when a user has exactly one accessible branch.
 - **`BelongsToCompany` trait** applies two global scopes plus a `creating`
   hook:
@@ -1154,6 +2292,18 @@ damage and fixes (server stopped):
   and maintenance attachments go to private `storage/app` — never
   `public/`.
 
+  Scope: all `ast_*` models carry `BelongsToCompany`; `branch_id NULL`
+  is the shared company-level row (default `includesSharedRows`).
+  **Every write** runs `BranchScope::assertWritable` — on the submitted
+  `branch_id` for creates AND on the bound subject's branch for
+  update/destroy/allocate/send-to-maintenance/revoke/complete —
+  so restricted holders can own branch-level assets but never touch
+  company-level ones (AS1). `asset/api/settings` writes are
+  `assertCanViewCompanyLevel` — prefixes + `create_expense_on_completion`
+  are company config (AS2). `meta`'s branch list filters on
+  `hasCompanyAccess`, never the raw `role` string (AS3). Docs:
+  `docs/assets/`.
+
 - Existing module: `Modules/Labels` — barcode label printing
   (UltimatePOS-style). Routes under `labels/api/*` gated by
   `label.permission:` middleware (`label.view` / `label.manage`, seeded
@@ -1247,8 +2397,8 @@ damage and fixes (server stopped):
 - Existing module: `Modules/Accounting` — double-entry GL: chart of
   accounts (`acc_accounts`), account mappings (`acc_account_mappings`),
   journals/lines (`acc_journals`/`acc_journal_lines`), periods
-  (`acc_periods`), posting failures (`acc_posting_failures`),
-  reconciliation + sub-types. Core code NEVER imports `PostingService`
+  (`acc_periods`), posting failures (`acc_posting_failures`), and
+  account sub-types. Core code NEVER imports `PostingService`
   directly — it calls `app(AccountingPoster::class)->postX()` which
   forwards to the `accounting.poster` binding and no-ops when the module
   is absent (same bridge shape as `NotificationDispatcher`). Posting is
@@ -1273,7 +2423,22 @@ damage and fixes (server stopped):
   2026_12_15_000000 backfills it); payment then clears 2300 exactly.
   `tender.cash_unlinked` is deliberately UNSEEDED — CASH_UNLINKED tenders
   park in Suspense for the unlinked-payments queue; the key is in
-  MAPPING_KEYS for tenants that want a dedicated account.
+  MAPPING_KEYS for tenants that want a dedicated account. Sale discounts
+  post contra: `postSale` debits `discount_total +
+  invoice_discount_amount` to 4300 Sales Discounts (`sale.discounts`)
+  and credits 4100 at the pre-discount figure — net revenue identical,
+  P&L shows gross less discounts. Purchase receipts post LANDED cost:
+  `GoodsReceivedNoteController::receiptLineFinancials` is the single
+  computation (shared by the pre-lock payment cap and the item writer)
+  — billed net + exclusive line tax + the line's billed-value-weighted
+  share of `invoice_discount_amount`/`order_tax_amount`/
+  `shipping_charges` lands in `grn_items.net_unit_cost` (→ WAC, batch
+  cost, COGS); the shares are stored per item for audit. A FIXED line
+  discount is prorated by received ratio — it belongs to the ordered
+  line once. `total_net_amount` therefore equals the payable slice and
+  `PurchaseOrder::receivedMetricsForIds` applies the matching
+  `grand_total/Σline_total` factor to `received_grand_total` — AP zeroes
+  when the PO is paid and discounted POs can reach PAID.
   Manual journals are maker-checker (draft → approve); exact-match SoD
   codes: `journals.approve`, `journals.void`, `accounting.mappings`,
   `accounting.manage` (manage does NOT imply mappings). Routes under
@@ -1282,10 +2447,25 @@ damage and fixes (server stopped):
   403s even with stale grants or admin), then any-of + admin bypass.
   Frontend uses module `permissions.js` (`canImplied`/`canExact`,
   mirroring `User::hasPermission`) — same convention as CRM/Repair/
-  Notifications. Reports (TB/P&L/BS/GL/ageing/cash-flow/recon) read
-  posted journals only and honor BranchScope; ageing buckets AR from
-  unpaid COMPLETED sales / AP from received POs in PHP for DB
-  portability. Seeding per company via `AccountingSeeder` (chart,
+  Notifications. Statement reconciliation (`acc_recon_statements`/
+  `acc_recon_lines`/`acc_recon_matches`, Odoo-style): paste-CSV or
+  structured line import deduped by `import_hash`; each statement line
+  is resolved by attaching a SET of posted journal lines (one bank
+  movement ↔ many ledger payments via the matches pivot — a journal
+  line is claimed once globally, UNIQUE-indexed, and claims are
+  direction-checked: inflows take debits, outflows take credits) or
+  by write-off, which drafts a journal through `LedgerService`
+  (`source_type='recon_line'`, maker-checker applies, `unbook`
+  discards it). Confirm requires `opening + Σlines = closing` AND
+  every line resolved; booked lines can't be deleted while they own a
+  journal (unbook/void first — same for deleting the statement);
+  voiding a booked journal releases the claim on OPEN statements via
+  `JournalController::releaseReconClaims` (confirmed statements keep
+  the booked trail pointing at the voided journal).
+  Reports (TB/P&L/BS/GL/ageing/cash-flow/
+  recon) read posted journals only and honor BranchScope; ageing
+  buckets AR from unpaid COMPLETED sales / AP from received POs in PHP
+  for DB portability. Seeding per company via `AccountingSeeder` (chart,
   system accounts, payment accounts 1010-1060, mappings, periods).
   Removal: delete `Modules/Accounting` → dump-autoload → caches →
   `npm run build`; `acc_*` tables + `payment_account_id` columns are
@@ -1303,9 +2483,17 @@ damage and fixes (server stopped):
   `sm_blocked_ips`; reads `sessions`, `audit_logs`,
   `pos_registers`, `sales`, `jobs` read-only.
 - Permissions: `system_monitor.view` (reads) / `system_monitor.manage`
-  (force logout, alert ack/resolve, IP ban/unban — implies view). Routes
-  under `system-monitor/api/*` with `system_monitor.permission:` — the global
-  `CheckPermission` map only inspects `api/*` so the module gates itself.
+  (force logout on in-scope sessions, tenant-alert ack/resolve — implies
+  view). **IP ban/unban is superadmin-only**: enforcement is global and
+  pre-auth (`BlockBannedIp` middleware), so a tenant grant must not place
+  or lift platform-wide blocks (SM1 — cross-tenant DoS / self-lockout
+  vector). Server-level alerts (`company_id NULL`) are readable by tenant
+  viewers but mutable only by superadmin (SM2). Presence kills are
+  branch-sliced for restricted managers (SM3). Blocklist `index` returns
+  the box-wide list to all viewers but hides `company_name`/`created_by`
+  attribution from tenants. Routes under `system-monitor/api/*` with
+  `system_monitor.permission:` — the global `CheckPermission` map only
+  inspects `api/*` so the module gates itself.
   `POST …/pulse` is deliberately permission-free (throttled 20/min,
   `pulse.` bucket): the SPA heartbeats every authenticated user's
   `activeKey` every minute and on navigation — monitored users can't
@@ -1358,6 +2546,17 @@ Every APK release MUST bump the version and record what changed:
 - `package.json` `version` — keep in sync with `versionName`.
 - `CHANGELOG.md` — add an entry: version, versionCode, and
   `Added / Changed / Fixed / Removed` sections (Keep a Changelog format).
+- `resources/js/modules/admin/systemUpdates.js` — add the matching
+  user-facing entry (version, date, title, `New / Improved / Fixed /
+  Security` highlights). This is what the sidebar's System Updates page
+  renders — plain-language bullets, not the dev-level changelog detail.
+  The newest entry also drives the "what's new" modal (`WhatsNewModal`):
+  `api/login`/`api/user` carry `users.last_seen_update_version`, and
+  whenever it differs from `SYSTEM_UPDATES[0].version` the modal pops
+  over the dashboard/portal after sign-in — once per user per release,
+  since dismissing it posts `api/system-updates/seen` and stamps the
+  column. Skipped versions never show; only the latest published update
+  is ever modal'd.
 - Optionally `git tag v<versionName>` after committing.
 
 Checklist for an APK release:
@@ -1368,15 +2567,200 @@ Checklist for an APK release:
 3. `npm run cap:build` (build → placeholder → `cap sync`).
 4. `cd android && gradlew assembleRelease` with `JAVA_HOME` set to the
    jbr-21 JDK (`C:\Users\USER\.jdks\jbr-21.0.11`).
-5. Copy `app-release.apk` to `public/downloads/sehacore.apk` and mirror
-   `public/build` into `pay-deploy/public/build` (replace, not overlay —
-   hashed assets go stale otherwise).
+5. Copy `app-release.apk` to `public/downloads/sehacore.apk`.
 6. Commit + `git tag v<versionName>`.
 
 The running app reports its own version: `getAppVersion()` in
 `resources/js/native/appVersion.js` returns `versionName` on device
 (@capacitor/app `getInfo()`) and the `package.json` version in browsers.
 It powers the sidebar footer and the login page version badge.
+
+## Documentation page (user guides)
+
+The sidebar's Documentation item renders `DocumentationPage.jsx`, which
+walks topics defined in `modules/admin/docs/documentationContent.js` —
+one entry per screen: intro, per-section bullets, and annotated
+screenshots imported from `docs/<topic>/`. To add or refresh a guide's
+screenshots on a dev box:
+
+1. `php scripts/seed-docs-demo.php` — creates the **Demo Pharmacy Ltd**
+   company + `docs.demo@sehacore.test` user and writes
+   `scripts/.docs-demo.json` (gitignored; contains the password).
+   This is a real dev-DB tenant — delete it manually if unwanted; it is
+   not seed data and never ships to production.
+2. `node scripts/docs-screenshot.mjs` — drives the demo company through
+   real API transactions (POs → GRNs with batches → sales), waits for
+   populated widgets, and writes annotated PNGs (rose highlight around
+   the explained section) into `resources/js/modules/admin/docs/pos/`.
+   `--shots` skips transaction seeding when data already exists.
+3. `node scripts/docs-screenshot-products.mjs` — annotated PNGs for the
+   All Products listing (`/pos.products.all`) into
+   `resources/js/modules/admin/docs/products/`. Uses the same demo
+   manifest; no extra seeding needed. Row-action menus are opened via
+   DOM `el.click()` inside `page.evaluate` — coordinate clicks are
+   intercepted by the sticky table header/body and silently miss.
+4. `php scripts/seed-docs-form-refs.php` — picker/reference rows for the
+   demo company (brands, units, tax rates, attribute+values, warranty
+   policies) so the Create Product form shows populated selects and a
+   live 2×2 variant matrix. Idempotent.
+5. `node scripts/docs-screenshot-create-product.mjs` — numbered-field
+   PNGs for the Create Product form (`/pos.products.create`) into
+   `resources/js/modules/admin/docs/create-product/` — one clip per
+   FormSection, every field circled with a badge numbered 1–36. IMPORTANT:
+   the SPA scrolls inside `<main class="overflow-y-auto">` (window.scrollY
+   stays 0) — overlays must be `position:fixed` and clips measured in
+   viewport coordinates; document-coordinate capture lands on the wrong
+   region.
+6. `node scripts/docs-screenshot-opening-stock.mjs` — numbered-field PNGs
+   (badges 1–26) for the Opening Stock entry page into
+   `resources/js/modules/admin/docs/opening-stock/`. Seeds a DRAFT +
+   POSTED entry for Amoxicillin (id 5) first so Existing-entries chips and
+   a populated table show; reaches the page via All Products → row
+   Actions → Opening Stock. Gotchas: (a) the shared `DateChooser` has no
+   aria-labels — navigate it via year header → year grid → month grid →
+   day; (b) the app footer bar overlays the bottom ~48px of `<main>` —
+   page-bottom elements (the action row) must be exposed by hiding the
+   `footer` before clipping, or rings land on top of footer links; (c)
+   scope modal annotation to `.fixed.inset-0.z-50` or `byText` matches the
+   page's own identically-labeled buttons (e.g. Cancel).
+7. `node scripts/docs-screenshot-print-labels.mjs` — numbered-field PNGs
+   (badges 1–41) for Print Labels (`/pos.labels`, both tabs incl. the
+   preset form) into `resources/js/modules/admin/docs/print-labels/`.
+   Queues products via the `labels:queue` sessionStorage handoff before
+   goto; needs ≥1 `label_settings` preset and product `barcode` values
+   (seeded once via tinker for demo company 2). Gotchas: the Print tab's
+   Preview section is the last element — <main> can't scroll it into view
+   (and scrollTop can reset on re-render), so the script temporarily
+   enlarges the viewport to 1440×1500 for that shot; tab clicks and the
+   `tab`/`h2` finders must scope to `div.border-b nav` or the sidebar's
+   own <nav> wins.
+8. `node scripts/docs-screenshot-product-details.mjs` — numbered-field
+   PNGs for the SEVEN product detail tabs into
+   `resources/js/modules/admin/docs/product-details/` — Categories,
+   Brands, Variations, Units, Warranties, Tax Rates get list/form/delete
+   shots each (badges restart per page: 1–7 shared chrome, 8+ form
+   fields); Import Products gets page + results shots (badges 1–13).
+   Deep-links per tab (`/pos.products.category`, `.brand`, `.variation`,
+   `.units`, `.warranty`, `.tax`, `.import`). Gotchas: (a) `waitRows`
+   must require a REAL row (action button or expected cell text) —
+   `tbody tr` alone matches skeleton rows and the Actions badge lands on
+   an empty cell; (b) scope the toolbar finder to the page content —
+   `input[type=search]`/`[placeholder*=Search]` unscoped matches the
+   sidebar's "Search menu…" and its parentElement walk escapes to the app
+   root; (c) two buttons can share a label ("Import Products" tab vs
+   submit) — the `btn` finder supports `last: true` to pick the latter;
+   (d) the Created-Products results table only renders after a REAL
+   import (dry-run never populates `created_products`), so the script
+   clicks the actual Import Products button on a fixture CSV, then
+   cleans up via `tinker --execute` forceDelete — the API DELETE is a
+   SOFT delete that leaves SKU/name on the unique index and breaks
+   re-runs; (e) `scripts/.docs-import-products.csv` fixture rows must use
+   collision-free names/SKUs (check `products` incl. trashed rows first).
+9. `node scripts/docs-screenshot-sales.mjs` — numbered-field PNGs for the
+   sales area into `resources/js/modules/admin/docs/sales/` — Sales tab
+   (list, actions menu, payment modal, payment-records modal, delete),
+   Create Sale (meta, lines, edit-item modal, discount/tax, shipping,
+   notes/payment, summary), Drafts tab + Create Draft, Proforma tab +
+   Create Proforma, Quotations + Create Quotation, Sales Returns tab +
+   view + two-step create wizard — 33 shots, badges restart per page.
+   It seeds a draft, quotation, proforma, and return via the real APIs
+   when counts are 0 (idempotent; left in place as demo data). Gotchas:
+   (a) wait for `main label` count on create forms — the product-search
+   input can exist during "Loading sale form…" and raced the meta card;
+   (b) modals animate in — annotate after ~1.5s or rings are measured
+   mid-slide (offset/stretched); (c) CartTable's empty state renders a
+   `tbody tr`, so count rows via `button[title*="Click to edit"]`
+   instead; (d) `api/sales/search-products` returns `[]` on an empty
+   search — pass a term; (e) `sales-returns` items require `condition`
+   (RESALABLE/…) and `reason` is an enum; (f) 'Discount Value' in the
+   Edit Item modal renders only when a non-NONE discount type is picked;
+   (g) the Returns tab's "New Return" button is inside the embedded
+   page, not the Sales header.
+10. `node scripts/docs-screenshot-purchases.mjs` — numbered-field PNGs for
+   the purchases area into `resources/js/modules/admin/docs/purchases/` —
+   Purchase Orders tab (list, actions menu, quick-view modal, delete),
+   View Purchase Order page, Create Purchase Order (meta, lines,
+   discount/tax, shipping, notes/summary/footer), Receive Purchase GRN
+   form (PO picker, receiving grid, from-PO terms, payment toggle +
+   fields, summary), Completed Purchases tab (list, actions menu, add-
+   payment modal, payment-records modal, quick-view modal, delete),
+   Completed Purchase view page, GRN register + GRN detail — 25 shots.
+   It seeds one ORDERED purchase order via the real API when none exists
+   (idempotent; left in place as demo data — also powers the Receive row
+   action and the GRN picker). Gotchas: (a) view pages have no "Cancel"
+   button — badge the bottom `div.border-t` action row (`actionrow`
+   kind), not the `footer` finder; (b) `payment_status` is a column key
+   but NOT a query param on `api/purchase-orders` — fetch the completed
+   set and filter `payment_status` client-side; (c) the receive form's
+   Exp Date is a `DateChooser` button in the last `td` (placeholder
+   'Required' only when the product is expiry-tracked — use
+   `td:last-child button`, not an input placeholder selector); (d)
+   purchases cart rows are inline inputs — count `tbody tr` rows
+   containing `input, select`, the `title*="Click to edit"` convention
+   is sales-form-only; (e) the GRN page (`pos.grns`) has no nav item —
+   it is a deep-link-only page rendered by Dashboard.
+11. `node scripts/docs-screenshot-ops.mjs` — numbered-field PNGs for six
+   operations areas: `docs/stock-transfers/` (list, actions, receive /
+   cancel / delete modals, view page, create form — 9), `docs/stock-
+   adjustments/` (list, actions, post/delete confirms, view, create —
+   8), `docs/expenses/` (KPIs, list, actions, add-payment + payment-
+   records + cancel + reject modals, create form, view, categories tab —
+   11), `docs/suppliers/` (list, actions, delete, 3-shot create form,
+   import tab + results — 8), `docs/customers/` (same shape — 8), and
+   `docs/recycle-bin/` (page, restore + permanent-delete modals,
+   expenses type tab — 4) = 48 shots. It seeds via real APIs when
+   missing: two branches (Wau/Bentiu via `POST /api/branches`), one
+   draft + one in-transit stock transfer, expenses across the workflow,
+   and a trashed customer/supplier/transfer (expense trashed via tinker
+   — the model is `App\Models\POSbot\Expense`, and NO `DELETE
+   /api/expenses` route exists by design; cancel-only). Gotchas:
+   (a) `api/branches/search` always prepends a synthetic Head Office row
+   `id=0` — never use it as a transfer destination (source=
+   destination=0 silently 422s); (b) AsyncSelect opens on
+   `input.focus()`/wrapper click — `el.click()` alone never opens the
+   dropdown; (c) `addRowLabel` on the create-page `CartTable` is a DEAD
+   prop (never rendered) — there is no "add row" button to find;
+   (d) row-action menus are `div.absolute.right-0` panels, one open at a
+   time — use an `ensureMenuOpen` toggle helper, not blind clicks;
+   (e) Recycle Bin's page title is `h1` (every other list page is
+   `h2`), its default tab is `sales` — click the wanted type tab AFTER
+   tabs mount, and target the tab buttons (the whole page wrapper also
+   text-matches); (f) the import submit button ("Import Suppliers" /
+   "Import Customers") shares its text with the tab-strip button — pick
+   the match AFTER the import tab is active; (g) SEVEN dead-action prop
+   bugs were fixed while capturing — `DeleteConfirmation`/`Modal` were
+   passed nothing/`open=` where the shared components require `isOpen`
+   (stock-transfers list, stock-adjustments list + view, proformas,
+   quotations, expense cancel/reject) — deletes/cancels silently did
+   nothing; (h) the PWA service worker can serve a stale docs chunk
+   right after `npm run build` — if a just-built guide's nav items are
+   missing in a headless run, reload once / re-run; it self-heals.
+12. `node scripts/docs-screenshot-reports.mjs` — numbered-field PNGs for
+   the POS Reports guide: `docs/reports/rep-shell` (the 17-tab strip) +
+   `<tab>-top` / `<tab>-bottom` per report = 36 shots, all seventeen
+   tabs. It seeds two pos_registers (closed + open) via tinker when the
+   table is empty. Gotchas: (a) `/pos.reports` lazy-mounts — wait for the
+   tab-strip buttons before clicking, not a fixed sleep; (b) badge kinds
+   are structural (pagetitle = h1 → h2 fallback, hdrctrl = strict sibling
+   of the title row, filterstrip = the 'Filters' section incl. active-
+   count badge `Filters2`, kpigrid/chartgrid by grid shape, subpills =
+   the SECOND `div.border-b nav`, tablecard = first table's rounded
+   card, pagination = the 'Showing' span INSIDE that same card);
+   (c) P&L has NO heading — badge 1 is the datebar card; (d) bottom
+   shots shrink EVERY 'Records per page' select to 5 first (native
+   setter + change event) so pills+table+pagination fit the viewport;
+   (e) Dead Stock filters are AsyncSelects inside the section-variant
+   FilterDropdown — expand 'Filters' first, focus the labelled input,
+   pick '30 Days' so demo rows appear; (f) badges that would collide at
+   the same corner are auto-offset so every number stays readable;
+   (g) registry/payment expected-cash and margin formulas live in
+   `PosRegisterController::computeRegisterSummary` + the *ReportController
+   classes under `app/Http/Controllers/POSbot/` — the docs bullets quote
+   them verbatim.
+
+Screenshots are captured in light mode against `https://localhost/pay`
+(self-signed cert; puppeteer-core + installed Chrome/Edge). The highlight
+renderer and per-section selectors live in `scripts/docs-screenshot.mjs`.
 
 ## Icon sizing (lucide-react → FontAwesome shim)
 

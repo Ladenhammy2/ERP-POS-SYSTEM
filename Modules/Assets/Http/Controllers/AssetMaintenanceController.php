@@ -47,6 +47,7 @@ class AssetMaintenanceController extends Controller
             $query->where('ast_maintenances.status', $request->input('status'));
         }
         if ($request->filled('branch_id')) {
+            \App\Support\BranchScope::assertCanAccess($request->integer('branch_id'));
             $query->where('ast_maintenances.branch_id', $request->integer('branch_id'));
         }
         if ($request->filled('assigned_to')) {
@@ -86,14 +87,16 @@ class AssetMaintenanceController extends Controller
      */
     public function update(Request $request, AssetMaintenance $maintenance): JsonResponse
     {
+        \App\Support\BranchScope::assertWritable($maintenance->branch_id);
+
         $user = Auth::user();
         $isReceiver = $user->id === $maintenance->assigned_to || $user->hasPermission('asset.maintenance');
         $scope = $isReceiver ? 'receiver' : 'sender';
 
         $validated = $request->validate([
             'assigned_to' => ['nullable', \App\Support\TenantRule::companyUser()],
-            'details' => ['nullable', 'string'],
-            'maintenance_note' => ['nullable', 'string'],
+            'details' => ['nullable', 'string', 'max:2000'],
+            'maintenance_note' => ['nullable', 'string', 'max:2000'],
             'status' => ['nullable', Rule::in(['pending', 'in_progress', 'completed'])],
             'cost' => ['nullable', 'numeric', 'min:0'],
             'start_date' => ['nullable', 'date'],
@@ -115,6 +118,8 @@ class AssetMaintenanceController extends Controller
 
     public function complete(AssetMaintenance $maintenance): JsonResponse
     {
+        \App\Support\BranchScope::assertWritable($maintenance->branch_id);
+
         $maintenance = $this->service->completeMaintenance($maintenance);
 
         return response()->json(['message' => 'Maintenance completed — asset is unallocated again.', 'data' => $maintenance]);

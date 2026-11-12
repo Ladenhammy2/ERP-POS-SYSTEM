@@ -27,13 +27,24 @@ class ProposalAttachment
     public const STORE_DISK = 'local';
 
     /**
+     * New uploads land under PREFIX.{company_id}/ so a stored path names
+     * its owning tenant — legacy flat files (PREFIX.file) predate the
+     * convention and stay valid via the reference check in
+     * assertAccessible()/downloadAttachment().
+     */
+    public static function companyPrefix(int $companyId): string
+    {
+        return self::PREFIX.$companyId.'/';
+    }
+
+    /**
      * Validation rule fragment for `attachments.*` — accepts the bare
      * disk path or a legacy /storage/-prefixed variant, one filename
-     * segment only.
+     * segment only, optionally under a {company_id}/ subdirectory.
      */
     public static function rule(): string
     {
-        return 'regex:#^(?:/storage/)?'.preg_quote(self::PREFIX, '#').'[A-Za-z0-9._-]+$#';
+        return 'regex:#^(?:/storage/)?'.preg_quote(self::PREFIX, '#').'(?:\d+/)?[A-Za-z0-9._-]+$#';
     }
 
     /**
@@ -51,7 +62,7 @@ class ProposalAttachment
         $path = preg_replace('#^https?://[^/]+#i', '', $path);
         $path = preg_replace('#^(?:/storage/|storage/|/)+#', '', $path);
 
-        if (! preg_match('#^'.preg_quote(self::PREFIX, '#').'[A-Za-z0-9._-]+$#', $path)) {
+        if (! preg_match('#^'.preg_quote(self::PREFIX, '#').'(?:\d+/)?[A-Za-z0-9._-]+$#', $path)) {
             return null;
         }
 
@@ -60,6 +71,34 @@ class ProposalAttachment
         }
 
         return $path;
+    }
+
+    /**
+     * 422 when any submitted path is not usable by this company. A path
+     * is allowed iff it sits under the company's own upload prefix, or
+     * is already referenced by a company-owned proposal/template (the
+     * legacy flat-path and shared-template cases).
+     */
+    public static function assertAccessible(array $paths, int $companyId): void
+    {
+        $foreign = collect($paths)->reject(function (string $path) use ($companyId) {
+            if (str_starts_with($path, self::companyPrefix($companyId))) {
+                return true;
+            }
+
+            return \Illuminate\Support\Facades\DB::table('crm_proposals')
+                    ->where('company_id', $companyId)
+                    ->whereJsonContains('attachments', $path)->exists()
+                || \Illuminate\Support\Facades\DB::table('crm_proposal_templates')
+                    ->where('company_id', $companyId)
+                    ->whereJsonContains('attachments', $path)->exists();
+        })->values();
+
+        if ($foreign->isNotEmpty()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'attachments' => 'Attachment is not accessible for this company.',
+            ]);
+        }
     }
 
     /**

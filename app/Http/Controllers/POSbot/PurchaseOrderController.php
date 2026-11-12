@@ -164,11 +164,11 @@ class PurchaseOrderController extends Controller
         $validated = $request->validate([
             Idempotent::FIELD => Idempotent::rule(),
             'branch_id' => ['nullable', 'integer', 'min:0'],
-            'supplier_id' => ['required', \App\Support\TenantRule::exists('suppliers')],
+            'supplier_id' => ['required', \App\Support\TenantRule::existsForBranch('suppliers')],
             'order_date' => ['required', 'date'],
             'expected_date' => ['nullable', 'date'],
             'due_date' => ['nullable', 'date', 'after_or_equal:order_date'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', 'in:PENDING,ORDERED'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', \App\Support\TenantRule::exists('products')],
@@ -184,7 +184,7 @@ class PurchaseOrderController extends Controller
             'invoice_discount_value' => ['nullable', 'numeric', 'min:0'],
             'order_tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'order_tax_rate_id' => ['nullable', \App\Support\TenantRule::exists('tax_rates')->where('is_active', 1)],
-            'shipping_address' => ['nullable', 'string'],
+            'shipping_address' => ['nullable', 'string', 'max:500'],
             'shipping_charges' => ['nullable', 'numeric', 'min:0'],
             'shipping_status' => ['nullable', 'in:PENDING,IN_TRANSIT,DELIVERED,CANCELLED'],
             'delivered_to' => ['nullable', 'string', 'max:255'],
@@ -343,11 +343,11 @@ class PurchaseOrderController extends Controller
 
         $validated = $request->validate([
             'branch_id' => ['nullable', 'integer', 'min:0'],
-            'supplier_id' => ['required', \App\Support\TenantRule::exists('suppliers')],
+            'supplier_id' => ['required', \App\Support\TenantRule::existsForBranch('suppliers')],
             'order_date' => ['required', 'date'],
             'expected_date' => ['nullable', 'date'],
             'due_date' => ['nullable', 'date', 'after_or_equal:order_date'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', 'in:PENDING,ORDERED'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', \App\Support\TenantRule::exists('products')],
@@ -363,7 +363,7 @@ class PurchaseOrderController extends Controller
             'invoice_discount_value' => ['nullable', 'numeric', 'min:0'],
             'order_tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'order_tax_rate_id' => ['nullable', \App\Support\TenantRule::exists('tax_rates')->where('is_active', 1)],
-            'shipping_address' => ['nullable', 'string'],
+            'shipping_address' => ['nullable', 'string', 'max:500'],
             'shipping_charges' => ['nullable', 'numeric', 'min:0'],
             'shipping_status' => ['nullable', 'in:PENDING,IN_TRANSIT,DELIVERED,CANCELLED'],
             'delivered_to' => ['nullable', 'string', 'max:255'],
@@ -674,8 +674,8 @@ class PurchaseOrderController extends Controller
     public function supplierProductPrice(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'supplier_id' => ['required', 'integer', \App\Support\TenantRule::exists('suppliers')],
-            'product_ids' => ['required', 'string'],
+            'supplier_id' => ['required', 'integer', \App\Support\TenantRule::existsForBranch('suppliers')],
+            'product_ids' => ['required', 'string', 'max:2000'],
         ]);
 
         $supplierId = (int) $validated['supplier_id'];

@@ -3,6 +3,7 @@
 namespace Modules\Repair\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Support\BranchScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -23,6 +24,11 @@ class RepairSettingController extends Controller
 
     public function update(Request $request): JsonResponse
     {
+        // Settings/statuses/checklists are company-level objects — a
+        // branch-restricted holder must not reconfigure every branch's
+        // pipeline (same gate as Accounting's company-wide levers).
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             // Safe on receipts/document numbers: letters, digits, dash only.
             'job_sheet_prefix' => ['nullable', 'string', 'max:10', 'regex:/^[A-Za-z0-9\-]*$/'],
@@ -64,8 +70,11 @@ class RepairSettingController extends Controller
 
     public function statuses(): JsonResponse
     {
-        $payload = Cache::remember('lookup:repair-statuses:' . sha1(json_encode([
+        $payload = Cache::remember('lookup:repair-statuses:v2:' . sha1(json_encode([
             'company_id' => (int) session('current_company_id'),
+            // RepStatus is branch-scoped — key on the caller's accessible
+            // union or a restricted user receives another scope's list.
+            'branches' => \App\Support\BranchScope::accessibleIds(),
         ])), now()->addSeconds(60), fn () => [
             'data' => RepStatus::orderBy('sort_order')->get(),
         ]);
@@ -75,6 +84,7 @@ class RepairSettingController extends Controller
 
     public function storeStatus(Request $request): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
         $validated = $this->normalizeStatus($request->validate($this->statusRules()));
 
         $status = \Illuminate\Support\Facades\DB::transaction(function () use ($validated) {
@@ -90,11 +100,15 @@ class RepairSettingController extends Controller
 
     public function updateStatus(Request $request, RepStatus $status): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
         $validated = $this->normalizeStatus($request->validate($this->statusRules()));
 
         $status = \Illuminate\Support\Facades\DB::transaction(function () use ($status, $validated) {
             $locked = RepStatus::whereKey($status->id)->lockForUpdate()->firstOrFail();
-            $inUse = RepJobSheet::where('status_id', $locked->id)->exists();
+            // In-use check is scope-free — a foreign-branch job using this
+            // shared status must still block its semantic change.
+            $inUse = RepJobSheet::withoutGlobalScopes()->where('company_id', $locked->company_id)
+                ->where('status_id', $locked->id)->exists();
 
             // Jobs already closed under this status inherit its semantics —
             // removing terminal/release retroactively would reopen them.
@@ -118,10 +132,12 @@ class RepairSettingController extends Controller
 
     public function destroyStatus(RepStatus $status): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
         \Illuminate\Support\Facades\DB::transaction(function () use ($status) {
             $locked = RepStatus::whereKey($status->id)->lockForUpdate()->firstOrFail();
 
-            if (RepJobSheet::where('status_id', $locked->id)->exists()) {
+            if (RepJobSheet::withoutGlobalScopes()->where('company_id', $locked->company_id)
+                ->where('status_id', $locked->id)->exists()) {
                 throw new \Illuminate\Http\Exceptions\HttpResponseException(
                     response()->json(['message' => 'Status is in use by job sheets — reassign them first.'], 422));
             }
@@ -147,6 +163,7 @@ class RepairSettingController extends Controller
 
     public function storeChecklist(Request $request): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
         $checklist = \Illuminate\Support\Facades\DB::transaction(function () use ($request) {
             $checklist = RepChecklist::create($request->validate($this->checklistRules()));
             RepairAudit::log('checklist_created', $checklist, "Checklist '{$checklist->name}' created", null, $checklist->getAttributes(), 'Checklist', $checklist->name);
@@ -159,6 +176,7 @@ class RepairSettingController extends Controller
 
     public function updateChecklist(Request $request, RepChecklist $checklist): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
         $checklist = \Illuminate\Support\Facades\DB::transaction(function () use ($request, $checklist) {
             $before = $checklist->getAttributes();
             $checklist->update($request->validate($this->checklistRules()));
@@ -172,7 +190,9 @@ class RepairSettingController extends Controller
 
     public function destroyChecklist(RepChecklist $checklist): JsonResponse
     {
-        if (RepJobSheet::where('checklist_id', $checklist->id)->exists()) {
+        BranchScope::assertCanViewCompanyLevel();
+        if (RepJobSheet::withoutGlobalScopes()->where('company_id', $checklist->company_id)
+            ->where('checklist_id', $checklist->id)->exists()) {
             return response()->json(['message' => 'Checklist is used by job sheets — deactivate it instead.'], 422);
         }
         \Illuminate\Support\Facades\DB::transaction(function () use ($checklist) {
@@ -231,7 +251,7 @@ class RepairSettingController extends Controller
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'brand_id' => ['nullable', \App\Support\TenantRule::exists('rep_brands')],
+            'brand_id' => ['nullable', \App\Support\TenantRule::existsForBranch('rep_brands')],
             'items' => ['required', 'array', 'min:1', 'max:200'],
             'items.*.label' => ['required', 'string', 'max:255'],
             'items.*.required' => ['nullable', 'boolean'],

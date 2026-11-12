@@ -199,6 +199,27 @@ class MasterProductStock extends Model
     }
 
     /**
+     * Unguarded decrement — may take quantity (and therefore
+     * available_quantity) negative. Used ONLY by the offline-sync path: a
+     * sale physically completed while offline must still post its stock
+     * truth on replay, and the negative remainder is surfaced as an
+     * oversell warning. Normal sale paths must keep using
+     * subtractQuantityIfAvailable() so an empty shelf rejects the sale.
+     */
+    public function subtractQuantityUnchecked(float $qty): void
+    {
+        DB::table($this->getTable())->where('id', $this->id)->update([
+            'quantity' => DB::raw('quantity - '.(float) $qty),
+            'updated_at' => now(),
+        ]);
+        DB::table($this->getTable())->where('id', $this->id)->update([
+            'available_quantity' => DB::raw('quantity - reserved_quantity'),
+        ]);
+
+        $this->refresh();
+    }
+
+    /**
      * Atomic stock reservation — one guarded UPDATE checks `available >= qty`
      * under the row lock, so two concurrent allocations can't both win the
      * last unit. Returns false when not enough unreserved stock is free.

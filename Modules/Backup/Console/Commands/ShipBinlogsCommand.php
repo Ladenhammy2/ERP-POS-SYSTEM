@@ -7,6 +7,8 @@ use Modules\Backup\Services\BackupService;
 
 class ShipBinlogsCommand extends Command
 {
+    // scope-exempt: platform worker — ships DB binlogs, not tenant rows.
+
     protected $signature = 'backup:ship-binlogs';
 
     protected $description = 'Copy closed MariaDB binary logs to the backup store/offsite — point-in-time recovery material';

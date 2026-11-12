@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
+import { useLiveRefresh } from '../../../../components/shared';
 import Button from '../../../../components/shared/Button';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 import { StatusBadge, TypeBadge, statusConfig, typeConfig } from '../components/meetingStatus';
@@ -27,22 +28,21 @@ export default function MeetingViewPage({ meetingId, onBack, onEdit, permissions
     const [transitioning, setTransitioning] = useState(false);
     const toast = useToast();
 
-    const fetchMeeting = async () => {
+    const fetchMeeting = useCallback(async ({ silent = false } = {}) => {
         if (!meetingId) return;
-        setLoading(true);
+        if (!silent) setLoading(true);
         try {
             const res = await axios.get(`api/meetings/${meetingId}`);
             setMeeting(res.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load meeting');
+            if (!silent) toast.error(err.response?.data?.message || 'Failed to load meeting');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
-    };
+    }, [meetingId, toast]);
 
-    useEffect(() => {
-        fetchMeeting();
-    }, [meetingId]);
+    useEffect(() => { fetchMeeting(); }, [fetchMeeting]);
+    useLiveRefresh(() => fetchMeeting({ silent: true }));
 
     const handleTransition = async (action) => {
         setTransitioning(true);

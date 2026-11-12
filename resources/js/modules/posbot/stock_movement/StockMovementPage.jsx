@@ -365,6 +365,7 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
             {/* Movements Table */}
             <DataTable
                 title="Movement History"
+                mobileView="table"
                 columns={columns}
                 {...movementsTable.tableProps}
                 searchable

@@ -34,6 +34,9 @@ class Sale extends Model
 
     protected $fillable = [
         'client_request_id',
+        'offline_ref',
+        'source',
+        'occurred_at',
         'company_id',
         'branch_id',
         'register_id',
@@ -72,6 +75,7 @@ class Sale extends Model
     protected $casts = [
         'sale_date' => 'date:Y-m-d',
         'due_date' => 'date:Y-m-d',
+        'occurred_at' => 'datetime',
         'gross_subtotal' => 'decimal:4',
         'discount_total' => 'decimal:4',
         'invoice_discount_value' => 'decimal:4',
@@ -149,12 +153,32 @@ class Sale extends Model
         return $prefix.str_pad($next, 5, '0', STR_PAD_LEFT);
     }
 
+    public static function peekInvoiceNo(?int $companyId = null): string
+    {
+        $companyId = $companyId ?? session('current_company_id');
+        $prefix = "INV-".now()->year."-";
+        $key = 'posbot.sale.invoice:'.$prefix.($companyId ? 'c'.$companyId.':' : '');
+        $next = NumberSequence::peekForColumn($key, (new static)->getTable(), 'invoice_no', $prefix, $companyId ? ['company_id' => $companyId] : []);
+
+        return $prefix.str_pad($next, 5, '0', STR_PAD_LEFT);
+    }
+
     public static function generateDraftNo(?int $companyId = null): string
     {
         $companyId = $companyId ?? session('current_company_id');
         $prefix = "DRT-".now()->year."-";
         $key = 'posbot.sale.draft:'.$prefix.($companyId ? 'c'.$companyId.':' : '');
         $next = NumberSequence::nextForColumn($key, (new static)->getTable(), 'invoice_no', $prefix, $companyId ? ['company_id' => $companyId] : []);
+
+        return $prefix.str_pad($next, 5, '0', STR_PAD_LEFT);
+    }
+
+    public static function peekDraftNo(?int $companyId = null): string
+    {
+        $companyId = $companyId ?? session('current_company_id');
+        $prefix = "DRT-".now()->year."-";
+        $key = 'posbot.sale.draft:'.$prefix.($companyId ? 'c'.$companyId.':' : '');
+        $next = NumberSequence::peekForColumn($key, (new static)->getTable(), 'invoice_no', $prefix, $companyId ? ['company_id' => $companyId] : []);
 
         return $prefix.str_pad($next, 5, '0', STR_PAD_LEFT);
     }

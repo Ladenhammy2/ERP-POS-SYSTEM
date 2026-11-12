@@ -47,9 +47,13 @@ class AssetController extends Controller
             ->select('ast_assets.*');
 
         if ($request->filled('branch_id')) {
-            $request->input('branch_id') === 'none'
-                ? $query->whereNull('ast_assets.branch_id')
-                : $query->where('ast_assets.branch_id', $request->integer('branch_id'));
+            if ($request->input('branch_id') === 'none') {
+                \App\Support\BranchScope::assertCanViewCompanyLevel();
+                $query->whereNull('ast_assets.branch_id');
+            } else {
+                \App\Support\BranchScope::assertCanAccess($request->integer('branch_id'));
+                $query->where('ast_assets.branch_id', $request->integer('branch_id'));
+            }
         }
         if ($request->filled('category_id')) {
             $query->where('ast_assets.category_id', $request->integer('category_id'));
@@ -101,8 +105,9 @@ class AssetController extends Controller
             ->orderBy('name')
             ->get();
 
-        // Branch-only users only see branches they can access.
-        if ($user && $user->role !== 'admin' && ! $user->hasCompanyAccess($companyId)) {
+        // Branch-only users only see branches they can access — never
+        // key off the raw role code (a stale 'admin' string isn't access).
+        if ($user && ! $user->isSuperadmin() && ! $user->hasCompanyAccess($companyId)) {
             $ids = $user->accessibleBranchIds($companyId);
             $branches = $branches->whereIn('id', $ids)->values();
         }
@@ -137,10 +142,14 @@ class AssetController extends Controller
             'model' => ['nullable', 'string', 'max:100'],
             'serial_number' => ['nullable', 'string', 'max:100'],
             'warranty_expiry_date' => ['nullable', 'date'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'is_allocatable' => ['nullable', 'boolean'],
             'image' => ['nullable', 'image', 'max:4096'],
         ]);
+
+        // Writable-branch contract: NULL means a company-level (shared)
+        // asset — unrestricted members only; a real id must be accessible.
+        \App\Support\BranchScope::assertWritable($validated['branch_id'] ?? null);
 
         $validated['asset_code'] = ($validated['asset_code'] ?? '') ?: $this->service->generateCode('asset');
         $validated['created_by'] = Auth::id();
@@ -175,10 +184,16 @@ class AssetController extends Controller
             'model' => ['nullable', 'string', 'max:100'],
             'serial_number' => ['nullable', 'string', 'max:100'],
             'warranty_expiry_date' => ['nullable', 'date'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'is_allocatable' => ['nullable', 'boolean'],
             'image' => ['nullable', 'image', 'max:4096'],
         ]);
+
+        // Gate the row being mutated AND the branch it would move into —
+        // a shared (NULL) asset's edit, or a re-branch into a foreign
+        // location, is company-level authority.
+        \App\Support\BranchScope::assertWritable($asset->branch_id);
+        \App\Support\BranchScope::assertWritable($validated['branch_id'] ?? null);
 
         if ($request->hasFile('image')) {
             if ($asset->image) {
@@ -196,6 +211,8 @@ class AssetController extends Controller
 
     public function destroy(Asset $asset): JsonResponse
     {
+        \App\Support\BranchScope::assertWritable($asset->branch_id);
+
         if ($asset->status !== Asset::STATUS_UNALLOCATED) {
             return response()->json(['message' => 'Only unallocated assets can be deleted. Revoke allocations or complete maintenance first.'], 422);
         }
@@ -221,11 +238,14 @@ class AssetController extends Controller
 
     public function allocate(Request $request, Asset $asset): JsonResponse
     {
+        // The allocation is stamped at the asset's branch — gate on it.
+        \App\Support\BranchScope::assertWritable($asset->branch_id);
+
         $validated = $request->validate([
             'receiver_id' => ['required', \App\Support\TenantRule::companyUser()],
             'allocated_qty' => ['required', 'integer', 'min:1'],
             'allocated_date' => ['required', 'date'],
-            'reason' => ['nullable', 'string'],
+            'reason' => ['nullable', 'string', 'max:2000'],
         ]);
 
         try {
@@ -248,9 +268,11 @@ class AssetController extends Controller
 
     public function sendToMaintenance(Request $request, Asset $asset): JsonResponse
     {
+        \App\Support\BranchScope::assertWritable($asset->branch_id);
+
         $validated = $request->validate([
             'assigned_to' => ['nullable', \App\Support\TenantRule::companyUser()],
-            'details' => ['nullable', 'string'],
+            'details' => ['nullable', 'string', 'max:2000'],
             'start_date' => ['nullable', 'date'],
         ]);
 

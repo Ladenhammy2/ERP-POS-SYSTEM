@@ -16,11 +16,15 @@ class Meeting extends Model
 
     protected static function branchScopeIncludesSharedRows(): bool
     {
-        return false;
+        // Meetings are shared calendar records — a company-level (NULL)
+        // meeting must stay visible to every branch, not just
+        // unrestricted users.
+        return true;
     }
 
     protected $fillable = [
         'company_id',
+        'branch_id',
         'title',
         'description',
         'agenda',

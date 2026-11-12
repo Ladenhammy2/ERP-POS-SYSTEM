@@ -27,7 +27,11 @@ final class RepairAudit
     ): void {
         AuditLog::create([
             'company_id' => $subject?->company_id ?? session('current_company_id'),
-            'branch_id' => $subject?->branch_id ?? session('current_branch_id'),
+            // Subject-attributed: the record's own branch, verbatim — a
+            // NULL-branch subject (company-level job, shared master) or a
+            // null subject (bulk export) stamps NULL, never the actor's
+            // session location.
+            'branch_id' => $subject?->branch_id,
             'user_id' => Auth::id(),
             'module' => 'repair',
             'action' => $action,

@@ -2,9 +2,10 @@
 
 namespace Modules\Notifications\Services\Channels;
 
-use Illuminate\Support\Facades\Http;
 use Modules\Notifications\Models\NtfLog;
 use Modules\Notifications\Models\NtfSetting;
+use Modules\Notifications\Support\ErrorScrubber;
+use Modules\Notifications\Support\SafeGatewayUrl;
 use RuntimeException;
 
 /**
@@ -43,7 +44,10 @@ class SmsChannel
             $params[$cfg['sender_param'] ?? 'from'] = $cfg['sender_id'];
         }
 
-        $request = Http::timeout(15);
+        // NTF-01 — re-resolve at send time (a post-save DNS flip /
+        // rebinding can't slide in) and never follow redirects — a 302
+        // to an internal target would bypass the save-time check.
+        $request = SafeGatewayUrl::httpRequest($cfg['url'], 'sms_config.url');
         foreach (($cfg['headers'] ?? []) as $name => $value) {
             $request = $request->withHeader($name, $value);
         }
@@ -53,14 +57,23 @@ class SmsChannel
             : $request->post($cfg['url'], $params);
 
         if ($response->failed()) {
-            throw new RuntimeException("SMS gateway HTTP {$response->status()}: {$response->body()}");
+            throw new RuntimeException("SMS gateway HTTP {$response->status()}: ".self::excerpt($response->body()));
         }
 
         if (! empty($cfg['success_field'])) {
             $value = data_get($response->json(), $cfg['success_field']);
             if ((string) $value !== (string) ($cfg['success_value'] ?? 'success')) {
-                throw new RuntimeException('SMS gateway rejected the message: '.$response->body());
+                throw new RuntimeException('SMS gateway rejected the message: '.self::excerpt($response->body()));
             }
         }
+    }
+
+    /**
+     * Upstream bodies can echo secrets or an SSRF target's page — bound
+     * and strip credential-shaped tokens before they reach ntf_logs.
+     */
+    private static function excerpt(string $body): string
+    {
+        return ErrorScrubber::clean($body, 200);
     }
 }

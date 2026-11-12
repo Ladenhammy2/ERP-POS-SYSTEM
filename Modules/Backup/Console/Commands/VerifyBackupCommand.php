@@ -7,6 +7,8 @@ use Modules\Backup\Services\BackupService;
 
 class VerifyBackupCommand extends Command
 {
+    // scope-exempt: platform worker — verifies a backup archive, not tenant rows.
+
     protected $signature = 'backup:verify {filename : backup file to verify}';
 
     protected $description = 'Verify a backup artifact — hash match, decrypt, full decompress, dump trailer';

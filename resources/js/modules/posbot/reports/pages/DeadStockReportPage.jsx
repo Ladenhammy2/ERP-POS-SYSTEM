@@ -187,13 +187,13 @@ export default function DeadStockReportPage({ permissions = [] }) {
     const renderBreakdownTable = () => {
         switch (activeBreakdownTab) {
             case 'items':
-                return <DataTable {...itemsTable.tableProps} title="Dead Stock Items" columns={itemColumns} permissions={permissions} exportFilename="dead-stock-items" emptyMessage={`No dead stock — nothing has been idle ${deadAfter}+ days.`} totals={itemTotals} showAddedOn={false} />;
+                return <DataTable card={false} {...itemsTable.tableProps} title="Dead Stock Items" columns={itemColumns} permissions={permissions} exportFilename="dead-stock-items" emptyMessage={`No dead stock — nothing has been idle ${deadAfter}+ days.`} totals={itemTotals} showAddedOn={false} />;
             case 'category':
-                return <DataTable title="Dead Stock by Category" columns={breakdownColumns} data={breakdowns.category || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="dead-stock-by-category" emptyMessage="No dead stock by category." totals={breakdownTotals} showAddedOn={false} />;
+                return <DataTable card={false} title="Dead Stock by Category" columns={breakdownColumns} data={breakdowns.category || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="dead-stock-by-category" emptyMessage="No dead stock by category." totals={breakdownTotals} showAddedOn={false} />;
             case 'brand':
-                return <DataTable title="Dead Stock by Brand" columns={breakdownColumns} data={breakdowns.brand || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="dead-stock-by-brand" emptyMessage="No dead stock by brand." totals={breakdownTotals} showAddedOn={false} />;
+                return <DataTable card={false} title="Dead Stock by Brand" columns={breakdownColumns} data={breakdowns.brand || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="dead-stock-by-brand" emptyMessage="No dead stock by brand." totals={breakdownTotals} showAddedOn={false} />;
             case 'branch':
-                return <DataTable title="Dead Stock by Branch" columns={branchColumns} data={breakdowns.branch || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="dead-stock-by-branch" emptyMessage="No dead stock by branch." totals={breakdownTotals} showAddedOn={false} />;
+                return <DataTable card={false} title="Dead Stock by Branch" columns={branchColumns} data={breakdowns.branch || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="dead-stock-by-branch" emptyMessage="No dead stock by branch." totals={breakdownTotals} showAddedOn={false} />;
             default:
                 return null;
         }
@@ -228,13 +228,13 @@ export default function DeadStockReportPage({ permissions = [] }) {
 
             {/* Charts Row 1: Aging Distribution + Dead Value by Category */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Inventory Aging Distribution (Value at Cost)</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
                         : charts?.aging_distribution?.length > 0 ? <PieChart data={charts.aging_distribution} height={300} />
                         : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
                 </div>
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Dead Stock Value by Category {currencyCode ? `(${currencyCode})` : ''}</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
                         : charts?.dead_value_by_category?.length > 0 ? <PieChart data={charts.dead_value_by_category} height={300} />
@@ -244,13 +244,13 @@ export default function DeadStockReportPage({ permissions = [] }) {
 
             {/* Charts Row 2: Top 10 Dead by Value + Dead Value by Brand */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Top 10 Dead Stock by Value (Cost)</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
                         : charts?.top_dead_by_value?.length > 0 ? <BarChart data={charts.top_dead_by_value} color="#ef4444" height={300} currency={currencyCode} seriesName="Cost Value" />
                         : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
                 </div>
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Dead Stock Value by Brand {currencyCode ? `(${currencyCode})` : ''}</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
                         : charts?.dead_value_by_brand?.length > 0 ? <PieChart data={charts.dead_value_by_brand} height={300} />
@@ -259,7 +259,7 @@ export default function DeadStockReportPage({ permissions = [] }) {
             </div>
 
             {/* Breakdown Tables — Tabbed */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"><div aria-hidden="true" className="h-1 bg-blue-500" />
                 <div className="border-b border-slate-200 dark:border-slate-700">
                     <nav className="flex gap-1 overflow-x-auto px-2">
                         {BREAKDOWN_TABS.map((tab) => {

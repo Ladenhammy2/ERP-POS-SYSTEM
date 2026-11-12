@@ -277,13 +277,13 @@ export default function PurchasePaymentReportPage({ permissions = [] }) {
     const renderBreakdownTable = () => {
         switch (activeBreakdownTab) {
             case 'supplier':
-                return <DataTable title="Payments by Supplier" columns={supplierColumns} data={breakdowns.supplier || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="purchase-payments-by-supplier" emptyMessage="No supplier payment data." totals={supplierTotals} showAddedOn={false} />;
+                return <DataTable card={false} title="Payments by Supplier" columns={supplierColumns} data={breakdowns.supplier || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="purchase-payments-by-supplier" emptyMessage="No supplier payment data." totals={supplierTotals} showAddedOn={false} />;
             case 'payment_method':
-                return <DataTable title="Payments by Method" columns={methodColumns} data={breakdowns.payment_method || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="purchase-payments-by-method" emptyMessage="No payment method data." totals={methodTotals} showAddedOn={false} />;
+                return <DataTable card={false} title="Payments by Method" columns={methodColumns} data={breakdowns.payment_method || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="purchase-payments-by-method" emptyMessage="No payment method data." totals={methodTotals} showAddedOn={false} />;
             case 'buyer':
-                return <DataTable title="Payments by Buyer" columns={buyerColumns} data={breakdowns.buyer || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="purchase-payments-by-buyer" emptyMessage="No buyer data." totals={buyerTotals} showAddedOn={false} />;
+                return <DataTable card={false} title="Payments by Buyer" columns={buyerColumns} data={breakdowns.buyer || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="purchase-payments-by-buyer" emptyMessage="No buyer data." totals={buyerTotals} showAddedOn={false} />;
             case 'branch':
-                return <DataTable title="Payments by Branch" columns={branchColumns} data={breakdowns.branch || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="purchase-payments-by-branch" emptyMessage="No branch data." totals={branchTotals} showAddedOn={false} />;
+                return <DataTable card={false} title="Payments by Branch" columns={branchColumns} data={breakdowns.branch || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="purchase-payments-by-branch" emptyMessage="No branch data." totals={branchTotals} showAddedOn={false} />;
             default: return null;
         }
     };
@@ -328,13 +328,13 @@ export default function PurchasePaymentReportPage({ permissions = [] }) {
 
             {/* Charts Row 1 */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Payment Trend {currencyCode ? `(${currencyCode})` : ''}</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>Loading chart...</div>
                         : charts?.trend ? <LineChart data={charts.trend} height={350} />
                         : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>No data available.</div>}
                 </div>
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Payment Methods</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>Loading chart...</div>
                         : charts?.method_distribution?.length > 0 ? <PieChart data={charts.method_distribution} height={350} />
@@ -344,13 +344,13 @@ export default function PurchasePaymentReportPage({ permissions = [] }) {
 
             {/* Charts Row 2 */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Payables Aging {currencyCode ? `(${currencyCode})` : ''}</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
                         : charts?.aging?.length > 0 && charts.aging.some((d) => d.value > 0) ? <BarChart data={charts.aging} color="#ef4444" height={300} currency={currencyCode} seriesName="Outstanding" />
                         : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
                 </div>
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Top 5 Suppliers by Outstanding</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
                         : charts?.top_suppliers?.length > 0 ? <BarChart data={charts.top_suppliers} color="#f59e0b" height={300} currency={currencyCode} seriesName="Outstanding" />
@@ -359,7 +359,7 @@ export default function PurchasePaymentReportPage({ permissions = [] }) {
             </div>
 
             {/* Breakdown Tables — Tabbed */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"><div aria-hidden="true" className="h-1 bg-blue-500" />
                 <div className="border-b border-slate-200 dark:border-slate-700">
                     <nav className="flex gap-1 overflow-x-auto px-2">
                         {BREAKDOWN_TABS.map((tab) => {

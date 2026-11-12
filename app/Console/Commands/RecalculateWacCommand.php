@@ -10,6 +10,8 @@ use Illuminate\Console\Command;
 
 class RecalculateWacCommand extends Command
 {
+    // scope-exempt: per-product keyed — product_id is tenant-unique; each recalculation stays inside that product's own company.
+
     protected $signature = 'wac:recalculate {--product-id= : Recalculate for a single product}';
 
     protected $description = 'Recalculate weighted average cost for all products (or a single product) from existing batch data';

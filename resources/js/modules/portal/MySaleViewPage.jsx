@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
+import { printUrl } from '../../lib/printDoc';
 import {
-    useToast, useCurrencyFormatter, useCompanySettings, useDateFormatter, Button,
+    useToast, useCurrencyFormatter, useCompanySettings, useDateFormatter, Button, useLiveRefresh,
 } from '../../components/shared';
 import {
     ArrowLeft, Printer, User, Calendar, Hash, CreditCard, Package, Truck, FileText,
@@ -43,45 +44,24 @@ export default function MySaleViewPage({ saleId, onBack }) {
     const { formatDate } = useDateFormatter();
     const currencyCode = settings?.default_currency_code || '';
 
-    useEffect(() => {
+    const fetchSale = useCallback(async ({ silent = false } = {}) => {
         if (!saleId) return;
-        const fetchSale = async () => {
-            setLoading(true);
-            try {
-                const res = await axios.get(`api/self/sales/${saleId}`);
-                setSale(res.data.data);
-            } catch {
-                toast.error('Failed to load sale');
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchSale();
+        if (!silent) setLoading(true);
+        try {
+            const res = await axios.get(`api/self/sales/${saleId}`);
+            setSale(res.data.data);
+        } catch {
+            if (!silent) toast.error('Failed to load sale');
+        } finally {
+            if (!silent) setLoading(false);
+        }
     }, [saleId, toast]);
 
-    const handlePrint = useCallback(() => {
-        const existing = document.getElementById('print-pdf-iframe');
-        if (existing) existing.remove();
+    useEffect(() => { fetchSale(); }, [fetchSale]);
+    useLiveRefresh(() => fetchSale({ silent: true }));
 
-        const iframe = document.createElement('iframe');
-        iframe.id = 'print-pdf-iframe';
-        iframe.style.position = 'fixed';
-        iframe.style.left = '-9999px';
-        iframe.style.top = '-9999px';
-        iframe.style.width = '1px';
-        iframe.style.height = '1px';
-        iframe.style.border = 'none';
-        iframe.src = `api/self/sales/${saleId}/pdf`;
-        iframe.onload = () => {
-            try {
-                iframe.contentWindow?.focus();
-                iframe.contentWindow?.print();
-            } catch {
-                window.open(`api/self/sales/${saleId}/pdf`, '_blank');
-                iframe.remove();
-            }
-        };
-        document.body.appendChild(iframe);
+    const handlePrint = useCallback(() => {
+        return printUrl(`api/self/sales/${saleId}/pdf`, 'Invoice');
     }, [saleId]);
 
     if (loading) {

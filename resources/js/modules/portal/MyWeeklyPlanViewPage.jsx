@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../components/shared/ToastProvider';
+import { useLiveRefresh } from '../../components/shared';
 import Button from '../../components/shared/Button';
 import { useDateFormatter } from '../../components/shared/useDateFormatter';
 import { sanitizeHtml } from '../../components/shared/sanitizeHtml';
@@ -38,14 +39,17 @@ export default function MyWeeklyPlanViewPage({ planId, onBack }) {
     const [loading, setLoading] = useState(true);
     const toast = useToast();
 
-    useEffect(() => {
+    const fetchPlan = useCallback(({ silent = false } = {}) => {
         if (!planId) return;
-        setLoading(true);
+        if (!silent) setLoading(true);
         axios.get(`api/self/weekly-plans/${planId}`)
             .then((res) => setPlan(res.data.data))
-            .catch(() => toast.error('Failed to load plan'))
-            .finally(() => setLoading(false));
-    }, [planId]);
+            .catch(() => { if (!silent) toast.error('Failed to load plan'); })
+            .finally(() => { if (!silent) setLoading(false); });
+    }, [planId, toast]);
+
+    useEffect(() => { fetchPlan(); }, [fetchPlan]);
+    useLiveRefresh(() => fetchPlan({ silent: true }));
 
     if (loading) {
         return (

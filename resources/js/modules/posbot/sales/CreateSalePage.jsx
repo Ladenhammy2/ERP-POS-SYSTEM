@@ -1,10 +1,13 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
+import { printUrl } from '../../../lib/printDoc';
 import {
     useToast, Button, FormContainer, FormSection, CartTable, Modal, ReceiptPrintModal, useCurrencyFormatter, useCompanySettings, useDateFormatter, DateChooser, CustomerSelect, AsyncSelect,
     sanitizeInteger, blockNonIntegerKeys,
 } from '../../../components/shared';
 import { useIdempotentSubmit } from '../../../components/shared/useIdempotentSubmit';
+import { toastLoadError } from '../../../lib/loadError';
+import { shortExpiryItems, shortExpiryFlag } from '../../../lib/shortExpiry';
 import { useEnabledModules } from '../../../navigation/enabledModules';
 import {
     Save, Rocket, Hash, Calendar, Users, FileText, Package,
@@ -263,7 +266,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
     const [existingStatus, setExistingStatus] = useState(null);
     const [editReason, setEditReason] = useState('');
     const [editingItemIndex, setEditingItemIndex] = useState(null);
-    const [expiredBatchWarning, setExpiredBatchWarning] = useState(null);
+    const [shortExpiryWarning, setShortExpiryWarning] = useState(null);
     const [pendingSaveStatus, setPendingSaveStatus] = useState(null);
 
     // Invoice-level discount state
@@ -295,9 +298,10 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
 
     // Payment state
     const [paymentEnabled, setPaymentEnabled] = useState(true);
-    const [paymentMethod, setPaymentMethod] = useState('CASH_UNLINKED');
+    const [paymentMethod, setPaymentMethod] = useState('CASH');
     const [paymentAccountId, setPaymentAccountId] = useState('');
     const [paymentAccounts, setPaymentAccounts] = useState([]);
+    const [paymentMethodDefaults, setPaymentMethodDefaults] = useState({});
     const enabledModules = useEnabledModules();
     const accountingEnabled = enabledModules?.includes('Accounting') ?? false;
     const [paymentAmount, setPaymentAmount] = useState('');
@@ -306,28 +310,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
     const [paymentNotes, setPaymentNotes] = useState('');
 
     const printPdf = useCallback((url) => {
-        const existing = document.getElementById('print-pdf-iframe');
-        if (existing) existing.remove();
-
-        const iframe = document.createElement('iframe');
-        iframe.id = 'print-pdf-iframe';
-        iframe.style.position = 'fixed';
-        iframe.style.left = '-9999px';
-        iframe.style.top = '-9999px';
-        iframe.style.width = '1px';
-        iframe.style.height = '1px';
-        iframe.style.border = 'none';
-        iframe.src = url;
-        iframe.onload = () => {
-            try {
-                iframe.contentWindow?.focus();
-                iframe.contentWindow?.print();
-            } catch {
-                window.open(url, '_blank');
-                iframe.remove();
-            }
-        };
-        document.body.appendChild(iframe);
+        return printUrl(url);
     }, []);
 
 
@@ -399,7 +382,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                 setDeliveryPerson(sale.delivery_person || '');
                 setShippingDocument(sale.shipping_document || '');
                 setPaymentEnabled(sale.status !== 'COMPLETED');
-                setPaymentMethod('CASH_UNLINKED');
+                setPaymentMethod('CASH');
                 setPaymentAccountId('');
                 setPaymentAmount('');
                 setPaymentReference('');
@@ -436,15 +419,15 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                 setDeliveryPerson('');
                 setShippingDocument('');
                 setPaymentEnabled(true);
-                setPaymentMethod('CASH_UNLINKED');
+                setPaymentMethod('CASH');
                 setPaymentAccountId('');
                 setPaymentAmount('');
                 setPaymentReference('');
                 setPaymentDate(todayInTimezone());
                 setPaymentNotes('');
             }
-        } catch {
-            toast.error(isEditMode ? 'Failed to load sale for editing' : 'Failed to load initial data');
+        } catch (err) {
+            toastLoadError(toast, err, isEditMode ? 'Failed to load sale for editing' : 'Failed to load initial data');
         } finally {
             setLoading(false);
         }
@@ -456,8 +439,21 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
             axios.get('accounting/api/payment-accounts')
                 .then((res) => setPaymentAccounts(res.data.data || []))
                 .catch(() => setPaymentAccounts([]));
+            axios.get('accounting/api/payment-accounts/method-defaults')
+                .then((res) => setPaymentMethodDefaults(res.data.data || {}))
+                .catch(() => setPaymentMethodDefaults({}));
         }
     }, [fetchInitialData, accountingEnabled]);
+
+    // Default "Deposit Into" to the method's tender.* mapped account —
+    // re-applies when the mappings arrive after mount, but never overwrites
+    // an explicit user choice.
+    useEffect(() => {
+        if (paymentMethod && !paymentAccountId) {
+            const def = paymentMethodDefaults[paymentMethod];
+            if (def) setPaymentAccountId(def);
+        }
+    }, [paymentMethod, paymentAccountId, paymentMethodDefaults]);
 
     // Fetch the selected customer's outstanding balance.
     useEffect(() => {
@@ -634,10 +630,11 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                         >
                             <option value="">Auto (FEFO)</option>
                             {row.batches.map((b) => {
-                                const isExpired = b.expiry_date && new Date(b.expiry_date + 'T00:00:00') < today;
+                                const isShortExpiry = b.expiry_date
+                                    && new Date(b.expiry_date + 'T00:00:00') < new Date(today.getTime() + 30 * 86400000);
                                 return (
-                                    <option key={b.id} value={b.id} className={isExpired ? 'text-red-600' : ''}>
-                                        {b.batch_number} ({b.current_quantity}){b.expiry_date ? ` — exp ${b.expiry_date}` : ''}{isExpired ? ' ⚠ EXPIRED' : ''}
+                                    <option key={b.id} value={b.id} className={isShortExpiry ? 'text-amber-600' : ''}>
+                                        {b.batch_number} ({b.current_quantity}){b.expiry_date ? ` — exp ${b.expiry_date}` : ''}{isShortExpiry ? ' ⚠ short expiry' : ''}
                                     </option>
                                 );
                             })}
@@ -981,7 +978,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
         setDeliveryPerson('');
         setShippingDocument('');
         setPaymentEnabled(true);
-        setPaymentMethod('CASH_UNLINKED');
+        setPaymentMethod('CASH');
         setPaymentAccountId('');
         setPaymentAmount('');
         setPaymentReference('');
@@ -1003,34 +1000,17 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
         }
     }, [todayInTimezone]);
 
-    const getExpiredBatchItems = useCallback(() => {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const expired = [];
-        rows.forEach((row) => {
-            if (!row.product_id || !row.batch_id) return;
-            const batch = (row.batches || []).find((b) => String(b.id) === String(row.batch_id));
-            if (!batch || !batch.expiry_date) return;
-            const expiry = new Date(batch.expiry_date + 'T00:00:00');
-            if (expiry < today) {
-                expired.push({
-                    product_name: row.product_name,
-                    batch_number: batch.batch_number,
-                    expiry_date: batch.expiry_date,
-                    quantity: row.quantity,
-                });
-            }
-        });
-        return expired;
-    }, [rows]);
+    // Batches the sale will draw that expire within SHORT_EXPIRY_DAYS —
+    // covers Auto (FEFO) rows too, which the old expired-only check skipped.
+    const getShortExpiryItems = useCallback(() => shortExpiryItems(rows), [rows]);
 
     const handleSave = (status, skipExpiryCheck = false) => guard(async () => {
         if (!validate()) return;
         if (status === 'COMPLETED' && !skipExpiryCheck) {
-            const expired = getExpiredBatchItems();
-            if (expired.length > 0) {
+            const expiring = getShortExpiryItems();
+            if (expiring.length > 0) {
                 setPendingSaveStatus(status);
-                setExpiredBatchWarning(expired);
+                setShortExpiryWarning(expiring);
                 return;
             }
         }
@@ -1324,6 +1304,12 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                         priceType === 'wholesale'
                             ? `Wholesale: ${formatCurrency(p.wholesale_price, currencyCode)}`
                             : `Retail: ${formatCurrency(p.selling_price, currencyCode)}`,
+                        (() => {
+                            const flag = shortExpiryFlag(p);
+                            return flag
+                                ? `⚠ Exp ${flag.days_left <= 0 ? 'today' : `${flag.days_left}d`} (${flag.expiry_date})`
+                                : '';
+                        })(),
                     ].filter(Boolean).join(' • ')}
                     onProductSelect={handleProductSelect}
                     isItemDisabled={(p) => p.track_stock && p.available_qty <= 0}
@@ -1543,7 +1529,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                                                 <label className="text-xs text-slate-500">Method</label>
                                                 <select
                                                     value={paymentMethod}
-                                                    onChange={(e) => setPaymentMethod(e.target.value)}
+                                                    onChange={(e) => { setPaymentMethod(e.target.value); setPaymentAccountId(paymentMethodDefaults[e.target.value] ?? ''); }}
                                                     className={inputCls + ' mt-1'}
                                                 >
                                                     {PAYMENT_METHODS.map((m) => (
@@ -1789,22 +1775,22 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                 )}
             </div>
 
-            {expiredBatchWarning && (
-                <Modal isOpen={true} onClose={() => { setExpiredBatchWarning(null); setPendingSaveStatus(null); }} title="Expired Product Warning" size="md">
+            {shortExpiryWarning && (
+                <Modal isOpen={true} onClose={() => { setShortExpiryWarning(null); setPendingSaveStatus(null); }} title="Short-Expiry Product Warning" size="md">
                     <div className="space-y-4">
-                        <div className="flex items-start gap-3 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
-                            <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
+                        <div className="flex items-start gap-3 p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+                            <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
                             <div>
-                                <p className="text-sm font-medium text-red-700 dark:text-red-300">
-                                    You are about to sell expired products
+                                <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
+                                    You are about to sell short-expiry products
                                 </p>
-                                <p className="text-xs text-red-600 dark:text-red-400 mt-1">
-                                    The following items have batches that have passed their expiry date. Please verify before proceeding.
+                                <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+                                    The following items draw from batches expiring within 30 days. Please verify before proceeding.
                                 </p>
                             </div>
                         </div>
                         <div className="space-y-2 max-h-60 overflow-y-auto">
-                            {expiredBatchWarning.map((item, idx) => (
+                            {shortExpiryWarning.map((item, idx) => (
                                 <div key={idx} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
                                     <div>
                                         <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{item.product_name}</p>
@@ -1812,8 +1798,8 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                                             Batch: {item.batch_number} • Qty: {item.quantity}
                                         </p>
                                     </div>
-                                    <span className="text-xs font-medium text-red-600 dark:text-red-400 px-2 py-1 rounded-full bg-red-100 dark:bg-red-900/30">
-                                        Expired: {item.expiry_date}
+                                    <span className="text-xs font-medium text-amber-700 dark:text-amber-400 px-2 py-1 rounded-full bg-amber-100 dark:bg-amber-900/30">
+                                        {item.days_left < 0 ? `Expired: ${item.expiry_date}` : item.days_left === 0 ? 'Expires today' : `${item.days_left}d left (${item.expiry_date})`}
                                     </span>
                                 </div>
                             ))}
@@ -1821,7 +1807,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                         <div className="flex justify-end gap-2 pt-1">
                             <button
                                 type="button"
-                                onClick={() => { setExpiredBatchWarning(null); setPendingSaveStatus(null); }}
+                                onClick={() => { setShortExpiryWarning(null); setPendingSaveStatus(null); }}
                                 className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 bg-transparent border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition"
                             >
                                 Cancel
@@ -1830,11 +1816,11 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                                 type="button"
                                 onClick={() => {
                                     const status = pendingSaveStatus;
-                                    setExpiredBatchWarning(null);
+                                    setShortExpiryWarning(null);
                                     setPendingSaveStatus(null);
                                     handleSave(status, true);
                                 }}
-                                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition"
+                                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700 transition"
                             >
                                 <AlertTriangle className="w-4 h-4" />
                                 Confirm Sale

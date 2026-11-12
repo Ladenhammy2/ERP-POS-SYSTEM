@@ -44,7 +44,19 @@ class PermissionController extends Controller
         // F18 — non-superadmin viewers never see platform-reserved codes:
         // they can't be granted to tenant roles anyway (grants are inert),
         // so hiding them removes a misleading escalation vector from the UI.
-        $permissions = Permission::withCount('roles')->orderBy('name')->get();
+        // The holder count follows visibleTo: foreign-tenant role usage
+        // stays invisible instead of leaking topology as a bare number.
+        $actor = Auth::user();
+        $visibleCompanyIds = $actor?->isSuperadmin()
+            ? null
+            : ($actor->accessibleCompanies()->pluck('id')->all() ?? []);
+
+        $permissions = Permission::withCount(['roles' => function ($q) use ($visibleCompanyIds) {
+            if ($visibleCompanyIds !== null) {
+                $q->where(fn ($w) => $w->whereNull('company_id')
+                    ->orWhereIn('company_id', $visibleCompanyIds));
+            }
+        }])->orderBy('name')->get();
 
         if (! Auth::user()?->isSuperadmin()) {
             $permissions = $permissions->reject(
@@ -60,7 +72,7 @@ class PermissionController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:100', 'unique:permissions,code'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
         ]);
 
@@ -98,7 +110,7 @@ class PermissionController extends Controller
         // capability (grant hijack). Only presentation fields may change.
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
         ]);
 
@@ -154,7 +166,7 @@ class PermissionController extends Controller
     {
         $validated = $request->validate([
             'role_id' => ['required', 'exists:roles,id'],
-            'permission_ids' => ['required', 'array'],
+            'permission_ids' => ['required', 'array', 'max:500'],
             'permission_ids.*' => ['exists:permissions,id'],
         ]);
 

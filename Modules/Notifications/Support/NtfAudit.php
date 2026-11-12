@@ -21,12 +21,16 @@ class NtfAudit
         ?string $subjectName,
         string $description,
         ?array $oldValues = null,
-        ?array $newValues = null
+        ?array $newValues = null,
+        ?int $branchId = null
     ): void {
         try {
             AuditLog::withoutGlobalScopes()->create([
                 'company_id' => BranchScope::companyId(),
-                'branch_id' => session('current_branch_id'),
+                // Attribution follows the subject, never the session —
+                // NULL is the default because module acts (settings,
+                // templates, company-level sends) are company-level.
+                'branch_id' => $branchId,
                 'user_id' => Auth::id() ?? self::fallbackUserId(),
                 'module' => 'notifications',
                 'action' => $action,
@@ -50,20 +54,9 @@ class NtfAudit
      */
     public static function maskSecrets($value)
     {
-        if (! is_array($value)) {
-            return $value;
-        }
-
-        foreach ($value as $k => $v) {
-            if (is_array($v)) {
-                $value[$k] = self::maskSecrets($v);
-            } elseif (is_string($v) && $v !== ''
-                && preg_match('/key|token|secret|password|auth|credential/i', (string) $k)) {
-                $value[$k] = '***';
-            }
-        }
-
-        return $value;
+        // NTF-02 — same structure-aware masking as the API echo; audit
+        // rows use '***' since they're write-only (never echoed back).
+        return SecretMasker::mask($value, SecretMasker::AUDIT_MASK);
     }
 
     private static function fallbackUserId(): ?int

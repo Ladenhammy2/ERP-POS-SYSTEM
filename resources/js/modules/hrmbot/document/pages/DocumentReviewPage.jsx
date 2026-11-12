@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
-import { Button, Modal } from '../../../../components/shared';
+import { Button, Modal, useLiveRefresh } from '../../../../components/shared';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 import DocumentViewer from '../components/DocumentViewer';
 import { StatusBadge } from '../components/DocumentStatusBadge';
@@ -33,19 +33,20 @@ export default function DocumentReviewPage({ documentId, onBack, permissions = [
     const [changesReason, setChangesReason] = useState('');
     const toast = useToast();
 
-    const fetchDoc = async () => {
-        setLoading(true);
+    const fetchDoc = useCallback(async ({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         try {
             const res = await axios.get(`api/documents/${documentId}`);
             setDoc(res.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load document');
+            if (!silent) toast.error(err.response?.data?.message || 'Failed to load document');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
-    };
+    }, [documentId, toast]);
 
-    useEffect(() => { if (documentId) fetchDoc(); }, [documentId]);
+    useEffect(() => { if (documentId) fetchDoc(); }, [documentId, fetchDoc]);
+    useLiveRefresh(() => fetchDoc({ silent: true }));
 
     const handleApprove = async () => {
         setActionLoading(true);

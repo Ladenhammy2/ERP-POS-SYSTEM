@@ -92,12 +92,12 @@ class PasswordResetTest extends TestCase
         $this->postJson('/api/reset-password', [
             'email' => $user->email,
             'token' => $token,
-            'password' => 'NewPass456',
-            'password_confirmation' => 'NewPass456',
+            'password' => 'N3w!456',
+            'password_confirmation' => 'N3w!456',
         ])->assertOk();
 
         $fresh = $user->fresh();
-        $this->assertTrue(Hash::check('NewPass456', $fresh->password));
+        $this->assertTrue(Hash::check('N3w!456', $fresh->password));
         $this->assertNull($fresh->locked_until);
         $this->assertSame(0, (int) $fresh->failed_login_count);
         $this->assertNull(DB::table('password_reset_tokens')->where('email', $user->email)->first());
@@ -116,8 +116,8 @@ class PasswordResetTest extends TestCase
         $this->postJson('/api/reset-password', [
             'email' => $user->email,
             'token' => str_repeat('x', 64),
-            'password' => 'NewPass456',
-            'password_confirmation' => 'NewPass456',
+            'password' => 'N3w!456',
+            'password_confirmation' => 'N3w!456',
         ])->assertStatus(422);
 
         DB::table('password_reset_tokens')->where('email', $user->email)
@@ -126,8 +126,8 @@ class PasswordResetTest extends TestCase
         $this->postJson('/api/reset-password', [
             'email' => $user->email,
             'token' => 'valid-token-'.str_repeat('a', 53),
-            'password' => 'NewPass456',
-            'password_confirmation' => 'NewPass456',
+            'password' => 'N3w!456',
+            'password_confirmation' => 'N3w!456',
         ])->assertStatus(422);
 
         $this->assertTrue(Hash::check('OldPass123', $user->fresh()->password));
@@ -156,8 +156,8 @@ class PasswordResetTest extends TestCase
         $this->postJson('/api/reset-password', [
             'email' => $user->email,
             'token' => $q['reset_token'],
-            'password' => 'NewPass456',
-            'password_confirmation' => 'NewPass456',
+            'password' => 'N3w!456',
+            'password_confirmation' => 'N3w!456',
         ])->assertOk();
 
         $this->assertNull(DB::table('sessions')->where('user_id', $user->id)->first());

@@ -5,6 +5,7 @@ namespace Modules\Repair\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\ExportsTable;
 use App\Http\Controllers\Concerns\SortsTable;
+use App\Support\BranchScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -56,6 +57,10 @@ class BrandController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // Brands/models are shared masters — a restricted holder of
+        // repair.brands.manage must not reconfigure the whole catalog.
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'category' => ['nullable', 'string', 'max:100'],
@@ -82,6 +87,8 @@ class BrandController extends Controller
 
     public function update(Request $request, RepBrand $brand): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'category' => ['nullable', 'string', 'max:100'],
@@ -92,7 +99,8 @@ class BrandController extends Controller
             // Deactivating a brand in use hides it from pickers while old
             // jobs still reference it — keep it active.
             if (array_key_exists('is_active', $validated) && ! $validated['is_active'] && $brand->is_active
-                && RepJobSheet::where('brand_id', $brand->id)->exists()) {
+                && RepJobSheet::withoutGlobalScopes()->where('company_id', $brand->company_id)
+                    ->where('brand_id', $brand->id)->exists()) {
                 throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
                     'message' => "Brand '{$brand->name}' is used by job sheets — it can't be deactivated.",
                 ], 422));
@@ -107,7 +115,9 @@ class BrandController extends Controller
 
     public function destroy(RepBrand $brand): JsonResponse
     {
-        if (RepJobSheet::where('brand_id', $brand->id)->exists()) {
+        BranchScope::assertCanViewCompanyLevel();
+        if (RepJobSheet::withoutGlobalScopes()->where('company_id', $brand->company_id)
+            ->where('brand_id', $brand->id)->exists()) {
             return response()->json(['message' => "Brand '{$brand->name}' is used by job sheets — it can't be deactivated."], 422);
         }
         DB::transaction(function () use ($brand) {
@@ -176,6 +186,8 @@ class BrandController extends Controller
 
     public function storeModel(Request $request, RepBrand $brand): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
         ]);
@@ -192,6 +204,8 @@ class BrandController extends Controller
 
     public function updateModel(Request $request, RepDeviceModel $model): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'is_active' => ['nullable', 'boolean'],
@@ -199,7 +213,8 @@ class BrandController extends Controller
 
         DB::transaction(function () use ($model, $validated) {
             if (array_key_exists('is_active', $validated) && ! $validated['is_active'] && $model->is_active
-                && RepJobSheet::where('model_id', $model->id)->exists()) {
+                && RepJobSheet::withoutGlobalScopes()->where('company_id', $model->company_id)
+                    ->where('model_id', $model->id)->exists()) {
                 throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
                     'message' => "Model '{$model->name}' is used by job sheets — it can't be deactivated.",
                 ], 422));
@@ -214,7 +229,9 @@ class BrandController extends Controller
 
     public function destroyModel(RepDeviceModel $model): JsonResponse
     {
-        if (RepJobSheet::where('model_id', $model->id)->exists()) {
+        BranchScope::assertCanViewCompanyLevel();
+        if (RepJobSheet::withoutGlobalScopes()->where('company_id', $model->company_id)
+            ->where('model_id', $model->id)->exists()) {
             return response()->json(['message' => "Model '{$model->name}' is used by job sheets — it can't be deactivated."], 422);
         }
         DB::transaction(function () use ($model) {

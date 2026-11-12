@@ -135,21 +135,30 @@ class ProductCategoryController extends Controller
             'parent_id' => ['nullable', \App\Support\TenantRule::exists('product_categories')],
             'name' => ['required', 'string', 'max:255'],
             'code' => ['nullable', 'string', 'max:100'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'icon' => ['nullable', 'string', 'max:100'],
             'color' => ['nullable', 'string', 'max:50'],
             'is_active' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
         ]);
+
+        $branchId = BranchScope::writableBranchId(
+            $request,
+            session('current_branch_id') ? (int) session('current_branch_id') : null
+        );
+        if ($branchId === null) {
+            BranchScope::assertCanViewCompanyLevel();
+        }
 
         $this->assertNoParentCycle(null, $validated['parent_id'] ?? null);
 
         $slug = Str::slug($validated['name']);
 
-        $category = DB::transaction(function () use ($validated, $slug) {
+        $category = DB::transaction(function () use ($validated, $slug, $branchId) {
             $category = ProductCategory::create(array_merge($validated, [
                 'slug' => $slug,
-                'branch_id' => session('current_branch_id'),
+                'branch_id' => $branchId,
             ]));
 
             $category->load('parent');
@@ -174,11 +183,13 @@ class ProductCategoryController extends Controller
 
     public function update(Request $request, ProductCategory $productCategory): JsonResponse
     {
+        BranchScope::assertWritable($productCategory->branch_id);
+
         $validated = $request->validate([
             'parent_id' => ['nullable', \App\Support\TenantRule::exists('product_categories')],
             'name' => ['required', 'string', 'max:255'],
             'code' => ['nullable', 'string', 'max:100'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'icon' => ['nullable', 'string', 'max:100'],
             'color' => ['nullable', 'string', 'max:50'],
             'is_active' => ['nullable', 'boolean'],
@@ -206,10 +217,15 @@ class ProductCategoryController extends Controller
 
     public function destroy(ProductCategory $productCategory): JsonResponse
     {
+        BranchScope::assertWritable($productCategory->branch_id);
+
         // Block instead of silently detaching: the FK is nullOnDelete, so
         // deleting would clear the category on every product (including
-        // trashed ones) and orphan children with no warning.
-        if (Product::withTrashed()->where('category_id', $productCategory->id)->exists()) {
+        // trashed ones) and orphan children with no warning. Scope-free
+        // checks — a session pin must not hide foreign-branch usage.
+        if (Product::withTrashed()->withoutGlobalScopes()
+            ->where('company_id', $productCategory->company_id)
+            ->where('category_id', $productCategory->id)->exists()) {
             return response()->json(['message' => 'Cannot delete a category that is in use by products'], 422);
         }
 

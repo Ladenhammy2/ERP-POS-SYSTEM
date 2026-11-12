@@ -74,8 +74,16 @@ class TaxRateController extends Controller
     {
         [$validated, $subTaxIds] = $this->validatedPayload($request);
 
-        $rate = DB::transaction(function () use ($validated, $subTaxIds) {
-            $rate = TaxRate::create($validated);
+        $branchId = BranchScope::writableBranchId(
+            $request,
+            session('current_branch_id') ? (int) session('current_branch_id') : null
+        );
+        if ($branchId === null) {
+            BranchScope::assertCanViewCompanyLevel();
+        }
+
+        $rate = DB::transaction(function () use ($validated, $subTaxIds, $branchId) {
+            $rate = TaxRate::create(array_merge($validated, ['branch_id' => $branchId]));
             $this->syncGroup($rate, $subTaxIds);
 
             $this->logAudit('created', $rate, null, $rate->fresh('subTaxes')->getAttributes());
@@ -96,7 +104,14 @@ class TaxRateController extends Controller
 
     public function update(Request $request, TaxRate $taxRate): JsonResponse
     {
+        BranchScope::assertWritable($taxRate->branch_id);
+
         [$validated, $subTaxIds] = $this->validatedPayload($request, $taxRate);
+
+        // branch_id arrives raw in $validated — resolve it through the
+        // writable-branch contract (submitted id gated, '0' unrestricted,
+        // absent keeps the row's current ownership).
+        $validated['branch_id'] = BranchScope::writableBranchId($request, $taxRate->branch_id);
 
         $oldValues = $taxRate->getAttributes();
         $oldValues['sub_tax_ids'] = $taxRate->subTaxes()->pluck('tax_rates.id')->all();
@@ -130,6 +145,8 @@ class TaxRateController extends Controller
 
     public function destroy(TaxRate $taxRate): JsonResponse
     {
+        BranchScope::assertWritable($taxRate->branch_id);
+
         $oldValues = $taxRate->getAttributes();
         $name = $taxRate->name;
 
@@ -171,8 +188,9 @@ class TaxRateController extends Controller
             'rate' => ['required', 'numeric', 'min:0', 'max:100'],
             'is_group' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
-            'sub_tax_ids' => ['nullable', 'array'],
+            'sub_tax_ids' => ['nullable', 'array', 'max:50'],
             'sub_tax_ids.*' => ['integer', \App\Support\TenantRule::exists('tax_rates')],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
         ]);
 
         $isGroup = (bool) ($validated['is_group'] ?? false);

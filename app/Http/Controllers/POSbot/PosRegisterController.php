@@ -34,8 +34,8 @@ class PosRegisterController extends Controller
         $validated = $request->validate([
             'opening_float' => ['nullable', 'numeric', 'min:0'],
             'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule()],
-            'branch_id' => ['nullable', 'integer'],
-            'opening_notes' => ['nullable', 'string'],
+            'branch_id' => ['nullable', 'integer', 'min:0'], // '0' = Head Office sentinel
+            'opening_notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         // A register always runs at a location: explicit branch_id wins
@@ -58,6 +58,10 @@ class PosRegisterController extends Controller
                 'branch_required' => true,
             ], 422);
         }
+
+        // The register's settlement account holds THIS location's cash —
+        // a foreign-branch till would post journals onto the wrong ledger.
+        AccountingPoster::assertPaymentAccountForBranch($validated['payment_account_id'] ?? null, $branchId);
 
         // One OPEN register per user+location. The check and the insert run
         // under a row lock on the user's open registers so two concurrent
@@ -130,7 +134,7 @@ class PosRegisterController extends Controller
 
         $validated = $request->validate([
             'closing_cash_count' => ['required', 'numeric', 'min:0'],
-            'closing_notes' => ['nullable', 'string'],
+            'closing_notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $summary = $this->computeRegisterSummary($posRegister);
@@ -402,7 +406,7 @@ class PosRegisterController extends Controller
             Idempotent::FIELD => Idempotent::rule(),
             'type' => ['required', 'in:PAYIN,PAYOUT'],
             'amount' => ['required', 'numeric', 'min:0.01'],
-            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule()],
+            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule(), AccountingPoster::paymentAccountBranchRule($posRegister->branch_id === null ? null : (int) $posRegister->branch_id)],
             'contra_account_id' => ['nullable', AccountingPoster::accountRule()],
             'reason' => ['nullable', 'string', 'max:255'],
         ]);

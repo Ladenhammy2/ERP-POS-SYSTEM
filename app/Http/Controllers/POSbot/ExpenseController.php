@@ -140,7 +140,7 @@ class ExpenseController extends Controller
 
     public function nextExpenseNo(): JsonResponse
     {
-        return response()->json(['data' => ['expense_number' => Expense::generateExpenseNo()]]);
+        return response()->json(['data' => ['expense_number' => Expense::peekExpenseNo()]]);
     }
 
     public function store(Request $request): JsonResponse
@@ -152,18 +152,38 @@ class ExpenseController extends Controller
         $validated = $request->validate([
             Idempotent::FIELD => Idempotent::rule(),
             'expense_date' => ['required', 'date'],
-            'category_id' => ['nullable', \App\Support\TenantRule::exists('expense_categories')],
+            'category_id' => ['nullable', \App\Support\TenantRule::existsForBranch('expense_categories')],
             'payee_name' => ['nullable', 'string', 'max:255'],
-            'supplier_id' => ['nullable', \App\Support\TenantRule::exists('suppliers')],
+            'supplier_id' => ['nullable', \App\Support\TenantRule::existsForBranch('suppliers')],
             'description' => ['required', 'string', 'max:2000'],
             'reference_no' => ['nullable', 'string', 'max:255'],
             'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999.9999'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', 'in:DRAFT,SUBMITTED'],
             'confirm_duplicate_reference' => ['nullable', 'boolean'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
             // Accepted for shape validation only — always rejected below.
-            'initial_payment' => ['nullable', 'array'],
+            'initial_payment' => ['nullable', 'array', 'max:50'],
         ]);
+
+        // An expense always lives at a location: submitted branch_id wins
+        // ('0' = company-level, unrestricted-gated), else the session pin.
+        // Branch-restricted users who resolve to NULL mint an invisible
+        // row — Expense hard-narrows, so NULL is unreachable for them.
+        $branchId = \App\Support\BranchScope::writableBranchId(
+            $request,
+            session('current_branch_id') ? (int) session('current_branch_id') : null
+        );
+
+        $hasBranches = \App\Models\Branch::where('company_id', session('current_company_id'))
+            ->where('is_active', true)
+            ->exists();
+        if ($hasBranches && $branchId === null && \App\Support\BranchScope::accessibleIds() !== null) {
+            return response()->json([
+                'message' => 'Select a branch before recording the expense.',
+                'branch_required' => true,
+            ], 422);
+        }
 
         // An inline payment here would bypass both the approval gate and the
         // expense.pay permission — payments go through the dedicated payments
@@ -197,10 +217,11 @@ class ExpenseController extends Controller
             }
         }
 
-        $expense = Idempotent::run($request, Expense::class, fn () => DB::transaction(function () use ($request, $validated, $expenseNumber, $categoryName) {
+        $expense = Idempotent::run($request, Expense::class, fn () => DB::transaction(function () use ($request, $validated, $expenseNumber, $categoryName, $branchId) {
             $expense = Expense::create([
                 ...Idempotent::attribute($request),
                 'expense_number' => $expenseNumber,
+                'branch_id' => $branchId,
                 'expense_date' => $validated['expense_date'],
                 'category_id' => $validated['category_id'] ?? null,
                 'category' => $categoryName,
@@ -267,9 +288,9 @@ class ExpenseController extends Controller
 
         $validated = $request->validate([
             'expense_date' => ['required', 'date'],
-            'category_id' => ['nullable', \App\Support\TenantRule::exists('expense_categories')],
+            'category_id' => ['nullable', \App\Support\TenantRule::existsForBranch('expense_categories')],
             'payee_name' => ['nullable', 'string', 'max:255'],
-            'supplier_id' => ['nullable', \App\Support\TenantRule::exists('suppliers')],
+            'supplier_id' => ['nullable', \App\Support\TenantRule::existsForBranch('suppliers')],
             'description' => ['required', 'string', 'max:2000'],
             'reference_no' => ['nullable', 'string', 'max:255'],
             'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999.9999'],

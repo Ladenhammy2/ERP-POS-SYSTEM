@@ -42,12 +42,16 @@ class SuperadminServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([
                 \Modules\Superadmin\Console\CheckSubscriptionsCommand::class,
+                \Modules\Superadmin\Console\PurgeUnverifiedTenantsCommand::class,
+                \Modules\Superadmin\Console\PurgePaymentProofsCommand::class,
             ]);
         }
 
         // Daily expiry sweep + renewal warnings — vanishes with the module.
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
             $schedule->command('superadmin:check-subscriptions')->daily()->withoutOverlapping();
+            $schedule->command('superadmin:purge-unverified-tenants')->daily()->withoutOverlapping();
+            $schedule->command('superadmin:purge-payment-proofs')->daily()->withoutOverlapping();
         });
     }
 }

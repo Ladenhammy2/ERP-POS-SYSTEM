@@ -12,6 +12,8 @@ use Modules\Notifications\Services\DispatchService;
 
 class SendNotificationJob implements ShouldQueue
 {
+    // scope-exempt: per-log keyed — the queued NtfLog row carries its own company_id.
+
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 2;
@@ -51,7 +53,9 @@ class SendNotificationJob implements ShouldQueue
     {
         try {
             $log = NtfLog::withoutGlobalScopes()->find($this->logId);
-            if ($log && $log->status === 'queued') {
+            // 'sending' = the worker died mid-delivery after winning the
+            // claim — mark it failed too, or the row is stuck forever.
+            if ($log && in_array($log->status, ['queued', 'sending'], true)) {
                 $log->update([
                     'status' => 'failed',
                     'error_message' => 'Job failed: ' . substr($e->getMessage(), 0, 400),

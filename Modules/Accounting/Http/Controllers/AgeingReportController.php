@@ -97,8 +97,8 @@ class AgeingReportController extends Controller
         $request->validate([
             'as_of' => ['nullable', 'date'],
             'view' => ['nullable', Rule::in(['summary', 'details'])],
-            'contact_id' => ['nullable', 'integer'],
-            'branch_id' => ['nullable', 'integer'],
+            'contact_id' => ['nullable', 'integer', 'min:1'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
             'bucket_days' => ['nullable', 'integer', 'min:1', 'max:365'],
         ]);
 

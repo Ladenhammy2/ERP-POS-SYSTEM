@@ -122,13 +122,24 @@ class ExpenseCategoryController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'code' => ['nullable', 'string', 'max:50'],
-            'parent_id' => ['nullable', \App\Support\TenantRule::exists('expense_categories')],
-            'description' => ['nullable', 'string'],
+            'parent_id' => ['nullable', \App\Support\TenantRule::existsForBranch('expense_categories')],
+            'description' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', 'in:active,inactive'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
         ]);
 
-        $category = DB::transaction(function () use ($validated) {
-            $category = ExpenseCategory::create($validated);
+        $branchId = BranchScope::writableBranchId(
+            $request,
+            session('current_branch_id') ? (int) session('current_branch_id') : null
+        );
+        if ($branchId === null) {
+            BranchScope::assertCanViewCompanyLevel();
+        }
+
+        $category = DB::transaction(function () use ($validated, $branchId) {
+            $category = ExpenseCategory::create(array_merge($validated, [
+                'branch_id' => $branchId,
+            ]));
 
             $this->logAudit('created', $category);
 
@@ -143,11 +154,13 @@ class ExpenseCategoryController extends Controller
 
     public function update(Request $request, ExpenseCategory $expenseCategory): JsonResponse
     {
+        BranchScope::assertWritable($expenseCategory->branch_id);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'code' => ['nullable', 'string', 'max:50'],
-            'parent_id' => ['nullable', \App\Support\TenantRule::exists('expense_categories')],
-            'description' => ['nullable', 'string'],
+            'parent_id' => ['nullable', \App\Support\TenantRule::existsForBranch('expense_categories')],
+            'description' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', 'in:active,inactive'],
         ]);
 
@@ -172,7 +185,12 @@ class ExpenseCategoryController extends Controller
 
     public function destroy(ExpenseCategory $expenseCategory): JsonResponse
     {
-        if ($expenseCategory->expenses()->exists()) {
+        BranchScope::assertWritable($expenseCategory->branch_id);
+
+        // Scope-free usage check — expenses are branch-owned, so a session
+        // pin would hide foreign-branch rows still filed under this category.
+        if ($expenseCategory->expenses()->withoutGlobalScopes()
+            ->where('company_id', $expenseCategory->company_id)->exists()) {
             return response()->json(['message' => 'Cannot delete a category that is in use by expenses'], 422);
         }
 

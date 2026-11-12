@@ -65,18 +65,22 @@ class DocumentTypeController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // Document types drive the company-wide portal checklist —
+        // restricted holders read but never mutate them.
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'category' => ['required', Rule::in([
                 'identity', 'employment', 'education', 'tax', 'payroll',
                 'compliance', 'medical', 'performance', 'disciplinary', 'training', 'other',
             ])],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'is_required' => ['nullable', 'boolean'],
-            'applicable_employment_types' => ['nullable', 'array'],
+            'applicable_employment_types' => ['nullable', 'array', 'max:20'],
             'applicable_employment_types.*' => ['string', Rule::in(['full_time', 'part_time', 'contract', 'intern'])],
-            'allowed_extensions' => ['nullable', 'array'],
-            'allowed_extensions.*' => ['string'],
+            'allowed_extensions' => ['nullable', 'array', 'max:20'],
+            'allowed_extensions.*' => ['string', 'max:10'],
             'max_file_size_kb' => ['nullable', 'integer', 'min:1'],
             'requires_expiry' => ['nullable', 'boolean'],
             'expiry_warning_days' => ['nullable', 'integer', 'min:1'],
@@ -88,7 +92,7 @@ class DocumentTypeController extends Controller
         ]);
 
         $type = DB::transaction(function () use ($validated) {
-            $type = DocumentType::create($validated);
+            $type = DocumentType::create(array_merge($validated, ['branch_id' => null]));
 
             $this->logAudit('created', $type, null, $type->getAttributes());
 
@@ -110,18 +114,20 @@ class DocumentTypeController extends Controller
 
     public function update(Request $request, DocumentType $documentType): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'category' => ['required', Rule::in([
                 'identity', 'employment', 'education', 'tax', 'payroll',
                 'compliance', 'medical', 'performance', 'disciplinary', 'training', 'other',
             ])],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'is_required' => ['nullable', 'boolean'],
-            'applicable_employment_types' => ['nullable', 'array'],
+            'applicable_employment_types' => ['nullable', 'array', 'max:20'],
             'applicable_employment_types.*' => ['string', Rule::in(['full_time', 'part_time', 'contract', 'intern'])],
-            'allowed_extensions' => ['nullable', 'array'],
-            'allowed_extensions.*' => ['string'],
+            'allowed_extensions' => ['nullable', 'array', 'max:20'],
+            'allowed_extensions.*' => ['string', 'max:10'],
             'max_file_size_kb' => ['nullable', 'integer', 'min:1'],
             'requires_expiry' => ['nullable', 'boolean'],
             'expiry_warning_days' => ['nullable', 'integer', 'min:1'],
@@ -148,6 +154,8 @@ class DocumentTypeController extends Controller
 
     public function destroy(DocumentType $documentType): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
+
         $documentCount = $documentType->employeeDocuments()->count();
 
         if ($documentCount > 0) {

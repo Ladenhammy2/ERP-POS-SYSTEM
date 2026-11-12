@@ -35,8 +35,13 @@ class Proforma extends Model
         'status',
         'gross_subtotal',
         'discount_total',
+        'invoice_discount_type',
+        'invoice_discount_value',
+        'invoice_discount_amount',
         'net_subtotal',
         'tax_total',
+        'order_tax_rate',
+        'order_tax_amount',
         'grand_total',
         'payment_terms',
         'expected_ship_date',
@@ -51,8 +56,12 @@ class Proforma extends Model
         'expected_ship_date' => 'date:Y-m-d',
         'gross_subtotal' => 'decimal:4',
         'discount_total' => 'decimal:4',
+        'invoice_discount_value' => 'decimal:4',
+        'invoice_discount_amount' => 'decimal:4',
         'net_subtotal' => 'decimal:4',
         'tax_total' => 'decimal:4',
+        'order_tax_rate' => 'decimal:4',
+        'order_tax_amount' => 'decimal:4',
         'grand_total' => 'decimal:4',
     ];
 
@@ -92,6 +101,16 @@ class Proforma extends Model
         $prefix = "PRO-".now()->year."-";
         $key = 'posbot.proforma:'.$prefix.($companyId ? 'c'.$companyId.':' : '');
         $next = NumberSequence::nextForColumn($key, (new static)->getTable(), 'proforma_number', $prefix, $companyId ? ['company_id' => $companyId] : []);
+
+        return $prefix.str_pad($next, 5, '0', STR_PAD_LEFT);
+    }
+
+    public static function peekProformaNo(?int $companyId = null): string
+    {
+        $companyId = $companyId ?? session('current_company_id');
+        $prefix = "PRO-".now()->year."-";
+        $key = 'posbot.proforma:'.$prefix.($companyId ? 'c'.$companyId.':' : '');
+        $next = NumberSequence::peekForColumn($key, (new static)->getTable(), 'proforma_number', $prefix, $companyId ? ['company_id' => $companyId] : []);
 
         return $prefix.str_pad($next, 5, '0', STR_PAD_LEFT);
     }

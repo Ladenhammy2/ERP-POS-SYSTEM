@@ -96,17 +96,21 @@ class AttendanceLocationController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // Geofence locations are company-level config — restricted holders
+        // read but never mutate them.
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'address' => ['nullable', 'string'],
-            'latitude' => ['required', 'numeric'],
-            'longitude' => ['required', 'numeric'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
             'geofence_radius_meters' => ['integer', 'min:10', 'max:10000'],
             'is_active' => ['boolean'],
         ]);
 
         $location = DB::transaction(function () use ($validated) {
-            $location = AttendanceLocation::create($validated);
+            $location = AttendanceLocation::create(array_merge($validated, ['branch_id' => null]));
             $this->logAudit('created', $location, null, $location->getAttributes());
             return $location;
         });
@@ -119,11 +123,13 @@ class AttendanceLocationController extends Controller
 
     public function update(Request $request, AttendanceLocation $location): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'address' => ['nullable', 'string'],
-            'latitude' => ['required', 'numeric'],
-            'longitude' => ['required', 'numeric'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
             'geofence_radius_meters' => ['integer', 'min:10', 'max:10000'],
             'is_active' => ['boolean'],
         ]);
@@ -142,6 +148,8 @@ class AttendanceLocationController extends Controller
 
     public function destroy(AttendanceLocation $location): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
+
         DB::transaction(function () use ($location) {
             $oldValues = $location->getAttributes();
             $location->delete();

@@ -3,43 +3,69 @@
 namespace Modules\Accounting\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Concerns\SortsTable;
 use App\Models\HRMbot\AuditLog;
 use App\Support\BranchScope;
+use App\Support\TableParams;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Modules\Accounting\Models\JournalLine;
+use Modules\Accounting\Exceptions\ClosedAccountingPeriodException;
 use Modules\Accounting\Models\ReconLine;
 use Modules\Accounting\Models\ReconStatement;
+use Modules\Accounting\Services\ReconciliationService;
 
 /**
  * Bank / mobile-money statement reconciliation: import external statement
- * lines against a payment account, match them to posted journal lines on
- * that account, then confirm the statement once the balances tie.
+ * lines against a payment account, resolve each one — matched to a set of
+ * posted journal lines on that account, or booked through a write-off
+ * draft journal — then confirm once opening + Σ lines ties to the
+ * declared closing AND every line is resolved.
  *
- * A journal line can be matched to at most one statement line ever — the
- * unique link is what turns "did the bank see this money" into a real
- * audit trail instead of a spreadsheet exercise.
+ * One bank movement can aggregate many ledger payments (daily cash / MM
+ * settlements), so matching is one-statement-line ↔ many-journal-lines.
+ * A journal line is claimed at most once globally — acc_recon_matches.
+ * journal_line_id is UNIQUE, the DB itself refuses double claims.
  */
 class ReconciliationController extends Controller
 {
-    /** Auto-match window: statement and journal dates may drift this far. */
-    private const MATCH_TOLERANCE_DAYS = 3;
+    use SortsTable;
 
-    /** Signed amounts must agree to within this to match. */
-    private const AMOUNT_TOLERANCE = 0.005;
+    public function __construct(private ReconciliationService $recon) {}
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $statements = ReconStatement::query()
+        $query = ReconStatement::query()
             ->with('account:id,account_number,name')
-            ->withCount(['lines', 'lines as matched_lines_count' => fn ($q) => $q->whereNotNull('matched_journal_line_id')])
-            ->orderByDesc('period_end')
-            ->paginate(25);
+            ->withCount([
+                'lines',
+                'lines as resolved_lines_count' => fn ($q) => $q->whereIn('status', [ReconLine::STATUS_MATCHED, ReconLine::STATUS_BOOKED]),
+            ]);
 
-        return response()->json($statements);
+        if ($request->filled('account_id')) {
+            $query->where('account_id', $request->integer('account_id'));
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->whereHas('account', fn ($q) => $q->where('name', 'like', "%{$search}%")
+                ->orWhere('account_number', 'like', "%{$search}%"));
+        }
+
+        $this->applySort($query, $request, [
+            'period_start' => 'acc_recon_statements.period_start',
+            'period_end' => 'acc_recon_statements.period_end',
+            'opening_balance' => 'acc_recon_statements.opening_balance',
+            'closing_balance' => 'acc_recon_statements.closing_balance',
+            'status' => 'acc_recon_statements.status',
+            'created_at' => 'acc_recon_statements.created_at',
+        ], 'acc_recon_statements.period_end', 'desc');
+
+        return response()->json($query->paginate(TableParams::perPage($request, 25)));
     }
 
     public function store(Request $request): JsonResponse
@@ -52,17 +78,33 @@ class ReconciliationController extends Controller
                       ->where('is_payment_account', true)
                       ->where('is_active', true)),
             ],
-            'branch_id' => ['nullable', 'integer'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
             'period_start' => ['required', 'date'],
             'period_end' => ['required', 'date', 'after_or_equal:period_start'],
-            'opening_balance' => ['required', 'numeric'],
-            'closing_balance' => ['nullable', 'numeric'],
+            'opening_balance' => ['required', 'numeric', 'max:999999999999'],
+            'closing_balance' => ['nullable', 'numeric', 'max:999999999999'],
             'source' => ['required', Rule::in(['bank', 'mobile_money', 'cash', 'other'])],
         ]);
 
-        if (! empty($validated['branch_id'])) {
-            BranchScope::assertCanAccess((int) $validated['branch_id']);
+        // The statement's branch follows its account: a branch-tagged
+        // payment account fixes the branch (and gates the writer); a
+        // company-level account lets the submitted/session branch through.
+        // Restricted users never mint NULL (company-level) statements.
+        $account = \Modules\Accounting\Models\Account::withoutGlobalScopes()
+            ->where('company_id', (int) session('current_company_id'))
+            ->findOrFail($validated['account_id']);
+
+        if ($account->branch_id !== null) {
+            BranchScope::assertCanAccess((int) $account->branch_id);
+            $branchId = (int) $account->branch_id;
+        } else {
+            $branchId = BranchScope::writableBranchId($request, session('current_branch_id'));
         }
+        if (BranchScope::accessibleIds() !== null && $branchId === null) {
+            return response()->json(['message' => 'Select a branch before creating a statement.'], 422);
+        }
+
+        $validated['branch_id'] = $branchId;
 
         $statement = ReconStatement::create($validated + [
             'company_id' => (int) session('current_company_id'),
@@ -80,40 +122,26 @@ class ReconciliationController extends Controller
 
     public function show(ReconStatement $statement): JsonResponse
     {
-        $statement->load(['account:id,account_number,name', 'lines.journalLine.journal:id,journal_no,entry_date']);
+        $statement->load('account:id,account_number,name');
 
-        $matchedIds = $this->matchedJournalLineIds();
+        $lines = $statement->lines()->with([
+            'matches.journalLine.journal:id,journal_no,entry_date,status',
+            'bookedJournal:id,journal_no,status',
+        ])->get();
 
-        // Posted journal lines on this account in the statement window
-        // (auto-match tolerance applied on both ends), still unmatched.
-        $candidates = JournalLine::query()
-            ->select(['acc_journal_lines.*', 'j.journal_no', 'j.entry_date', 'j.id as journal_id'])
-            ->join('acc_journals as j', 'j.id', '=', 'acc_journal_lines.journal_id')
-            ->where('j.status', 'posted')
-            ->where('j.company_id', $statement->company_id)
-            ->where('acc_journal_lines.account_id', $statement->account_id)
-            ->whereBetween('j.entry_date', [
-                $statement->period_start->copy()->subDays(self::MATCH_TOLERANCE_DAYS)->toDateString(),
-                $statement->period_end->copy()->addDays(self::MATCH_TOLERANCE_DAYS)->toDateString(),
-            ])
-            ->when($matchedIds->isNotEmpty(), fn ($q) => $q->whereNotIn('acc_journal_lines.id', $matchedIds))
-            ->orderBy('j.entry_date')
-            ->limit(500)
-            ->get();
-
-        $lineSum = (float) $statement->lines->sum('amount');
-        $expected = round((float) $statement->opening_balance + $lineSum, 4);
+        // Computed per-line fields the workbench renders.
+        $lines->each(function (ReconLine $l) {
+            $l->covered_amount = $l->coveredAmount();
+            $l->resolved = $l->isResolved();
+        });
+        $statement->setRelation('lines', $lines);
+        $candidates = $this->recon->candidates($statement);
 
         return response()->json([
             'data' => [
                 'statement' => $statement,
                 'candidate_journal_lines' => $candidates,
-                'summary' => [
-                    'lines' => $statement->lines->count(),
-                    'matched' => $statement->lines->whereNotNull('matched_journal_line_id')->count(),
-                    'expected_closing' => $expected,
-                    'ties' => $statement->closing_balance !== null
-                        && abs($expected - (float) $statement->closing_balance) <= 0.01,
+                'summary' => $this->recon->summary($statement, $lines) + [
                     'unmatched_journal_lines' => $candidates->count(),
                 ],
             ],
@@ -121,11 +149,14 @@ class ReconciliationController extends Controller
     }
 
     /**
-     * Import statement lines — either structured rows or pasted CSV text
-     * ("date,description,amount[,reference]" per line).
+     * Import statement lines — structured rows or pasted CSV text
+     * ("date,description,amount[,reference]" per line). Exact duplicate
+     * rows (same date/amount/description/reference) are skipped, so
+     * re-importing a file is safe; pass allow_duplicates to force.
      */
     public function importLines(Request $request, ReconStatement $statement): JsonResponse
     {
+        $this->assertStatementAccess($statement);
         abort_if($statement->status === 'confirmed', 422, 'A confirmed statement is locked.');
 
         $validated = $request->validate([
@@ -135,6 +166,7 @@ class ReconciliationController extends Controller
             'lines.*.reference' => ['nullable', 'string', 'max:100'],
             'lines.*.amount' => ['required_with:lines', 'numeric', 'not_in:0'],
             'csv' => ['nullable', 'string', 'max:100000'],
+            'allow_duplicates' => ['nullable', 'boolean'],
         ]);
 
         $rows = collect($validated['lines'] ?? []);
@@ -157,16 +189,37 @@ class ReconciliationController extends Controller
 
         abort_if($rows->isEmpty(), 422, 'Nothing to import — provide lines or CSV text.');
 
+        // Date parsing order: ISO first (unambiguous), then the company's
+        // configured format, then the two slash formats — one of them is
+        // already covered by the company format in most installs.
+        $companyFormat = \App\Models\Company::find((int) session('current_company_id'))?->date_format;
+        $formats = array_values(array_unique(array_filter(['Y-m-d', $companyFormat, 'd/m/Y', 'm/d/Y'])));
+
+        $allowDuplicates = (bool) ($validated['allow_duplicates'] ?? false);
+        $existingHashes = $allowDuplicates
+            ? collect()
+            : $statement->lines()->whereNotNull('import_hash')->pluck('import_hash')->flip();
+
         $errors = [];
+        $duplicates = [];
         $insert = [];
         $companyId = (int) $statement->company_id;
+        $now = now();
 
         foreach ($rows as $i => $row) {
             $tag = isset($row['_csv_row']) ? "CSV row {$row['_csv_row']}" : 'Row ' . ($i + 1);
-            $date = \DateTime::createFromFormat('Y-m-d', (string) ($row['line_date'] ?? ''))
-                ?: \DateTime::createFromFormat('d/m/Y', (string) ($row['line_date'] ?? ''))
-                ?: \DateTime::createFromFormat('m/d/Y', (string) ($row['line_date'] ?? ''));
 
+            $date = null;
+            foreach ($formats as $fmt) {
+                $parsed = \DateTime::createFromFormat('!' . $fmt, trim((string) ($row['line_date'] ?? '')));
+                $parseErrors = \DateTime::getLastErrors();
+                // PHP ≥8.2 returns false on a clean parse; older returns an
+                // array with zeroed counts — accept either.
+                if ($parsed && ($parseErrors === false || ($parseErrors['warning_count'] === 0 && $parseErrors['error_count'] === 0))) {
+                    $date = $parsed;
+                    break;
+                }
+            }
             if (! $date) {
                 $errors[] = "{$tag}: invalid date '" . ($row['line_date'] ?? '') . "'";
                 continue;
@@ -176,15 +229,27 @@ class ReconciliationController extends Controller
                 continue;
             }
 
+            $description = isset($row['description']) ? mb_substr((string) $row['description'], 0, 500) : null;
+            $reference = isset($row['reference']) ? mb_substr((string) $row['reference'], 0, 100) : null;
+            $amount = round((float) $row['amount'], 4);
+            $hash = sha1($date->format('Y-m-d') . '|' . $amount . '|' . mb_strtolower((string) $description) . '|' . mb_strtolower((string) $reference));
+
+            if ($existingHashes->has($hash)) {
+                $duplicates[] = $tag;
+                continue;
+            }
+            $existingHashes->put($hash, true);
+
             $insert[] = [
                 'company_id' => $companyId,
                 'statement_id' => $statement->id,
                 'line_date' => $date->format('Y-m-d'),
-                'description' => isset($row['description']) ? mb_substr((string) $row['description'], 0, 500) : null,
-                'reference' => isset($row['reference']) ? mb_substr((string) $row['reference'], 0, 100) : null,
-                'amount' => round((float) $row['amount'], 4),
-                'created_at' => now(),
-                'updated_at' => now(),
+                'description' => $description,
+                'reference' => $reference,
+                'amount' => $amount,
+                'import_hash' => $hash,
+                'created_at' => $now,
+                'updated_at' => $now,
             ];
         }
 
@@ -192,44 +257,46 @@ class ReconciliationController extends Controller
             DB::table('acc_recon_lines')->insert($insert);
         }
 
+        $skipped = count($errors) + count($duplicates);
+        $message = count($insert) . ' line(s) imported'
+            . (count($duplicates) ? ', ' . count($duplicates) . ' skipped as duplicate' : '')
+            . ($errors ? ', ' . count($errors) . ' failed' : '');
+
         return response()->json([
-            'message' => count($insert) . ' line(s) imported' . ($errors ? ', ' . count($errors) . ' skipped' : ''),
+            'message' => $message,
             'imported' => count($insert),
+            'duplicates' => $duplicates,
             'errors' => $errors,
-        ], $errors && ! $insert ? 422 : 201);
+        ], $skipped && ! $insert ? 422 : 201);
+    }
+
+    /** Delete one statement line (and its matches) on an open statement. */
+    public function destroyLine(ReconStatement $statement, ReconLine $line): JsonResponse
+    {
+        $this->assertStatementAccess($statement);
+        abort_if($statement->status === 'confirmed', 422, 'A confirmed statement is locked.');
+        abort_if((int) $line->statement_id !== (int) $statement->id, 404);
+        // A booked line owns a journal — deleting it would orphan that
+        // journal (a draft could still post money with no recon trail).
+        abort_if($line->status === ReconLine::STATUS_BOOKED, 422,
+            'Line is booked to a journal — unbook it (or void the journal) before deleting.');
+
+        $line->delete(); // matches cascade
+
+        return response()->json(['message' => 'Line removed.']);
     }
 
     /**
-     * Auto-match every unmatched statement line to a posted journal line
-     * on the same account: same signed amount, date within tolerance.
-     * One journal line serves exactly one statement line.
+     * Auto-match every open statement line to a single posted journal
+     * line: same signed amount, date within tolerance. Aggregate bank
+     * lines that need several journal lines stay for manual matching.
      */
     public function autoMatch(ReconStatement $statement): JsonResponse
     {
+        $this->assertStatementAccess($statement);
         abort_if($statement->status === 'confirmed', 422, 'A confirmed statement is locked.');
 
-        $used = $this->matchedJournalLineIds();
-        $matched = 0;
-
-        $statement->lines()
-            ->whereNull('matched_journal_line_id')
-            ->orderBy('line_date')
-            ->get()
-            ->each(function (ReconLine $line) use ($statement, &$used, &$matched) {
-                $journalLine = $this->findCandidate($statement, $line, $used);
-
-                if (! $journalLine) {
-                    return;
-                }
-
-                $used->push($journalLine->id);
-                $line->update([
-                    'matched_journal_line_id' => $journalLine->id,
-                    'match_type' => 'auto',
-                    'matched_at' => now(),
-                ]);
-                $matched++;
-            });
+        $matched = $this->recon->autoMatch($statement);
 
         return response()->json([
             'message' => "{$matched} line(s) auto-matched",
@@ -237,46 +304,33 @@ class ReconciliationController extends Controller
         ]);
     }
 
-    /** Manual match — the bookkeeper's judgment beats the heuristic. */
+    /** Manual match — attach 1..N journal lines to one statement line. */
     public function match(Request $request, ReconStatement $statement): JsonResponse
     {
+        $this->assertStatementAccess($statement);
         abort_if($statement->status === 'confirmed', 422, 'A confirmed statement is locked.');
 
         $validated = $request->validate([
             'recon_line_id' => [
                 'required',
                 Rule::exists('acc_recon_lines', 'id')->where(fn ($q) =>
-                    $q->where('statement_id', $statement->id)->whereNull('matched_journal_line_id')),
+                    $q->where('statement_id', $statement->id)->where('status', '!=', ReconLine::STATUS_BOOKED)),
             ],
-            'journal_line_id' => [
-                'required',
-                Rule::exists('acc_journal_lines', 'id')->where(fn ($q) =>
-                    $q->where('account_id', $statement->account_id)
-                      ->whereIn('journal_id', \Modules\Accounting\Models\Journal::withoutGlobalScopes()
-                          ->where('company_id', $statement->company_id)
-                          ->where('status', 'posted')
-                          ->select('id'))),
-            ],
+            'journal_line_ids' => ['required', 'array', 'min:1', 'max:50'],
+            'journal_line_ids.*' => ['integer', 'distinct'],
+            'match_type' => ['nullable', Rule::in(['manual'])],
         ]);
-
-        // One-to-one globally — a journal line matched twice is a reconciliation bug.
-        $alreadyMatched = ReconLine::withoutGlobalScopes()
-            ->where('matched_journal_line_id', $validated['journal_line_id'])
-            ->exists();
-        abort_if($alreadyMatched, 422, 'That journal line is already matched to a statement line.');
 
         $line = $statement->lines()->findOrFail($validated['recon_line_id']);
-        $line->update([
-            'matched_journal_line_id' => $validated['journal_line_id'],
-            'match_type' => 'manual',
-            'matched_at' => now(),
-        ]);
+        $count = $this->recon->attachMatches($statement, $line, $validated['journal_line_ids']);
 
-        return response()->json(['message' => 'Line matched.']);
+        return response()->json(['message' => "{$count} journal line(s) matched."]);
     }
 
+    /** Detach one match (match_id) or every match on the line. */
     public function unmatch(Request $request, ReconStatement $statement): JsonResponse
     {
+        $this->assertStatementAccess($statement);
         abort_if($statement->status === 'confirmed', 422, 'A confirmed statement is locked.');
 
         $validated = $request->validate([
@@ -284,34 +338,96 @@ class ReconciliationController extends Controller
                 'required',
                 Rule::exists('acc_recon_lines', 'id')->where(fn ($q) => $q->where('statement_id', $statement->id)),
             ],
+            'match_id' => ['nullable', 'integer'],
         ]);
 
-        $statement->lines()->whereKey($validated['recon_line_id'])->update([
-            'matched_journal_line_id' => null,
-            'match_type' => null,
-            'matched_at' => null,
-        ]);
+        $line = $statement->lines()->findOrFail($validated['recon_line_id']);
+        $this->recon->detach($line, $validated['match_id'] ?? null);
 
         return response()->json(['message' => 'Match removed.']);
     }
 
     /**
+     * Book an unexplained statement line as a draft journal — the Odoo
+     * write-off path for bank fees, direct deposits and corrections the
+     * ledger never saw. Maker-checker: it posts only after approval.
+     */
+    public function writeOff(Request $request, ReconStatement $statement, ReconLine $line): JsonResponse
+    {
+        $this->assertStatementAccess($statement);
+        abort_if($statement->status === 'confirmed', 422, 'A confirmed statement is locked.');
+        abort_if((int) $line->statement_id !== (int) $statement->id, 404);
+
+        $validated = $request->validate([
+            'account_id' => [
+                'required',
+                Rule::exists('acc_accounts', 'id')->where(fn ($q) =>
+                    $q->where('company_id', (int) session('current_company_id'))
+                      ->where('is_active', true)
+                      ->where('account_sub_type', 'not like', '%_group')),
+            ],
+            'memo' => ['nullable', 'string', 'max:500'],
+            'entry_date' => ['nullable', 'date'],
+        ]);
+
+        try {
+            $journal = $this->recon->writeOff($statement, $line, (int) $validated['account_id'], $validated['memo'] ?? null, $validated['entry_date'] ?? null);
+        } catch (ClosedAccountingPeriodException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        $this->logAudit('line_written_off', $statement, [
+            'recon_line_id' => $line->id,
+            'journal_no' => $journal->journal_no,
+            'amount' => (float) $line->amount,
+        ]);
+
+        return response()->json([
+            'message' => "Line booked as draft {$journal->journal_no} — it posts once approved in Journals.",
+            'data' => ['journal_id' => $journal->id, 'journal_no' => $journal->journal_no],
+        ], 201);
+    }
+
+    /** Undo a write-off while its journal is still a draft. */
+    public function unbook(ReconStatement $statement, ReconLine $line): JsonResponse
+    {
+        $this->assertStatementAccess($statement);
+        abort_if($statement->status === 'confirmed', 422, 'A confirmed statement is locked.');
+        abort_if((int) $line->statement_id !== (int) $statement->id, 404);
+
+        $this->recon->unbook($line);
+
+        return response()->json(['message' => 'Write-off discarded — line is open again.']);
+    }
+
+    /**
      * Confirm = the bookkeeper closes the statement: opening + Σ lines
-     * must tie to the declared closing balance. Confirmed statements are
-     * immutable — the match trail stays for audit.
+     * must tie to the declared closing AND every line must be resolved
+     * (fully matched or booked). Confirmed statements are immutable —
+     * the match trail stays for audit.
      */
     public function confirm(Request $request, ReconStatement $statement): JsonResponse
     {
+        $this->assertStatementAccess($statement);
         abort_if($statement->status === 'confirmed', 422, 'Statement is already confirmed.');
 
         $validated = $request->validate([
-            'closing_balance' => ['required', 'numeric'],
+            'closing_balance' => ['required', 'numeric', 'max:999999999999'],
         ]);
 
-        $expected = round((float) $statement->opening_balance + (float) $statement->lines()->sum('amount'), 4);
+        $lines = $statement->lines()->with('matches.journalLine')->get();
+        $unresolved = $lines->reject(fn (ReconLine $l) => $l->isResolved());
+        if ($unresolved->isNotEmpty()) {
+            return response()->json([
+                'message' => $unresolved->count() . ' statement line(s) still unresolved — match them to journal lines or write them off first.',
+                'unresolved_ids' => $unresolved->pluck('id'),
+            ], 422);
+        }
+
+        $expected = round((float) $statement->opening_balance + (float) $lines->sum('amount'), 4);
         $closing = round((float) $validated['closing_balance'], 4);
 
-        if (abs($expected - $closing) > 0.01) {
+        if (abs($expected - $closing) > ReconciliationService::TIE_TOLERANCE) {
             return response()->json([
                 'message' => "Statement doesn't tie: opening + lines = {$expected}, closing = {$closing}. "
                     . 'Import missing lines or fix wrong amounts first.',
@@ -325,64 +441,46 @@ class ReconciliationController extends Controller
             'confirmed_at' => now(),
         ]);
 
-        $unmatched = $statement->lines()->whereNull('matched_journal_line_id')->count();
         $this->logAudit('statement_confirmed', $statement, [
             'expected_closing' => $expected,
             'closing_balance' => $closing,
-            'unmatched_lines' => $unmatched,
+            'lines' => $lines->count(),
         ]);
 
         return response()->json([
-            'message' => 'Statement confirmed' . ($unmatched ? " — {$unmatched} line(s) left unmatched" : ''),
+            'message' => 'Statement confirmed — every line is resolved and the balance ties.',
             'data' => $statement->fresh(),
         ]);
     }
 
     public function destroy(ReconStatement $statement): JsonResponse
     {
+        $this->assertStatementAccess($statement);
         abort_if($statement->status === 'confirmed', 422, 'A confirmed statement cannot be deleted.');
+
+        $booked = $statement->lines()->where('status', ReconLine::STATUS_BOOKED)->count();
+        abort_if($booked > 0, 422,
+            "{$booked} line(s) are booked to journals — unbook them (or void the journals) before deleting the statement.");
 
         $this->logAudit('statement_deleted', $statement, [
             'account_id' => $statement->account_id,
             'period' => $statement->period_start->toDateString() . ' — ' . $statement->period_end->toDateString(),
             'lines' => $statement->lines()->count(),
-            'matched' => $statement->lines()->whereNotNull('matched_journal_line_id')->count(),
         ]);
-        $statement->delete(); // lines cascade
+        $statement->delete(); // lines + matches cascade
 
         return response()->json(['message' => 'Statement deleted.']);
     }
 
-    /** Every journal line already claimed by any statement line. */
-    private function matchedJournalLineIds()
+    /**
+     * Statement mutations gate on the statement's own branch — NULL is
+     * company-level (unrestricted only), a positive id must be accessible.
+     */
+    private function assertStatementAccess(ReconStatement $statement): void
     {
-        return ReconLine::withoutGlobalScopes()->whereNotNull('matched_journal_line_id')->pluck('matched_journal_line_id');
-    }
-
-    private function findCandidate(ReconStatement $statement, ReconLine $line, $usedIds): ?JournalLine
-    {
-        $amount = (float) $line->amount;
-        $isInflow = $amount > 0;
-        $target = $line->line_date->getTimestamp();
-
-        return JournalLine::query()
-            ->select(['acc_journal_lines.*', 'j.entry_date'])
-            ->join('acc_journals as j', 'j.id', '=', 'acc_journal_lines.journal_id')
-            ->where('j.status', 'posted')
-            ->where('j.company_id', $statement->company_id)
-            ->where('acc_journal_lines.account_id', $statement->account_id)
-            ->whereBetween('j.entry_date', [
-                $line->line_date->copy()->subDays(self::MATCH_TOLERANCE_DAYS)->toDateString(),
-                $line->line_date->copy()->addDays(self::MATCH_TOLERANCE_DAYS)->toDateString(),
-            ])
-            ->when($isInflow, fn ($q) => $q->whereRaw('ABS(acc_journal_lines.debit - ?) <= ?', [abs($amount), self::AMOUNT_TOLERANCE]))
-            ->when(! $isInflow, fn ($q) => $q->whereRaw('ABS(acc_journal_lines.credit - ?) <= ?', [abs($amount), self::AMOUNT_TOLERANCE]))
-            ->whereNotIn('acc_journal_lines.id', $usedIds->isEmpty() ? [0] : $usedIds)
-            ->get()
-            // Closest journal date wins — sorted in PHP so the same code
-            // works on MySQL and the SQLite test database.
-            ->sortBy(fn ($l) => abs(strtotime($l->entry_date) - $target))
-            ->first();
+        $statement->branch_id === null
+            ? BranchScope::assertCanViewCompanyLevel()
+            : BranchScope::assertCanAccess((int) $statement->branch_id);
     }
 
     private function logAudit(string $action, ReconStatement $statement, array $extra): void

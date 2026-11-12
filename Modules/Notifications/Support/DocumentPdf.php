@@ -233,14 +233,36 @@ class DocumentPdf
             $path = preg_replace('#^public/#', '', $path);
         }
 
-        $full = public_path($path);
-        if (! file_exists($full)) {
-            $full = storage_path('app/public/'.$path);
-        }
-        if (! file_exists($full)) {
+        // NTF-07 — the DB column is normally server-minted, but a crafted
+        // "logos/../../config/app.php" must never be base64'd into an
+        // outbound PDF: confine to the designated folder, both in the
+        // path text and after realpath (symlinks, junctions).
+        if (str_contains($path, '..') || ! str_starts_with($path, $folder.'/')) {
             return [null, $defaultMime];
         }
 
-        return [base64_encode(file_get_contents($full)), mime_content_type($full) ?: $defaultMime];
+        $roots = array_filter(array_map('realpath', [
+            public_path($folder),
+            storage_path('app/public/'.$folder),
+        ]));
+
+        foreach ([public_path($path), storage_path('app/public/'.$path)] as $candidate) {
+            $real = realpath($candidate);
+            if ($real === false || ! is_file($real)) {
+                continue;
+            }
+
+            $normalized = str_replace('\\', '/', $real).'/';
+            foreach ($roots as $root) {
+                if (str_starts_with($normalized, str_replace('\\', '/', $root).'/')) {
+                    return [
+                        base64_encode(file_get_contents($real)),
+                        mime_content_type($real) ?: $defaultMime,
+                    ];
+                }
+            }
+        }
+
+        return [null, $defaultMime];
     }
 }

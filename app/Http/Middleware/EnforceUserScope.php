@@ -84,14 +84,54 @@ class EnforceUserScope
         }
 
         // Suspended tenants (companies.is_active = false) are closed to
-        // members — a session planted before suspension is dropped here.
-        // Superadmins keep operating: the flag is their lever.
+        // members. The session pointer is dropped only when the user has
+        // a healthier tenant to land on (multi-company escape) — a
+        // single-company suspended member keeps the pointer so every
+        // request returns the suspended screen consistently instead of
+        // falling back to an orphaned session. Superadmins keep
+        // operating: the flag is their lever. Response shapes mirror
+        // EnforceSubscription's suspended branch so clients see one
+        // contract either way.
         if (!$user->isSuperadmin() && !\App\Models\Company::where('id', $companyId)->where('is_active', true)->exists()) {
-            Session::forget('current_company_id');
-            Session::forget('current_branch_id');
+            // Identity/logout paths stay reachable (a suspended member
+            // can still sign out or switch to a healthy tenant) — same
+            // escapes EnforceSubscription grants.
+            $path = ltrim($request->path(), '/');
+            foreach (['api/logout', 'api/user', 'api/csrf-token', 'api/csp-report',
+                'api/auth/change-password', 'api/company/switch', 'api/branch/switch',
+                'api/modules', 'api/company/current', 'api/companies/search',
+                'superadmin/api/'] as $allowed) {
+                if (str_starts_with($path, $allowed)) {
+                    return $next($request);
+                }
+            }
+
+            $hasHealthyCompany = $user->companies()->where('companies.is_active', true)->exists()
+                || $user->branches()->whereHas('company', fn ($q) => $q->where('is_active', true))->exists();
+            if ($hasHealthyCompany) {
+                Session::forget('current_company_id');
+                Session::forget('current_branch_id');
+            }
 
             if ($request->expectsJson()) {
-                return response()->json(['message' => 'This business has been suspended.'], 403);
+                return response()->json([
+                    'message' => 'This business has been suspended.',
+                    'code' => 'company_suspended',
+                ], 403);
+            }
+
+            // Non-XHR page load → the module's suspension screen rather
+            // than booting the SPA into a company the user can't act on.
+            if ($request->isMethod('GET')) {
+                try {
+                    return response()->view('superadmin::suspended', [
+                        'companyName' => \App\Models\Company::whereKey($companyId)->value('name'),
+                        'supportEmail' => \Modules\Superadmin\Models\SaSetting::get('support_email', (string) config('mail.from.address')),
+                        'supportPhone' => \Modules\Superadmin\Models\SaSetting::get('support_phone'),
+                    ], 403);
+                } catch (\Throwable) {
+                    return response('This business has been suspended.', 403);
+                }
             }
         }
 

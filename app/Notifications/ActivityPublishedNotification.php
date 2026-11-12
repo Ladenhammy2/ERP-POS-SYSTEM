@@ -73,6 +73,7 @@ class ActivityPublishedNotification extends Notification
     {
         return [
             'activity_id' => $this->activity->id,
+            'company_id' => $this->activity->company_id,
             'title' => $this->activity->title,
             'category' => $this->activity->category,
             'start_datetime' => $this->activity->start_datetime->format('Y-m-d H:i'),

@@ -148,7 +148,8 @@ class ContactLoginController extends Controller
     {
         AuditLog::create([
             'company_id' => session('current_company_id'),
-            'branch_id' => session('current_branch_id'),
+            // Subject-attributed: the login belongs to the contact's branch.
+            'branch_id' => $login->contact?->branch_id,
             'user_id' => Auth::id(),
             'module' => 'crm_portal',
             'action' => $action,

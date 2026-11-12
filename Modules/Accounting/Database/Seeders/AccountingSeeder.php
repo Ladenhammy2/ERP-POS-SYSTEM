@@ -55,6 +55,7 @@ class AccountingSeeder extends Seeder
             ['4100', 'Sales Revenue', 'sales', true],
             ['4200', 'Sales Returns', 'sales_returns', true],
             ['4250', 'Cash Overage', 'other_income', true],
+            ['4300', 'Sales Discounts', 'sales_discounts', true],
         ],
         'expense' => [
             ['5000', 'Expenses', 'expense_group'],
@@ -116,6 +117,7 @@ class AccountingSeeder extends Seeder
             'income_group' => 'Income Group',
             'sales' => 'Sales Revenue',
             'sales_returns' => 'Sales Returns',
+            'sales_discounts' => 'Sales Discounts',
             'other_income' => 'Other Income',
         ],
         'expense' => [
@@ -152,6 +154,9 @@ class AccountingSeeder extends Seeder
         'sale.receivable' => '1100',
         'sale.revenue' => '4100',
         'sale.returns' => '4200',
+        // Contra-revenue: line + invoice discounts land here so the P&L
+        // shows gross revenue less discounts granted instead of only net.
+        'sale.discounts' => '4300',
         'sale.tax_payable' => '2200',
         'sale.cogs' => '5100',
         'sale.inventory' => '1200',

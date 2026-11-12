@@ -49,6 +49,54 @@ class AccountingPoster
     }
 
     /**
+     * Companion rule for paymentAccountRule() — the journal lands on the
+     * subject record's branch (sale, job sheet, deposit), so a payment
+     * account tagged to a DIFFERENT branch can never be a valid choice.
+     * Company-level accounts (branch_id NULL) are usable everywhere —
+     * same contract LedgerService::createLines enforces at posting; this
+     * rejects the mismatch at validation instead of mid-transaction.
+     *
+     * @param  int|null  $subjectBranch  branch_id the money lands on
+     */
+    public static function paymentAccountBranchRule(?int $subjectBranch): \Closure
+    {
+        return function ($attribute, $value, $fail) use ($subjectBranch) {
+            if (! self::available() || $value === null) {
+                return;
+            }
+            $accountBranch = \Modules\Accounting\Models\Account::withoutGlobalScopes()
+                ->where('company_id', (int) session('current_company_id'))
+                ->whereKey($value)
+                ->value('branch_id');
+
+            if ($accountBranch !== null && (int) $accountBranch !== (int) $subjectBranch) {
+                $fail('That payment account belongs to a different branch.');
+            }
+        };
+    }
+
+    /**
+     * Runtime twin of paymentAccountBranchRule() for endpoints whose
+     * subject branch is only known after validation (register opens —
+     * the location is resolved mid-method — and sale-keyed refunds).
+     */
+    public static function assertPaymentAccountForBranch($accountId, ?int $subjectBranch): void
+    {
+        if (! self::available() || $accountId === null) {
+            return;
+        }
+
+        $accountBranch = \Modules\Accounting\Models\Account::withoutGlobalScopes()
+            ->where('company_id', (int) session('current_company_id'))
+            ->whereKey($accountId)
+            ->value('branch_id');
+
+        if ($accountBranch !== null && (int) $accountBranch !== (int) $subjectBranch) {
+            abort(422, 'That payment account belongs to a different branch.');
+        }
+    }
+
+    /**
      * Validation rule for generic account references (e.g. register
      * movement contra accounts). Only null is accepted without Accounting.
      */

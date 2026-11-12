@@ -115,19 +115,28 @@ class WarrantyPolicyController extends Controller
             'type' => ['required', 'in:manufacturer,store,extended'],
             'duration_value' => ['required', 'integer', 'min:1'],
             'duration_unit' => ['required', 'in:days,months,years'],
-            'coverage_scope' => ['nullable', 'array'],
+            'coverage_scope' => ['nullable', 'array', 'max:50'],
             'coverage_scope.*' => ['string', 'in:parts_only,labor_only,full_replacement,accidental_damage'],
-            'terms' => ['nullable', 'string'],
+            'terms' => ['nullable', 'string', 'max:65535'],
             'pricing_type' => ['nullable', 'in:none,fixed,percentage'],
             'pricing_value' => ['nullable', 'numeric', 'min:0'],
             'requires_serial' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
         ]);
 
-        $policy = DB::transaction(function () use ($validated) {
+        $branchId = BranchScope::writableBranchId(
+            $request,
+            session('current_branch_id') ? (int) session('current_branch_id') : null
+        );
+        if ($branchId === null) {
+            BranchScope::assertCanViewCompanyLevel();
+        }
+
+        $policy = DB::transaction(function () use ($validated, $branchId) {
             $policy = WarrantyPolicy::create(array_merge($validated, [
-                'branch_id' => session('current_branch_id'),
+                'branch_id' => $branchId,
             ]));
 
             $this->logAudit('created', $policy, null, $policy->getAttributes());
@@ -148,15 +157,17 @@ class WarrantyPolicyController extends Controller
 
     public function update(Request $request, WarrantyPolicy $warrantyPolicy): JsonResponse
     {
+        BranchScope::assertWritable($warrantyPolicy->branch_id);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'display_name' => ['nullable', 'string', 'max:255'],
             'type' => ['required', 'in:manufacturer,store,extended'],
             'duration_value' => ['required', 'integer', 'min:1'],
             'duration_unit' => ['required', 'in:days,months,years'],
-            'coverage_scope' => ['nullable', 'array'],
+            'coverage_scope' => ['nullable', 'array', 'max:50'],
             'coverage_scope.*' => ['string', 'in:parts_only,labor_only,full_replacement,accidental_damage'],
-            'terms' => ['nullable', 'string'],
+            'terms' => ['nullable', 'string', 'max:65535'],
             'pricing_type' => ['nullable', 'in:none,fixed,percentage'],
             'pricing_value' => ['nullable', 'numeric', 'min:0'],
             'requires_serial' => ['nullable', 'boolean'],
@@ -180,9 +191,14 @@ class WarrantyPolicyController extends Controller
 
     public function destroy(WarrantyPolicy $warrantyPolicy): JsonResponse
     {
+        BranchScope::assertWritable($warrantyPolicy->branch_id);
+
         // The FK is nullOnDelete — deleting would silently clear the
-        // warranty on every product (including trashed ones) with no warning.
-        if (Product::withTrashed()->where('warranty_policy_id', $warrantyPolicy->id)->exists()) {
+        // warranty on every product (including trashed ones) with no
+        // warning. Scope-free check so a session pin can't hide usage.
+        if (Product::withTrashed()->withoutGlobalScopes()
+            ->where('company_id', $warrantyPolicy->company_id)
+            ->where('warranty_policy_id', $warrantyPolicy->id)->exists()) {
             return response()->json(['message' => 'Cannot delete a warranty policy that is in use by products'], 422);
         }
 

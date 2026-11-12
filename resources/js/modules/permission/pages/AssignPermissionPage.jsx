@@ -139,7 +139,20 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
         });
         return map;
     }, [sodPairs]);
-    const saveBlocked = activeConflicts.length > 0 && !isSuperadmin;
+    // The admin role's grants are symbolic — isAdmin() bypasses
+    // hasPermission for every tenant code, so both sides of an SoD pair
+    // being "selected" there describes nothing real. Warn quietly instead
+    // of listing 13 conflicts as if they were enforceable on that seat.
+    const roleGrantsSymbolic = selectedRole?.code === 'admin';
+    const saveBlocked = activeConflicts.length > 0 && !isSuperadmin && !roleGrantsSymbolic;
+
+    const uncheckCode = (code) => {
+        const perm = permissions.find((p) => p.code === code);
+        if (!perm) return;
+        const next = new Set(selectedPermissionIds);
+        next.delete(String(perm.id));
+        setSelectedPermissionIds(next);
+    };
 
     const handleAssign = async () => {
         if (!selectedRoleId) {
@@ -217,9 +230,7 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
 
                     {selectedRole && !roleWritable && (
                         <p className="mt-2 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2">
-                            {selectedRole.is_system
-                                ? `"${selectedRole.name}" is a system role — its grants define the privilege hierarchy and can only be changed by the platform owner.`
-                                : `"${selectedRole.name}" is ${selectedRole.company ? `owned by ${selectedRole.company.name}` : 'platform-owned'} — you can view its grants but only its owner can change them.`}
+                            {`"${selectedRole.name}" is ${selectedRole.company ? `owned by ${selectedRole.company.name}` : 'platform-owned'} — you can view its grants but only its owner can change them.`}
                         </p>
                     )}
                 </FormSection>
@@ -237,10 +248,23 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
                             </div>
                         </div>
 
-                        {activeConflicts.length > 0 && (
+                        {activeConflicts.length > 0 && roleGrantsSymbolic && (
+                            <div className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2">
+                                <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                                <p>
+                                    {activeConflicts.length} segregation-of-duties pair
+                                    {activeConflicts.length === 1 ? '' : 's'} selected — harmless here:
+                                    <span className="font-medium"> admin</span> holders bypass permission
+                                    checks entirely, so this role&apos;s grants are symbolic and no
+                                    separation-of-duties risk exists. Resolve conflicts on real roles below.
+                                </p>
+                            </div>
+                        )}
+
+                        {activeConflicts.length > 0 && !roleGrantsSymbolic && (
                             <div className="flex items-start gap-2 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2">
                                 <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-                                <div>
+                                <div className="flex-1 min-w-0">
                                     <p className="font-medium">
                                         {isSuperadmin
                                             ? 'Segregation-of-duties conflicts — superadmin override applies'
@@ -248,7 +272,22 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
                                     </p>
                                     <ul className="mt-1 list-disc list-inside space-y-0.5">
                                         {activeConflicts.map(([a, b]) => (
-                                            <li key={`${a}+${b}`}>{a} + {b}</li>
+                                            <li key={`${a}+${b}`} className="flex flex-wrap items-center gap-x-2">
+                                                <span className="font-mono">{a} + {b}</span>
+                                                {roleWritable && (
+                                                    <span className="not-italic">
+                                                        <button type="button" onClick={() => uncheckCode(a)}
+                                                            className="underline hover:text-amber-900 dark:hover:text-amber-200">
+                                                            uncheck {a}
+                                                        </button>
+                                                        {' / '}
+                                                        <button type="button" onClick={() => uncheckCode(b)}
+                                                            className="underline hover:text-amber-900 dark:hover:text-amber-200">
+                                                            uncheck {b}
+                                                        </button>
+                                                    </span>
+                                                )}
+                                            </li>
                                         ))}
                                     </ul>
                                 </div>
@@ -283,7 +322,7 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
                                                     <p className="text-xs text-slate-500 dark:text-slate-400">
                                                         {permission.code}
                                                     </p>
-                                                    {(conflictPartners.get(permission.code) || [])
+                                                    {!roleGrantsSymbolic && (conflictPartners.get(permission.code) || [])
                                                         .filter((partner) => selectedCodes.has(partner))
                                                         .map((partner) => (
                                                             <p key={partner} className="text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-0.5">

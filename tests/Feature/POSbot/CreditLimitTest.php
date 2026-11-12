@@ -23,9 +23,9 @@ use Tests\TestCase;
  * The customer row is locked FOR UPDATE inside the sale transaction, so
  * concurrent checkouts serialize on the same available credit. Walk-in
  * (customer_id = null) due sales are blocked — credit needs an identity.
- * `sales.credit_override` (exact-match — sales.manage does NOT imply it;
- * admin via bypass) is the deliberate bypass. Deactivated customers get
- * no new credit at all — override included.
+ * The limit is a hard ceiling for every account — no permission bypasses
+ * it (the old sales.credit_override grant was removed). Deactivated
+ * customers get no new credit at all.
  */
 class CreditLimitTest extends TestCase
 {
@@ -91,7 +91,7 @@ class CreditLimitTest extends TestCase
     {
         return [
             'customer_id' => $customerId,
-            'sale_date' => '2026-10-28',
+            'sale_date' => now()->toDateString(),
             'price_type' => 'retail',
             'status' => 'COMPLETED',
             'items' => [[
@@ -134,7 +134,7 @@ class CreditLimitTest extends TestCase
                 'enabled' => true,
                 'method' => 'BANK_TRANSFER',
                 'amount' => 10,
-                'date' => '2026-10-28',
+                'date' => now()->toDateString(),
             ]));
 
         $response->assertStatus(422);
@@ -153,7 +153,7 @@ class CreditLimitTest extends TestCase
                 'enabled' => true,
                 'method' => 'BANK_TRANSFER',
                 'amount' => 20,
-                'date' => '2026-10-28',
+                'date' => now()->toDateString(),
             ]))->assertStatus(201);
 
         $this->assertSame('PAID', Sale::firstOrFail()->payment_status);
@@ -230,19 +230,19 @@ class CreditLimitTest extends TestCase
         // Total 20, paid 10 → due 10 ≤ 25 — allowed.
         $this->actingAs($cashier)->postJson('/api/sales',
             $this->salePayload($product, $customer->id, [
-                'enabled' => true, 'method' => 'BANK_TRANSFER', 'amount' => 10, 'date' => '2026-10-28',
+                'enabled' => true, 'method' => 'BANK_TRANSFER', 'amount' => 10, 'date' => now()->toDateString(),
             ]))->assertStatus(201);
 
         // Same again: outstanding 10 + new due 10 = 20 ≤ 25 — allowed.
         $this->actingAs($cashier)->postJson('/api/sales',
             $this->salePayload($product, $customer->id, [
-                'enabled' => true, 'method' => 'BANK_TRANSFER', 'amount' => 10, 'date' => '2026-10-28',
+                'enabled' => true, 'method' => 'BANK_TRANSFER', 'amount' => 10, 'date' => now()->toDateString(),
             ]))->assertStatus(201);
 
         // A third pushes outstanding to 30 > 25 — blocked.
         $this->actingAs($cashier)->postJson('/api/sales',
             $this->salePayload($product, $customer->id, [
-                'enabled' => true, 'method' => 'BANK_TRANSFER', 'amount' => 10, 'date' => '2026-10-28',
+                'enabled' => true, 'method' => 'BANK_TRANSFER', 'amount' => 10, 'date' => now()->toDateString(),
             ]))->assertStatus(422);
     }
 
@@ -256,7 +256,7 @@ class CreditLimitTest extends TestCase
         // A fully paid sale — contributes nothing.
         $this->actingAs($admin)->postJson('/api/sales',
             $this->salePayload($product, $customer->id, [
-                'enabled' => true, 'method' => 'BANK_TRANSFER', 'amount' => 20, 'date' => '2026-10-28',
+                'enabled' => true, 'method' => 'BANK_TRANSFER', 'amount' => 20, 'date' => now()->toDateString(),
             ]))->assertStatus(201);
 
         // A draft — contributes nothing.
@@ -290,7 +290,7 @@ class CreditLimitTest extends TestCase
 
         // Paying 20 down frees 20 of headroom (non-cash → no drawer needed).
         $this->actingAs($cashier)->postJson("/api/sales/{$sale->id}/payments", [
-            'payment_date' => '2026-10-28',
+            'payment_date' => now()->toDateString(),
             'amount' => 20,
             'payment_method' => 'BANK_TRANSFER',
         ])->assertStatus(201);
@@ -299,6 +299,36 @@ class CreditLimitTest extends TestCase
         $this->actingAs($cashier)->postJson('/api/sales',
             $this->salePayload($product, $customer->id, ['enabled' => false]))
             ->assertStatus(201);
+    }
+
+    public function test_payment_delete_cannot_over_extend_credit(): void
+    {
+        [, $company] = $this->setupCompanyScope();
+        $product = $this->makeProduct($company);
+        $customer = $this->makeCustomer($company, creditLimit: 50);
+        $cashier = $this->makeUser($company, 'cashier', ['sales.view', 'sales.create', 'sales.payment']);
+
+        // Sale 1: due 40 then fully paid — receivable cleared.
+        $first = $this->salePayload($product, $customer->id, [
+            'enabled' => true, 'method' => 'BANK_TRANSFER', 'amount' => 40, 'date' => now()->toDateString(),
+        ]);
+        $first['items'][0]['quantity'] = 4;
+        $this->actingAs($cashier)->postJson('/api/sales', $first)->assertStatus(201);
+        $sale = Sale::firstOrFail();
+        $payment = $sale->payments()->firstOrFail();
+
+        // Sale 2: due 40 — customer now owes 40 of their 50 ceiling.
+        $second = $this->salePayload($product, $customer->id, ['enabled' => false]);
+        $second['items'][0]['quantity'] = 4;
+        $this->actingAs($cashier)->postJson('/api/sales', $second)->assertStatus(201);
+
+        // Deleting sale 1's payment restores its 40 due → 40 + 40 = 80 > 50.
+        $this->actingAs($cashier)->deleteJson("/api/sales/{$sale->id}/payments/{$payment->id}")
+            ->assertStatus(422)
+            ->assertJsonPath('credit_limit_exceeded', true);
+
+        // The payment survived — the delete is all-or-nothing.
+        $this->assertNotNull($payment->fresh());
     }
 
     public function test_opening_balance_counts_toward_limit(): void
@@ -327,24 +357,26 @@ class CreditLimitTest extends TestCase
         $this->actingAs($cashier)->postJson('/api/sales', $payload)->assertStatus(201);
     }
 
-    public function test_credit_override_permission_bypasses_both_gates(): void
+    public function test_credit_limit_blocks_admin_and_superadmin_too(): void
     {
-        [, $company] = $this->setupCompanyScope();
+        [$admin, $company] = $this->setupCompanyScope();
         $product = $this->makeProduct($company);
         $customer = $this->makeCustomer($company, creditLimit: 5);
-        $manager = $this->makeUser($company, 'manager', [
-            'sales.view', 'sales.create', 'sales.credit_override',
-        ]);
 
-        // Over-limit for a named customer — allowed.
-        $this->actingAs($manager)->postJson('/api/sales',
+        // The tenant admin gets no blanket bypass — the ceiling is real.
+        $this->actingAs($admin)->postJson('/api/sales',
             $this->salePayload($product, $customer->id, ['enabled' => false]))
-            ->assertStatus(201);
+            ->assertStatus(422)
+            ->assertJsonPath('credit_limit_exceeded', true);
 
-        // Walk-in credit — allowed with the explicit grant.
-        $this->actingAs($manager)->postJson('/api/sales',
-            $this->salePayload($product, null, ['enabled' => false]))
-            ->assertStatus(201);
+        // Nor the platform superadmin.
+        $superadmin = User::factory()->create(['role' => 'superadmin', 'is_superadmin' => true]);
+        $this->actingAs($superadmin)->postJson('/api/sales',
+            $this->salePayload($product, $customer->id, ['enabled' => false]))
+            ->assertStatus(422)
+            ->assertJsonPath('credit_limit_exceeded', true);
+
+        $this->assertSame(0, Sale::count());
     }
 
     public function test_branch_restricted_cashier_sees_company_wide_exposure(): void
@@ -353,9 +385,9 @@ class CreditLimitTest extends TestCase
         $branchA = Branch::create(['company_id' => $company->id, 'name' => 'A', 'is_active' => true]);
         $branchB = Branch::create(['company_id' => $company->id, 'name' => 'B', 'is_active' => true]);
         $product = $this->makeProduct($company);
-        $customer = $this->makeCustomer($company, creditLimit: 50);
+        $customer = $this->makeCustomer($company, creditLimit: 80);
 
-        // Admin rings an 80-due sale at branch A.
+        // Admin rings an 80-due sale at branch A — fills the ceiling.
         $bigDue = $this->salePayload($product, $customer->id, ['enabled' => false]);
         $bigDue['items'][0]['quantity'] = 8;
         $bigDue['branch_id'] = $branchA->id;
@@ -412,7 +444,7 @@ class CreditLimitTest extends TestCase
 
         $this->actingAs($cashier)->putJson("/api/sales/{$sale->id}", [
             'customer_id' => $customer->id,
-            'sale_date' => '2026-10-28',
+            'sale_date' => now()->toDateString(),
             'price_type' => 'retail',
             'status' => 'COMPLETED',
             'items' => [[
@@ -433,13 +465,14 @@ class CreditLimitTest extends TestCase
     {
         [$admin, $company] = $this->setupCompanyScope();
         $product = $this->makeProduct($company);
-        $customer = $this->makeCustomer($company, creditLimit: 50);
+        $customer = $this->makeCustomer($company, creditLimit: 150);
 
-        // Admin (implicit override) books a 100-due sale — customer is now
-        // over the limit.
+        // A 100-due sale inside the 150 ceiling, then the limit is cut to
+        // 50 — the customer is now over-limit through no sale's fault.
         $bigDue = $this->salePayload($product, $customer->id, ['enabled' => false]);
         $bigDue['items'][0]['quantity'] = 10;
         $this->actingAs($admin)->postJson('/api/sales', $bigDue)->assertStatus(201);
+        $customer->update(['credit_limit' => 50]);
         $sale = Sale::firstOrFail();
         $item = $sale->items()->firstOrFail();
 
@@ -449,7 +482,7 @@ class CreditLimitTest extends TestCase
 
         $this->actingAs($editor)->putJson("/api/sales/{$sale->id}", [
             'customer_id' => $customer->id,
-            'sale_date' => '2026-10-28',
+            'sale_date' => now()->toDateString(),
             'price_type' => 'retail',
             'status' => 'COMPLETED',
             'edit_reason' => 'Correcting quantity',
@@ -476,8 +509,8 @@ class CreditLimitTest extends TestCase
 
         $this->actingAs($cashier)->postJson('/api/quotations', [
             'customer_id' => $customer->id,
-            'quote_date' => '2026-10-28',
-            'valid_until' => '2026-11-28',
+            'quote_date' => now()->toDateString(),
+            'valid_until' => now()->addMonth()->toDateString(),
             'status' => 'SENT',
             'items' => [[
                 'product_id' => $product->id,
@@ -528,17 +561,18 @@ class CreditLimitTest extends TestCase
         // Due = 0 — no credit is extended, so the status gate stays out.
         $this->actingAs($cashier)->postJson('/api/sales',
             $this->salePayload($product, $customer->id, [
-                'enabled' => true, 'method' => 'BANK_TRANSFER', 'amount' => 20, 'date' => '2026-10-28',
+                'enabled' => true, 'method' => 'BANK_TRANSFER', 'amount' => 20, 'date' => now()->toDateString(),
             ]))->assertStatus(201);
     }
 
-    public function test_credit_override_does_not_bypass_inactive_customer(): void
+    public function test_no_grant_bypasses_the_inactive_customer_freeze(): void
     {
         [, $company] = $this->setupCompanyScope();
         $product = $this->makeProduct($company);
         $customer = $this->makeCustomer($company);
         $customer->update(['is_active' => false]);
-        $manager = $this->makeUser($company, 'creditmgr', ['sales.create', 'sales.credit_override']);
+        // Even an account holding every sales permission stays frozen out.
+        $manager = $this->makeUser($company, 'creditmgr', ['sales.manage']);
 
         $response = $this->actingAs($manager)->postJson('/api/sales',
             $this->salePayload($product, $customer->id, ['enabled' => false]));
@@ -567,7 +601,7 @@ class CreditLimitTest extends TestCase
         $customer->update(['is_active' => false]);
 
         $this->actingAs($editor)->putJson("/api/sales/{$sale->id}", [
-            'sale_date' => '2026-10-28',
+            'sale_date' => now()->toDateString(),
             'price_type' => 'retail',
             'status' => 'COMPLETED',
             'edit_reason' => 'Correcting quantity after recount',

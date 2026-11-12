@@ -304,6 +304,7 @@ export default function BatchExpiryReportPage({ permissions = [] }) {
             case 'product':
                 return (
                     <DataTable
+                        card={false}
                         title="Batches by Product"
                         columns={productColumns}
                         data={breakdowns.product || []}
@@ -320,6 +321,7 @@ export default function BatchExpiryReportPage({ permissions = [] }) {
             case 'branch':
                 return (
                     <DataTable
+                        card={false}
                         title="Batches by Branch"
                         columns={branchColumns}
                         data={breakdowns.branch || []}
@@ -446,7 +448,7 @@ export default function BatchExpiryReportPage({ permissions = [] }) {
 
             {/* Charts Row 1: Expiry Status + Stock Value by Expiry Status */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Expiry Status Distribution</h3>
                     {loadingCharts ? (
                         <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
@@ -456,7 +458,7 @@ export default function BatchExpiryReportPage({ permissions = [] }) {
                         <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>
                     )}
                 </div>
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Stock Value by Expiry Status {currencyCode ? `(${currencyCode})` : ''}</h3>
                     {loadingCharts ? (
                         <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
@@ -470,7 +472,7 @@ export default function BatchExpiryReportPage({ permissions = [] }) {
 
             {/* Charts Row 2: Monthly Forecast + Top Expiring Soon + Top Expired */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Monthly Expiry Forecast (Qty)</h3>
                     {loadingCharts ? (
                         <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
@@ -480,7 +482,7 @@ export default function BatchExpiryReportPage({ permissions = [] }) {
                         <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>
                     )}
                 </div>
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Top 5 Expiring Soon (Qty)</h3>
                     {loadingCharts ? (
                         <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
@@ -490,7 +492,7 @@ export default function BatchExpiryReportPage({ permissions = [] }) {
                         <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>
                     )}
                 </div>
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Top 5 Expired (Qty)</h3>
                     {loadingCharts ? (
                         <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
@@ -503,7 +505,7 @@ export default function BatchExpiryReportPage({ permissions = [] }) {
             </div>
 
             {/* Breakdown Tables — Tabbed */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"><div aria-hidden="true" className="h-1 bg-blue-500" />
                 <div className="border-b border-slate-200 dark:border-slate-700">
                     <nav className="flex gap-1 overflow-x-auto px-2">
                         {BREAKDOWN_TABS.map((tab) => {

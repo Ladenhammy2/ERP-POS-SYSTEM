@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../components/shared/ToastProvider';
+import { useLiveRefresh } from '../../components/shared';
 import Button from '../../components/shared/Button';
 import { useDateFormatter } from '../../components/shared/useDateFormatter';
 import { StatusBadge, TypeBadge } from '../hrmbot/meetings/components/meetingStatus';
@@ -26,21 +27,20 @@ export default function MyMeetingViewPage({ meetingId, onBack }) {
     const [loading, setLoading] = useState(true);
     const toast = useToast();
 
-    const fetchMeeting = () => {
+    const fetchMeeting = useCallback(({ silent = false } = {}) => {
         if (!meetingId) return;
+        if (!silent) setLoading(true);
         axios.get(`api/self/meetings/${meetingId}`)
             .then((res) => {
                 setMeeting(res.data.data);
                 setMyAttendance(res.data.my_attendance || null);
             })
-            .catch(() => toast.error('Failed to load meeting'))
-            .finally(() => setLoading(false));
-    };
+            .catch(() => { if (!silent) toast.error('Failed to load meeting'); })
+            .finally(() => { if (!silent) setLoading(false); });
+    }, [meetingId, toast]);
 
-    useEffect(() => {
-        setLoading(true);
-        fetchMeeting();
-    }, [meetingId]);
+    useEffect(() => { fetchMeeting(); }, [fetchMeeting]);
+    useLiveRefresh(() => fetchMeeting({ silent: true }));
 
     const handleRsvp = async (rsvpStatus) => {
         setRsvpLoading(true);

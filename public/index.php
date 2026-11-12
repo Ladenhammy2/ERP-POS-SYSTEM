@@ -59,7 +59,11 @@ if (is_file($cachedConfig)) {
 }
 
 if (! $cacheUsable) {
-    $appKeyEnv = getenv('APP_KEY');
+    // Read the OS-level key from the per-request superglobal, never getenv():
+    // under a threaded SAPI the process environment is shared across
+    // concurrent requests, so getenv() can observe a value another request
+    // planted a moment ago (and loses it when that request ends).
+    $appKeyEnv = $_SERVER['APP_KEY'] ?? $_ENV['APP_KEY'] ?? false;
 
     if ($appKeyEnv !== false && trim((string) $appKeyEnv) === '') {
         // A set-but-empty OS-level APP_KEY beats .env (Dotenv is immutable) —
@@ -77,8 +81,15 @@ if (! $cacheUsable) {
         for ($attempt = 0; $attempt < 6; $attempt++) {
             $envContents = is_file($envFile) ? (string) @file_get_contents($envFile) : '';
 
-            if (preg_match('/^APP_KEY\s*=\s*\S+/m', $envContents)) {
+            if (preg_match('/^APP_KEY\s*=\s*(\S+)/m', $envContents, $m)) {
                 $hasKey = true;
+                // Pre-seed the runtime environment with the parsed key. Dotenv
+                // never overwrites existing vars, so when its own safeLoad()
+                // catches .env mid-write an instant later, config('app.key')
+                // still resolves — closing the window where the guard passed
+                // but Laravel booted keyless (MissingAppKeyException bursts).
+                $parsedKey = trim($m[1], " \t\"'");
+                $_SERVER['APP_KEY'] = $_ENV['APP_KEY'] = $parsedKey;
                 break;
             }
 

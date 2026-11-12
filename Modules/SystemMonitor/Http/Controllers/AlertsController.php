@@ -56,6 +56,11 @@ class AlertsController extends Controller
         $user = $request->user();
         $companies = $this->scopeCompanyIds($request);
 
+        // NULL-company alerts are platform state — reading them is
+        // deliberately open to tenant viewers, mutating them is not.
+        if ($row->company_id === null && ! $user->isSuperadmin()) {
+            return response()->json(['message' => 'This is a server-level alert.'], 403);
+        }
         if ($companies !== null && $row->company_id !== null && ! in_array($row->company_id, $companies)) {
             return response()->json(['message' => 'This alert belongs to another company.'], 403);
         }
@@ -72,7 +77,7 @@ class AlertsController extends Controller
             ]);
 
             DB::table('audit_logs')->insert([
-                'company_id' => $row->company_id ?? session('current_company_id') ?? 0,
+                'company_id' => $row->company_id ?? session('current_company_id'),
                 'user_id' => $user->id,
                 'module' => 'system_monitor',
                 'action' => $action,

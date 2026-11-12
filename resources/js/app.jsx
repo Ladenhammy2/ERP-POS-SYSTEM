@@ -2,8 +2,12 @@ import React, { useState, useEffect, Suspense, lazy } from 'react';
 import axios from 'axios';
 import Login from './components/Login';
 import SplashScreen from './components/SplashScreen';
-import { CompanySettingsProvider } from './components/shared';
+import SubscriptionGate from './components/SubscriptionGate';
+import PasswordConfirmGate from './components/shared/PasswordConfirmGate';
+import WhatsNewModal from './components/shared/WhatsNewModal';
+import { CompanySettingsProvider, LiveRefreshProvider } from './components/shared';
 import { modulePages } from './moduleRegistry';
+import { SYSTEM_UPDATES } from './modules/admin/systemUpdates';
 import { registerPush, unregisterPush } from './native/pushNotifications';
 
 const Dashboard = lazy(() => import('./components/Dashboard'));
@@ -19,6 +23,138 @@ function PageLoader() {
     return (
         <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-slate-900">
             <div className="w-8 h-8 rounded-full border-[3px] border-slate-200 dark:border-slate-700 border-t-[#0795ad] animate-spin" />
+        </div>
+    );
+}
+
+// Self-registered owners land here until the emailed link is clicked —
+// EnsureEmailVerified 403s every other api/* route meanwhile.
+function VerifyEmailScreen({ user, onVerified, onLogout }) {
+    const [state, setState] = useState({ sending: false, message: null, error: null });
+
+    const resend = async () => {
+        setState({ sending: true, message: null, error: null });
+        try {
+            const res = await axios.post('superadmin/api/email/resend-verification');
+            setState({ sending: false, message: res.data.message || 'Verification email sent.', error: null });
+        } catch (err) {
+            setState({ sending: false, message: null, error: err.response?.data?.message || 'Could not send the email.' });
+        }
+    };
+
+    const recheck = async () => {
+        try {
+            const res = await axios.get('api/user');
+            if (res.data.user && !res.data.user.email_unverified) onVerified(res.data.user);
+            else setState((s) => ({ ...s, error: 'Not verified yet — click the link in your email first.' }));
+        } catch {
+            setState((s) => ({ ...s, error: 'Could not check verification status.' }));
+        }
+    };
+
+    return (
+        <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-slate-900 px-4">
+            <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-xl shadow-lg p-8 text-center">
+                <h2 className="text-lg font-semibold text-gray-800 dark:text-white">Verify your email</h2>
+                <p className="mt-2 text-sm text-gray-500 dark:text-slate-400">
+                    We sent a verification link to <span className="font-medium">{user?.email}</span>.
+                    Click it to activate your business account.
+                </p>
+                {state.message && <p className="mt-3 text-sm text-green-600">{state.message}</p>}
+                {state.error && <p className="mt-3 text-sm text-red-600">{state.error}</p>}
+                <div className="mt-6 flex flex-col gap-2">
+                    <button
+                        onClick={recheck}
+                        className="w-full px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700"
+                    >
+                        I've verified — continue
+                    </button>
+                    <button
+                        onClick={resend}
+                        disabled={state.sending}
+                        className="w-full px-4 py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-900/20 disabled:opacity-50"
+                    >
+                        {state.sending ? 'Sending…' : 'Resend verification email'}
+                    </button>
+                    <button
+                        onClick={onLogout}
+                        className="mt-2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                    >
+                        Sign out
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+// Accounts flagged force_password_change land here before anything else —
+// the ForcePasswordChange middleware 403s every other api/* meanwhile.
+function ForcePasswordChangeScreen({ user, onChanged, onLogout }) {
+    const [form, setForm] = useState({ current_password: '', new_password: '', new_password_confirmation: '' });
+    const [state, setState] = useState({ saving: false, errors: {}, error: null });
+
+    const submit = async (e) => {
+        e.preventDefault();
+        setState({ saving: true, errors: {}, error: null });
+        try {
+            await axios.post('api/auth/change-password', form);
+            const res = await axios.get('api/user');
+            if (res.data.user && !res.data.user.force_password_change) onChanged(res.data.user);
+            else window.location.reload();
+        } catch (err) {
+            if (err.response?.status === 422 && err.response?.data?.errors) {
+                setState({ saving: false, errors: err.response.data.errors, error: null });
+            } else {
+                setState({ saving: false, errors: {}, error: err.response?.data?.message || 'Could not change password.' });
+            }
+        }
+    };
+
+    const fieldError = (field) => state.errors[field]?.[0];
+    const inputClass = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm';
+
+    return (
+        <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-slate-900 px-4">
+            <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-xl shadow-lg p-8">
+                <h2 className="text-lg font-semibold text-gray-800 dark:text-white text-center">Set a new password</h2>
+                <p className="mt-2 text-sm text-gray-500 dark:text-slate-400 text-center">
+                    Your account <span className="font-medium">{user?.email}</span> is using a temporary
+                    or default password. Choose a new one to continue — this protects the platform.
+                </p>
+                <form onSubmit={submit} className="mt-6 space-y-4">
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Current Password</label>
+                        <input type="password" required autoFocus value={form.current_password}
+                            onChange={(e) => setForm((f) => ({ ...f, current_password: e.target.value }))}
+                            className={inputClass} placeholder="Current or temporary password" />
+                        {fieldError('current_password') && <p className="text-xs text-red-500 mt-1">{fieldError('current_password')}</p>}
+                    </div>
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">New Password</label>
+                        <input type="password" required value={form.new_password}
+                            onChange={(e) => setForm((f) => ({ ...f, new_password: e.target.value }))}
+                            className={inputClass} placeholder="New password (min 6 chars, upper/lowercase, number, symbol)" />
+                        {fieldError('new_password') && <p className="text-xs text-red-500 mt-1">{fieldError('new_password')}</p>}
+                    </div>
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Confirm New Password</label>
+                        <input type="password" required value={form.new_password_confirmation}
+                            onChange={(e) => setForm((f) => ({ ...f, new_password_confirmation: e.target.value }))}
+                            className={inputClass} placeholder="Re-enter new password" />
+                        {fieldError('new_password_confirmation') && <p className="text-xs text-red-500 mt-1">{fieldError('new_password_confirmation')}</p>}
+                    </div>
+                    {state.error && <p className="text-sm text-red-600">{state.error}</p>}
+                    <button type="submit" disabled={state.saving}
+                        className="w-full py-2.5 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition">
+                        {state.saving ? 'Updating…' : 'Update password and continue'}
+                    </button>
+                </form>
+                <button onClick={onLogout}
+                    className="mt-4 w-full text-center text-sm text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
+                    Sign out
+                </button>
+            </div>
         </div>
     );
 }
@@ -56,6 +192,11 @@ export default function App() {
         axios.get('api/user')
             .then(async (res) => {
                 const user = res.data.user;
+                // Mirror the session identity into IndexedDB — the offline
+                // POS terminal boots from it when api/user is unreachable.
+                import('./lib/offlineDb')
+                    .then(({ offlineDb }) => offlineDb.meta.put({ key: 'boot:user', value: user }))
+                    .catch(() => {});
                 const companies = user?.companies || [];
                 const storedId = Number(localStorage.getItem('current_company_id'));
                 const isValid = (id) => id && companies.some((c) => c.id === id);
@@ -77,7 +218,21 @@ export default function App() {
 
                 setUser(user);
             })
-            .catch(() => setUser(null))
+            .catch(async (err) => {
+                // Network failure (not a 401) with a cached identity → boot
+                // into offline mode; the POS terminal can keep selling.
+                if (!err?.response) {
+                    try {
+                        const { offlineDb } = await import('./lib/offlineDb');
+                        const cached = await offlineDb.meta.get('boot:user');
+                        if (cached?.value?.id) {
+                            setUser(cached.value);
+                            return;
+                        }
+                    } catch { /* IndexedDB unavailable → normal login flow */ }
+                }
+                setUser(null);
+            })
             .finally(() => setLoading(false));
     }, []);
 
@@ -112,15 +267,53 @@ export default function App() {
         setUser(null);
     };
 
+    // Dead-session recovery — any api 401 while logged in means the session
+    // died (idle expiry, server-side kill). Drop to the login screen instead
+    // of letting every page mount toast "Failed to load" on a zombie shell.
+    // Guarded on `user` so api/login's own 401s and guest probes no-op.
+    useEffect(() => {
+        if (!user) return undefined;
+        const onExpired = () => {
+            resetUrlToBase();
+            setUser(null);
+        };
+        window.addEventListener('app:session-expired', onExpired);
+        return () => window.removeEventListener('app:session-expired', onExpired);
+    }, [user?.id]);
+
     // Mid-session revocation: a non-admin, non-employee account whose role has
     // been stripped of all permissions has nothing to do here. New logins are
     // denied by the login gate; this catches sessions that were already open.
     const blocked = user && !user.is_employee && !user.is_admin && (user.permissions || []).length === 0;
 
+    // "What's new" — the newest published update (SYSTEM_UPDATES[0], fed by
+    // the release checklist) pops once per user: the modal mounts whenever
+    // last_seen_update_version differs and stays gone after acknowledge
+    // stamps api/system-updates/seen. Older unseen entries never show —
+    // the spec is the NEW update only; the System Updates page holds the
+    // full history.
+    const latestUpdate = SYSTEM_UPDATES[0] || null;
+    const pendingUpdate = user && latestUpdate && user.last_seen_update_version !== latestUpdate.version
+        ? latestUpdate
+        : null;
+
+    const acknowledgeUpdate = () => {
+        const version = pendingUpdate?.version;
+        if (!version) return;
+        // Optimistic — the stamp is a preference, not transactional state;
+        // a failed POST just shows the modal again on the next login.
+        setUser((u) => (u ? { ...u, last_seen_update_version: version } : u));
+        axios.post('api/system-updates/seen', { version }).catch(() => {});
+    };
+
     const content = loading ? (
         <PageLoader />
     ) : user ? (
-        blocked ? (
+        user.email_unverified ? (
+            <VerifyEmailScreen user={user} onVerified={(u) => setUser(u)} onLogout={handleLogout} />
+        ) : user.force_password_change ? (
+            <ForcePasswordChangeScreen user={user} onChanged={(u) => setUser(u)} onLogout={handleLogout} />
+        ) : blocked ? (
             <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-slate-900 px-4">
                 <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-xl shadow-lg p-8 text-center">
                     <h2 className="text-lg font-semibold text-gray-800 dark:text-white">No access</h2>
@@ -137,15 +330,25 @@ export default function App() {
             </div>
         ) : user.is_employee ? (
             <CompanySettingsProvider>
-                <Suspense fallback={<PageLoader />}>
-                    <EmployeePortal user={user} onLogout={handleLogout} />
-                </Suspense>
+                <LiveRefreshProvider>
+                    <SubscriptionGate user={user} onLogout={handleLogout}>
+                        <Suspense fallback={<PageLoader />}>
+                            <EmployeePortal user={user} onLogout={handleLogout} />
+                        </Suspense>
+                        <WhatsNewModal release={pendingUpdate} onClose={acknowledgeUpdate} />
+                    </SubscriptionGate>
+                </LiveRefreshProvider>
             </CompanySettingsProvider>
         ) : (
             <CompanySettingsProvider>
-                <Suspense fallback={<PageLoader />}>
-                    <Dashboard user={user} onLogout={handleLogout} />
-                </Suspense>
+                <LiveRefreshProvider>
+                    <SubscriptionGate user={user} onLogout={handleLogout}>
+                        <Suspense fallback={<PageLoader />}>
+                            <Dashboard user={user} onLogout={handleLogout} />
+                        </Suspense>
+                        <WhatsNewModal release={pendingUpdate} onClose={acknowledgeUpdate} />
+                    </SubscriptionGate>
+                </LiveRefreshProvider>
             </CompanySettingsProvider>
         )
     ) : (
@@ -158,6 +361,9 @@ export default function App() {
         <>
             {!splashGone && <SplashScreen exiting={bootReady} />}
             {content}
+            {/* SA-05 — 423 → re-auth modal → replay; active for any
+                signed-in screen, inert when no 423 arrives */}
+            <PasswordConfirmGate />
         </>
     );
 }

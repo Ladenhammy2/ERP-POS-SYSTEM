@@ -22,6 +22,7 @@ class AttendanceTimesheet extends Model
 
     protected $fillable = [
         'company_id',
+        'branch_id',
         'employee_id',
         'period_start',
         'period_end',

@@ -111,11 +111,12 @@ class ProfitLossReportController extends Controller
             // out of PHP and out of a giant IN (...) literal
             $saleIds = (clone $saleQuery)->select('id');
             $itemTotals = DB::table('sale_items')
+                ->join('sales', 'sale_items.sale_id', '=', 'sales.id')->whereNull('sales.deleted_at')
                 ->whereIn('sale_id', clone $saleIds)
                 ->selectRaw("
                     SUM(quantity * unit_price) as gross_revenue,
                     SUM(discount_amount) as line_discounts,
-                    SUM(net_base) as net_revenue,
+                    SUM(net_base - " . \App\Support\InvoiceDiscount::saleItemShareSql() . ") as net_revenue,
                     SUM(quantity * unit_cost) as total_cogs
                 ")->first();
 
@@ -196,24 +197,32 @@ class ProfitLossReportController extends Controller
             }
         }
 
-        // Inventory write-offs from stock adjustments (direction = 'out')
+        // Inventory write-offs/additions from POSTED stock adjustments.
+        // Valued at the batch's own unit cost when the line names a batch —
+        // the units' true cost — else the product's current cost price.
         $inventoryWriteOffs = 0;
+        $inventoryAdditions = 0;
         if ($this->tableExists('stock_adjustment_headers') && $this->tableExists('stock_adjustment_items') && $this->tableExists('products')) {
-            $adjQuery = DB::table('stock_adjustment_headers')->whereNull('stock_adjustment_headers.deleted_at')
+            $adjBase = fn () => DB::table('stock_adjustment_headers')->whereNull('stock_adjustment_headers.deleted_at')
                 ->join('stock_adjustment_items', 'stock_adjustment_headers.id', '=', 'stock_adjustment_items.stock_adjustment_header_id')
                 ->join('products', 'stock_adjustment_items.product_id', '=', 'products.id')->whereNull('products.deleted_at')
+                ->leftJoin('product_batches', 'stock_adjustment_items.batch_id', '=', 'product_batches.id')
                 ->where('stock_adjustment_headers.company_id', $companyId)
-                ->where('stock_adjustment_items.direction', 'out')
-                ->selectRaw('SUM(ABS(stock_adjustment_items.adjusted_quantity) * products.cost_price) as write_off');
+                ->where('stock_adjustment_headers.status', 'posted')
+                ->selectRaw('SUM(ABS(stock_adjustment_items.adjusted_quantity) * COALESCE(product_batches.unit_cost, products.cost_price)) as val');
 
-            BranchScope::constrain($adjQuery, 'stock_adjustment_headers.branch_id', $branchId);
-            if ($dateFrom) $adjQuery->where('stock_adjustment_headers.adjustment_date', '>=', $dateFrom);
-            if ($dateTo) $adjQuery->where('stock_adjustment_headers.adjustment_date', '<=', $dateTo);
-
-            $inventoryWriteOffs = (float) ($adjQuery->first()->write_off ?? 0);
+            $adjWriteOff = $adjBase()->where('stock_adjustment_items.direction', 'SUBTRACT');
+            $adjAdded = $adjBase()->where('stock_adjustment_items.direction', 'ADD');
+            foreach ([$adjWriteOff, $adjAdded] as $q) {
+                BranchScope::constrain($q, 'stock_adjustment_headers.branch_id', $branchId);
+                if ($dateFrom) $q->where('stock_adjustment_headers.adjustment_date', '>=', $dateFrom);
+                if ($dateTo) $q->where('stock_adjustment_headers.adjustment_date', '<=', $dateTo);
+            }
+            $inventoryWriteOffs = (float) ($adjWriteOff->first()->val ?? 0);
+            $inventoryAdditions = (float) ($adjAdded->first()->val ?? 0);
         }
 
-        $totalCogs = $salesCogs + $purchaseShipping - $purchaseReturns + $inventoryWriteOffs - $salesReturnsCogs;
+        $totalCogs = $salesCogs + $purchaseShipping - $purchaseReturns + $inventoryWriteOffs - $inventoryAdditions - $salesReturnsCogs;
 
         $data['cogs'] = [
             ['label' => 'COGS (Sold Items)', 'value' => $salesCogs],
@@ -221,6 +230,7 @@ class ProfitLossReportController extends Controller
             ['label' => 'Less: Purchase Returns', 'value' => -$purchaseReturns],
             ['label' => 'Less: COGS of Sales Returns', 'value' => -$salesReturnsCogs],
             ['label' => 'Add: Inventory Write-offs', 'value' => $inventoryWriteOffs],
+            ['label' => 'Less: Inventory Additions', 'value' => -$inventoryAdditions],
         ];
         $data['total_cogs'] = $totalCogs;
 
@@ -239,9 +249,14 @@ class ProfitLossReportController extends Controller
         $operatingExpenses = [];
         $totalOpEx = 0;
 
-        // General expenses
+        // General expenses — cash-basis: only money that has actually left.
+        // UNPAID/draft/rejected/cancelled expenses never carry payments, so
+        // amount_paid is 0 for them anyway; the status filter makes the
+        // intent explicit. PARTIALLY_PAID contributes only its paid portion.
         if ($this->tableExists('expenses')) {
-            $expQuery = DB::table('expenses')->whereNull('expenses.deleted_at')->where('company_id', $companyId);
+            $expQuery = DB::table('expenses')->whereNull('expenses.deleted_at')
+                ->where('company_id', $companyId)
+                ->whereIn('payment_status', ['PARTIALLY_PAID', 'PAID']);
             BranchScope::constrain($expQuery, 'branch_id', $branchId);
             if ($dateFrom) $expQuery->where('expense_date', '>=', $dateFrom);
             if ($dateTo) $expQuery->where('expense_date', '<=', $dateTo);
@@ -250,7 +265,7 @@ class ProfitLossReportController extends Controller
             $hasCategory = $this->columnExists('expenses', 'category');
             if ($hasCategory) {
                 $expGroups = (clone $expQuery)
-                    ->select('category', DB::raw('SUM(amount) as total'))
+                    ->select('category', DB::raw('SUM(amount_paid) as total'))
                     ->groupBy('category')
                     ->get();
                 foreach ($expGroups as $g) {
@@ -259,7 +274,7 @@ class ProfitLossReportController extends Controller
                     $totalOpEx += $val;
                 }
             } else {
-                $val = (float) (clone $expQuery)->sum('amount');
+                $val = (float) (clone $expQuery)->sum('amount_paid');
                 $operatingExpenses[] = ['label' => 'General Expenses', 'value' => $val];
                 $totalOpEx += $val;
             }
@@ -358,7 +373,7 @@ class ProfitLossReportController extends Controller
             $monthlyRevenue = DB::table('sale_items')
                 ->join('sales', 'sale_items.sale_id', '=', 'sales.id')->whereNull('sales.deleted_at')
                 ->whereIn('sale_items.sale_id', clone $saleIds)
-                ->selectRaw("DATE_FORMAT(sales.sale_date, '%b %Y') as month, SUM(sale_items.net_base) as revenue, SUM(sale_items.quantity * sale_items.unit_cost) as cogs")
+                ->selectRaw("DATE_FORMAT(sales.sale_date, '%b %Y') as month, SUM(sale_items.net_base - " . \App\Support\InvoiceDiscount::saleItemShareSql() . ") as revenue, SUM(sale_items.quantity * sale_items.unit_cost) as cogs")
                 ->groupBy('month')
                 ->get()
                 ->keyBy('month');
@@ -414,6 +429,29 @@ class ProfitLossReportController extends Controller
             }
         }
 
+        // Net posted stock adjustments by month (SUBTRACT − ADD, batch-cost
+        // valued) — keeps monthly COGS consistent with the summary's COGS.
+        $monthlyAdj = collect();
+        if ($this->tableExists('stock_adjustment_headers') && $this->tableExists('stock_adjustment_items') && $this->tableExists('products')) {
+            $adjQuery = DB::table('stock_adjustment_headers')->whereNull('stock_adjustment_headers.deleted_at')
+                ->join('stock_adjustment_items', 'stock_adjustment_headers.id', '=', 'stock_adjustment_items.stock_adjustment_header_id')
+                ->join('products', 'stock_adjustment_items.product_id', '=', 'products.id')->whereNull('products.deleted_at')
+                ->leftJoin('product_batches', 'stock_adjustment_items.batch_id', '=', 'product_batches.id')
+                ->where('stock_adjustment_headers.company_id', $companyId)
+                ->where('stock_adjustment_headers.status', 'posted')
+                ->where('stock_adjustment_headers.adjustment_date', '>=', $dateFrom)
+                ->where('stock_adjustment_headers.adjustment_date', '<=', $dateTo);
+            BranchScope::constrain($adjQuery, 'stock_adjustment_headers.branch_id', $branchId);
+            $monthlyAdj = $adjQuery
+                ->selectRaw("DATE_FORMAT(stock_adjustment_headers.adjustment_date, '%b %Y') as month,
+                    SUM(CASE WHEN stock_adjustment_items.direction = 'SUBTRACT' THEN 1 ELSE -1 END
+                        * ABS(stock_adjustment_items.adjusted_quantity)
+                        * COALESCE(product_batches.unit_cost, products.cost_price)) as net")
+                ->groupBy('month')
+                ->get()
+                ->keyBy('month');
+        }
+
         // Operating expenses by month (payslips + expenses)
         $monthlyOpEx = [];
         if ($this->tableExists('payslips')) {
@@ -426,16 +464,22 @@ class ProfitLossReportController extends Controller
             }
         }
         if ($this->tableExists('expenses')) {
-            $expQuery = DB::table('expenses')->whereNull('expenses.deleted_at')->where('company_id', $companyId);
+            $expQuery = DB::table('expenses')->whereNull('expenses.deleted_at')->where('company_id', $companyId)
+                ->whereIn('payment_status', ['PARTIALLY_PAID', 'PAID']);
             BranchScope::constrain($expQuery, 'branch_id', $branchId);
             $expQuery->where('expense_date', '>=', $dateFrom)->where('expense_date', '<=', $dateTo);
-            $expRows = $expQuery->selectRaw("DATE_FORMAT(expense_date, '%b %Y') as month, SUM(amount) as total")->groupBy('month')->get();
+            $expRows = $expQuery->selectRaw("DATE_FORMAT(expense_date, '%b %Y') as month, SUM(amount_paid) as total")->groupBy('month')->get();
             foreach ($expRows as $r) {
                 $monthlyOpEx[$r->month] = ($monthlyOpEx[$r->month] ?? 0) + (float) $r->total;
             }
         }
 
         foreach ($months as $i => $m) {
+            $adj = (float) ($monthlyAdj->get($m)?->net ?? 0);
+            if ($adj !== 0.0) {
+                $series[1]['data'][$i] += $adj;
+                $series[2]['data'][$i] = $series[0]['data'][$i] - $series[1]['data'][$i];
+            }
             $opex = $monthlyOpEx[$m] ?? 0;
             $series[3]['data'][$i] = $series[2]['data'][$i] - $opex;
         }
@@ -460,9 +504,10 @@ class ProfitLossReportController extends Controller
 
         $rows = [];
 
-        // General expenses
+        // General expenses — paid portion only (cash basis, matches summary).
         if ($this->tableExists('expenses')) {
-            $expQuery = DB::table('expenses')->whereNull('expenses.deleted_at')->where('company_id', $companyId);
+            $expQuery = DB::table('expenses')->whereNull('expenses.deleted_at')->where('company_id', $companyId)
+                ->whereIn('payment_status', ['PARTIALLY_PAID', 'PAID']);
             BranchScope::constrain($expQuery, 'branch_id', $branchId);
             if ($dateFrom) $expQuery->where('expense_date', '>=', $dateFrom);
             if ($dateTo) $expQuery->where('expense_date', '<=', $dateTo);
@@ -470,7 +515,7 @@ class ProfitLossReportController extends Controller
             $hasCategory = $this->columnExists('expenses', 'category');
             if ($hasCategory) {
                 $groups = (clone $expQuery)
-                    ->select('category', DB::raw('SUM(amount) as total'), DB::raw('COUNT(*) as cnt'))
+                    ->select('category', DB::raw('SUM(amount_paid) as total'), DB::raw('COUNT(*) as cnt'))
                     ->groupBy('category')
                     ->get();
                 foreach ($groups as $g) {
@@ -482,7 +527,7 @@ class ProfitLossReportController extends Controller
                     ];
                 }
             } else {
-                $total = (float) (clone $expQuery)->sum('amount');
+                $total = (float) (clone $expQuery)->sum('amount_paid');
                 $cnt = (int) (clone $expQuery)->count();
                 if ($total > 0) {
                     $rows[] = ['category' => 'General Expenses', 'amount' => $total, 'count' => $cnt, 'type' => 'expense'];
@@ -531,6 +576,27 @@ class ProfitLossReportController extends Controller
         if ($accessible !== null) {
             $branches = $branches->whereIn('id', $accessible)->values();
         }
+
+        // Net posted stock adjustments per branch (SUBTRACT − ADD,
+        // batch-cost valued) — matches the summary's COGS treatment.
+        $branchAdj = collect();
+        if ($this->tableExists('stock_adjustment_headers') && $this->tableExists('stock_adjustment_items') && $this->tableExists('products')) {
+            $branchAdj = DB::table('stock_adjustment_headers')->whereNull('stock_adjustment_headers.deleted_at')
+                ->join('stock_adjustment_items', 'stock_adjustment_headers.id', '=', 'stock_adjustment_items.stock_adjustment_header_id')
+                ->join('products', 'stock_adjustment_items.product_id', '=', 'products.id')->whereNull('products.deleted_at')
+                ->leftJoin('product_batches', 'stock_adjustment_items.batch_id', '=', 'product_batches.id')
+                ->where('stock_adjustment_headers.company_id', $companyId)
+                ->where('stock_adjustment_headers.status', 'posted')
+                ->when($dateFrom, fn ($q) => $q->where('stock_adjustment_headers.adjustment_date', '>=', $dateFrom))
+                ->when($dateTo, fn ($q) => $q->where('stock_adjustment_headers.adjustment_date', '<=', $dateTo))
+                ->selectRaw("stock_adjustment_headers.branch_id,
+                    SUM(CASE WHEN stock_adjustment_items.direction = 'SUBTRACT' THEN 1 ELSE -1 END
+                        * ABS(stock_adjustment_items.adjusted_quantity)
+                        * COALESCE(product_batches.unit_cost, products.cost_price)) as net")
+                ->groupBy('stock_adjustment_headers.branch_id')
+                ->get()
+                ->keyBy('branch_id');
+        }
         $rows = [];
 
         foreach ($branches as $branch) {
@@ -544,8 +610,10 @@ class ProfitLossReportController extends Controller
                 if ($dateFrom) $sq->where('sale_date', '>=', $dateFrom);
                 if ($dateTo) $sq->where('sale_date', '<=', $dateTo);
                 $saleIds = (clone $sq)->select('id');
-                $it = DB::table('sale_items')->whereIn('sale_id', clone $saleIds)
-                    ->selectRaw('SUM(net_base) as revenue, SUM(quantity * unit_cost) as cogs')->first();
+                $it = DB::table('sale_items')
+                    ->join('sales', 'sale_items.sale_id', '=', 'sales.id')->whereNull('sales.deleted_at')
+                    ->whereIn('sale_id', clone $saleIds)
+                    ->selectRaw('SUM(net_base - ' . \App\Support\InvoiceDiscount::saleItemShareSql() . ') as revenue, SUM(quantity * unit_cost) as cogs')->first();
                 $netRevenue = (float) ($it->revenue ?? 0);
                 $cogs = (float) ($it->cogs ?? 0);
 
@@ -564,12 +632,13 @@ class ProfitLossReportController extends Controller
                 }
             }
 
-            // Expenses
+            // Expenses — paid portion only (cash basis, matches summary).
             if ($this->tableExists('expenses')) {
-                $eq = DB::table('expenses')->whereNull('expenses.deleted_at')->where('company_id', $companyId)->where('branch_id', $branch->id);
+                $eq = DB::table('expenses')->whereNull('expenses.deleted_at')->where('company_id', $companyId)->where('branch_id', $branch->id)
+                    ->whereIn('payment_status', ['PARTIALLY_PAID', 'PAID']);
                 if ($dateFrom) $eq->where('expense_date', '>=', $dateFrom);
                 if ($dateTo) $eq->where('expense_date', '<=', $dateTo);
-                $opex += (float) (clone $eq)->sum('amount');
+                $opex += (float) (clone $eq)->sum('amount_paid');
             }
 
             // Payroll
@@ -580,6 +649,7 @@ class ProfitLossReportController extends Controller
                 $opex += (float) (clone $pq)->sum('gross_pay');
             }
 
+            $cogs += (float) ($branchAdj->get($branch->id)?->net ?? 0);
             $grossProfit = $netRevenue - $cogs;
             $netProfit = $grossProfit - $opex;
 
@@ -768,20 +838,27 @@ class ProfitLossReportController extends Controller
             }
         }
 
-        // Aggregate opening_stock_items as fallback baseline
+        // Aggregate POSTED opening_stock_items as fallback baseline — qty at
+        // the price actually paid at intake (unit_cost), not today's catalog
+        // cost. Drafts never moved stock, so they can't be a baseline.
         $openingStockMap = [];
         if ($this->tableExists('opening_stock_items') && $this->tableExists('opening_stock_headers')) {
             $osQuery = DB::table('opening_stock_items')
                 ->join('opening_stock_headers', 'opening_stock_items.opening_stock_header_id', '=', 'opening_stock_headers.id')
-                ->where('opening_stock_headers.company_id', $companyId);
+                ->where('opening_stock_headers.company_id', $companyId)
+                ->where('opening_stock_headers.status', 'posted');
             BranchScope::constrain($osQuery, 'opening_stock_headers.branch_id', $branchId);
             $osRows = $osQuery->select(
                 'opening_stock_items.product_id',
-                DB::raw('SUM(opening_stock_items.quantity) as total_qty')
+                DB::raw('SUM(opening_stock_items.quantity) as total_qty'),
+                DB::raw('SUM(opening_stock_items.quantity * opening_stock_items.unit_cost) as total_cost')
             )->groupBy('opening_stock_items.product_id')->get();
 
             foreach ($osRows as $os) {
-                $openingStockMap[$os->product_id] = (float) $os->total_qty;
+                $openingStockMap[$os->product_id] = [
+                    'qty' => (float) $os->total_qty,
+                    'cost' => (float) $os->total_cost,
+                ];
             }
         }
 
@@ -798,9 +875,12 @@ class ProfitLossReportController extends Controller
             // Opening qty = current - all movements from opening date onwards
             $openingQty = $currentQty - $fromOpeningDelta;
 
-            // If no date_from specified, use opening_stock_items as baseline
+            // If no date_from specified, use posted opening_stock_items as
+            // baseline — the intake docs' own qty and paid cost.
+            $openingValuePurchase = $openingQty * $costPrice;
             if (!$dateFrom && isset($openingStockMap[$sr->product_id])) {
-                $openingQty = $openingStockMap[$sr->product_id];
+                $openingQty = $openingStockMap[$sr->product_id]['qty'];
+                $openingValuePurchase = $openingStockMap[$sr->product_id]['cost'];
             }
 
             // Closing qty = current - movements after closing date
@@ -820,7 +900,7 @@ class ProfitLossReportController extends Controller
                 'closing_qty' => $closingQty,
                 'cost_price' => $costPrice,
                 'selling_price' => $sellingPrice,
-                'opening_value_purchase' => $openingQty * $costPrice,
+                'opening_value_purchase' => $openingValuePurchase,
                 'opening_value_sales' => $openingQty * $sellingPrice,
                 'closing_value_purchase' => $closingQty * $costPrice,
                 'closing_value_sales' => $closingQty * $sellingPrice,

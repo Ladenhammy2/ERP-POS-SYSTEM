@@ -77,3 +77,15 @@ __pycache__/
 
 Homestead.json
 Homestead.yaml
+
+# Local business data — never commit customer/product dumps
+Customers.xlsx
+customers-phone-issues.txt
+product-import-template.csv
+
+# Documentation-screenshot tooling — local artifacts only
+scripts/.docs-demo.json
+scripts/.doc-*.png
+scripts/.probe-*.png
+scripts/.after-login.png
+scripts/.login-*.png

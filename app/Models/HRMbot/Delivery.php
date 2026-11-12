@@ -25,6 +25,7 @@ class Delivery extends Model
 
     protected $fillable = [
         'company_id',
+        'branch_id',
         'employee_id',
         'delivery_number',
         'title',

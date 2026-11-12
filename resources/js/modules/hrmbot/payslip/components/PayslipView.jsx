@@ -2,6 +2,7 @@ import React from 'react';
 import { Printer, X } from 'lucide-react';
 import { useCurrencyFormatter } from '../../../../components/shared';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
+import { printHtml } from '../../../../native/print';
 
 export default function PayslipView({ payslip, onClose }) {
     const { toFixed } = useCurrencyFormatter();
@@ -21,8 +22,7 @@ export default function PayslipView({ payslip, onClose }) {
 
     const handlePrint = () => {
         const printContent = document.getElementById('payslip-print-area');
-        const win = window.open('', '_blank');
-        win.document.write(`
+        const html = `
             <html><head><title>Payslip ${payslip.payslip_number}</title>
             <style>
                 body { font-family: sans-serif; padding: 40px; color: #1e293b; }
@@ -37,7 +37,14 @@ export default function PayslipView({ payslip, onClose }) {
                 .summary-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 14px; }
                 .total { border-top: 2px solid #1e293b; margin-top: 8px; padding-top: 12px; font-size: 18px; font-weight: bold; }
             </style></head><body>${printContent.innerHTML}</body></html>
-        `);
+        `;
+        const win = window.open('', '_blank');
+        if (!win) {
+            // Android WebView can't open popups — print via the native bridge.
+            printHtml(html, `Payslip ${payslip.payslip_number}`);
+            return;
+        }
+        win.document.write(html);
         win.document.close();
         win.focus();
         win.print();

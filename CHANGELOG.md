@@ -5,6 +5,427 @@ Format follows [Keep a Changelog](https://keepachangelog.com);
 versions follow the Android `versionName` / `versionCode` in
 `android/app/build.gradle` (mirrored in `package.json`).
 
+## [Unreleased]
+
+## [1.5.0] — versionCode 10
+
+### Added
+- **"What's new" login modal.** On the first successful sign-in after an
+  update is published (the newest `systemUpdates.js` entry), the release
+  notes pop over the dashboard/portal — same tone-chipped sections as
+  the System Updates page. Dismissal posts `api/system-updates/seen`,
+  stamping `users.last_seen_update_version` so each update shows exactly
+  once per user; only the latest published update is ever modal'd.
+- **POS report-page accent strips.** All 24 pages under
+  `modules/posbot/reports` now carry the blue `h-1` top strip on every
+  section card: 21 `overflow-hidden` section/tab containers get the
+  clipped strip, and 76 padded cards (every chart/graph card, the P&L
+  statement card, the report placeholder) get the negative-margin bleed
+  strip (`-mt-{pad} -mx-{pad} rounded-t-xl`). The 67 DataTables nested
+  inside those containers were flattened to `card={false}` — the wrapper
+  now owns the single strip at the section's top edge instead of a
+  floating strip mid-card (same convention as the dashboard and ledger
+  views); standalone report tables keep card mode and their own strip.
+- **DateRangePicker brand-teal restyle.** The last indigo surface moves
+  to the brand palette: start/end day cells are solid `#00b4a0`,
+  in-range cells use a `bg-[#00b4a0]/10` tint (teal-700 text light /
+  teal-300 dark for legibility), preset rows and mobile preset chips
+  hover the sidebar's `#e6fffb` wash, Apply is `#00b4a0` → `#009d8b`,
+  and the trigger's Calendar icon is teal. The in-panel theme toggle is
+  unchanged — it intentionally mirrors the app's `theme` key.
+- **Filter-section card restyle.** The collapsible "Filters" cards —
+  `ContextFilterStrip` (dashboards) and `FilterDropdown variant="section"`
+  (page headers) — now match the app's section chrome: white/dark
+  rounded-xl card with the blue `h-1` top strip (strip carries
+  `rounded-t-xl`, no `overflow-hidden`, so the AsyncSelect popovers still
+  escape). The Funnel icon and active-count badge move from off-palette
+  indigo to the brand teal `#00b4a0`.
+- **Sidebar active-item indicator.** The active nav entry keeps its teal
+  wash and now also shows a rounded teal pill on its left edge
+  (`before:` pseudo-element — no markup, no layout shift). Applies to
+  leaf items, parent/child rows, the POS and HRM category headers, and
+  the collapsed icon rail where the wash alone was hard to read.
+- **KPI card semantic accent bar.** `KpiCard` now activates its `color`
+  prop visually: a 4px bar down the left edge in the card's semantic
+  colour (indigo/green/blue/purple/red/amber/teal/slate/cyan/orange),
+  rendered in both loaded and loading-skeleton states. Applies
+  system-wide — dashboard, reports, HRM analytics, portal.
+- **Dashboard accent strips.** The POS dashboard's section cards (Top 5
+  Customers/Suppliers, Recent Sales/Purchases, Reorder/Expiry alerts,
+  Monthly Sales Trend) carry the same `h-1 bg-blue-500` top strip the
+  shared `DataTable` card mode renders — the dashboard tables pass
+  `card={false}` inside their own wrappers, so the strip lives on the
+  wrappers.
+- **POS terminal card-size selector.** A Small / Medium / Large segmented
+  control sits at the right end of the category-chips row; the choice is a
+  per-device preference persisted in `localStorage`
+  (`pos_terminal_card_size`, default Medium — identical to the previous
+  fixed layout). Small packs up to 12 columns for dense catalogs, Large
+  drops to 2–6 with bigger type and image. Cards scale padding, name,
+  price, and placeholder icon together; stock/expiry badges unchanged.
+  Added `Grid2x2`/`Grid3x3`/`LayoutGrid` to the `lucideFaShim` export list
+  (FontAwesome `faTableCellsLarge` / `faTableCells` / `faGrip`). The cart
+  panel is now a fixed side-rail (`lg:w-[42rem] xl:w-[48rem]`) instead of
+  `max-w-5xl`, leaving the grid a guaranteed share on every screen.
+- **Product image file upload.** The create/edit product "Product Image URL"
+  text field is now a file chooser with an inline thumbnail preview, a
+  Change/Remove affordance, and a client-side guard (image MIME, ≤4MB).
+  Uploads post as multipart `image_file` to `api/products` (edit uses POST
+  + `_method=PUT` — PHP cannot parse multipart PUT); the backend validates
+  `image|mimes:jpeg,jpg,png,webp,gif|max:4096`, stores under
+  `public/product-images/` (hashed filename, same convention as company
+  logos), and persists the `asset()` URL so `<img src>` consumers — All
+  Products, POS terminal, product view, offline catalog — need no change.
+  The remote-URL `image` field remains accepted for API/back-compat, and a
+  file wins when both are sent. Edit without a new file preserves the
+  stored image; replacing or explicitly clearing it unlinks the old file —
+  only when it resolves under this install's own `product-images/` dir
+  (basename + strict filename whitelist, so external URLs and foreign
+  paths are never touched). Soft-deleted products keep their file for
+  restore. Cross-company updates stay 404 via the scoped route binding.
+
+### Fixed
+- **Sidebar showed Home, POS, and POS Dashboard all active at once.** The
+  "POS Dashboard" item shared the literal key `home` with the top-level
+  "Home" entry (both render `PosHomePage`), so every `activeKey === 'home'`
+  match lit both items — and the POS section header via `isPosActive`.
+  POS Dashboard now has its own key `pos.home` rendering the same page:
+  Home lights only on `home`, POS Dashboard only on `pos.home`, and the
+  POS section header only when a real POS item is active. The terminal's
+  onBack now lands on `pos.home` so the correct owner stays lit.
+- **Receipt logos rendered left-aligned in the app.** Both receipt blades
+  relied on `text-align: center` to center the logo — but the receipt
+  HTML is injected into the SPA DOM (`thermal-receipt-print-root`) where
+  Tailwind's preflight forces `img { display: block }`, defeating
+  `text-align`. `.logo` (thermal) and `.co-logo` (payment voucher) now
+  use `display: block; margin: 0 auto` — centered in standalone, DOM
+  preview, and print-iframe contexts alike.
+- **Mobile print preview never opened (invoices, packing slips, all
+  documents).** The earlier anti-crash wrap made every native print
+  failure a silent dead-end: `PrintManager.printAdapter()` caught the
+  throw and never invoked the finish callback, so the JS promise hung
+  forever — no crash, no preview, no message. Three more paths did the
+  same: `getPrintService()` returning null on devices with no print
+  service, `printPdf`'s bare `return` on a null stream, and the hidden
+  print WebView when `onPageFinished` never fires. Now every failure
+  invokes the JS callback (`false`), logs the real exception to logcat,
+  and — when the device has no usable print path at all — the document
+  is written to the app cache and opened externally via the existing
+  FileProvider (`ACTION_VIEW`/`ACTION_SEND`) so users can still view,
+  share, or print it from another app. The hidden WebView gets a 20s
+  watchdog, and `resources/js/native/print.js` surfaces a once-per-
+  session alert ("check Settings → Printing") whenever native print
+  reports failure instead of failing invisibly.
+- **Stale test fixtures after the credit/backdate hardening.** 41 tests
+  across 13 files failed on the deliberately tightened policies, not real
+  bugs: unpaid walk-in fixtures tripped `CreditPolicy::assertCanExtend`
+  (completed sale with `balance_due` now requires a named customer), and
+  incidental historical dates (`2026-08/09/10`) tripped
+  `BackdatePolicy::assert` for non-admin actors before the register check
+  under test could run. Fixtures now name a customer with no credit limit
+  where unpaid credit is incidental, and incidental dates use `now()` so
+  `register_required`, attribution, segregation and expiry assertions
+  reach the check they mean to exercise. No production code changed;
+  `tests/Feature/POSbot` + `Modules/Accounting/Tests/Feature` are fully
+  green (568 tests).
+- **Discounts invisible in the ledger + purchase AP never reconciled.**
+  Sale journals netted both discount types inside the revenue credit
+  (`grand_total − tax`), so nothing showed what discounts were granted;
+  and the purchase side was worse — GRN `net_unit_cost` ignored the PO's
+  invoice discount, order tax, shipping and even line tax, so
+  `Dr Inventory / Cr AP` never equalled the payable slice while
+  `received_grand_total` (the `balance_due`/PAID basis) summed only
+  `line_total × ratio`. A discounted or taxed PO could never reach PAID
+  and fully-paid POs left a phantom AP residue. Now: new 4300 "Sales
+  Discounts" contra-revenue account + `sale.discounts` mapping — the
+  sale journal debits `discount_total + invoice_discount_amount` there
+  and credits 4100 at the pre-discount figure (net revenue unchanged,
+  P&L shows gross less discounts). `GoodsReceivedNoteItem` gains
+  `invoice_discount_share`/`order_tax_share`/`shipping_share`, and the
+  shared `receiptLineFinancials` computes the landed cost (billed net +
+  line tax + weighted share of header charges) that flows into
+  `net_unit_cost`, WAC, batch cost and `total_net_amount` — so
+  Σ GRN total_net == `received_grand_total` == the payable, and AP
+  zeroes on full payment. A FIXED line discount is now prorated by
+  received ratio instead of being applied in full on every partial
+  receipt. `Modules/Accounting/Tests/Feature/DiscountLandedCostTest`
+  pins all of it.
+- **Invoice discount missing from every item-level report.** The discount
+  is stored on the document header (`sales.invoice_discount_amount` /
+  `purchase_orders.invoice_discount_amount`) but item aggregates summed
+  `sale_items.net_base` / `discount_amount` — so a sale made with only an
+  invoice discount showed zero discount in the sales report and its
+  revenue/profit was overstated. New `App\Support\InvoiceDiscount` shares
+  the header discount across items proportional to `net_base`/`net_cost`
+  (same rule `SalesReturnService` uses for `invoice_discount_share`), and
+  every consumer was updated: sales report KPI (`line_discounts` +
+  `invoice_discounts`), sale details table + export (new Discount column
+  + `total_discount`), by-product/category/brand/branch breakdowns,
+  revenue/profit trend charts, product sale report (per-row
+  `invoice_discount_share` column + aggregates), product report, product
+  trend report, profit & loss (revenue, monthly and per-branch), purchase
+  report + product purchase report (discounts/net_cost/line_total net of
+  share, prorated by received ratio), and the Sales list page (new
+  Discount column showing `discount_total + invoice_discount_amount`).
+  Accounting journals were already correct (`grand_total − tax` nets the
+  discount).
+- **Quotation/proforma invoice discount and order tax were never saved.**
+  Both create pages already computed an invoice-level discount and order
+  tax into the displayed grand total, but `buildPayload` never sent them,
+  the controllers never validated them, and the tables had no columns —
+  so every saved document's `grand_total` silently ignored both, and
+  `convertToSale`/`convertToQuotation`/`makeProforma` dropped the invoice
+  discount entirely. New columns `invoice_discount_*` + `order_tax_*` on
+  `quotations` and `proformas`; store/update validate, enforce the
+  `PricingPolicy` discount cap on the document-level discount, compute
+  `grand_total = Σ line_total − invoice_discount + order_tax`, and fall
+  back to stored values when an edit omits the fields. Both `convertToSale`
+  paths and both sale→document conversions now carry the fields through;
+  view pages and PDFs show the breakdown, and the edit form restores the
+  saved values.
+- **`SaleController::update` orphaned receivables on omitted customer_id.**
+  The write used `$validated['customer_id'] ?? null`, so an edit that did
+  not resend the customer silently converted a credit sale into a
+  walk-in (then hit the credit guard, or lost the receivable's owner).
+  An omitted field now keeps the stored customer — an explicit `null`
+  still clears deliberately — matching the stored-value fallback the
+  STORE_CREDIT guard already used.
+
+### Security
+- **SA-01 — no more shipped superadmin credential.** The seeder no longer
+  assigns `password` to `superadmin@pay.com`: it uses
+  `SUPERADMIN_SEED_PASSWORD` when set, otherwise generates a random
+  password printed once to the console. New `users.force_password_change`
+  flag + `ForcePasswordChange` middleware API-lock a flagged account
+  (every `*/api/*` path except user/logout/change-password/csrf/csp) until
+  it rotates via `api/auth/change-password`, which clears the flag. A
+  superadmin still holding the literal default is flagged at login and at
+  reseed — no deploy step needed to pick up protection on existing
+  installs. SPA renders a full-screen forced-change page
+  (`app.jsx` → `ForcePasswordChangeScreen`).
+- **SA-02 — pending checkouts can't shadow a live plan.** New
+  `SubscriptionService::governingFor()` (latest NON-pending row) now backs
+  `writable()`, `effectiveStatus()`, module filtering and package-limit
+  checks: a pending upgrade no longer read-locks a paying tenant nor
+  pre-grants the target package's module set/limits. `rejectPayment()`
+  cancels the failed attempt's pending subscription so the prior plan
+  resurfaces — except when it's the company's only row (cancelling would
+  read as a legacy no-subscription install = unrestricted).
+  `api/company/current` reports the governing package.
+- **SA-03 — coupon redemption is atomic.** The old
+  `isUsable()`-then-`increment()` pair was a TOCTOU: two racing checkouts
+  could both consume a `max_uses=1` code, and a use burned the moment a
+  pending payment was created — rejected or superseded attempts kept it.
+  `SubscriptionService::consumeCoupon()` is a single conditional UPDATE
+  inside the checkout transaction; `cancelPending()`/`releaseCoupon()`
+  return the use when an attempt is rejected or superseded, so only a
+  *standing* redemption counts. Coupon preview (`coupons/apply`) never
+  consumes.
+- **SA-04 — every console mutation is audited.** New
+  `Modules\Superadmin\Support\SaAudit` writer; payment approve/reject,
+  package/coupon/affiliate create+update+delete, commission mark-paid,
+  settings update, and communicator sends now write `audit_logs` rows
+  (actor, subject, old/new values, IP, UA). Payment reviews audit inside
+  their row-lock transaction so action and trail can't diverge; broadcast
+  rows record subject + recipient scope, never bodies or addresses.
+- **SA-05 — sensitive writes need a fresh password.** Every mutating
+  `superadmin` route now carries `password.confirm`: the session needs an
+  `auth.password_confirmed_at` marker fresher than `AUTH_PASSWORD_TIMEOUT`
+  (new env, default 300s). `api/auth/verify-password` mints the marker
+  (throttled, failures audited, success audited) — login itself does NOT
+  grant it. A 423 answers missing/stale markers; the SPA's axios
+  interceptor (`lib/passwordConfirm.js`) raises the global
+  `PasswordConfirmGate` modal, shares one confirmation across a burst of
+  423s, and replays the original request transparently. Non-superadmins
+  still 403 before the confirm check.
+- **SA-06 — CSP enforced in production.** `.env.production` now sets
+  `CSP_ENFORCE=true` (was Report-Only); the policy is `'self'` everywhere
+  with `object-src 'none'`/`base-uri`/`frame-ancestors`, Vite-hot loosening
+  confined to dev, and `report-uri /api/csp-report` keeps collecting even
+  under enforcement.
+- **SA-07 — console state guards.** Deleting a redeemed coupon is refused
+  (deactivate instead — `used_count`/ledger history); suspend/activate
+  refuse no-op transitions instead of minting fake audit rows; package
+  assignment refuses while a payment review is pending;
+  `commissions/{id}/pay` row-locks and 422s a non-pending commission so a
+  double-click can't pay twice.
+- **SA-08 — one redemption per company per coupon.** New
+  `sa_coupon_redemptions` ledger (`unique(coupon_id, company_id)`, bound
+  to the subscription) written inside `consumeCoupon` — a tenant can't
+  re-enter the same code next billing cycle, and a released redemption
+  (reject/supersede) frees the company to retry. Preview warns early.
+- **SA-09 — bulk mail rate-limited.** `communicator/send` is throttled
+  10/min per operator on top of `password.confirm` — a hijacked or
+  careless session can't turn the console into a spam relay.
+- **SA-10 — all console inputs bounded.** Package `price`/limits/
+  `sort_order`, coupon `amount`/`max_uses`/`expires_at` (must be future,
+  ≤20y), `assign-package` `ends_at` (not past, ≤50y) now carry hard
+  bounds — no negative, overflow, or absurd-precision values reach the
+  schema; `commission_rate` was already `0–100`, and upload fields keep
+  their mime/size caps.
+- **SA-11 — payment-proof garbage collection.** `uploadProof` deletes
+  the replaced file; proofs stream with `Content-Security-Policy:
+  sandbox` + `nosniff` (uploaded content can't script the app origin);
+  new daily `superadmin:purge-payment-proofs` clears rejected-payment
+  proofs past a retention window (`--days=90`, keyed on `updated_at` so
+  never-reviewed superseded rows expire too) and sweeps files no row
+  references. Approved-payment proofs are kept forever — they're the
+  audit trail for money received.
+- **SA-12 — package limits cover every creation path.** `SubscriptionGate::
+  limitHeadroom()` exposes remaining slots (NULL = uncapped);
+  `EnforceSubscription::LIMIT_ROUTES` is now regex-matched and also
+  covers `api/products/import` plus quotation/proforma `convert`
+  endpoints that mint invoices without touching `api/sales`. Offline
+  sync replays bypass middleware entirely (direct controller dispatch),
+  so `OfflineSyncController` bounds each `sale` item against invoice
+  headroom and decrements per synced sale — a capped tenant's queued
+  offline sales fail per-item instead of silently minting over-limit
+  invoices; `ProductImportController` rejects a bulk file larger than
+  the plan's remaining product slots.
+- **Final sweep fixes.** `impersonation_ended` audit rows no longer
+  fabricate `company_id = 1` when no tenant resolves (platform-level
+  NULL instead); `SendEmail` declares `tries = 3`/`backoff = 60` so a
+  dead mailer can't hold a communicator blast hostage forever.
+- **NTF-01 — notification gateway SSRF closed end-to-end.** The old
+  save-time check only inspected the URL *string* — DNS resolved at
+  REQUEST time (decimal/hex IP literals, `*.nip.io` metadata names,
+  rebound hostnames all passed) and Guzzle followed redirects into
+  whatever it approved. New `Support\SafeGatewayUrl` resolves the host
+  (A + AAAA, IPv4-mapped IPv6 unwrapped, `localhost` named explicitly)
+  and aborts on link-local/metadata space — `169.254.0.0/16`,
+  `0.0.0.0/8`, `100.100.100.200`, `metadata.google.internal` — while
+  still allowing RFC1918/LAN gateways over http and requiring https for
+  anything public or unresolvable. `SmsChannel`/`WhatsAppChannel` re-run
+  it at SEND time and disable redirects (`withoutRedirecting`), so a
+  post-save DNS flip can't slide through; `EmailChannel` applies the
+  same resolved-host check to `smtp_config.host`; `SettingController`
+  validates save-time for early errors. The `encryption=none` SMTP rule
+  now requires *proven* private resolution (not just a private-looking
+  hostname).
+- **NTF-02 — secret masking is structure-aware.** Key-name regex alone
+  let credentials stored as `extra_params.sig`/`.hmac`/`.pass` reach
+  `GET settings` and `audit_logs.new_values` in clear. New
+  `Support\SecretMasker` masks EVERY leaf inside `headers`/`extra_params`
+  (opaque credential maps) plus a widened key list (`sig|hmac|pass|pwd|
+  private|cert|salt|bearer|jwt|pin|seed`); `NtfSetting::masked()` and
+  `NtfAudit::maskSecrets()` both delegate — `••••••••` echoes restore on
+  save as before, audit rows write `***`.
+- **NTF-03 — JSON-shaped gateway errors are scrubbed.** The error
+  excerpt regex needed a bare `=`/`:`/space after the keyword, so
+  `{"token":"sk-…"}` replies persisted secrets verbatim into
+  `ntf_logs.error_message`. New `Support\ErrorScrubber` matches
+  quoted/whitespace separators (`"key" : "value"`, `'key':`) and all
+  three copies (`DispatchService::scrubError`, `SmsChannel::excerpt`,
+  `WhatsAppChannel::excerpt`) delegate to it.
+- **NTF-04 — one delivery claimant per log row.** `DispatchService::
+  deliver()` now claims `queued → sending` with an atomic conditional
+  update before touching a channel — a resend racing the original job,
+  or two resends, can never double-deliver the same message.
+  `resend()` refuses in-flight rows (`queued`/`sending`), the job's
+  `failed()` marks crashed `sending` rows `failed` (no stuck state), and
+  the log viewer gains a `Sending` status chip.
+- **NTF-05 — test emails go to self only.** `settings/test-email` used to
+  let any admin hit an arbitrary address through the tenant's configured
+  gateway and sender identity — a bounded phishing relay. Only a
+  superadmin may test against a foreign address now; tenant users
+  (admins included) can only receive the test at their own email.
+- **NTF-06 — system-mail sender domain pinned.** `email_from_address`
+  on the PLATFORM mailer (system mode, or custom mode without an SMTP
+  host) must share `mail.from.address`'s domain — a tenant can no longer
+  send `ceo@someone-else.com` with the app's sender reputation. Custom
+  mode with a configured host stays unrestricted (the tenant's own
+  relay). The effective-mailer check also catches flipping to
+  system/custom-no-host while a foreign sender sits in storage.
+- **NTF-07 — PDF branding is folder-confined.** `DocumentPdf::asset()`
+  now rejects `..` segments, requires the path to live under the
+  designated `logos`/`letterheads` folder, and verifies containment via
+  `realpath` under both `public/` and `storage/app/public/` roots — a
+  crafted `logo_path` can no longer smuggle arbitrary files into
+  outbound PDFs (latent; upload handlers already server-mint paths).
+- **NTF-08 — notification writes need a fresh password.** `password.confirm`
+  now guards `PUT templates/{trigger}`, `PUT settings`,
+  `POST settings/test-email`, `POST send`, and `POST logs/{log}/resend`
+  — the gateway-redirect and send-capable actions. The app-wide 423
+  interceptor raises the re-auth modal and retries automatically.
+- **NTF-09 — `{batches_table}` renders in expiry-alert emails.** Added to
+  `TagParser::RAW_HTML_TAGS` (cells are `e()`-escaped upstream) — the
+  seeded `expiry_alert` body no longer ships literal `&lt;table&gt;`
+  markup to recipients.
+- **NTF-10/11 — small correctness + least-privilege.** `restoreMasked`
+  now matches the exact 8-bullet sentinel (a credential literally set to
+  bullets stores as itself); `GET settings` only returns the
+  `internal_users` directory to `notifications.manage` holders/admins —
+  view-tier gets an empty list.
+
+## [1.4.2] — versionCode 9
+
+### Fixed
+- App closed instantly when tapping **Print** in the thermal receipt
+  preview (and could still die on other page prints): the native print
+  shim serialized the **entire app DOM** — POS product grid, every
+  modal, the preview itself — into one multi-megabyte string across
+  the Cordova bridge, which the plugin's second hidden WebView then
+  re-parsed; the memory spike let Android kill the process before the
+  system print sheet could ever open. The shim now builds the smallest
+  printable document instead: when a marked print root exists
+  (`#thermal-receipt-print-root`, as rendered by the receipt modal) it
+  sends just that subtree plus the page's `<style>` blocks; other pages
+  keep whole-document behaviour.
+- Native print failures can no longer take the app down at all —
+  `cordova-plugin-printer`'s `Printer.execute` now builds
+  `PrintManager` on `cordova.getActivity()` (guaranteed `Activity`, so
+  the plugin's `(Activity) context` casts can't throw) and wraps the
+  whole `pm.print(...)` dispatch in try/catch that reports
+  `completed=false`; `PrintManager.printAdapter` also guards the
+  `PrintManager.print()` call itself, covering PDF, HTML-WebView and
+  image paths uniformly. Worst case now degrades to a silent no-print
+  instead of a process kill.
+
+## [1.4.1] — versionCode 8
+
+### Fixed
+- App closed instantly when printing invoices and every other PDF
+  document — `cordova-plugin-printer`'s `printPdf` invoked Android
+  `PrintManager.print()` on the Cordova exec thread; it is now posted to
+  the UI thread like `printWebView` already was (HTML receipts never
+  crashed because that path was already main-threaded).
+
+## [1.4.0] — versionCode 7
+
+### Added
+- Native document printing via `cordova-plugin-printer` — documents are
+  handed to Android `PrintManager`; invoices, receipts, delivery notes,
+  packing slips, proformas, quotations, sales returns, stock
+  adjustments/transfers, payment receipts, payslips, and table exports
+  all print from inside the app.
+- `native/print.js` — `installNativePrintShim` patches
+  `Window.prototype.print` on native so every existing
+  `window.print()`, `iframe.contentWindow.print()`, and popup
+  `win.print()` prints that window's own document through the plugin;
+  `@media print` styles still apply.
+- `lib/printDoc.js` `printUrl(url, jobName)` — fetches server document
+  endpoints directly (WebViews cannot render PDFs in iframes — the root
+  cause of documents "not populating"), detects PDF vs HTML by magic
+  bytes, and hands `base64://…` or markup to the plugin; browsers keep
+  the original hidden-iframe flow.
+- Popup-print fallbacks in `DataTable` print export and `PayslipView` —
+  `window.open('')` returns null in a WebView, so the same markup now
+  routes to the native bridge.
+- "Update the app" alert when printing is invoked on a build without the
+  plugin bundled.
+- User-facing alert when a document cannot be fetched for printing.
+
+### Changed
+- `cordova-plugin-printer` sources patched to AndroidX
+  (`androidx.annotation.*`, `androidx.print.PrintHelper`,
+  `androidx.print:print:1.0.0` framework dep) — the plugin predates
+  AndroidX but Capacitor 8 builds are AndroidX-only.
+- `android.enableJetifier=true` for the plugin's legacy support deps.
+- Thermal receipt preview: printer machine pinned to the top of the
+  screen (paper feeds downward instead of re-centering), white dialog
+  chrome removed, long receipts scrollable inside the strip, machine
+  body widened to overhang the roll like a real printer.
+
 ## [1.3.2] — versionCode 6
 
 ### Added

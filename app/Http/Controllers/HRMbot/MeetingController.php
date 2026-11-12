@@ -139,6 +139,10 @@ class MeetingController extends Controller
                 'type' => $validated['type'] ?? 'physical',
                 'created_by' => Auth::id(),
                 'updated_by' => Auth::id(),
+                // Company-level row — visibility is the attendee list, not a
+                // branch stamp (SCOPE-001). Explicit NULL defeats the
+                // creating-hook session-branch auto-fill.
+                'branch_id' => null,
             ], $validated));
 
             if ($attendeeIds) {
@@ -371,8 +375,8 @@ class MeetingController extends Controller
     {
         return $request->validate([
             'title' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
-            'agenda' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'agenda' => ['nullable', 'string', 'max:2000'],
             'meeting_date' => ['required', 'date'],
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
@@ -380,8 +384,8 @@ class MeetingController extends Controller
             'location' => ['nullable', 'string', 'max:255'],
             'meeting_link' => ['nullable', 'url', 'max:1000'],
             'organizer_user_id' => ['required', \App\Support\TenantRule::companyUser()],
-            'notes' => ['nullable', 'string'],
-            'attendee_ids' => ['nullable', 'array'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'attendee_ids' => ['nullable', 'array', 'max:500'],
             'attendee_ids.*' => ['integer', \App\Support\TenantRule::companyUser()],
         ]);
     }

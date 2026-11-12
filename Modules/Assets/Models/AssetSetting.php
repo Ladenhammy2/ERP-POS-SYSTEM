@@ -23,16 +23,31 @@ class AssetSetting extends Model
 
     public static function get(string $key, mixed $default = null, ?int $companyId = null): mixed
     {
+        $cid = static::forCompany($companyId);
+        // R5 — settings are tenant-bound; with no resolvable company there
+        // is no bucket to read (company_id=0 must never be one).
+        if (! $cid) {
+            return $default;
+        }
+
         return static::query()
-            ->where('company_id', static::forCompany($companyId))
+            ->where('company_id', $cid)
             ->where('key', $key)
             ->value('value') ?? $default;
     }
 
     public static function set(string $key, mixed $value, ?int $companyId = null): void
     {
+        $cid = static::forCompany($companyId);
+        // R5 — a company-less write previously minted a company_id=0 orphan
+        // row. With no tenant context a setting has no owner — skip it.
+        if (! $cid) {
+            \Illuminate\Support\Facades\Log::warning('ast_settings: set() skipped — no company context', ['key' => $key]);
+            return;
+        }
+
         static::query()->updateOrCreate(
-            ['company_id' => static::forCompany($companyId), 'key' => $key],
+            ['company_id' => $cid, 'key' => $key],
             ['value' => is_scalar($value) || $value === null ? (string) $value : json_encode($value)]
         );
     }

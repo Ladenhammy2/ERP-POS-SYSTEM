@@ -89,6 +89,10 @@ class ShiftDefinitionController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // Shift definitions are company-level config — restricted holders
+        // read but never mutate them.
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'start_time' => ['required', 'date_format:H:i'],
@@ -99,7 +103,7 @@ class ShiftDefinitionController extends Controller
             'is_active' => ['boolean'],
         ]);
 
-        $shift = ShiftDefinition::create($validated);
+        $shift = ShiftDefinition::create(array_merge($validated, ['branch_id' => null]));
 
         $this->logAudit('created', $shift, null, $shift->getAttributes());
 
@@ -118,6 +122,8 @@ class ShiftDefinitionController extends Controller
 
     public function update(Request $request, ShiftDefinition $shiftDefinition): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'start_time' => ['required', 'date_format:H:i'],
@@ -142,6 +148,8 @@ class ShiftDefinitionController extends Controller
 
     public function destroy(ShiftDefinition $shiftDefinition): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
+
         $oldValues = $shiftDefinition->getAttributes();
         $shiftName = $shiftDefinition->name;
 

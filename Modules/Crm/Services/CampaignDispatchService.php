@@ -229,7 +229,14 @@ class CampaignDispatchService
             ->post($url, array_merge($payload, (array) ($config['extra_params'] ?? [])));
 
         if (! $response->successful()) {
-            throw new \RuntimeException("SMS gateway responded {$response->status()}: ".mb_substr($response->body(), 0, 300));
+            // Gateway bodies echo request params — scrub credential-shaped
+            // tokens and bound the excerpt before it lands in a log row.
+            $body = mb_substr(preg_replace(
+                '/(bearer|token|key|password|secret|authorization)[=: ]\S+/i',
+                '$1=***',
+                $response->body()
+            ), 0, 200);
+            throw new \RuntimeException("SMS gateway responded {$response->status()}: {$body}");
         }
     }
 

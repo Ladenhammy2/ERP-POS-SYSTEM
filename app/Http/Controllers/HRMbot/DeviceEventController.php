@@ -25,17 +25,22 @@ class DeviceEventController extends Controller
     public function ingest(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'api_key' => ['nullable', 'string'],
+            'api_key' => ['nullable', 'string', 'max:255'],
             'device_type' => ['required', 'in:BIOMETRIC,RFID,KIOSK'],
-            'events' => ['required', 'array'],
+            'events' => ['required', 'array', 'max:2000'],
             'events.*.employee_id' => ['required'],
             'events.*.event_type' => ['nullable', 'in:CLOCK_IN,BREAK_START,BREAK_END,CLOCK_OUT'],
         ]);
 
+        // _device_id is trusted only when device.auth minted it from an
+        // X-Device-Key. Session users pass that middleware untouched, so a
+        // client-supplied _device_id would let them pick any tenant's device
+        // (and write punches into that company) — they must prove the device
+        // with its api_key instead.
         $ingestor = app(DeviceEventIngestor::class);
         $result = $ingestor->ingestBatch([
             ...$validated,
-            '_device_id' => $request->input('_device_id'),
+            '_device_id' => Auth::check() ? null : $request->input('_device_id'),
         ], $request->ip());
 
         return response()->json([
@@ -106,18 +111,22 @@ class DeviceEventController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // A device mints an API key that can punch attendance for anyone —
+        // provisioning keys is a company-level security act.
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'device_type' => ['required', 'in:BIOMETRIC,RFID,NFC,KIOSK,PIN_PAD'],
             'serial_number' => ['nullable', 'string', 'max:100'],
-            'location_id' => ['nullable', \App\Support\TenantRule::exists('attendance_locations')],
+            'location_id' => ['nullable', \App\Support\TenantRule::existsForBranch('attendance_locations')],
             'is_active' => ['boolean'],
         ]);
 
         $validated['api_key'] = Str::random(60);
 
         $device = DB::transaction(function () use ($validated) {
-            $device = AttendanceDevice::create($validated);
+            $device = AttendanceDevice::create(array_merge($validated, ['branch_id' => null]));
             $this->logAudit('created', $device, null, $device->getAttributes());
             return $device;
         });
@@ -133,6 +142,8 @@ class DeviceEventController extends Controller
 
     public function regenerateKey(AttendanceDevice $attendanceDevice): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
+
         $apiKey = Str::random(60);
         DB::transaction(function () use ($attendanceDevice, $apiKey) {
             $attendanceDevice->update(['api_key' => $apiKey]);
@@ -148,11 +159,13 @@ class DeviceEventController extends Controller
 
     public function update(Request $request, AttendanceDevice $attendanceDevice): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'device_type' => ['required', 'in:BIOMETRIC,RFID,NFC,KIOSK,PIN_PAD'],
             'serial_number' => ['nullable', 'string', 'max:100'],
-            'location_id' => ['nullable', \App\Support\TenantRule::exists('attendance_locations')],
+            'location_id' => ['nullable', \App\Support\TenantRule::existsForBranch('attendance_locations')],
             'is_active' => ['boolean'],
         ]);
 
@@ -171,6 +184,8 @@ class DeviceEventController extends Controller
 
     public function destroy(AttendanceDevice $attendanceDevice): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
+
         DB::transaction(function () use ($attendanceDevice) {
             $oldValues = $attendanceDevice->getAttributes();
             $attendanceDevice->delete();

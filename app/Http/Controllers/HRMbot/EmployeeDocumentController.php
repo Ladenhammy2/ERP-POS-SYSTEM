@@ -21,30 +21,45 @@ class EmployeeDocumentController extends Controller
 {
     private function getEmployee(): ?Employee
     {
-        return Employee::where('user_id', Auth::id())->first();
+        $employee = Employee::withoutGlobalScope('branch')->where('user_id', Auth::id())->first();
+
+        // Inactive (terminated) employees lose ALL portal access even while
+        // their user account stays active.
+        if ($employee && $employee->status !== 'active') {
+            abort(403, 'Your employee account is inactive.');
+        }
+
+        return $employee;
     }
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $employee = $this->getEmployee();
         if (!$employee) {
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $documents = EmployeeDocument::where('employee_id', $employee->id)
-            ->with(['documentType', 'currentVersion', 'reviewer', 'versions'])
+        $base = EmployeeDocument::withoutGlobalScope('branch')->where('employee_id', $employee->id);
+
+        $documents = (clone $base)
+            ->with(['documentType', 'currentVersion', 'reviewer:id,name', 'versions'])
             ->orderBy('id', 'desc')
-            ->get();
+            ->paginate(min(max((int) $request->input('per_page', 50), 1), 200));
 
         // Compute expiry info
-        $documents->each(function ($doc) {
+        $documents->getCollection()->each(function ($doc) {
             $version = $doc->currentVersion;
             if ($version && $version->expiry_date) {
                 $doc->days_until_expiry = now()->startOfDay()->diffInDays($version->expiry_date, false);
             }
         });
 
-        // Compliance summary
+        // Compliance summary is over the WHOLE set, not the page — light
+        // second query carrying only the columns the math needs.
+        $allDocs = (clone $base)
+            ->with(['currentVersion:id,employee_document_id,expiry_date', 'documentType:id,expiry_warning_days'])
+            ->get(['id', 'employee_id', 'document_type_id', 'status', 'current_version_id']);
+
         $requiredTypes = DocumentType::where('is_required', true)
             ->where('is_active', true)
             ->where(function ($q) use ($employee) {
@@ -53,21 +68,35 @@ class EmployeeDocumentController extends Controller
             })
             ->get();
 
-        $approvedTypeIds = $documents->where('status', 'approved')->pluck('document_type_id')->toArray();
+        $allDocs->each(function ($doc) {
+            $version = $doc->currentVersion;
+            $doc->days_until_expiry = ($version && $version->expiry_date)
+                ? now()->startOfDay()->diffInDays($version->expiry_date, false)
+                : null;
+        });
+
+        $approvedTypeIds = $allDocs->where('status', 'approved')->pluck('document_type_id')->toArray();
 
         $summary = [
-            'approved' => $documents->where('status', 'approved')->count(),
-            'pending_review' => $documents->where('status', 'pending_review')->count(),
-            'rejected' => $documents->where('status', 'rejected')->count(),
-            'changes_requested' => $documents->where('status', 'changes_requested')->count(),
-            'expiring_soon' => $documents->filter(fn ($d) => $d->days_until_expiry !== null && $d->days_until_expiry >= 0 && $d->days_until_expiry <= (int) ($d->documentType?->expiry_warning_days ?? 30))->count(),
-            'expired' => $documents->filter(fn ($d) => $d->days_until_expiry !== null && $d->days_until_expiry < 0)->count(),
+            'approved' => $allDocs->where('status', 'approved')->count(),
+            'pending_review' => $allDocs->where('status', 'pending_review')->count(),
+            'rejected' => $allDocs->where('status', 'rejected')->count(),
+            'changes_requested' => $allDocs->where('status', 'changes_requested')->count(),
+            'expiring_soon' => $allDocs->filter(fn ($d) => $d->days_until_expiry !== null && $d->days_until_expiry >= 0 && $d->days_until_expiry <= (int) ($d->documentType?->expiry_warning_days ?? 30))->count(),
+            'expired' => $allDocs->filter(fn ($d) => $d->days_until_expiry !== null && $d->days_until_expiry < 0)->count(),
             'missing' => $requiredTypes->whereNotIn('id', $approvedTypeIds)->count(),
             'total_required' => $requiredTypes->count(),
         ];
 
         return response()->json([
-            'data' => $documents,
+            // Items stay under data so res.data.data remains the document
+            // array; paging meta rides alongside.
+            'data' => $documents->items(),
+            'pagination' => [
+                'current_page' => $documents->currentPage(),
+                'last_page' => $documents->lastPage(),
+                'total' => $documents->total(),
+            ],
             'summary' => $summary,
             'required_types' => $requiredTypes,
         ]);
@@ -89,7 +118,7 @@ class EmployeeDocumentController extends Controller
             ->orderBy('name')
             ->get();
 
-        $documents = EmployeeDocument::where('employee_id', $employee->id)
+        $documents = EmployeeDocument::withoutGlobalScope('branch')->where('employee_id', $employee->id)
             ->with(['currentVersion'])
             ->get()
             ->keyBy('document_type_id');
@@ -117,9 +146,9 @@ class EmployeeDocumentController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $doc = EmployeeDocument::where('employee_id', $employee->id)
+        $doc = EmployeeDocument::withoutGlobalScope('branch')->where('employee_id', $employee->id)
             ->where('id', $id)
-            ->with(['documentType', 'currentVersion', 'reviewer', 'versions.uploadedBy', 'versions.approvedBy', 'auditLogs.user'])
+            ->with(['documentType', 'currentVersion', 'reviewer:id,name', 'versions.uploadedBy:id,name', 'versions.approvedBy:id,name', 'auditLogs.user:id,name'])
             ->first();
 
         if (!$doc) {
@@ -134,7 +163,7 @@ class EmployeeDocumentController extends Controller
         return response()->json(['data' => $doc]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, ?EmployeeDocument $replaceTarget = null): JsonResponse
     {
         $employee = $this->getEmployee();
         if (!$employee) {
@@ -142,14 +171,20 @@ class EmployeeDocumentController extends Controller
         }
 
         $validated = $request->validate([
-            'document_type_id' => ['required', \App\Support\TenantRule::exists('document_types')],
+            'document_type_id' => ['required', \App\Support\TenantRule::existsForBranch('document_types')],
             'file' => ['required', 'file'],
             'document_number' => ['nullable', 'string', 'max:255'],
             'issue_date' => ['nullable', 'date'],
             'expiry_date' => ['nullable', 'date'],
-            'metadata' => ['nullable', 'string'], // JSON string from form
-            'notes' => ['nullable', 'string'],
+            // JSON string from the form — must decode to an object/array,
+            // never a bare scalar.
+            'metadata' => ['nullable', 'json', 'max:65535'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
+
+        if (isset($validated['metadata']) && !is_array(json_decode($validated['metadata'], true))) {
+            return response()->json(['message' => 'metadata must be a JSON object or array.'], 422);
+        }
 
         $type = DocumentType::findOrFail($validated['document_type_id']);
         $file = $request->file('file');
@@ -208,9 +243,9 @@ class EmployeeDocumentController extends Controller
         $fileHash = hash_file('sha256', $file->getRealPath());
 
         // Duplicate detection
-        $existing = DocumentVersion::where('file_hash', $fileHash)
+        $existing = DocumentVersion::withoutGlobalScope('branch')->where('file_hash', $fileHash)
             ->whereHas('employeeDocument', function ($q) use ($employee, $type) {
-                $q->where('employee_id', $employee->id)->where('document_type_id', $type->id);
+                $q->withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('document_type_id', $type->id);
             })
             ->first();
         if ($existing) {
@@ -219,12 +254,15 @@ class EmployeeDocumentController extends Controller
             ], 422);
         }
 
-        // Check for existing document (if allow_multiple is false)
-        $existingDoc = EmployeeDocument::where('employee_id', $employee->id)
+        // An explicit replace target (POST /{id}/replace) always versions
+        // THAT document — even when the type allows multiple documents.
+        // Otherwise allow_multiple=false types append a version to the
+        // employee's single existing document of the type.
+        $existingDoc = $replaceTarget ?? EmployeeDocument::withoutGlobalScope('branch')->where('employee_id', $employee->id)
             ->where('document_type_id', $type->id)
             ->first();
 
-        if ($existingDoc && !$type->allow_multiple) {
+        if ($existingDoc && ($replaceTarget !== null || !$type->allow_multiple)) {
             // This is a replacement — create new version
             $versionNumber = ($existingDoc->versions()->max('version_number') ?? 0) + 1;
             $storageKey = 'documents/' . $employee->company_id . '/' . $employee->id . '/' . Str::uuid() . '.' . $extension;
@@ -357,7 +395,7 @@ class EmployeeDocumentController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $doc = EmployeeDocument::where('employee_id', $employee->id)->where('id', $id)->first();
+        $doc = EmployeeDocument::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$doc) {
             return response()->json(['message' => 'Document not found.'], 404);
         }
@@ -366,10 +404,12 @@ class EmployeeDocumentController extends Controller
             return response()->json(['message' => 'Replacement is not allowed for this document type.'], 403);
         }
 
-        // Re-use store logic by forwarding the request
+        // Re-use store's validation/upload pipeline, but pin the target so
+        // a replace on an allow_multiple type versions THIS document
+        // instead of spawning a sibling row.
         $request->merge(['document_type_id' => $doc->document_type_id]);
 
-        return $this->store($request);
+        return $this->store($request, $doc);
     }
 
     public function withdraw(Request $request, $id): JsonResponse
@@ -379,7 +419,7 @@ class EmployeeDocumentController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $doc = EmployeeDocument::where('employee_id', $employee->id)->where('id', $id)->first();
+        $doc = EmployeeDocument::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$doc) {
             return response()->json(['message' => 'Document not found.'], 404);
         }
@@ -415,7 +455,9 @@ class EmployeeDocumentController extends Controller
             abort(404, 'Employee record not found.');
         }
 
-        $version = DocumentVersion::with('employeeDocument')->findOrFail($versionId);
+        $version = DocumentVersion::withoutGlobalScope('branch')
+            ->with(['employeeDocument' => fn ($q) => $q->withoutGlobalScope('branch')])
+            ->findOrFail($versionId);
 
         if ($version->employeeDocument->employee_id !== $employee->id) {
             abort(403, 'Unauthorized.');

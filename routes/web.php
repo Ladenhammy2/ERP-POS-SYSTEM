@@ -86,6 +86,7 @@ use App\Http\Controllers\POSbot\PurchasePaymentController;
 use App\Http\Controllers\POSbot\SaleController;
 use App\Http\Controllers\POSbot\SalePaymentController;
 use App\Http\Controllers\POSbot\SalesReturnController;
+use App\Http\Controllers\POSbot\OfflineSyncController;
 use App\Http\Controllers\POSbot\PosHoldController;
 use App\Http\Controllers\POSbot\PosRegisterController;
 use App\Http\Controllers\POSbot\TrashController;
@@ -352,6 +353,21 @@ Route::post('/api/login', function (Request $request) {
         ], 403);
     }
 
+    // Self-registered owners must verify their email before they get a
+    // session at all — the flag is only set on public-registration
+    // accounts, so admin-created users are unaffected.
+    if ($user->email_verification_required && $user->email_verified_at === null) {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return response()->json([
+            'message' => 'Email not verified — please verify your email before logging in.',
+            'code' => 'email_unverified',
+            'csrf_token' => csrf_token(),
+        ], 403);
+    }
+
     $request->session()->regenerate();
 
     return pay_finalize_login($request, $user);
@@ -442,175 +458,10 @@ Route::post('/api/reset-password', function (Request $request) {
     return response()->json(['message' => 'Password reset. You can sign in with the new password.']);
 })->middleware(['web', 'throttle:password-reset']);
 
-/**
- * Shared post-authentication tail: permissionless-role gate, identity
- * payload, login metadata stamp, and the 'login' audit row.
- */
-if (! function_exists('pay_finalize_login')) {
-    function pay_finalize_login(Request $request, \App\Models\User $user): \Illuminate\Http\JsonResponse
-    {
-    $role = $user->resolvedRole();
-
-    // A non-admin user whose role grants no active permissions has nothing
-    // to do in the app — deny the session outright. Employees are exempt:
-    // the 'employee' role is intentionally permissionless and routes to the
-    // self-service portal instead of the dashboard.
-    if (! $user->isAdmin()
-        && $user->role !== 'employee'
-        && $role?->code !== 'employee'
-        && $user->permissionCodes() === []) {
-        // audit_logs.company_id is NOT NULL — resolve through accessible
-        // companies (covers branch-only users); skip if truly orphaned.
-        $deniedCompanyId = $user->accessibleCompanies()->first()?->id;
-        if ($deniedCompanyId) {
-            AuditLog::create([
-                'company_id' => $deniedCompanyId,
-                'user_id' => $user->id,
-                'module' => 'auth',
-                'action' => 'login_denied',
-                'subject_type' => 'User',
-                'subject_id' => $user->id,
-                'subject_name' => $user->name,
-                'description' => "Login denied for \"{$user->name}\" — role grants no permissions",
-                'old_values' => null,
-                'new_values' => null,
-                'ip_address' => $request->ip(),
-                'user_agent' => $request->userAgent(),
-            ]);
-        }
-
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-
-        return response()->json([
-            'message' => 'Your account has no permissions assigned. Contact an administrator.',
-            'csrf_token' => csrf_token(),
-        ], 403);
-    }
-
-    // U13 — login metadata for access reviews + anomaly detection, and
-    // U8 — clear the failed-login counter on a successful authentication.
-    $previousLoginIp = $user->last_login_ip;
-    \Illuminate\Support\Facades\DB::table('users')->where('id', $user->id)->update([
-        'failed_login_count' => 0,
-        'lockout_count' => 0,
-        'last_login_at' => now(),
-        'last_login_ip' => $request->ip(),
-    ]);
-
-    // A real sign-in resets the targeted throttle bucket — a legit user who
-    // typo'd twice shouldn't carry the minute's penalty. Only the email|ip
-    // key is cleared: the IP-wide bucket stays, so one success on a shared
-    // office address can't hand an attacker a fresh stuffing budget.
-    // (Key shape mirrors ThrottleRequests: md5(limiterName . by-value).)
-    \Illuminate\Support\Facades\RateLimiter::clear(
-        md5('login' . $request->input('email') . '|' . $request->ip())
-    );
-
-    $userData = $user->only('id', 'name', 'email', 'role');
-    $userData['permissions'] = $user->permissionCodes();
-    $userData['is_admin'] = $user->isAdmin();
-    $userData['is_superadmin'] = $user->isSuperadmin();
-    $userData['impersonated_by'] = $request->session()->get('impersonator_id');
-    $userData['role_expires_at'] = $user->role_expires_at;
-    $userData['pending_role'] = $user->pending_role;
-
-    $isEmployee = $user->role === 'employee';
-    $userData['is_employee'] = $isEmployee;
-
-    $employee = \App\Models\HRMbot\Employee::where('user_id', $user->id)->first();
-    $userData['employee_id'] = $employee?->id;
-
-    if ($isEmployee && $employee) {
-        $userData['companies'] = collect([$employee->company])->filter()->values();
-        $userData['current_company_id'] = $employee->company_id;
-        session(['current_company_id' => $employee->company_id]);
-    } else {
-        $companies = $user->accessibleCompanies();
-        $userData['companies'] = $companies;
-
-        $currentCompany = $companies->first();
-        if ($currentCompany) {
-            session(['current_company_id' => $currentCompany->id]);
-            $userData['current_company_id'] = $currentCompany->id;
-        } else {
-            $userData['current_company_id'] = null;
-        }
-    }
-
-    AuditLog::create([
-        'company_id' => $userData['current_company_id'] ?? null,
-        'user_id' => $user->id,
-        'module' => 'auth',
-        'action' => 'login',
-        'subject_type' => 'User',
-        'subject_id' => $user->id,
-        'subject_name' => $user->name,
-        'description' => "User \"{$user->name}\" logged in",
-        'old_values' => null,
-        'new_values' => null,
-        'ip_address' => $request->ip(),
-        'user_agent' => $request->userAgent(),
-    ]);
-
-    // U13 — a successful login from an address that isn't the user's last
-    // known IP is flagged for review: the session still proceeds, but the
-    // trail records old→new so access reviews can spot account sharing or
-    // credential theft. First-ever login (no previous IP) doesn't flag.
-    if ($previousLoginIp && $previousLoginIp !== $request->ip()) {
-        AuditLog::create([
-            'company_id' => $userData['current_company_id'] ?? null,
-            'user_id' => $user->id,
-            'module' => 'auth',
-            'action' => 'login_new_ip',
-            'subject_type' => 'User',
-            'subject_id' => $user->id,
-            'subject_name' => $user->name,
-            'description' => "User \"{$user->name}\" logged in from a new IP ({$previousLoginIp} → {$request->ip()})",
-            'old_values' => ['last_login_ip' => $previousLoginIp],
-            'new_values' => ['last_login_ip' => $request->ip()],
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
-        ]);
-    }
-
-    return response()->json([
-        'message' => 'Login successful',
-        'user' => $userData,
-        'csrf_token' => csrf_token(),
-    ]);
-    }
-}
-
-/**
- * Auth-event audit row — resolves the (nullable-required) company through
- * the user's accessible companies, then writes audit_logs.
- */
-if (! function_exists('pay_audit_auth_event')) {
-    function pay_audit_auth_event(\App\Models\User $user, Request $request, string $action, string $description): void
-    {
-        $companyId = session('current_company_id') ?? $user->accessibleCompanies()->first()?->id;
-        if (! $companyId) {
-            return;
-        }
-
-        AuditLog::create([
-            'company_id' => $companyId,
-            'user_id' => $user->id,
-            'module' => 'auth',
-            'action' => $action,
-            'subject_type' => 'User',
-            'subject_id' => $user->id,
-            'subject_name' => $user->name,
-            'description' => $description,
-            'old_values' => null,
-            'new_values' => null,
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
-        ]);
-    }
-}
+// pay_finalize_login() and pay_audit_auth_event() live in app/helpers.php
+// (required from bootstrap/app.php). Functions declared in THIS file do not
+// exist under `php artisan route:cache` — the route file never executes and
+// the serialized closures then fatally call undefined functions.
 
 Route::post('/api/logout', function (Request $request) {
     $user = Auth::user();
@@ -656,9 +507,11 @@ Route::post('/api/auth/change-password', function (Request $request) {
         return response()->json(['message' => 'Current password is incorrect.'], 422);
     }
 
-    $user->update([
+    $user->forceFill([
         'password' => $request->new_password,
-    ]);
+        // SA-01 — rotation satisfied; the ForcePasswordChange gate lifts.
+        'force_password_change' => false,
+    ])->save();
 
     // U6 — a password change invalidates every OTHER session: an attacker
     // who was inside (or the user's own forgotten terminals) loses access.
@@ -716,6 +569,14 @@ Route::post('/api/auth/verify-password', function (Request $request) {
         return response()->json(['message' => 'Incorrect password.'], 422);
     }
 
+    // SA-05 — the password.confirm middleware keys off this timestamp;
+    // auth.password_timeout bounds how long one confirmation authorizes
+    // sensitive actions. Login itself does not set it: a fresh session is
+    // NOT a recent re-authentication.
+    $request->session()->put('auth.password_confirmed_at', time());
+    pay_audit_auth_event($user, $request, 'password_confirmed',
+        "Password re-confirmed for \"{$user->name}\" (terminal unlock / sensitive-action gate)");
+
     return response()->json(['message' => 'Verified']);
 })->middleware(['web', 'auth', 'throttle:password-change']);
 
@@ -726,12 +587,22 @@ Route::get('/api/user', function (Request $request) {
 
     $user = $request->user();
     $userData = $user->only('id', 'name', 'email', 'role');
-    $userData['permissions'] = $user->permissionCodes();
+    // Role resolution + permission eager-load is ~3 queries; role in the key
+    // self-invalidates role grants, the TTL covers permission-set edits.
+    $userData['permissions'] = \Illuminate\Support\Facades\Cache::remember(
+        "user:perm:{$user->id}:{$user->role}", now()->addSeconds(60),
+        fn () => $user->permissionCodes()
+    );
     $userData['is_admin'] = $user->isAdmin();
     $userData['is_superadmin'] = $user->isSuperadmin();
     $userData['impersonated_by'] = $request->session()->get('impersonator_id');
     $userData['role_expires_at'] = $user->role_expires_at;
     $userData['pending_role'] = $user->pending_role;
+    // Self-registration gate — the SPA shows the verify-email screen
+    // while this is set; EnsureEmailVerified blocks every other api/*.
+    $userData['email_unverified'] = (bool) ($user->email_verification_required && $user->email_verified_at === null);
+    $userData['force_password_change'] = (bool) $user->force_password_change;
+    $userData['last_seen_update_version'] = $user->last_seen_update_version;
 
     $isEmployee = $user->role === 'employee';
     $userData['is_employee'] = $isEmployee;
@@ -752,6 +623,19 @@ Route::get('/api/user', function (Request $request) {
     ]);
 })->middleware(['web', 'auth']);
 
+// "What's new" acknowledgement — the SPA posts the version of the release
+// notes it just displayed, so the login modal surfaces each published
+// update once per user. The client compares this column against the
+// newest entry in modules/admin/systemUpdates.js; the server just stores
+// the stamp (a user can only suppress the modal for themselves).
+Route::post('/api/system-updates/seen', function (Request $request) {
+    $data = $request->validate(['version' => ['required', 'string', 'max:40']]);
+
+    $request->user()->forceFill(['last_seen_update_version' => $data['version']])->save();
+
+    return response()->json(['message' => 'Update noted.']);
+})->middleware(['web', 'auth']);
+
 Route::get('/api/auth/profile', function (Request $request) {
     $user = $request->user()->load(['department', 'companies', 'branches']);
     $role = $user->resolvedRole();
@@ -761,6 +645,8 @@ Route::get('/api/auth/profile', function (Request $request) {
     $data['companies'] = $user->accessibleCompanies();
     $data['branches'] = $user->branches;
     $data['role_name'] = $role?->name;
+    $data['is_admin'] = $user->isAdmin();
+    $data['is_superadmin'] = $user->isSuperadmin();
     $data['permissions'] = $user->permissionCodes();
 
     return response()->json(['data' => $data]);
@@ -798,6 +684,9 @@ Route::get('/api/permissions/sod-conflicts', [PermissionController::class, 'sodC
 Route::apiResource('/api/permissions', PermissionController::class)->middleware(['web', 'auth']);
 Route::get('/api/employees/search', [EmployeeController::class, 'search'])->middleware(['web', 'auth']);
 Route::get('/api/employees/{employee}/lookup', [EmployeeController::class, 'lookup'])->middleware(['web', 'auth']);
+// R3 — private-disk photo, scoped by model binding (@employee →
+// employees.view via ROUTE_MAP, same as the employee row itself).
+Route::get('/api/employees/{employee}/photo', [EmployeeController::class, 'photo'])->middleware(['web', 'auth']);
 Route::apiResource('/api/employees', EmployeeController::class)->middleware(['web', 'auth']);
 Route::get('/api/currencies/search', [CurrencyController::class, 'search'])->middleware(['web', 'auth']);
 Route::get('/api/currencies/{currency}/lookup', [CurrencyController::class, 'lookup'])->middleware(['web', 'auth']);
@@ -847,6 +736,7 @@ Route::apiResource('/api/deductions', DeductionController::class)->middleware(['
 Route::get('/api/employee-deductions/employee/{employee}', [EmployeeDeductionController::class, 'forEmployee'])->middleware(['web', 'auth']);
 Route::apiResource('/api/employee-deductions', EmployeeDeductionController::class)->middleware(['web', 'auth']);
 Route::get('/api/leave-types/search', [LeaveTypeController::class, 'search'])->middleware(['web', 'auth']);
+Route::get('/api/leave-types/{leaveType}/lookup', [LeaveTypeController::class, 'lookup'])->middleware(['web', 'auth']);
 Route::apiResource('/api/leave-types', LeaveTypeController::class)->middleware(['web', 'auth']);
 Route::get('/api/leave-balances/employee/{employee}', [LeaveBalanceController::class, 'employeeBalances'])->middleware(['web', 'auth']);
 Route::apiResource('/api/leave-balances', LeaveBalanceController::class)->middleware(['web', 'auth']);
@@ -1051,6 +941,9 @@ Route::post('/api/activities/{activity}/promote-waitlist', [ActivityParticipantC
 // Activity Media
 Route::get('/api/activities/{activity}/media', [ActivityMediaController::class, 'index'])->middleware(['web', 'auth']);
 Route::post('/api/activities/{activity}/media', [ActivityMediaController::class, 'store'])->middleware(['web', 'auth']);
+// R3 — scoped media bytes (auth + company/branch binding is the gate;
+// participants reach it without activities.manage — ROUTE_MAP GET override).
+Route::get('/api/activity-media/{medium}/file', [ActivityMediaController::class, 'file'])->middleware(['web', 'auth']);
 Route::delete('/api/activity-media/{medium}', [ActivityMediaController::class, 'destroy'])->middleware(['web', 'auth']);
 Route::post('/api/activity-media/{medium}/approve', [ActivityMediaController::class, 'approve'])->middleware(['web', 'auth']);
 
@@ -1230,6 +1123,14 @@ Route::post('/api/pos-registers/open', [PosRegisterController::class, 'open'])->
 Route::get('/api/pos-registers/{posRegister}', [PosRegisterController::class, 'show'])->middleware(['web', 'auth']);
 Route::post('/api/pos-registers/{posRegister}/close', [PosRegisterController::class, 'close'])->middleware(['web', 'auth']);
 Route::post('/api/pos-registers/{posRegister}/movements', [PosRegisterController::class, 'addMovement'])->middleware(['web', 'auth']);
+
+// ── Offline POS ──────────────────────────────────────────────────────
+// api/ping is the connectivity heartbeat the terminal uses instead of
+// trusting navigator.onLine; it must be an authed, permission-open hit.
+Route::get('/api/ping', fn () => response()->json(['data' => ['ok' => true, 'server_time' => now()->toIso8601String()]]))
+    ->middleware(['web', 'auth']);
+Route::get('/api/pos/offline-catalog', [OfflineSyncController::class, 'catalog'])->middleware(['web', 'auth']);
+Route::post('/api/offline/sync', [OfflineSyncController::class, 'sync'])->middleware(['web', 'auth']);
 
 // Recycle Bin (Trash)
 Route::get('/api/trash', [TrashController::class, 'index'])->middleware(['web', 'auth']);

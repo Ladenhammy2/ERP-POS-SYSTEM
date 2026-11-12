@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { useToast, Modal } from '../../../components/shared';
+import { useToast, Modal, useLiveRefresh } from '../../../components/shared';
 import CurrencyTable from '../components/CurrencyTable';
 import CurrencyForm from '../components/CurrencyForm';
 
-export default function CurrencyPage({ permissions = [] }) {
+export default function CurrencyPage({ permissions = [], user = null }) {
     const [currencies, setCurrencies] = useState([]);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -12,21 +12,20 @@ export default function CurrencyPage({ permissions = [] }) {
     const [editing, setEditing] = useState(null);
     const toast = useToast();
 
-    const fetchCurrencies = async () => {
-        setLoading(true);
+    const fetchCurrencies = useCallback(async ({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         try {
             const res = await axios.get('api/currencies');
             setCurrencies(res.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load currencies');
+            if (!silent) toast.error(err.response?.data?.message || 'Failed to load currencies');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
-    };
+    }, [toast]);
 
-    useEffect(() => {
-        fetchCurrencies();
-    }, []);
+    useEffect(() => { fetchCurrencies(); }, [fetchCurrencies]);
+    useLiveRefresh(() => fetchCurrencies({ silent: true }));
 
     const handleAdd = () => {
         setEditing(null);
@@ -82,6 +81,7 @@ export default function CurrencyPage({ permissions = [] }) {
                 onEdit={handleEdit}
                 onDelete={handleDelete}
                 permissions={permissions}
+                user={user}
             />
 
             <Modal

@@ -4,6 +4,7 @@ import {
     useToast, Button, FormContainer, FormSection, FormLabel, CartTable, useCurrencyFormatter, useCompanySettings, useDateFormatter, DateChooser, AsyncSelect, sanitizeInteger, blockNonIntegerKeys,
 } from '../../../components/shared';
 import { useIdempotentSubmit } from '../../../components/shared/useIdempotentSubmit';
+import { toastLoadError } from '../../../lib/loadError';
 import {
     Save, Rocket, Hash, Calendar, Truck, FileText, Package, MapPin, GitBranch,
 } from 'lucide-react';
@@ -70,8 +71,8 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
             try {
                 const noRes = await axios.get('api/stock-transfers/next-transfer-no');
                 if (!transferId) setTransferNo(noRes.data.data?.transfer_number || '');
-            } catch {
-                toast.error('Failed to load initial data');
+            } catch (err) {
+                toastLoadError(toast, err, 'Failed to load initial data');
             }
         };
         fetchInitial();

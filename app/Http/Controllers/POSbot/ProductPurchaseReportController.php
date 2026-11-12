@@ -57,6 +57,18 @@ class ProductPurchaseReportController extends Controller
      */
     protected function applyFilters(Request $request, $query)
     {
+        // The invoice discount lives on the PO header — monetary aggregates
+        // need the parent row joined for the allocated share. details()
+        // already joins the table under the `orders` alias, so the guard
+        // matches any `purchase_orders*` join, not just the canonical name.
+        $hasPoJoin = collect($query->getQuery()->joins ?? [])->contains(function ($j) {
+            return is_string($j->table ?? null) && str_starts_with($j->table, 'purchase_orders');
+        });
+        if (! $hasPoJoin) {
+            $query->join('purchase_orders', 'purchase_order_items.purchase_order_id', '=', 'purchase_orders.id')
+                ->whereNull('purchase_orders.deleted_at');
+        }
+
         $query->whereHas('purchaseOrder', function ($q) use ($request) {
             if ($request->filled('date_from')) $q->where('order_date', '>=', $request->date_from);
             if ($request->filled('date_to')) $q->where('order_date', '<=', $request->date_to);
@@ -112,10 +124,10 @@ class ProductPurchaseReportController extends Controller
             SUM(ordered_qty) as total_ordered_qty,
             SUM(received_qty) as total_received_qty,
             SUM(ordered_qty * unit_cost * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as gross_cost,
-            SUM(discount_amount * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as total_discounts,
-            SUM(net_cost * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as total_net_cost,
+            SUM((discount_amount + " . \App\Support\InvoiceDiscount::purchaseItemShareSql() . ") * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as total_discounts,
+            SUM((net_cost - " . \App\Support\InvoiceDiscount::purchaseItemShareSql() . ") * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as total_net_cost,
             SUM(tax_amount * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as total_tax,
-            SUM(line_total * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as total_cost
+            SUM((line_total - " . \App\Support\InvoiceDiscount::purchaseItemShareSql() . ") * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as total_cost
         ")->first();
 
         $orderedQty = (float) ($totals->total_ordered_qty ?? 0);
@@ -163,7 +175,7 @@ class ProductPurchaseReportController extends Controller
         $productAgg = (clone $query)
             ->with('product:id,name,category_id,brand_id', 'product.category:id,name', 'product.brand:id,name')
             ->select('product_id',
-                DB::raw('SUM(line_total * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as total_cost'),
+                DB::raw('SUM((line_total - ' . \App\Support\InvoiceDiscount::purchaseItemShareSql() . ') * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as total_cost'),
                 DB::raw('SUM(ordered_qty) as total_ordered'),
                 DB::raw('SUM(received_qty) as total_received')
             )
@@ -236,7 +248,7 @@ class ProductPurchaseReportController extends Controller
             ->where('purchase_order_items.received_qty', '>', 0)
             ->join('purchase_orders', 'purchase_order_items.purchase_order_id', '=', 'purchase_orders.id')->whereNull('purchase_orders.deleted_at')
             ->selectRaw("DATE_FORMAT(purchase_orders.order_date, '{$dateFormat}') as period")
-            ->selectRaw('SUM(purchase_order_items.line_total * CASE WHEN purchase_order_items.received_qty >= purchase_order_items.ordered_qty THEN 1 ELSE purchase_order_items.received_qty * 1.0 / NULLIF(purchase_order_items.ordered_qty, 0) END) as total_cost')
+            ->selectRaw('SUM((purchase_order_items.line_total - ' . \App\Support\InvoiceDiscount::purchaseItemShareSql() . ') * CASE WHEN purchase_order_items.received_qty >= purchase_order_items.ordered_qty THEN 1 ELSE purchase_order_items.received_qty * 1.0 / NULLIF(purchase_order_items.ordered_qty, 0) END) as total_cost')
             ->selectRaw('SUM(purchase_order_items.ordered_qty) as ordered_qty')
             ->selectRaw('SUM(purchase_order_items.received_qty) as received_qty')
             ->groupBy('period')
@@ -327,10 +339,10 @@ class ProductPurchaseReportController extends Controller
                 DB::raw('SUM(received_qty) as total_received_qty'),
                 DB::raw('COUNT(DISTINCT purchase_order_id) as po_count'),
                 DB::raw('SUM(ordered_qty * unit_cost * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as gross_cost'),
-                DB::raw('SUM(discount_amount * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as total_discounts'),
-                DB::raw('SUM(net_cost * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as net_cost'),
-                DB::raw('SUM(line_total * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as total_cost'),
-                DB::raw('MAX(created_at) as last_purchased_at')
+                DB::raw('SUM((discount_amount + ' . \App\Support\InvoiceDiscount::purchaseItemShareSql() . ') * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as total_discounts'),
+                DB::raw('SUM((net_cost - ' . \App\Support\InvoiceDiscount::purchaseItemShareSql() . ') * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as net_cost'),
+                DB::raw('SUM((line_total - ' . \App\Support\InvoiceDiscount::purchaseItemShareSql() . ') * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as total_cost'),
+                DB::raw('MAX(purchase_order_items.created_at) as last_purchased_at')
             )
             ->groupBy('product_id')
             ->orderByDesc('total_cost')
@@ -376,7 +388,7 @@ class ProductPurchaseReportController extends Controller
             ->select('product_id',
                 DB::raw('SUM(ordered_qty) as total_qty'),
                 DB::raw('SUM(received_qty) as received_qty'),
-                DB::raw('SUM(line_total * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as total_cost')
+                DB::raw('SUM((line_total - ' . \App\Support\InvoiceDiscount::purchaseItemShareSql() . ') * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as total_cost')
             )
             ->groupBy('product_id')
             ->get()
@@ -413,7 +425,7 @@ class ProductPurchaseReportController extends Controller
             ->select('product_id',
                 DB::raw('SUM(ordered_qty) as total_qty'),
                 DB::raw('SUM(received_qty) as received_qty'),
-                DB::raw('SUM(line_total * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as total_cost')
+                DB::raw('SUM((line_total - ' . \App\Support\InvoiceDiscount::purchaseItemShareSql() . ') * CASE WHEN received_qty >= ordered_qty THEN 1 ELSE received_qty * 1.0 / NULLIF(ordered_qty, 0) END) as total_cost')
             )
             ->groupBy('product_id')
             ->get()
@@ -453,7 +465,7 @@ class ProductPurchaseReportController extends Controller
                 'suppliers.code as supplier_code',
                 DB::raw('SUM(purchase_order_items.ordered_qty) as total_qty'),
                 DB::raw('SUM(purchase_order_items.received_qty) as received_qty'),
-                DB::raw('SUM(purchase_order_items.line_total * CASE WHEN purchase_order_items.received_qty >= purchase_order_items.ordered_qty THEN 1 ELSE purchase_order_items.received_qty * 1.0 / NULLIF(purchase_order_items.ordered_qty, 0) END) as total_cost')
+                DB::raw('SUM((purchase_order_items.line_total - ' . \App\Support\InvoiceDiscount::purchaseItemShareSql() . ') * CASE WHEN purchase_order_items.received_qty >= purchase_order_items.ordered_qty THEN 1 ELSE purchase_order_items.received_qty * 1.0 / NULLIF(purchase_order_items.ordered_qty, 0) END) as total_cost')
             )
             ->groupBy('purchase_orders.supplier_id', 'suppliers.name', 'suppliers.code')
             ->orderByDesc('total_cost')
@@ -488,7 +500,7 @@ class ProductPurchaseReportController extends Controller
                 'branches.code as branch_code',
                 DB::raw('SUM(purchase_order_items.ordered_qty) as total_qty'),
                 DB::raw('SUM(purchase_order_items.received_qty) as received_qty'),
-                DB::raw('SUM(purchase_order_items.line_total * CASE WHEN purchase_order_items.received_qty >= purchase_order_items.ordered_qty THEN 1 ELSE purchase_order_items.received_qty * 1.0 / NULLIF(purchase_order_items.ordered_qty, 0) END) as total_cost')
+                DB::raw('SUM((purchase_order_items.line_total - ' . \App\Support\InvoiceDiscount::purchaseItemShareSql() . ') * CASE WHEN purchase_order_items.received_qty >= purchase_order_items.ordered_qty THEN 1 ELSE purchase_order_items.received_qty * 1.0 / NULLIF(purchase_order_items.ordered_qty, 0) END) as total_cost')
             )
             ->groupBy('purchase_orders.branch_id', 'branches.name', 'branches.code')
             ->orderByDesc('total_cost')

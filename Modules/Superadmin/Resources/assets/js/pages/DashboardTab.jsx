@@ -1,7 +1,7 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import { Building2, CreditCard, Receipt, Handshake, Clock, TrendingUp } from 'lucide-react';
-import { useToast } from '@shared';
+import { useToast, useLiveRefresh } from '@shared';
 import useBillingFormatter from '../useBillingFormatter';
 
 function KpiCard({ icon: Icon, label, value, sub, tone = 'indigo' }) {
@@ -33,12 +33,16 @@ export default function DashboardTab() {
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
+    const load = useCallback(({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         axios.get('superadmin/api/dashboard')
             .then((res) => setData(res.data.data))
-            .catch(() => toast.error('Failed to load dashboard'))
-            .finally(() => setLoading(false));
-    }, []);
+            .catch(() => { if (!silent) toast.error('Failed to load dashboard'); })
+            .finally(() => { if (!silent) setLoading(false); });
+    }, [toast]);
+
+    useEffect(() => { load(); }, [load]);
+    useLiveRefresh(() => load({ silent: true }));
 
     const trend = useMemo(() => {
         const entries = Object.entries(data?.revenue_trend || {});

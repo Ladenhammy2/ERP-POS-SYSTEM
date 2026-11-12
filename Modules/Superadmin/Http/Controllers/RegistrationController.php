@@ -6,12 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Currency;
+use App\Models\HRMbot\AuditLog;
 use App\Models\User;
+use App\Rules\NotDisposableEmail;
 use DateTimeZone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Modules\Superadmin\Jobs\SendEmail;
 use Modules\Superadmin\Models\SaAffiliate;
@@ -44,13 +48,188 @@ class RegistrationController extends Controller
         ]);
     }
 
+    /**
+     * Registration OTP — step one of proof-of-inbox. Mails a 6-digit
+     * code; entering it at verify-code mints a single-use
+     * verification_token without which register() refuses to provision.
+     * Responses are identical whether or not the address is already
+     * registered (taken addresses get a notice, never a usable code).
+     */
+    public function sendCode(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            // dns = the domain must actually accept mail; disposable
+            // strips throwaway inboxes the OTP can't catch.
+            'email' => ['required', 'email:rfc,dns', 'max:255', new NotDisposableEmail],
+        ]);
+        $email = strtolower($validated['email']);
+
+        // Per-IP daily cap on code sends — a coarse backstop, not the
+        // primary gate: the 3/hr per-email cap bounds each recipient and
+        // OTP is required before any tenant exists. 25/day tolerates
+        // carrier-grade NAT pools sharing one egress IP.
+        if (RateLimiter::tooManyAttempts('register-code-ip:'.$request->ip(), 25)) {
+            return response()->json([
+                'message' => 'Too many verification requests today. Please try again tomorrow.',
+            ], 429);
+        }
+        RateLimiter::hit('register-code-ip:'.$request->ip(), 86400);
+
+        if (User::where('email', $email)->exists()) {
+            if (! RateLimiter::tooManyAttempts('register-notice:'.$email, 3)) {
+                RateLimiter::hit('register-notice:'.$email, 86400);
+                SendEmail::dispatch(
+                    $email,
+                    'Sign-in attempt notice — '.config('app.name'),
+                    "Hi,\n\n"
+                        ."Someone just tried to register a new business with this email address.\n"
+                        ."If that was you, sign in instead — this address already has an account.\n"
+                        ."If it wasn't you, no action is needed; nothing was created.\n\n"
+                        ."— The ".config('app.name')." team"
+                );
+            }
+
+            return response()->json([
+                'message' => 'If that address can receive mail, a verification code is on its way.',
+            ]);
+        }
+
+        // A live fresh OTP can't be clobbered — without this, a stranger
+        // re-requesting a code for the victim's address would rotate the
+        // session binding (below) out from under them. ~2 min covers the
+        // delivery+typing window; after that a resend mints a new code
+        // bound to the requesting session.
+        $existing = Cache::get(self::otpKey($email));
+        if ($existing
+            && ($existing['expires'] ?? 0) > time()
+            && time() - ($existing['created'] ?? 0) < 120) {
+            return response()->json([
+                'message' => 'If that address can receive mail, a verification code is on its way.',
+            ]);
+        }
+
+        // Two recipient bounds: 3/hr paces resends, 6/day caps total
+        // mail-bomb volume a stranger can trigger to this address —
+        // the per-IP cap alone can't bound a distributed sender.
+        if (RateLimiter::tooManyAttempts('register-code-daily:'.$email, 6)
+            || RateLimiter::tooManyAttempts('register-code:'.$email, 3)) {
+            return response()->json([
+                'message' => 'Please wait before requesting another code.',
+            ], 429);
+        }
+        RateLimiter::hit('register-code-daily:'.$email, 86400);
+        RateLimiter::hit('register-code:'.$email, 3600);
+
+        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        Cache::put(self::otpKey($email), [
+            // HMAC'd, not a bare SHA-256 — a cache-store reader can't
+            // brute a 6-digit space without the app key.
+            'hash' => self::otpHash($code),
+            // Bound to THIS session — verify-code only compares codes
+            // presented by the requesting session, so a stranger who
+            // knows the address can't burn or guess the victim's code.
+            'sid' => $request->session()->getId(),
+            'attempts' => 0,
+            'created' => time(),
+            'expires' => now()->addMinutes(10)->getTimestamp(),
+        ], 600);
+
+        $appName = config('app.name');
+        $appNameHtml = e($appName);
+        $html = <<<HTML
+        <!DOCTYPE html>
+        <html><body style="margin:0;padding:24px;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;">
+          <div style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;padding:32px;">
+            <p style="margin:0 0 20px;font-size:18px;font-weight:bold;color:#1f2937;">{$appNameHtml}</p>
+            <p style="margin:0 0 12px;color:#374151;">Hi,</p>
+            <p style="margin:0 0 24px;color:#374151;">Enter this code to verify your email address and continue your business registration:</p>
+            <p style="margin:0 0 24px;text-align:center;font-size:34px;font-weight:bold;letter-spacing:10px;color:#1f2937;">{$code}</p>
+            <p style="margin:0 0 8px;color:#6b7280;font-size:13px;">This code expires in 10 minutes. If you did not sign up, you can ignore this message.</p>
+            <p style="margin:0;color:#6b7280;font-size:13px;">&mdash; The {$appNameHtml} team</p>
+          </div>
+        </body></html>
+        HTML;
+
+        SendEmail::dispatch(
+            $email,
+            'Your verification code — '.$appName,
+            "Hi,\n\nEnter this code to verify your email address and continue your business registration: {$code}\n\nThis code expires in 10 minutes.\n\n— The {$appName} team",
+            $html
+        );
+
+        return response()->json([
+            'message' => 'If that address can receive mail, a verification code is on its way.',
+        ]);
+    }
+
+    /**
+     * Registration OTP — step two. Correct code → single-use
+     * verification_token (1h) bound to the verified address; register()
+     * pulls it during provisioning. The OTP is bound to the session that
+     * requested it: guesses from any other session are refused BEFORE the
+     * attempt counter, so knowing a victim's email can't burn their code
+     * (the old 5-strikes burn made a stranger's wrong guesses lethal).
+     * Within the owning session 5 wrong attempts still burns the code —
+     * self-inflicted, and bounds brute force to 5/1M per OTP.
+     */
+    public function verifyCode(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+            'code' => ['required', 'string', 'size:6'],
+        ]);
+        $email = strtolower($validated['email']);
+
+        $key = self::otpKey($email);
+        $otp = Cache::get($key);
+
+        $foreignSession = $otp
+            && ! hash_equals((string) ($otp['sid'] ?? ''), $request->session()->getId());
+
+        if (! $otp || $foreignSession || ! hash_equals($otp['hash'], self::otpHash($validated['code']))) {
+            if ($otp && ! $foreignSession) {
+                $otp['attempts']++;
+                if ($otp['attempts'] >= 5) {
+                    Cache::forget($key);
+                } else {
+                    Cache::put($key, $otp, max(1, $otp['expires'] - time()));
+                }
+            }
+
+            return response()->json([
+                'message' => 'That code is invalid or expired — request a new one.',
+                'errors' => ['code' => ['That code is invalid or expired — request a new one.']],
+            ], 422);
+        }
+
+        Cache::forget($key);
+        $token = Str::random(48);
+        Cache::put('reg-token:'.$token, $email, 3600);
+
+        return response()->json([
+            'message' => 'Email verified.',
+            'verification_token' => $token,
+        ]);
+    }
+
+    private static function otpKey(string $email): string
+    {
+        return 'reg-otp:'.hash('sha256', $email);
+    }
+
+    /** Keyed OTP digest — offline brute of the 6-digit space needs the app key. */
+    private static function otpHash(string $code): string
+    {
+        return hash_hmac('sha256', $code, (string) config('app.key'));
+    }
+
     public function register(Request $request): JsonResponse
     {
         $validated = $request->validate([
             // Step 1 — business details
             'company_name' => 'required|string|max:255',
             'start_date' => 'nullable|date',
-            'currency_code' => 'nullable|string|size:3|exists:currencies,code',
+            'currency_code' => ['nullable', 'string', 'size:3', Rule::exists('currencies', 'code')->where('is_active', true)],
             'website' => 'nullable|url|max:255',
             'phone' => 'nullable|string|max:50',
             'alternate_phone' => 'nullable|string|max:50',
@@ -71,23 +250,106 @@ class RegistrationController extends Controller
             'stock_accounting_method' => 'nullable|in:fifo,lifo,wac',
             'default_profit_percent' => 'nullable|numeric|min:0|max:100',
 
-            // Step 3 — owner credentials
+            // Step 3 — owner credentials. No unique: rules here — a 422
+            // on a taken email/username is a registration-enumeration
+            // oracle; existence is checked and answered identically below.
             'prefix' => 'nullable|in:Mr,Mrs,Miss,Dr',
             'first_name' => 'required|string|max:255',
             'last_name' => 'nullable|string|max:255',
-            'username' => 'nullable|string|min:4|max:50|alpha_dash|unique:users,username',
-            'email' => 'required|email|max:255|unique:users,email',
+            'username' => 'nullable|string|min:4|max:50|alpha_dash',
+            'email' => ['required', 'email:rfc,dns', 'max:255', new NotDisposableEmail],
             'password' => ['required', 'string', \Illuminate\Validation\Rules\Password::default(), 'confirmed'],
+            // Proof-of-inbox token from verify-code — no code, no tenant.
+            'verification_token' => 'required|string|max:64',
 
-            'package_id' => 'nullable|exists:sa_packages,id',
+            // Every tenant must pick a plan — no silent default.
+            'package_id' => ['required', Rule::exists('sa_packages', 'id')->where('is_active', true)],
             'referral_code' => 'nullable|string|max:50',
         ]);
 
-        $package = isset($validated['package_id'])
-            ? SaPackage::where('is_active', true)->findOrFail($validated['package_id'])
-            : SaPackage::where('is_active', true)->orderBy('sort_order')->orderBy('price')->first();
+        // One canonical form everywhere — the token, limiter keys and
+        // mail paths already lowercase; storing the same form keeps
+        // identity collation-independent (a CS collation would otherwise
+        // treat User@x.com / user@x.com as two accounts).
+        $email = strtolower($validated['email']);
 
-        [$company, $user] = DB::transaction(function () use ($validated, $request) {
+        // Registering on an existing session must not leak that tenant's
+        // scope into the provisioning writes — the drift guard would
+        // rewrite seed rows' company_id to the stale session company.
+        $request->session()->forget(['current_company_id', 'current_branch_id']);
+
+        // Per-IP daily cap — a coarse backstop, not the abuse gate: every
+        // provision already requires a single-use token minted against a
+        // verified real inbox (that's the scarce resource, not the IP).
+        // 20/day bounds bulk creation from one node while carrier-grade
+        // NAT pools (thousands per egress IP — common in target markets)
+        // don't lock legitimate signups out. users.email UNIQUE is the
+        // identity-level bound — one account per inbox, IP-independent.
+        if (RateLimiter::tooManyAttempts('register-daily:'.$request->ip(), 20)) {
+            return response()->json([
+                'message' => 'Too many registration attempts today. Please try again tomorrow.',
+            ], 429);
+        }
+        RateLimiter::hit('register-daily:'.$request->ip(), 86400);
+
+        $package = SaPackage::findOrFail($validated['package_id']);
+
+        // The response for an existing email/username is identical to a
+        // real signup — provisioning nothing and mailing a notice to the
+        // address's real owner keeps "is this email registered?" unanswers.
+        if (User::where('email', $email)->exists()
+            || (! empty($validated['username']) && User::where('username', $validated['username'])->exists())) {
+            if (! RateLimiter::tooManyAttempts('register-notice:'.$email, 3)) {
+                RateLimiter::hit('register-notice:'.$email, 86400);
+                SendEmail::dispatch(
+                    $email,
+                    'Sign-in attempt notice — '.config('app.name'),
+                    "Hi,\n\n"
+                        ."Someone just tried to register a new business with this email address.\n"
+                        ."If that was you, sign in instead — this address already has an account.\n"
+                        ."If it wasn't you, no action is needed; nothing was created.\n\n"
+                        ."— The ".config('app.name')." team"
+                );
+            }
+
+            return response()->json([
+                'message' => 'Business registered — check your inbox for the activation link (expires in 10 minutes).',
+                'activation_required' => true,
+                'trial' => $package->trial_days,
+            ], 201);
+        }
+
+        // The token is consumed only AFTER the cheap rejects — a 429 or
+        // dup answer must not burn a legitimate user's proof-of-inbox
+        // (pulled, not read, so a replay can't provision a second tenant).
+        $tokenEmail = Cache::pull('reg-token:'.$validated['verification_token']);
+        if (! is_string($tokenEmail) || ! hash_equals($tokenEmail, $email)) {
+            return response()->json([
+                'message' => 'Verify your email address first.',
+                'errors' => ['email' => ['Please verify this email address — request a new code.']],
+            ], 422);
+        }
+
+        // The upload lands before the transaction — a rolled-back tenant
+        // must not orphan the file; the catch blocks below delete it.
+        $logoPath = null;
+        if ($request->hasFile('logo')) {
+            $dir = public_path('logos');
+            if (! is_dir($dir)) {
+                mkdir($dir, 0755, true);
+            }
+            $filename = $request->file('logo')->hashName();
+            $request->file('logo')->move($dir, $filename);
+            $logoPath = 'logos/'.$filename;
+        }
+
+        // Referral read happens before the atomic block so the closure
+        // only carries the resolved model.
+        $affiliate = empty($validated['referral_code']) ? null
+            : SaAffiliate::where('code', $validated['referral_code'])->where('is_active', true)->first();
+
+        try {
+            [$company, $user] = DB::transaction(function () use ($validated, $request, $package, $affiliate, $email, $logoPath) {
             // FY start month → first day of that month this year, so the
             // existing date-typed column stays consistent; raw month also
             // kept in registration_data for exact round-trip.
@@ -97,7 +359,7 @@ class RegistrationController extends Controller
 
             $company = Company::create([
                 'name' => $validated['company_name'],
-                'email' => $validated['email'],
+                'email' => $email,
                 'phone' => $validated['phone'] ?? null,
                 'website' => $validated['website'] ?? null,
                 'address' => $validated['landmark'] ?? null,
@@ -113,11 +375,8 @@ class RegistrationController extends Controller
                 'is_active' => true,
             ]);
 
-            if ($request->hasFile('logo')) {
-                $file = $request->file('logo');
-                $filename = $file->hashName();
-                $file->move(public_path('logos'), $filename);
-                $company->update(['logo_path' => 'logos/'.$filename]);
+            if ($logoPath) {
+                $company->update(['logo_path' => $logoPath]);
             }
 
             // Head-office branch — the address from step 1 becomes the
@@ -126,7 +385,7 @@ class RegistrationController extends Controller
                 'company_id' => $company->id,
                 'name' => $validated['company_name'].' — Head Office',
                 'code' => 'HO',
-                'email' => $validated['email'],
+                'email' => $email,
                 'phone' => $validated['phone'] ?? null,
                 'address' => $validated['landmark'] ?? null,
                 'city' => $validated['city'] ?? null,
@@ -146,13 +405,37 @@ class RegistrationController extends Controller
             $user = User::create([
                 'name' => $name,
                 'username' => $validated['username'] ?? null,
-                'email' => $validated['email'],
+                'email' => $email,
                 'password' => $validated['password'],
                 'role' => 'admin', // tenant admin — scoped to this company only
                 'status' => 'active',
             ]);
 
+            // SEC-004 — the OTP proved the inbox exists (stops fake
+            // tenants being provisioned), but the account is NOT active:
+            // the owner must click the emailed activation link (10-minute
+            // signed URL) before login is possible.
+            $user->forceFill([
+                'email_verified_at' => null,
+                'email_verification_required' => true,
+            ])->save();
+
             $company->users()->attach($user->id);
+
+            // Forensic trail for the provisioning event itself — the
+            // only record tying this tenant to a source IP/agent.
+            AuditLog::create([
+                'company_id' => $company->id,
+                'user_id' => $user->id,
+                'module' => 'auth',
+                'action' => 'tenant_registered',
+                'subject_type' => 'Company',
+                'subject_id' => $company->id,
+                'subject_name' => $company->name,
+                'description' => "Tenant \"{$company->name}\" self-registered (owner {$user->email})",
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
 
             SaCompanyMeta::create([
                 'company_id' => $company->id,
@@ -179,26 +462,63 @@ class RegistrationController extends Controller
                 }
             }
 
+            // Atomic with the tenant: under module gating a company with
+            // NO subscription is unrestricted-forever, so a subscription
+            // write that could fail post-commit would orphan a plan-less
+            // tenant with full access. Same for the referral row — a
+            // failed insert must roll the whole tenant back, not leave
+            // the company provisioned without its affiliate link.
+            $this->service->startTrial($company, $package);
+
+            if ($affiliate) {
+                // Self-referral is never commissionable — skipped silently
+                // so the response stays identical: the affiliate can't be
+                // the new owner (same email can't provision anyway, but
+                // collation-independent comparison costs nothing), and a
+                // code submitted while signed in as the affiliate is
+                // circular no matter what owner address is used.
+                $self = $affiliate->user_id === $user->id
+                    || $affiliate->user_id === $request->user()?->id
+                    || strtolower((string) $affiliate->user?->email) === $email;
+
+                if (! $self) {
+                    SaReferral::firstOrCreate([
+                        'affiliate_id' => $affiliate->id,
+                        'company_id' => $company->id,
+                    ]);
+                }
+            }
+
             return [$company, $user];
         });
-
-        if ($package) {
-            $this->service->startTrial($company, $package);
-        }
-
-        if (! empty($validated['referral_code'])) {
-            $affiliate = SaAffiliate::where('code', $validated['referral_code'])->where('is_active', true)->first();
-            if ($affiliate) {
-                SaReferral::firstOrCreate([
-                    'affiliate_id' => $affiliate->id,
-                    'company_id' => $company->id,
-                ]);
+        } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+            // TOCTOU guard: the exists() check above races a concurrent
+            // registration on the same email/username — the DB unique
+            // indexes (users_username_unique, users_email_unique) are the
+            // real arbiter. The loser gets the SAME non-enumerating 201
+            // as the pre-check dup path: nothing was provisioned, the
+            // concurrent request owns the account, and the response
+            // reveals nothing about which key collided.
+            if ($logoPath) {
+                @unlink(public_path($logoPath));
             }
+
+            return response()->json([
+                'message' => 'Business registered — check your inbox for the activation link (expires in 10 minutes).',
+                'activation_required' => true,
+                'trial' => $package->trial_days,
+            ], 201);
+        } catch (\Throwable $e) {
+            if ($logoPath) {
+                @unlink(public_path($logoPath));
+            }
+
+            throw $e;
         }
 
-        Auth::login($user);
-        $request->session()->put('current_company_id', $company->id);
-        $request->session()->regenerate();
+        // No session — the account stays unusable until the activation
+        // link is clicked (login 403s `email_unverified` meanwhile).
+        EmailVerificationController::sendLink($user);
 
         SendEmail::dispatch(
             $user->email,
@@ -212,8 +532,9 @@ class RegistrationController extends Controller
         );
 
         return response()->json([
-            'message' => 'Business registered — welcome aboard!',
-            'trial' => $package?->trial_days,
+            'message' => 'Business registered — check your inbox for the activation link (expires in 10 minutes).',
+            'activation_required' => true,
+            'trial' => $package->trial_days,
         ], 201);
     }
 }

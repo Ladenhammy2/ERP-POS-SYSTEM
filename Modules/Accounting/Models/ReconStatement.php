@@ -36,11 +36,27 @@ class ReconStatement extends Model
 
     public function lines()
     {
-        return $this->hasMany(ReconLine::class, 'statement_id')->orderBy('line_date');
+        return $this->hasMany(ReconLine::class, 'statement_id')->orderBy('line_date')->orderBy('id');
+    }
+
+    public function matches()
+    {
+        return $this->hasManyThrough(ReconMatch::class, ReconLine::class, 'statement_id', 'statement_line_id');
     }
 
     public function account()
     {
         return $this->belongsTo(Account::class, 'account_id');
+    }
+
+    public function isConfirmed(): bool
+    {
+        return $this->status === 'confirmed';
+    }
+
+    /** Statement-internal arithmetic: opening plus every imported line. */
+    public function expectedClosing(): float
+    {
+        return round((float) $this->opening_balance + (float) $this->lines()->sum('amount'), 4);
     }
 }

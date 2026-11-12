@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Superadmin\Models\SaSetting;
+use Modules\Superadmin\Support\SaAudit;
 
 /**
  * Platform settings — offline-payment toggle and the payment
@@ -36,6 +37,9 @@ class SettingController extends Controller
             'billing_currency' => 'nullable|string|size:3',
         ]);
 
+        $keys = ['enable_offline_payment', 'offline_payment_details', 'support_email', 'support_phone', 'billing_currency'];
+        $before = collect($keys)->mapWithKeys(fn ($k) => [$k => SaSetting::get($k)])->all();
+
         SaSetting::set('enable_offline_payment', $validated['enable_offline_payment'] ? '1' : '0');
         SaSetting::set('offline_payment_details', $validated['offline_payment_details'] ?? null);
         SaSetting::set('support_email', $validated['support_email'] ?? null);
@@ -43,6 +47,10 @@ class SettingController extends Controller
         if (! empty($validated['billing_currency'])) {
             SaSetting::set('billing_currency', strtoupper($validated['billing_currency']));
         }
+
+        SaAudit::write('settings_updated', 'SaSetting', null, 'platform settings',
+            'Platform billing/support settings updated', $before,
+            collect($keys)->mapWithKeys(fn ($k) => [$k => SaSetting::get($k)])->all());
 
         return response()->json(['message' => 'Settings saved.']);
     }

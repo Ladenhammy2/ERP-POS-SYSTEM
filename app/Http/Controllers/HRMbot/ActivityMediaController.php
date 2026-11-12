@@ -19,11 +19,14 @@ class ActivityMediaController extends Controller
 {
     use AwardsActivityPoints;
 
-    public function index(Activity $activity): JsonResponse
+    public function index(Request $request, Activity $activity): JsonResponse
     {
+        // ?include_pending=1 surfaces portal uploads awaiting moderation —
+        // this endpoint is activities.manage-gated, so only reviewers see
+        // them. The portal's own view filters client-side instead.
         $media = $activity->media()
-            ->with('uploader')
-            ->where('is_approved', true)
+            ->with('uploader:id,name')
+            ->when(!$request->boolean('include_pending'), fn ($q) => $q->where('is_approved', true))
             ->orderByDesc('created_at')
             ->get();
 
@@ -43,30 +46,31 @@ class ActivityMediaController extends Controller
             'caption' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $path = $request->file('file')->store('activity-media', 'public');
-        $url = Storage::disk('public')->url($path);
+        // R3 — private storage; the file_url accessor resolves it to the
+        // scoped /file endpoint. The row stores the raw local key.
+        $path = $request->file('file')->store('activity-media', 'local');
 
         try {
-            $media = DB::transaction(function () use ($validated, $activity, $url) {
+            $media = DB::transaction(function () use ($validated, $activity, $path) {
                 $media = ActivityMedia::create([
                     'activity_id' => $activity->id,
                     'uploader_id' => Auth::id(),
                     'company_id' => $activity->company_id,
                     'branch_id' => $activity->branch_id,
                     'media_type' => $validated['media_type'],
-                    'file_url' => $url,
+                    'file_url' => $path,
                     'caption' => $validated['caption'] ?? null,
                     'is_approved' => true,
                 ]);
 
-                $this->awardPoints(Auth::id(), $activity, 5);
+                $this->awardPoints(Auth::id(), $activity, 5, 'media');
                 $this->logAudit('uploaded', $media, null, $media->getAttributes());
 
                 return $media;
             });
         } catch (\Throwable $e) {
             // Row rolled back — don't leave the file orphaned on disk.
-            Storage::disk('public')->delete($path);
+            Storage::disk('local')->delete($path);
             throw $e;
         }
 
@@ -76,9 +80,71 @@ class ActivityMediaController extends Controller
         ], 201);
     }
 
+    /**
+     * R3 — scoped file serve. The media row binds under its company/branch
+     * scope (foreign ids 404 before a byte is read), then resolves the raw
+     * stored key. Legacy `/storage/activity-media/…` values are migrated
+     * to private storage on first fetch so the public URL stops working.
+     */
+    public function file(ActivityMedia $medium)
+    {
+        // Pending portal uploads aren't servable to anyone but the uploader
+        // and activity managers — an unapproved file must not leak through
+        // a direct URL.
+        if (! $medium->is_approved
+            && $medium->uploader_id !== Auth::id()
+            && ! Auth::user()?->hasPermission('activities.manage')) {
+            abort(404, 'File not found.');
+        }
+
+        $key = $this->localMediaKey($medium);
+        if (! $key || ! Storage::disk('local')->exists($key)) {
+            abort(404, 'File not found.');
+        }
+
+        return Storage::disk('local')->response($key, basename($key), [
+            'Content-Type' => Storage::disk('local')->mimeType($key) ?: 'application/octet-stream',
+            'Cache-Control' => 'private, max-age=300',
+        ]);
+    }
+
+    private function localMediaKey(ActivityMedia $medium): ?string
+    {
+        $stored = $medium->getRawOriginal('file_url');
+        if (! $stored) {
+            return null;
+        }
+
+        if (str_starts_with($stored, 'activity-media/')) {
+            return $stored;
+        }
+
+        // Legacy shape: '/storage/activity-media/{hash}' (or a full URL).
+        $publicKey = preg_replace('#^.*/storage/#', '', (string) parse_url($stored, PHP_URL_PATH));
+        if (! $publicKey || ! str_starts_with($publicKey, 'activity-media/')
+            || ! Storage::disk('public')->exists($publicKey)) {
+            return null;
+        }
+
+        $newKey = 'activity-media/' . $medium->id . '-' . basename($publicKey);
+        Storage::disk('local')->put($newKey, Storage::disk('public')->get($publicKey));
+        Storage::disk('public')->delete($publicKey);
+
+        $medium->timestamps = false;
+        $medium->forceFill(['file_url' => $newKey])->saveQuietly();
+        $medium->timestamps = true;
+
+        return $newKey;
+    }
+
     public function destroy(ActivityMedia $medium): JsonResponse
     {
-        $path = str_replace('/storage/', '', parse_url($medium->file_url, PHP_URL_PATH));
+        // file_url's accessor returns the serving endpoint — the stored
+        // raw value carries the actual storage key.
+        $stored = $medium->getRawOriginal('file_url');
+        $isLocal = $stored && str_starts_with($stored, 'activity-media/');
+        $publicKey = $isLocal || ! $stored ? null
+            : preg_replace('#^.*/storage/#', '', (string) parse_url($stored, PHP_URL_PATH));
 
         DB::transaction(function () use ($medium) {
             $oldValues = $medium->getAttributes();
@@ -89,7 +155,11 @@ class ActivityMediaController extends Controller
 
         // File removal only after the row commit succeeded — a rolled-back
         // delete keeps its file.
-        Storage::disk('public')->delete($path);
+        if ($isLocal) {
+            Storage::disk('local')->delete($stored);
+        } elseif ($publicKey) {
+            Storage::disk('public')->delete($publicKey);
+        }
 
         return response()->json(['message' => 'Media deleted successfully']);
     }

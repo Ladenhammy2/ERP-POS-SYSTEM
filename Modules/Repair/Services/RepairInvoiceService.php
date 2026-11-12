@@ -322,7 +322,7 @@ class RepairInvoiceService
             ]);
 
             // A COMPLETED invoice carrying a balance extends credit — same
-            // ceiling as every POS checkout (sales.credit_override bypasses).
+            // hard ceiling as every POS checkout (no permission bypasses).
             CreditPolicy::assertCanExtend($jobSheet->customer_id, $balanceDue, $sale->id);
 
             // Link + lifecycle bookkeeping — all inside the same transaction.

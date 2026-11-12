@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../components/shared/ToastProvider';
+import { useLiveRefresh } from '../../../components/shared';
 import Modal from '../../../components/shared/Modal';
 import RoleTable from '../components/RoleTable';
 import RoleForm from '../components/RoleForm';
@@ -13,21 +14,20 @@ export default function RolePage({ permissions = [], user = null }) {
     const [editing, setEditing] = useState(null);
     const toast = useToast();
 
-    const fetchRoles = async () => {
-        setLoading(true);
+    const fetchRoles = useCallback(async ({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         try {
             const res = await axios.get('api/roles');
             setRoles(res.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load roles');
+            if (!silent) toast.error(err.response?.data?.message || 'Failed to load roles');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
-    };
+    }, [toast]);
 
-    useEffect(() => {
-        fetchRoles();
-    }, []);
+    useEffect(() => { fetchRoles(); }, [fetchRoles]);
+    useLiveRefresh(() => fetchRoles({ silent: true }));
 
     const handleAdd = () => {
         setEditing(null);

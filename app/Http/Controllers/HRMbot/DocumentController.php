@@ -327,7 +327,7 @@ class DocumentController extends Controller
         }
 
         $validated = $request->validate([
-            'reason' => ['required', 'string'],
+            'reason' => ['required', 'string', 'max:2000'],
         ]);
 
         DB::transaction(function () use ($doc, $request, $validated) {
@@ -381,7 +381,7 @@ class DocumentController extends Controller
         }
 
         $validated = $request->validate([
-            'reason' => ['required', 'string'],
+            'reason' => ['required', 'string', 'max:2000'],
         ]);
 
         DB::transaction(function () use ($doc, $request, $validated) {

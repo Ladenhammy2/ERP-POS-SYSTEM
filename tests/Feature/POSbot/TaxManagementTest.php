@@ -4,6 +4,7 @@ namespace Tests\Feature\POSbot;
 
 use App\Models\Company;
 use App\Models\Permission;
+use App\Models\POSbot\Customer;
 use App\Models\POSbot\Product;
 use App\Models\POSbot\PurchaseOrder;
 use App\Models\POSbot\Sale;
@@ -411,8 +412,17 @@ class TaxManagementTest extends TestCase
             'is_active' => true,
         ]);
 
-        // Completed sale: 20 net + 2 output tax.
-        $salePayload = $this->salePayload($product, ['status' => 'COMPLETED']);
+        // Completed sale: 20 net + 2 output tax. Named customer — an unpaid
+        // completed sale needs a credit identity.
+        $salePayload = $this->salePayload($product, [
+            'status' => 'COMPLETED',
+            'customer_id' => Customer::create([
+                'company_id' => $company->id,
+                'name' => 'Customer ' . uniqid(),
+                'code' => 'CUST-' . uniqid(),
+                'is_active' => true,
+            ])->id,
+        ]);
         $this->actingAs($user)->post('/api/sales', $salePayload)->assertStatus(201);
 
         // Received purchase: 50 cost + 5 input tax.

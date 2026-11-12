@@ -1,5 +1,6 @@
 import {
     LayoutDashboard,
+    Home,
     User,
     Calendar,
     Clock,
@@ -32,9 +33,7 @@ import {
     Truck as SupplierTruck,
     Users as CustomersIcon,
     GitBranch,
-    Undo2,
     Trash2,
-    FileClock,
     BookOpen,
     Handshake,
     DatabaseBackup,
@@ -43,12 +42,14 @@ import {
     Crown,
     ListChecks,
     Monitor,
+    Rocket,
+    ScrollText,
 } from 'lucide-react';
 import { isModuleItemVisible } from './enabledModules';
 
 export const homeNavItem = {
     label: 'Home',
-    icon: LayoutDashboard,
+    icon: Home,
     key: 'home',
 };
 
@@ -94,28 +95,68 @@ export const reportsItems = [
     { label: 'Reports', icon: BarChart, key: 'reports', permission: 'reports.view' },
 ];
 
+// HRM is a core feature, not a Modules/ plug-in — but it participates in
+// package module gating like one. Stamping `module: 'HRM'` here makes the
+// sidebar hide every HR item the moment the company's package excludes it.
+const hrm = (items) => items.map((item) => ({ ...item, module: 'HRM' }));
+
 export const hrmSections = [
-    { label: 'Overview', items: overviewItems },
-    { label: 'People', items: peopleItems },
-    { label: 'Payroll & Compensation', items: payrollCompItems },
-    { label: 'Attendance & Leave', items: attendanceLeaveItems },
-    { label: 'Documents', items: documentsItems },
-    { label: 'Planning & Tasks', items: planningItems },
-    { label: 'Activities', items: engagementItems },
-    { label: 'Reports', items: reportsItems },
+    { label: 'Overview', items: hrm(overviewItems) },
+    { label: 'People', items: hrm(peopleItems) },
+    { label: 'Payroll & Compensation', items: hrm(payrollCompItems) },
+    { label: 'Attendance & Leave', items: hrm(attendanceLeaveItems) },
+    { label: 'Documents', items: hrm(documentsItems) },
+    { label: 'Planning & Tasks', items: hrm(planningItems) },
+    { label: 'Activities', items: hrm(engagementItems) },
+    { label: 'Reports', items: hrm(reportsItems) },
 ];
 
 export const hrmAllItems = hrmSections.flatMap((section) => section.items);
 
+// Render-level gating: sub-page keys (employee.add, payslip.view,
+// attendance.daily, ...) aren't nav items, so they resolve by nav-key
+// prefix. Platform keys that share a prefix are excluded explicitly —
+// 'reports.audit_trail' is the audit trail, not an HRM report.
+const HRM_NAV_KEYS = new Set(hrmAllItems.map((item) => item.key));
+const NON_HRM_KEYS = new Set(['reports.audit_trail']);
+
+export function isHrmKey(key) {
+    if (!key || NON_HRM_KEYS.has(key)) return false;
+    if (key.startsWith('document_types')) return true;
+    if (HRM_NAV_KEYS.has(key)) return true;
+    for (const navKey of HRM_NAV_KEYS) {
+        if (key.startsWith(`${navKey}.`)) return true;
+    }
+    return false;
+}
+
+/**
+ * Page-key prefixes that belong to another sidebar entry's tab set.
+ * `navOwnerKey(activeKey)` maps them to the entry that should light up.
+ */
+export const NAV_KEY_ALIASES = {
+    'pos.sales_returns': 'pos.sales',
+    'pos.proformas': 'pos.sales',
+};
+
+export function navOwnerKey(activeKey) {
+    if (!activeKey) return activeKey;
+    for (const [prefix, owner] of Object.entries(NAV_KEY_ALIASES)) {
+        if (activeKey === prefix || activeKey.startsWith(prefix + '.')) return owner;
+    }
+    return activeKey;
+}
+
 export const posItems = [
-    { label: 'POS Dashboard', icon: LayoutDashboard, key: 'home', permission: 'pos_dashboard.view' },
+    { label: 'POS Dashboard', icon: LayoutDashboard, key: 'pos.home', permission: 'pos_dashboard.view' },
     { label: 'POS Terminal', icon: ShoppingCart, key: 'pos.terminal', permission: 'pos_terminal.view' },
     { label: 'Products', icon: Package, key: 'pos.products', permission: 'products.manage' },
     { label: 'Print Labels', icon: Barcode, key: 'pos.labels', permission: 'label.view', module: 'Labels' },
+    // Sales Returns and Proforma Invoices live as tabs inside the Sales
+    // page (and under its nav key for highlight resolution) — not as
+    // separate sidebar entries.
     { label: 'Sales', icon: ShoppingCart, key: 'pos.sales', permission: 'sales.manage' },
-    { label: 'Sales Returns', icon: Undo2, key: 'pos.sales_returns', permission: 'sales.return' },
     { label: 'Quotations', icon: FileText, key: 'pos.quotations', permission: 'quotations.manage' },
-    { label: 'Proforma Invoices', icon: FileClock, key: 'pos.proformas', permission: 'proforma.manage' },
     { label: 'Purchases', icon: CreditCard, key: 'pos.purchases', permission: 'purchases.manage' },
     { label: 'Stock Transfer', icon: ArrowLeftRight, key: 'pos.stock_transfer', permission: 'stock_transfer.manage' },
     { label: 'Stock Adjustment', icon: SlidersHorizontal, key: 'pos.stock_adjustments', permission: 'stock_adjustment.manage' },
@@ -146,7 +187,7 @@ export const accountItems = [
     { label: 'Users', icon: User, key: 'users', permission: 'users.manage' },
     { label: 'Roles', icon: Shield, key: 'roles', permission: 'roles.manage' },
     { label: 'Permissions', icon: Key, key: 'permissions', permission: ['permissions.manage', 'permissions.assign', 'permissions.list'] },
-    { label: 'Currency', icon: Coins, key: 'currency', permission: 'currencies.manage' },
+    { label: 'Currency', icon: Coins, key: 'currency', permission: ['currencies.view', 'currencies.manage'] },
     { label: 'Expenses', icon: CreditCard, key: 'pos.expenses', permission: 'expense.manage' },
     { label: 'Chat', icon: MessageCircle, key: 'chat', permission: 'chat.view' },
     { label: 'Settings', icon: Settings, key: 'settings', permission: ['settings.view', 'companies.view', 'companies.edit', 'companies.manage'] },
@@ -154,6 +195,8 @@ export const accountItems = [
     { label: 'Branches', icon: GitBranch, key: 'branches', permission: ['branches.manage', 'branches.view', 'branches.create', 'branches.edit'] },
     { label: 'Subscription', icon: Crown, key: 'my.subscription', permission: 'subscription.view', module: 'Superadmin' },
     { label: 'Audit Trail', icon: ListChecks, key: 'reports.audit_trail', permission: 'reports.audit_trail' },
+    { label: 'System Updates', icon: Rocket, key: 'system.updates', permission: 'system_updates.view' },
+    { label: 'Documentation', icon: ScrollText, key: 'documentation', permission: 'documentation.view' },
     { label: 'Log out', icon: LogOut, key: 'logout' },
 ];
 
@@ -199,7 +242,7 @@ export function navIconFor(activeKey, menuSections = null) {
         : allNavItems;
     const flat = pools.flatMap((i) => [i, ...(i.children ?? [])]);
 
-    let key = activeKey;
+    let key = navOwnerKey(activeKey);
     while (key) {
         const hit = flat.find((i) => i.key === key);
         if (hit?.icon) return hit.icon;

@@ -34,11 +34,11 @@ class AnomalyDetector
         $date = Carbon::parse($event->event_time)->toDateString();
 
         if ($this->checkDuplicatePunch($event)) {
-            $this->flag($employee->company_id, $event->employee_id, 'DUPLICATE_PUNCH', $date, 'MEDIUM');
+            $this->flag($employee->company_id, $event->employee_id, 'DUPLICATE_PUNCH', $date, 'MEDIUM', null, null, $employee->branch_id);
         }
 
         if ($this->checkRapidLocationChange($event)) {
-            $this->flag($employee->company_id, $event->employee_id, 'RAPID_LOCATION_CHANGE', $date, 'MEDIUM');
+            $this->flag($employee->company_id, $event->employee_id, 'RAPID_LOCATION_CHANGE', $date, 'MEDIUM', null, null, $employee->branch_id);
         }
 
         if ($event->latitude !== null && $event->longitude !== null) {
@@ -50,7 +50,7 @@ class AnomalyDetector
             );
 
             if (!$result['valid']) {
-                $this->flag($employee->company_id, $event->employee_id, 'GEO_VIOLATION', $date, 'MEDIUM');
+                $this->flag($employee->company_id, $event->employee_id, 'GEO_VIOLATION', $date, 'MEDIUM', null, null, $employee->branch_id);
             } elseif (!$event->location_id && $result['location']) {
                 $event->location_id = $result['location']->id;
                 $event->saveQuietly();
@@ -69,23 +69,23 @@ class AnomalyDetector
         $clockOuts = $events->where('event_type', 'CLOCK_OUT');
 
         if ($events->isNotEmpty() && $clockIns->isEmpty()) {
-            $this->flag($daily->company_id, $daily->employee_id, 'MISSING_CLOCK_IN', $date, 'HIGH', $daily->id, $shiftInstance?->id);
+            $this->flag($daily->company_id, $daily->employee_id, 'MISSING_CLOCK_IN', $date, 'HIGH', $daily->id, $shiftInstance?->id, $daily->branch_id);
         }
 
         if ($clockIns->isNotEmpty() && $clockOuts->isEmpty()) {
-            $this->flag($daily->company_id, $daily->employee_id, 'MISSING_CLOCK_OUT', $date, 'MEDIUM', $daily->id, $shiftInstance?->id);
+            $this->flag($daily->company_id, $daily->employee_id, 'MISSING_CLOCK_OUT', $date, 'MEDIUM', $daily->id, $shiftInstance?->id, $daily->branch_id);
         }
 
         if ($daily->late_minutes > 0) {
-            $this->flag($daily->company_id, $daily->employee_id, 'LATE_ARRIVAL', $date, 'LOW', $daily->id, $shiftInstance?->id);
+            $this->flag($daily->company_id, $daily->employee_id, 'LATE_ARRIVAL', $date, 'LOW', $daily->id, $shiftInstance?->id, $daily->branch_id);
         }
 
         if ($daily->early_leave_minutes > 0) {
-            $this->flag($daily->company_id, $daily->employee_id, 'EARLY_LEAVE', $date, 'LOW', $daily->id, $shiftInstance?->id);
+            $this->flag($daily->company_id, $daily->employee_id, 'EARLY_LEAVE', $date, 'LOW', $daily->id, $shiftInstance?->id, $daily->branch_id);
         }
 
         if ($breakDurationMinutes !== null && $daily->break_minutes > $breakDurationMinutes) {
-            $this->flag($daily->company_id, $daily->employee_id, 'LONG_BREAK', $date, 'LOW', $daily->id, $shiftInstance?->id);
+            $this->flag($daily->company_id, $daily->employee_id, 'LONG_BREAK', $date, 'LOW', $daily->id, $shiftInstance?->id, $daily->branch_id);
         }
 
         if ($shiftInstance && $events->isNotEmpty()) {
@@ -96,7 +96,7 @@ class AnomalyDetector
 
             $stray = $events->contains(fn ($e) => $this->checkOutsideSchedule($e, $window));
             if ($stray) {
-                $this->flag($daily->company_id, $daily->employee_id, 'OUTSIDE_SCHEDULE', $date, 'MEDIUM', $daily->id, $shiftInstance->id);
+                $this->flag($daily->company_id, $daily->employee_id, 'OUTSIDE_SCHEDULE', $date, 'MEDIUM', $daily->id, $shiftInstance->id, $daily->branch_id);
             }
         }
     }
@@ -105,7 +105,7 @@ class AnomalyDetector
      * One open-or-closed exception per employee/type/day — recalculations
      * never duplicate rows, and a resolved exception stays resolved.
      */
-    private function flag(int $companyId, int $employeeId, string $type, string $date, string $severity, ?int $dailyId = null, ?int $shiftInstanceId = null): void
+    private function flag(int $companyId, int $employeeId, string $type, string $date, string $severity, ?int $dailyId = null, ?int $shiftInstanceId = null, ?int $branchId = null): void
     {
         // Scope-explicit dedupe: employee ids are globally unique, and the
         // lookup must work the same with or without a session.
@@ -121,6 +121,9 @@ class AnomalyDetector
 
         AttendanceException::create([
             'company_id' => $companyId,
+            // Row belongs to the employee's branch — session-less queue
+            // contexts must not produce NULL rows invisible to branch HR.
+            'branch_id' => $branchId,
             'employee_id' => $employeeId,
             'attendance_daily_id' => $dailyId,
             'shift_instance_id' => $shiftInstanceId,

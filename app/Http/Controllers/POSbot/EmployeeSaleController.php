@@ -4,6 +4,7 @@ namespace App\Http\Controllers\POSbot;
 
 use App\Http\Controllers\Controller;
 use App\Models\POSbot\Sale;
+use App\Models\HRMbot\Employee;
 use App\Models\Company;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
@@ -32,12 +33,36 @@ class EmployeeSaleController extends Controller
     }
 
     /**
+     * Full portal lockout: when an employee record exists for this user it
+     * must be active — sellers without an HR record are unaffected.
+     */
+    private function assertEmployeeActive(): void
+    {
+        $employee = Employee::withoutGlobalScope('branch')->where('user_id', Auth::id())->first();
+        abort_if($employee && $employee->status !== 'active', 403,
+            'Your employee record is inactive. Please contact HR.');
+    }
+
+    /**
      * Sales assigned to the logged-in user as the sales person.
      * Read-only self-service view for the employee portal.
      */
     public function index(Request $request): JsonResponse|\Symfony\Component\HttpFoundation\Response
     {
+        $this->assertEmployeeActive();
+
+        $request->validate([
+            'status' => ['nullable', 'string', 'max:50'],
+            'payment_status' => ['nullable', 'string', 'max:50'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date'],
+            'search' => ['nullable', 'string', 'max:100'],
+            'per_page' => ['nullable'],
+        ]);
+
         $query = Sale::query()
+            ->withoutGlobalScope('branch')
             ->where('sales_person_id', Auth::id())
             ->with(['customer:id,name,code,phone', 'salesPerson:id,name', 'items:id,sale_id,product_id,quantity,line_total']);
 
@@ -89,7 +114,11 @@ class EmployeeSaleController extends Controller
             return $resp;
         }
 
-        $perPage = TableParams::perPage($request, 50);
+        // 'all' is not honoured here — an unbounded page is a
+        // self-service DoS vector; everything else stays capped at 200.
+        $perPage = $request->input('per_page') === 'all'
+            ? 200
+            : TableParams::perPage($request, 50, 200);
         $sales = $query->paginate($perPage);
 
         return response()->json($sales);
@@ -97,7 +126,9 @@ class EmployeeSaleController extends Controller
 
     public function show($id): JsonResponse
     {
-        $sale = Sale::where('sales_person_id', Auth::id())
+        $this->assertEmployeeActive();
+
+        $sale = Sale::withoutGlobalScope('branch')->where('sales_person_id', Auth::id())
             ->where('id', $id)
             ->with([
                 'customer',
@@ -119,7 +150,9 @@ class EmployeeSaleController extends Controller
 
     public function pdf($id)
     {
-        $sale = Sale::where('sales_person_id', Auth::id())
+        $this->assertEmployeeActive();
+
+        $sale = Sale::withoutGlobalScope('branch')->where('sales_person_id', Auth::id())
             ->where('id', $id)
             ->first();
 
@@ -176,6 +209,7 @@ class EmployeeSaleController extends Controller
             'logoMime' => $logoMime,
         ]);
 
-        return $pdf->stream("invoice-{$sale->invoice_no}.pdf");
+        return $pdf->stream("invoice-{$sale->invoice_no}.pdf")
+            ->header('Cache-Control', 'no-store, private');
     }
 }

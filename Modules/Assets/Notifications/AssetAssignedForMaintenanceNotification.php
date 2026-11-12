@@ -51,6 +51,7 @@ class AssetAssignedForMaintenanceNotification extends Notification
     {
         return [
             'type' => 'asset.maintenance.assigned',
+            'company_id' => $this->maintenance->company_id,
             'maintenance_id' => $this->maintenance->id,
             'maintenance_code' => $this->maintenance->maintenance_code,
             'asset_id' => $this->maintenance->asset_id,

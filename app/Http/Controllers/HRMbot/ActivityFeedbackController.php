@@ -37,7 +37,7 @@ class ActivityFeedbackController extends Controller
 
         $validated = $request->validate([
             'rating' => ['required', 'integer', 'min:1', 'max:5'],
-            'comments' => ['nullable', 'string'],
+            'comments' => ['nullable', 'string', 'max:2000'],
             'is_anonymous' => ['nullable', 'boolean'],
         ]);
 
@@ -62,7 +62,7 @@ class ActivityFeedbackController extends Controller
                 'submitted_at' => now(),
             ]);
 
-            $this->awardPoints($userId, $activity, 5);
+            $this->awardPoints($userId, $activity, 5, 'feedback');
 
             AuditLog::create([
                 'company_id' => $activity->company_id ?? session('current_company_id'),

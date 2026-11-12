@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
+import { printUrl } from '../../../lib/printDoc';
 import {
     useToast, Button, FormContainer, FormSection, ReceiptPrintModal,
-    useCurrencyFormatter, useCompanySettings, useDateFormatter,
+    useCurrencyFormatter, useCompanySettings, useDateFormatter, useLiveRefresh,
 } from '../../../components/shared';
 import {
     Hash, Calendar, Users, FileText, Package, Calculator, CreditCard, Truck,
@@ -75,45 +76,24 @@ export default function ViewSalePage({ saleId, onCancel, onEdit, permissions = [
     const canEditCompletedSales = permissions.includes('sales.edit_completed');
     const canPrintSales = permissions.includes('sales.print');
 
-    useEffect(() => {
+    const fetchSale = useCallback(async ({ silent = false } = {}) => {
         if (!saleId) return;
-        const fetchSale = async () => {
-            setLoading(true);
-            try {
-                const res = await axios.get(`api/sales/${saleId}`);
-                setSale(res.data.data);
-            } catch {
-                toast.error('Failed to load sale');
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchSale();
+        if (!silent) setLoading(true);
+        try {
+            const res = await axios.get(`api/sales/${saleId}`);
+            setSale(res.data.data);
+        } catch {
+            if (!silent) toast.error('Failed to load sale');
+        } finally {
+            if (!silent) setLoading(false);
+        }
     }, [saleId, toast]);
 
-    const printPdf = (url) => {
-        const existing = document.getElementById('print-pdf-iframe');
-        if (existing) existing.remove();
+    useEffect(() => { fetchSale(); }, [fetchSale]);
+    useLiveRefresh(() => fetchSale({ silent: true }));
 
-        const iframe = document.createElement('iframe');
-        iframe.id = 'print-pdf-iframe';
-        iframe.style.position = 'fixed';
-        iframe.style.left = '-9999px';
-        iframe.style.top = '-9999px';
-        iframe.style.width = '1px';
-        iframe.style.height = '1px';
-        iframe.style.border = 'none';
-        iframe.src = url;
-        iframe.onload = () => {
-            try {
-                iframe.contentWindow?.focus();
-                iframe.contentWindow?.print();
-            } catch {
-                window.open(url, '_blank');
-                iframe.remove();
-            }
-        };
-        document.body.appendChild(iframe);
+    const printPdf = (url) => {
+        return printUrl(url);
     };
 
     if (loading) {

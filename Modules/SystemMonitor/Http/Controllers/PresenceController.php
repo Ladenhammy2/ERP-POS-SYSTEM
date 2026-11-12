@@ -125,6 +125,22 @@ class PresenceController extends Controller
             }
         }
 
+        // Branch-restricted managers only reach sessions pinned to their
+        // own locations — a NULL/other-branch presence, or a bare session
+        // whose owner shares none of the actor's branches, stays untouchable.
+        $branches = $this->scopeBranchIds($request);
+        if ($branches !== null && ! $user->isSuperadmin()) {
+            $allowed = $row
+                ? ($row->branch_id !== null && in_array($row->branch_id, $branches, true))
+                : DB::table('branch_user')
+                    ->where('user_id', $bareSession->user_id)
+                    ->whereIn('branch_id', $branches ?: [-1])->exists();
+
+            if (! $allowed) {
+                return response()->json(['message' => 'This session is outside your branch access.'], 403);
+            }
+        }
+
         if (! $row) {
             $row = new UserPresence();
             $row->session_id = $bareSession->id;
@@ -137,7 +153,7 @@ class PresenceController extends Controller
             $row->delete();
 
             DB::table('audit_logs')->insert([
-                'company_id' => $row->company_id ?? session('current_company_id') ?? 0,
+                'company_id' => $row->company_id ?? session('current_company_id'),
                 'user_id' => $user->id,
                 'module' => 'system_monitor',
                 'action' => 'session_revoked',

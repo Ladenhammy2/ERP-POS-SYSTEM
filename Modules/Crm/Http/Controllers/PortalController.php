@@ -136,7 +136,9 @@ class PortalController extends Controller
                 ->with('category:id,name,color_code')
                 ->orderBy('start_datetime')
                 ->limit(50)
-                ->get(['id', 'title', 'description', 'start_datetime', 'end_datetime', 'status', 'category_id']),
+                // No `description` — follow-up notes are internal ("call —
+                // difficult customer"); the portal only needs the schedule.
+                ->get(['id', 'title', 'start_datetime', 'end_datetime', 'status', 'category_id']),
         ]);
     }
 

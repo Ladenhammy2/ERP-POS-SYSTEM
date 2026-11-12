@@ -48,7 +48,8 @@ class RepairDepositController extends Controller
             Idempotent::FIELD => Idempotent::rule(),
             'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999.9999'],
             'payment_method' => ['required', self::METHODS],
-            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule()],
+            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule(),
+                AccountingPoster::paymentAccountBranchRule($jobSheet->branch_id)],
             'reference_no' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
@@ -73,7 +74,8 @@ class RepairDepositController extends Controller
             Idempotent::FIELD => Idempotent::rule(),
             'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999.9999'],
             'payment_method' => ['required', self::METHODS],
-            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule()],
+            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule(),
+                AccountingPoster::paymentAccountBranchRule($deposit->branch_id)],
             'reason' => ['required', 'string', 'min:5', 'max:500'],
         ]);
         $validated['reason'] = trim($validated['reason']);

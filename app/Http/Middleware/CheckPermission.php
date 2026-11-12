@@ -40,6 +40,7 @@ class CheckPermission
         'api/csp-report' => null,              // browser CSP violation sink — no token, throttled
         'api/user' => null,
         'api/auth' => null,
+        'api/system-updates/seen' => null,   // self-stamped release-notes acknowledgement
         'api/notifications' => null,
         'api/branch' => null,
         'api/company/current' => null,
@@ -95,6 +96,7 @@ class CheckPermission
         'api/allowances/search' => null,
         'api/deductions/search' => null,
         'api/leave-types/search' => null,
+        'api/leave-types/{x}/lookup' => null,
         'api/shift-definitions/search' => null,
         'api/attendance/locations/search' => null,
         'api/currencies/search' => null,
@@ -123,6 +125,14 @@ class CheckPermission
         'api/branches' => '@branches',
         'api/companies' => '@companies',
         'api/currencies' => 'currencies.manage',
+        // Reads are tenant-visible (view code is grantable; the admin
+        // bypass covers it) — writes stay platform-reserved via the
+        // generic rule + the controller's superadmin guard.
+        'GET|api/currencies' => 'currencies.view',
+        'GET|api/currencies/{x}' => 'currencies.view',
+        // Same-depth method rules resolve last-in-map — keeps the open
+        // picker feed out from under the {x} wildcard.
+        'GET|api/currencies/search' => null,
         'api/audit-logs' => 'reports.audit_trail',
         'api/trash/{x}/{x}/restore' => 'recycle_bin.restore',
         'DELETE|api/trash/{x}/{x}' => 'recycle_bin.delete',
@@ -284,6 +294,9 @@ class CheckPermission
         'api/activities' => '@activities',
         'GET|api/activity-badges' => ['activities.view', 'activities.badges.manage'],
         'api/activity-badges' => 'activities.badges.manage',
+        // R3 — file bytes are ACL'd by model scope (company+branch on
+        // ActivityMedia); participants view media without manage rights.
+        'GET|api/activity-media/{x}/file' => null,
         'api/activity-media' => 'activities.manage',
         'api/activity-participants' => 'activities.manage',
 
@@ -299,6 +312,11 @@ class CheckPermission
         // .manage via the generic prefix.
         'GET|api/pos-registers' => ['pos_register.view', 'pos_reports.registry', 'pos_terminal.view'],
         'api/pos-registers' => 'pos_register.manage',
+
+        // ── Offline POS ──────────────────────────────────────────────
+        'api/ping' => null,                    // connectivity heartbeat — auth only
+        'api/pos/offline-catalog' => 'sales.create',
+        'api/offline/sync' => 'sales.create',  // per-item perms enforced inside
 
         // ── Catalog ───────────────────────────────────────────────────
         'api/product-categories/tree' => 'product_categories.view',

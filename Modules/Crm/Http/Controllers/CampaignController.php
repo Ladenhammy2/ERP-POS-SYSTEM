@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\ExportsTable;
 use App\Http\Controllers\Concerns\SortsTable;
 use App\Models\HRMbot\AuditLog;
+use App\Support\BranchScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -81,8 +82,21 @@ class CampaignController extends Controller
         return response()->json($query->paginate(TableParams::perPage($request, 25)));
     }
 
+    /**
+     * Campaigns have no branch — the audience resolves company-wide, so a
+     * blast from a branch-restricted account would mail contacts at
+     * branches the sender can't even see. Writes require unrestricted
+     * (company-level) access; reads stay open on crm.view.
+     */
+    private function assertCompanyWide(): void
+    {
+        BranchScope::assertCanViewCompanyLevel();
+    }
+
     public function store(Request $request, CampaignDispatchService $dispatch): JsonResponse
     {
+        $this->assertCompanyWide();
+
         // Replayed submission — the original request created (and possibly
         // launched) the campaign; replaying must not re-enqueue recipients.
         if ($existing = Idempotent::existing(CrmCampaign::class, $request)) {
@@ -98,14 +112,14 @@ class CampaignController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'campaign_type' => ['required', Rule::in(['email', 'sms'])],
             'target_type' => ['required', Rule::in(['all_leads', 'all_customers', 'source_wise', 'life_stage_wise', 'custom_group'])],
-            'target_filter' => ['nullable', 'array'],
+            'target_filter' => ['nullable', 'array', 'max:10'],
             // Bounded to whitelist — unknown filter keys are dropped.
             'target_filter.source_ids' => ['nullable', 'array', 'max:200'],
-            'target_filter.source_ids.*' => ['integer'],
+            'target_filter.source_ids.*' => ['integer', 'min:1'],
             'target_filter.life_stage_ids' => ['nullable', 'array', 'max:200'],
-            'target_filter.life_stage_ids.*' => ['integer'],
+            'target_filter.life_stage_ids.*' => ['integer', 'min:1'],
             'target_filter.contact_ids' => ['nullable', 'array', 'max:5000'],
-            'target_filter.contact_ids.*' => ['integer'],
+            'target_filter.contact_ids.*' => ['integer', 'min:1'],
             'subject' => ['nullable', 'string', 'max:255', 'required_if:campaign_type,email'],
             // ~31 SMS segments — beyond that a blast becomes real money.
             'message_body' => ['required', 'string', 'max:5000'],
@@ -150,6 +164,8 @@ class CampaignController extends Controller
 
     public function update(Request $request, CrmCampaign $campaign): JsonResponse
     {
+        $this->assertCompanyWide();
+
         if (! in_array($campaign->status, ['draft', 'scheduled'])) {
             return response()->json(['message' => 'Only draft or scheduled campaigns can be edited.'], 422);
         }
@@ -160,13 +176,13 @@ class CampaignController extends Controller
             'name' => ['sometimes', 'string', 'max:255'],
             'campaign_type' => ['sometimes', Rule::in(['email', 'sms'])],
             'target_type' => ['sometimes', Rule::in(['all_leads', 'all_customers', 'source_wise', 'life_stage_wise', 'custom_group'])],
-            'target_filter' => ['nullable', 'array'],
+            'target_filter' => ['nullable', 'array', 'max:10'],
             'target_filter.source_ids' => ['nullable', 'array', 'max:200'],
-            'target_filter.source_ids.*' => ['integer'],
+            'target_filter.source_ids.*' => ['integer', 'min:1'],
             'target_filter.life_stage_ids' => ['nullable', 'array', 'max:200'],
-            'target_filter.life_stage_ids.*' => ['integer'],
+            'target_filter.life_stage_ids.*' => ['integer', 'min:1'],
             'target_filter.contact_ids' => ['nullable', 'array', 'max:5000'],
-            'target_filter.contact_ids.*' => ['integer'],
+            'target_filter.contact_ids.*' => ['integer', 'min:1'],
             'subject' => ['nullable', 'string', 'max:255'],
             'message_body' => ['sometimes', 'string', 'max:5000'],
             'scheduled_at' => ['nullable', 'date'],
@@ -189,6 +205,8 @@ class CampaignController extends Controller
      */
     public function cancel(CrmCampaign $campaign): JsonResponse
     {
+        $this->assertCompanyWide();
+
         if ($campaign->status !== 'scheduled') {
             return response()->json(['message' => 'Only scheduled campaigns can be cancelled.'], 422);
         }
@@ -204,6 +222,8 @@ class CampaignController extends Controller
 
     public function destroy(CrmCampaign $campaign): JsonResponse
     {
+        $this->assertCompanyWide();
+
         // Launched campaigns and their crm_campaign_logs are the delivery
         // record — the only deletable state is a draft. Scheduled campaigns
         // must be cancelled back to draft first.
@@ -225,6 +245,8 @@ class CampaignController extends Controller
      */
     public function launch(CrmCampaign $campaign, CampaignDispatchService $dispatch): JsonResponse
     {
+        $this->assertCompanyWide();
+
         if (! in_array($campaign->status, ['draft', 'scheduled'])) {
             return response()->json(['message' => 'Campaign already launched.'], 422);
         }
@@ -263,7 +285,7 @@ class CampaignController extends Controller
     {
         AuditLog::create([
             'company_id' => $campaign->company_id ?? session('current_company_id'),
-            'branch_id' => session('current_branch_id'),
+            'branch_id' => null, // campaigns are company-level subjects
             'user_id' => Auth::id(),
             'module' => 'crm_campaign',
             'action' => $action,

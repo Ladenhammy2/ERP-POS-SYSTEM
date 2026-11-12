@@ -111,16 +111,16 @@ class WeeklyPlanController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
             'week_start_date' => ['required', 'date'],
             'week_end_date' => ['required', 'date', 'after_or_equal:week_start_date'],
             'title' => ['nullable', 'string', 'max:255'],
-            'notes' => ['nullable', 'string'],
-            'days' => ['required', 'array', 'min:1'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'days' => ['required', 'array', 'min:1', 'max:31'],
             'days.*.plan_date' => ['required', 'date'],
             'days.*.sort_order' => ['nullable', 'integer', 'min:0'],
             'days.*.planned_location' => ['nullable', 'string', 'max:255'],
-            'days.*.planned_customer_id' => ['nullable', \App\Support\TenantRule::exists('customers')],
+            'days.*.planned_customer_id' => ['nullable', \App\Support\TenantRule::existsForBranch('customers')],
             'days.*.planned_area' => ['nullable', 'string', 'max:255'],
             'days.*.planned_priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
             'days.*.planned_description' => ['nullable', 'string', 'max:60000'],
@@ -146,6 +146,9 @@ class WeeklyPlanController extends Controller
 
             $plan = WeeklyPlan::create([
                 'employee_id' => $validated['employee_id'],
+                // Employee-owned row — the plan lives at the employee's
+                // branch, not the planner's session pin.
+                'branch_id' => Employee::withoutGlobalScopes()->whereKey($validated['employee_id'])->value('branch_id'),
                 'created_by' => Auth::id(),
                 'week_start_date' => $validated['week_start_date'],
                 'week_end_date' => $validated['week_end_date'],
@@ -165,6 +168,7 @@ class WeeklyPlanController extends Controller
                 }
                 $plan->days()->create([
                     'plan_date' => $day['plan_date'],
+                    'branch_id' => $plan->branch_id,
                     'day_of_week' => $date->dayOfWeekIso - 1,
                     'sort_order' => $day['sort_order'] ?? $sortCounters[$dateKey],
                     'planned_location' => $day['planned_location'] ?? null,
@@ -208,13 +212,13 @@ class WeeklyPlanController extends Controller
 
         $validated = $request->validate([
             'title' => ['nullable', 'string', 'max:255'],
-            'notes' => ['nullable', 'string'],
-            'days' => ['sometimes', 'array'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'days' => ['sometimes', 'array', 'max:31'],
             'days.*.id' => ['nullable', \App\Support\TenantRule::exists('weekly_plan_days')],
             'days.*.plan_date' => ['sometimes', 'date'],
             'days.*.sort_order' => ['nullable', 'integer', 'min:0'],
             'days.*.planned_location' => ['nullable', 'string', 'max:255'],
-            'days.*.planned_customer_id' => ['nullable', \App\Support\TenantRule::exists('customers')],
+            'days.*.planned_customer_id' => ['nullable', \App\Support\TenantRule::existsForBranch('customers')],
             'days.*.planned_area' => ['nullable', 'string', 'max:255'],
             'days.*.planned_priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
             'days.*.planned_description' => ['nullable', 'string', 'max:60000'],
@@ -388,7 +392,7 @@ class WeeklyPlanController extends Controller
         }
 
         $validated = $request->validate([
-            'rejection_reason' => ['nullable', 'string'],
+            'rejection_reason' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $oldValues = $weeklyPlan->getAttributes();
@@ -452,7 +456,7 @@ class WeeklyPlanController extends Controller
         }
 
         $validated = $request->validate([
-            'rejection_reason' => ['nullable', 'string'],
+            'rejection_reason' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $oldValues = $weeklyPlan->getAttributes();
@@ -571,7 +575,7 @@ class WeeklyPlanController extends Controller
     {
         $validated = $request->validate([
             'plan_date' => ['required', 'date'],
-            'rejection_reason' => ['nullable', 'string'],
+            'rejection_reason' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $day = $weeklyPlan->days()->where('plan_date', $validated['plan_date'])->first();

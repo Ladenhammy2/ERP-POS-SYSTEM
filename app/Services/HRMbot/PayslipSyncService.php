@@ -177,6 +177,7 @@ class PayslipSyncService
 
             $payslip->items()->create([
                 'type' => 'allowance',
+                'branch_id' => $payslip->branch_id,
                 'name' => $allowance->name,
                 'amount' => $amount,
                 'currency_code' => $currency,
@@ -189,6 +190,7 @@ class PayslipSyncService
         foreach ($grossBased as [$empAllowance, $allowance, $currency]) {
             $payslip->items()->create([
                 'type' => 'allowance',
+                'branch_id' => $payslip->branch_id,
                 'name' => $allowance->name,
                 'amount' => $grossBase * ((float) $allowance->percentage / 100),
                 'currency_code' => $currency,
@@ -237,6 +239,7 @@ class PayslipSyncService
 
             $payslip->items()->create([
                 'type' => 'deduction',
+                'branch_id' => $payslip->branch_id,
                 'name' => $deduction->name,
                 'amount' => $amount,
                 'currency_code' => $currency,
@@ -316,6 +319,7 @@ class PayslipSyncService
                 }
                 $payslip->items()->create([
                     'type' => 'deduction',
+                    'branch_id' => $payslip->branch_id,
                     'name' => $label,
                     'amount' => $amount,
                     'currency_code' => $currency,

@@ -43,7 +43,34 @@ class EmployeeSelfServiceController extends Controller
 
     private function getEmployee(): ?Employee
     {
-        return Employee::where('user_id', Auth::id())->first();
+        $employee = Employee::withoutGlobalScope('branch')->where('user_id', Auth::id())->first();
+
+        // Inactive (terminated) employees lose ALL portal access even while
+        // their user account stays active — no payslip reads, no writes.
+        if ($employee && $employee->status !== 'active') {
+            abort(403, 'Your employee account is inactive.');
+        }
+
+        return $employee;
+    }
+
+    /** Bounded page size for every self-service list — caps at 200. */
+    private function perPage(Request $request): int
+    {
+        return min(max((int) $request->input('per_page', 50), 1), 200);
+    }
+
+    /**
+     * User-keyed endpoints (meetings, activities, badges) never resolve an
+     * Employee — organizers without HR records legitimately use them. But
+     * the full-lockout rule still applies: when an employee record DOES
+     * exist for the caller it must be active.
+     */
+    private function assertEmployeeActiveIfExists(): void
+    {
+        $employee = Employee::withoutGlobalScope('branch')->where('user_id', Auth::id())->first();
+        abort_if($employee && $employee->status !== 'active', 403,
+            'Your employee account is inactive.');
     }
 
     public function profile(): JsonResponse
@@ -58,19 +85,22 @@ class EmployeeSelfServiceController extends Controller
         return response()->json(['data' => $employee]);
     }
 
-    public function payslips(): JsonResponse
+    public function payslips(Request $request): JsonResponse
     {
         $employee = $this->getEmployee();
         if (!$employee) {
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $payslips = Payslip::where('employee_id', $employee->id)
+        $payslips = Payslip::withoutGlobalScope('branch')->where('employee_id', $employee->id)
+            // Employees only ever see finalized payslips — a draft is
+            // payroll's working copy, a cancelled one was voided.
+            ->whereIn('status', ['approved', 'paid'])
             ->with(['payrollPeriod', 'items'])
             ->orderBy('pay_date', 'desc')
-            ->get();
+            ->paginate($this->perPage($request));
 
-        return response()->json(['data' => $payslips]);
+        return response()->json($payslips);
     }
 
     public function payslipShow($id): JsonResponse
@@ -80,8 +110,9 @@ class EmployeeSelfServiceController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $payslip = Payslip::where('employee_id', $employee->id)
+        $payslip = Payslip::withoutGlobalScope('branch')->where('employee_id', $employee->id)
             ->where('id', $id)
+            ->whereIn('status', ['approved', 'paid'])
             ->with(['payrollPeriod', 'items'])
             ->first();
 
@@ -99,7 +130,7 @@ class EmployeeSelfServiceController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $balances = LeaveBalance::where('employee_id', $employee->id)
+        $balances = LeaveBalance::withoutGlobalScope('branch')->where('employee_id', $employee->id)
             ->with('leaveType')
             ->orderBy('year', 'desc')
             ->get();
@@ -114,14 +145,20 @@ class EmployeeSelfServiceController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $requests = LeaveRequest::where('employee_id', $employee->id)
+        $request->validate([
+            'from_date' => ['nullable', 'date'],
+            'to_date' => ['nullable', 'date'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:200'],
+        ]);
+
+        $requests = LeaveRequest::withoutGlobalScope('branch')->where('employee_id', $employee->id)
             ->with(['leaveType', 'approver'])
             ->when($request->filled('from_date'), fn ($q) => $q->whereDate('end_date', '>=', $request->input('from_date')))
             ->when($request->filled('to_date'), fn ($q) => $q->whereDate('start_date', '<=', $request->input('to_date')))
             ->orderBy('id', 'desc')
-            ->get();
+            ->paginate($this->perPage($request));
 
-        return response()->json(['data' => $requests]);
+        return response()->json($requests);
     }
 
     /**
@@ -137,7 +174,9 @@ class EmployeeSelfServiceController extends Controller
 
         $validated = $request->validate([
             'start_date' => ['required', 'date'],
-            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
+            'end_date' => ['required', 'date', 'after_or_equal:start_date',
+                // Working-day calc iterates day-by-day — cap the span.
+                'before_or_equal:' . Carbon::parse($request->input('start_date'))->addYears(2)->toDateString()],
             'day_part' => ['nullable', Rule::in(['full', 'first_half', 'second_half'])],
         ]);
 
@@ -169,14 +208,26 @@ class EmployeeSelfServiceController extends Controller
         }
 
         $validated = $request->validate([
-            'leave_type_id' => ['required', \App\Support\TenantRule::exists('leave_types')],
+            'leave_type_id' => ['required', \App\Support\TenantRule::existsForBranch('leave_types')],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'day_part' => ['nullable', Rule::in(['full', 'first_half', 'second_half'])],
-            'reason' => ['nullable', 'string'],
-            'notes' => ['nullable', 'string'],
+            'reason' => ['nullable', 'string', 'max:2000'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
+        // The entire check-and-create runs under the employee-row lock so
+        // parallel submissions can't both pass the same balance check
+        // (TOCTOU). Mirrors EmployeeWeeklyPlanController::store.
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($validated, $employee) {
+            Employee::withoutGlobalScope('branch')->where('id', $employee->id)->lockForUpdate()->firstOrFail();
+
+            return $this->createLeaveRequests($validated, $employee);
+        });
+    }
+
+    private function createLeaveRequests(array $validated, Employee $employee): JsonResponse
+    {
         $dayPart = $validated['day_part'] ?? 'full';
 
         $leaveType = LeaveType::findOrFail($validated['leave_type_id']);
@@ -207,7 +258,7 @@ class EmployeeSelfServiceController extends Controller
         // Check available balance (remaining - pending) per segment year
         foreach ($segments as $segment) {
             $segDays = $dayPart !== 'full' ? $segment['days'] / 2 : $segment['days'];
-            $balance = LeaveBalance::where('employee_id', $employee->id)
+            $balance = LeaveBalance::withoutGlobalScope('branch')->where('employee_id', $employee->id)
                 ->where('leave_type_id', $validated['leave_type_id'])
                 ->where('year', $segment['year'])
                 ->first();
@@ -288,46 +339,61 @@ class EmployeeSelfServiceController extends Controller
         ], 201);
     }
 
-    public function allowances(): JsonResponse
+    public function allowances(Request $request): JsonResponse
     {
         $employee = $this->getEmployee();
         if (!$employee) {
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $allowances = EmployeeAllowance::where('employee_id', $employee->id)
+        $allowances = EmployeeAllowance::withoutGlobalScope('branch')->where('employee_id', $employee->id)
             ->with('allowance')
             ->orderBy('id', 'desc')
-            ->get();
+            ->paginate($this->perPage($request));
 
-        return response()->json(['data' => $allowances]);
+        return response()->json($allowances);
     }
 
-    public function deductions(): JsonResponse
+    public function deductions(Request $request): JsonResponse
     {
         $employee = $this->getEmployee();
         if (!$employee) {
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $deductions = EmployeeDeduction::where('employee_id', $employee->id)
+        $deductions = EmployeeDeduction::withoutGlobalScope('branch')->where('employee_id', $employee->id)
             ->with('deduction')
             ->orderBy('id', 'desc')
-            ->get();
+            ->paginate($this->perPage($request));
 
-        return response()->json(['data' => $deductions]);
+        return response()->json($deductions);
     }
 
     public function meetings(Request $request): JsonResponse
     {
+        $this->assertEmployeeActiveIfExists();
+
+        $request->validate([
+            'status' => ['nullable', 'string', 'max:50'],
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:200'],
+        ]);
+
         $userId = Auth::id();
 
-        $query = Meeting::where(function ($q) use ($userId) {
+        $query = Meeting::withoutGlobalScope('branch')->where(function ($q) use ($userId) {
             $q->where('organizer_user_id', $userId)
               ->orWhereHas('attendees', function ($q2) use ($userId) {
                   $q2->where('users.id', $userId);
               });
-        })->with(['organizer', 'creator', 'updater', 'attendees']);
+        })->with([
+            'organizer:id,name',
+            'creator:id,name',
+            'updater:id,name',
+            // Attendee chips render name + RSVP only — no emails/phones.
+            'attendees:id,name',
+        ]);
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -345,23 +411,25 @@ class EmployeeSelfServiceController extends Controller
             ->orderByDesc('meeting_date')
             ->orderBy('start_time')
             ->orderByDesc('id')
-            ->get();
+            ->paginate($this->perPage($request));
 
-        return response()->json(['data' => $meetings]);
+        return response()->json($meetings);
     }
 
     public function meetingShow($id): JsonResponse
     {
+        $this->assertEmployeeActiveIfExists();
+
         $userId = Auth::id();
 
-        $meeting = Meeting::where('id', $id)
+        $meeting = Meeting::withoutGlobalScope('branch')->where('id', $id)
             ->where(function ($q) use ($userId) {
                 $q->where('organizer_user_id', $userId)
                   ->orWhereHas('attendees', function ($q2) use ($userId) {
                       $q2->where('users.id', $userId);
                   });
             })
-            ->with(['organizer', 'creator', 'updater', 'attendees'])
+            ->with(['organizer:id,name', 'creator:id,name', 'updater:id,name', 'attendees:id,name'])
             ->first();
 
         if (!$meeting) {
@@ -376,13 +444,15 @@ class EmployeeSelfServiceController extends Controller
 
     public function meetingRsvp(Request $request, $id): JsonResponse
     {
+        $this->assertEmployeeActiveIfExists();
+
         $validated = $request->validate([
             'rsvp_status' => ['required', 'in:accepted,declined'],
         ]);
 
         $userId = Auth::id();
 
-        $meeting = Meeting::whereKey($id)
+        $meeting = Meeting::withoutGlobalScope('branch')->whereKey($id)
             ->whereHas('attendees', function ($q) use ($userId) {
                 $q->where('users.id', $userId);
             })
@@ -425,18 +495,18 @@ class EmployeeSelfServiceController extends Controller
         ]);
     }
 
-    public function advanceSalaryRequests(): JsonResponse
+    public function advanceSalaryRequests(Request $request): JsonResponse
     {
         $employee = $this->getEmployee();
         if (!$employee) {
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $requests = AdvanceSalaryRequest::where('employee_id', $employee->id)
+        $requests = AdvanceSalaryRequest::withoutGlobalScope('branch')->where('employee_id', $employee->id)
             ->orderByDesc('created_at')
-            ->get();
+            ->paginate($this->perPage($request));
 
-        return response()->json(['data' => $requests]);
+        return response()->json($requests);
     }
 
     public function storeAdvanceSalaryRequest(Request $request): JsonResponse
@@ -449,17 +519,32 @@ class EmployeeSelfServiceController extends Controller
         $validated = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01'],
             'currency_code' => ['required', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode()],
-            'reason' => ['required', 'string', 'max:500'],
+            'reason' => ['required', 'string', 'max:2000'],
             'requested_month' => ['required', 'string', 'regex:/^\d{4}-\d{2}$/'],
             'installments' => ['nullable', 'integer', 'min:1', 'max:12'],
         ]);
 
+        // A deduction schedule is booked against a real payroll month —
+        // reject months outside the current + next-3 window.
+        $requestedMonth = Carbon::createFromFormat('Y-m', $validated['requested_month'])->startOfMonth();
+        if ($requestedMonth->lt(now()->startOfMonth()) || $requestedMonth->gt(now()->addMonths(3)->startOfMonth())) {
+            return response()->json([
+                'message' => 'requested_month must be the current month or one of the next three.',
+            ], 422);
+        }
+
         $installments = (int) ($validated['installments'] ?? 1);
 
-        $existing = AdvanceSalaryRequest::where('employee_id', $employee->id)
-            ->where('requested_month', $validated['requested_month'])
-            ->whereIn('status', ['pending', 'stalled'])
-            ->exists();
+        // Duplicate-pending check runs under the employee-row lock inside
+        // the transaction — parallel posts can't both pass it.
+        $existing = \Illuminate\Support\Facades\DB::transaction(function () use ($employee, $validated) {
+            Employee::withoutGlobalScope('branch')->where('id', $employee->id)->lockForUpdate()->firstOrFail();
+
+            return AdvanceSalaryRequest::withoutGlobalScope('branch')->where('employee_id', $employee->id)
+                ->where('requested_month', $validated['requested_month'])
+                ->whereIn('status', ['pending', 'stalled'])
+                ->exists();
+        });
 
         if ($existing) {
             return response()->json([
@@ -489,6 +574,7 @@ class EmployeeSelfServiceController extends Controller
         $advanceRequest = \Illuminate\Support\Facades\DB::transaction(function () use ($validated, $employee, $installments) {
             $advanceRequest = AdvanceSalaryRequest::create([
                 'company_id' => $employee->company_id,
+                'branch_id' => $employee->branch_id,
                 'employee_id' => $employee->id,
                 'amount' => $validated['amount'],
                 'currency_code' => $validated['currency_code'],
@@ -521,30 +607,76 @@ class EmployeeSelfServiceController extends Controller
         ], 201);
     }
 
-    public function activities(): JsonResponse
+    public function activities(Request $request): JsonResponse
     {
-        $activities = Activity::with(['organizer', 'participants' => function ($q) {
-            $q->where('user_id', Auth::id());
+        $user = Auth::user();
+        $departmentId = $user?->department_id;
+
+        $this->assertEmployeeActiveIfExists();
+
+        // Audience-gated: a participant row (invited/self-joined), an open
+        // audience, or the user's department targeted — matches
+        // Activity::isAudienceMember.
+        $activities = Activity::withoutGlobalScope('branch')->with(['organizer:id,name', 'participants' => function ($q) use ($user) {
+            $q->withoutGlobalScope('branch')->where('user_id', $user->id);
         }])
             ->whereIn('status', ['Published', 'Ongoing', 'Completed'])
+            ->where(function ($q) use ($user, $departmentId) {
+                $q->whereHas('participants', fn ($p) => $p->withoutGlobalScope('branch')->where('user_id', $user->id))
+                  // Portable "no department targeting" — whereNull covers a
+                  // NULL column AND a missing 'departments' key on both
+                  // MySQL and sqlite; whereJsonLength covers an explicit [].
+                  ->orWhere(function ($aud) {
+                      $aud->whereNull('target_audience->departments')
+                          ->orWhereJsonLength('target_audience->departments', 0);
+                  });
+                if ($departmentId !== null) {
+                    $q->orWhereJsonContains('target_audience->departments', $departmentId);
+                }
+            })
             ->orderByDesc('start_datetime')
-            ->get();
+            ->paginate($this->perPage($request));
 
-        return response()->json(['data' => $activities]);
+        return response()->json($activities);
     }
 
     public function activityShow($id): JsonResponse
     {
+        $this->assertEmployeeActiveIfExists();
+
+        $userId = Auth::id();
+
         // Same status scope as the portal list — deep links to Draft or
         // Cancelled activities 404 instead of exposing them.
-        $activity = Activity::with(['organizer', 'participants.user', 'media.uploader', 'feedback'])
+        $activity = Activity::withoutGlobalScope('branch')->with([
+            'organizer:id,name',
+            'media' => fn ($q) => $q->withoutGlobalScope('branch')
+                ->where(fn ($m) => $m->where('is_approved', true)
+                    ->orWhere('uploader_id', $userId)),
+            'media.uploader:id,name',
+            'feedback' => fn ($q) => $q->withoutGlobalScope('branch'),
+        ])
             ->whereIn('status', ['Published', 'Ongoing', 'Completed'])
             ->findOrFail($id);
 
-        $myParticipant = $activity->participants->firstWhere('user_id', Auth::id());
-        $myFeedback = $activity->feedback->firstWhere('user_id', Auth::id());
+        // Non-audience members can't see the activity at all — 404 so the
+        // probe doesn't even confirm it exists.
+        abort_unless($activity->isAudienceMember(Auth::user()), 404);
+
+        // Participant rows carry colleagues' ticket hashes + dietary notes —
+        // the portal never renders the roster, so the payload ships counts
+        // plus the caller's own row only.
+        $activity->loadCount(['participants as attending_count' => fn ($q) => $q->withoutGlobalScope('branch')->where('rsvp_status', 'Attending')]);
+
+        $myParticipant = $activity->participants()->withoutGlobalScope('branch')->where('user_id', $userId)->first();
+        $myFeedback = $activity->feedback->firstWhere('user_id', $userId);
 
         $activity->feedback->each->maskIfAnonymous();
+
+        // Financials are organizer-side data.
+        if ($activity->organizer_user_id !== $userId) {
+            $activity->makeHidden(['budget', 'budget_2', 'actual_cost', 'actual_cost_2']);
+        }
 
         return response()->json([
             'data' => $activity,
@@ -555,33 +687,30 @@ class EmployeeSelfServiceController extends Controller
 
     public function activityRsvp(Request $request, $id): JsonResponse
     {
-        $activity = Activity::findOrFail($id);
+        $this->assertEmployeeActiveIfExists();
+
+        $activity = Activity::withoutGlobalScope('branch')->findOrFail($id);
+
+        abort_unless($activity->isAudienceMember(Auth::user()), 404);
 
         if (!in_array($activity->status, ['Published', 'Ongoing'], true)) {
             return response()->json(['message' => 'RSVPs are only open for published activities.'], 422);
         }
 
+        if ($activity->rsvp_deadline && now()->gt($activity->rsvp_deadline)) {
+            return response()->json(['message' => 'The RSVP deadline for this activity has passed.'], 422);
+        }
+
         $validated = $request->validate([
             'rsvp_status' => ['required', 'in:Attending,Declined,Waitlisted,Interested'],
-            'dietary_or_special_notes' => ['nullable', 'string'],
+            'dietary_or_special_notes' => ['nullable', 'string', 'max:2000'],
             'plus_ones' => ['nullable', 'integer', 'min:0', 'max:5'],
         ]);
 
         $userId = Auth::id();
-        $participant = $activity->participants()->where('user_id', $userId)->first();
+        $participant = $activity->participants()->withoutGlobalScope('branch')->where('user_id', $userId)->first();
 
         $rsvpStatus = $validated['rsvp_status'];
-
-        if ($rsvpStatus === 'Attending' && $activity->max_capacity) {
-            $attendingCount = $activity->participants()
-                ->where('rsvp_status', 'Attending')
-                ->where('user_id', '!=', $userId)
-                ->count();
-
-            if ($attendingCount >= $activity->max_capacity) {
-                $rsvpStatus = 'Waitlisted';
-            }
-        }
 
         // Ticket validity follows the RSVP: Interested/Attending hold a
         // scannable hash; Declined/Waitlisted drop it (a stale QR must not
@@ -599,9 +728,23 @@ class EmployeeSelfServiceController extends Controller
         $promoted = null;
 
         \Illuminate\Support\Facades\DB::transaction(function () use (
-            $activity, $userId, $rsvpStatus, $validated, $ticketHash,
-            $wasAttending, $oldValues, $wasNew, &$participant, &$promoted
+            $activity, $userId, $validated, $ticketHash,
+            $wasAttending, $oldValues, $wasNew, &$participant, &$promoted, &$rsvpStatus
         ) {
+            // Lock the activity row so concurrent RSVPs serialize here —
+            // the seat check can't be raced into over-booking.
+            $locked = Activity::withoutGlobalScope('branch')->whereKey($activity->id)->lockForUpdate()->first();
+
+            if ($rsvpStatus === 'Attending' && $locked->max_capacity) {
+                $seatsUsed = $locked->attendingSeatsUsed($userId);
+                $seatsWanted = 1 + (int) ($validated['plus_ones'] ?? $participant?->plus_ones ?? 0);
+
+                if ($seatsUsed + $seatsWanted > $locked->max_capacity) {
+                    $rsvpStatus = 'Waitlisted';
+                    $ticketHash = null;
+                }
+            }
+
             if ($participant) {
                 $participant->update([
                     'rsvp_status' => $rsvpStatus,
@@ -623,7 +766,7 @@ class EmployeeSelfServiceController extends Controller
             }
 
             if ($rsvpStatus === 'Attending') {
-                $this->awardPoints($userId, $activity, 10);
+                $this->awardPoints($userId, $activity, 10, 'rsvp_attending');
             }
 
             if ($wasAttending && $rsvpStatus !== 'Attending') {
@@ -671,7 +814,11 @@ class EmployeeSelfServiceController extends Controller
 
     public function activityFeedback(Request $request, $id): JsonResponse
     {
-        $activity = Activity::findOrFail($id);
+        $this->assertEmployeeActiveIfExists();
+
+        $activity = Activity::withoutGlobalScope('branch')->findOrFail($id);
+
+        abort_unless($activity->isAudienceMember(Auth::user()), 404);
 
         if ($activity->status !== 'Completed') {
             return response()->json(['message' => 'Feedback can only be submitted for completed activities.'], 422);
@@ -679,7 +826,7 @@ class EmployeeSelfServiceController extends Controller
 
         $validated = $request->validate([
             'rating' => ['required', 'integer', 'min:1', 'max:5'],
-            'comments' => ['nullable', 'string'],
+            'comments' => ['nullable', 'string', 'max:2000'],
             'is_anonymous' => ['nullable', 'boolean'],
         ]);
 
@@ -687,7 +834,7 @@ class EmployeeSelfServiceController extends Controller
         // on the row and masked at serialization, not by losing user_id.
         $userId = Auth::id();
 
-        $existing = $activity->feedback()->where('user_id', $userId)->first();
+        $existing = $activity->feedback()->withoutGlobalScope('branch')->where('user_id', $userId)->first();
         if ($existing) {
             return response()->json(['message' => 'You have already submitted feedback for this activity.'], 422);
         }
@@ -704,7 +851,7 @@ class EmployeeSelfServiceController extends Controller
                 'submitted_at' => now(),
             ]);
 
-            $this->awardPoints($userId, $activity, 5);
+            $this->awardPoints($userId, $activity, 5, 'feedback');
 
             AuditLog::create([
                 'company_id' => $activity->company_id ?? session('current_company_id'),
@@ -731,10 +878,20 @@ class EmployeeSelfServiceController extends Controller
 
     public function activityMediaUpload(Request $request, $id): JsonResponse
     {
-        $activity = Activity::findOrFail($id);
+        $this->assertEmployeeActiveIfExists();
+
+        $activity = Activity::withoutGlobalScope('branch')->findOrFail($id);
+
+        abort_unless($activity->isAudienceMember(Auth::user()), 404);
 
         if (!in_array($activity->status, ['Published', 'Ongoing'], true)) {
             return response()->json(['message' => 'Media uploads are only open for published activities.'], 422);
+        }
+
+        // Per-user per-activity quota — 50MB files multiply fast without it.
+        $alreadyUploaded = $activity->media()->where('uploader_id', Auth::id())->count();
+        if ($alreadyUploaded >= 10) {
+            return response()->json(['message' => 'Upload limit reached for this activity (10 files per person).'], 422);
         }
 
         $validated = $request->validate([
@@ -748,23 +905,26 @@ class EmployeeSelfServiceController extends Controller
             'caption' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $path = $request->file('file')->store('activity-media', 'public');
-        $url = Storage::disk('public')->url($path);
+        // R3 — private storage; file_url resolves to the scoped /file
+        // endpoint through the model accessor.
+        $path = $request->file('file')->store('activity-media', 'local');
 
         try {
-            $media = \Illuminate\Support\Facades\DB::transaction(function () use ($activity, $validated, $url) {
+            $media = \Illuminate\Support\Facades\DB::transaction(function () use ($activity, $validated, $path) {
                 $media = ActivityMedia::create([
                     'activity_id' => $activity->id,
                     'uploader_id' => Auth::id(),
                     'company_id' => $activity->company_id,
                     'branch_id' => $activity->branch_id,
                     'media_type' => $validated['media_type'],
-                    'file_url' => $url,
+                    'file_url' => $path,
                     'caption' => $validated['caption'] ?? null,
-                    'is_approved' => true,
+                    // Portal uploads are moderated — invisible to other
+                    // employees until an admin approves them.
+                    'is_approved' => false,
                 ]);
 
-                $this->awardPoints(Auth::id(), $activity, 5);
+                $this->awardPoints(Auth::id(), $activity, 5, 'media');
 
                 AuditLog::create([
                     'company_id' => $activity->company_id ?? session('current_company_id'),
@@ -785,7 +945,7 @@ class EmployeeSelfServiceController extends Controller
         } catch (\Throwable $e) {
             // DB commit failed — drop the orphaned file so storage and the
             // media table can't drift apart.
-            Storage::disk('public')->delete($path);
+            Storage::disk('local')->delete($path);
             throw $e;
         }
 
@@ -797,9 +957,12 @@ class EmployeeSelfServiceController extends Controller
 
     public function activityBadges(): JsonResponse
     {
+        $this->assertEmployeeActiveIfExists();
+
         $userId = Auth::id();
 
         $userBadges = ActivityUserBadge::with(['badge', 'activity'])
+            ->withoutGlobalScope('branch')
             ->where('user_id', $userId)
             ->orderByDesc('awarded_at')
             ->get();
@@ -807,7 +970,7 @@ class EmployeeSelfServiceController extends Controller
         // Total = badge-award bonus points + the per-activity engagement
         // wallet that awardPoints writes to.
         $totalPoints = $userBadges->sum('engagement_points')
-            + ActivityUserPoint::where('user_id', $userId)->sum('points');
+            + ActivityUserPoint::withoutGlobalScope('branch')->where('user_id', $userId)->sum('points');
 
         return response()->json([
             'data' => [

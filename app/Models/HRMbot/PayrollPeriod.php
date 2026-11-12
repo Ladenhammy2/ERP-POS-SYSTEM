@@ -22,6 +22,7 @@ class PayrollPeriod extends Model
 
     protected $fillable = [
         'company_id',
+        'branch_id',
         'name',
         'start_date',
         'end_date',

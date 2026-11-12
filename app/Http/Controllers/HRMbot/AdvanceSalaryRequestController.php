@@ -124,8 +124,8 @@ class AdvanceSalaryRequestController extends Controller
         }
 
         $validated = $request->validate([
-            'admin_remarks' => ['nullable', 'string'],
-            'payment_account_id' => ['nullable', \App\Support\AccountingPoster::paymentAccountRule()],
+            'admin_remarks' => ['nullable', 'string', 'max:2000'],
+            'payment_account_id' => ['nullable', \App\Support\AccountingPoster::paymentAccountRule(), \App\Support\AccountingPoster::paymentAccountBranchRule($advanceSalaryRequest->branch_id)],
         ]);
 
         $installments = max(1, (int) ($advanceSalaryRequest->installments ?: 1));
@@ -200,7 +200,7 @@ class AdvanceSalaryRequestController extends Controller
         }
 
         $validated = $request->validate([
-            'admin_remarks' => ['required', 'string'],
+            'admin_remarks' => ['required', 'string', 'max:2000'],
         ]);
 
         $oldValues = $advanceSalaryRequest->getAttributes();
@@ -229,7 +229,7 @@ class AdvanceSalaryRequestController extends Controller
         }
 
         $validated = $request->validate([
-            'admin_remarks' => ['nullable', 'string'],
+            'admin_remarks' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $oldValues = $advanceSalaryRequest->getAttributes();
@@ -365,6 +365,7 @@ class AdvanceSalaryRequestController extends Controller
                 'employee_id' => $employee->id,
                 'deduction_id' => $deduction->id,
                 'company_id' => $request->company_id,
+                'branch_id' => $employee->branch_id,
                 'amount' => $installmentAmounts[$i],
                 'currency_code' => $request->currency_code,
                 'start_date' => $period->start_date,

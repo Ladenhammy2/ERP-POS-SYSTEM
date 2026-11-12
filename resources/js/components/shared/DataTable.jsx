@@ -7,6 +7,7 @@ import { useDateFormatter } from './useDateFormatter';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { printHtml } from '../../native/print';
 
 function extractTextValue(value) {
     if (value == null || typeof value === 'boolean') return '';
@@ -77,7 +78,6 @@ function exportToJSON(data, filename = 'export.json') {
 
 function exportToPrint(columns, data) {
     const exportColumns = getExportColumns(columns);
-    const win = window.open('', '_blank');
     const headers = exportColumns.map((c) => `<th style="text-align:left;padding:8px;border-bottom:2px solid #ddd;font-size:13px;">${c.label}</th>`).join('');
     const rows = data.map((row) =>
         `<tr>${exportColumns.map((col) => {
@@ -85,7 +85,7 @@ function exportToPrint(columns, data) {
             return `<td style="padding:8px;border-bottom:1px solid #eee;font-size:13px;">${val ?? ''}</td>`;
         }).join('')}</tr>`
     ).join('');
-    win.document.write(`
+    const html = `
         <html><head><title>Print Export</title></head><body>
         <h2 style="font-family:sans-serif;">Exported Data</h2>
         <table style="border-collapse:collapse;width:100%;font-family:sans-serif;">
@@ -93,7 +93,14 @@ function exportToPrint(columns, data) {
             <tbody>${rows}</tbody>
         </table>
         </body></html>
-    `);
+    `;
+    const win = window.open('', '_blank');
+    if (!win) {
+        // Android WebView can't open popups — print via the native bridge.
+        printHtml(html, 'Exported Data');
+        return;
+    }
+    win.document.write(html);
     win.document.close();
     win.focus();
     win.print();
@@ -317,6 +324,8 @@ const DataTable = forwardRef(function DataTable({
     totals,
     rowClassName,
     card = true,
+    // Yellow accent strip across the top edge of the table card.
+    accentStrip = true,
     // Max height of the scrollable table body — rows scroll inside the table
     // instead of growing the whole page. Pass null/false to disable.
     maxBodyHeight = '65vh',
@@ -686,6 +695,9 @@ const DataTable = forwardRef(function DataTable({
 
     return (
         <div className={card ? "bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 relative" : "relative"}>
+            {card && accentStrip && (
+                <div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl" />
+            )}
             {(title || searchable || exportable || actions || filters.length > 0 || (columnVisibility && hideableColumns.length > 1)) && (
                 <div className="p-3 sm:p-4 border-b border-gray-100 dark:border-slate-800 space-y-2 sm:space-y-3">
                 {filters.length > 0 && (

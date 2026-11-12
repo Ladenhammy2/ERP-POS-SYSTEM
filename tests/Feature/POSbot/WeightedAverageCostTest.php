@@ -49,6 +49,16 @@ class WeightedAverageCostTest extends TestCase
         ]);
     }
 
+    private function makeCustomer(Company $company): int
+    {
+        return Customer::create([
+            'company_id' => $company->id,
+            'name' => 'Customer ' . uniqid(),
+            'code' => 'CUST-' . uniqid(),
+            'is_active' => true,
+        ])->id;
+    }
+
     private function createSupplier(Company $company): Supplier
     {
         return Supplier::create([
@@ -229,7 +239,7 @@ class WeightedAverageCostTest extends TestCase
         ]);
 
         $response = $this->actingAs($user)->post('/api/sales', [
-            'customer_id' => null,
+            'customer_id' => $this->makeCustomer($company),
             'sale_date' => '2026-08-25',
             'price_type' => 'retail',
             'status' => 'COMPLETED',
@@ -271,7 +281,7 @@ class WeightedAverageCostTest extends TestCase
         ]);
 
         $response = $this->actingAs($user)->post('/api/sales', [
-            'customer_id' => null,
+            'customer_id' => $this->makeCustomer($company),
             'sale_date' => '2026-08-25',
             'price_type' => 'retail',
             'status' => 'COMPLETED',

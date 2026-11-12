@@ -74,7 +74,7 @@ class AccountController extends Controller
                 'nullable',
                 Rule::exists('acc_accounts', 'id')->where('company_id', $companyId),
             ],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'is_payment_account' => ['nullable', 'boolean'],
             'bank_account_number' => ['nullable', 'string', 'max:100'],
         ]);
@@ -95,6 +95,13 @@ class AccountController extends Controller
 
     public function update(Request $request, Account $account): JsonResponse
     {
+        // Company-level (NULL-branch) accounts are shared masters — only
+        // unrestricted users may mutate them; a branch-tagged account
+        // additionally requires access to its branch.
+        $account->branch_id === null
+            ? \App\Support\BranchScope::assertCanViewCompanyLevel()
+            : \App\Support\BranchScope::assertCanAccess((int) $account->branch_id);
+
         $companyId = (int) session('current_company_id');
 
         $validated = $request->validate([
@@ -109,7 +116,7 @@ class AccountController extends Controller
                 'nullable',
                 Rule::exists('acc_accounts', 'id')->where('company_id', $companyId),
             ],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'is_active' => ['nullable', 'boolean'],
             'is_payment_account' => ['nullable', 'boolean'],
             'bank_account_number' => ['nullable', 'string', 'max:100'],
@@ -156,6 +163,10 @@ class AccountController extends Controller
 
     public function destroy(Account $account): JsonResponse
     {
+        $account->branch_id === null
+            ? \App\Support\BranchScope::assertCanViewCompanyLevel()
+            : \App\Support\BranchScope::assertCanAccess((int) $account->branch_id);
+
         if ($account->is_system) {
             return response()->json(['message' => 'System accounts cannot be deleted'], 422);
         }

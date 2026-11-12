@@ -22,8 +22,12 @@ class LookupController extends Controller
     public function customers(Request $request): JsonResponse
     {
         $search = trim((string) $request->get('search', ''));
-        $payload = Cache::remember('lookup:repair-customers:' . sha1(json_encode([
+        $payload = Cache::remember('lookup:repair-customers:v2:' . sha1(json_encode([
             'company_id' => (int) session('current_company_id'),
+            // The scoped result depends on the caller's accessible-branch
+            // union — key on it or a restricted user gets a company-level
+            // user's all-branches cache entry.
+            'branches' => \App\Support\BranchScope::accessibleIds(),
             'search' => $search,
         ])), now()->addSeconds(60), function () use ($search) {
             $query = Customer::query()->where('is_active', true)->orderBy('name');
@@ -50,7 +54,7 @@ class LookupController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'email' => ['nullable', 'email', 'max:255'],
-            'address' => ['nullable', 'string'],
+            'address' => ['nullable', 'string', 'max:500'],
         ]);
 
         $companyId = session('current_company_id');
@@ -113,9 +117,17 @@ class LookupController extends Controller
 
         $products = $query->limit(25)->get(['id', 'name', 'sku', 'selling_price', 'track_stock', 'type', 'tax_class']);
         $products->each(function ($p) use ($branchId) {
-            $p->available_qty = $p->track_stock
+            if (! $p->track_stock) {
+                $p->available_qty = null;
+
+                return;
+            }
+            // No session branch = union view. Sum the scoped stock rows —
+            // getOrCreateForProduct(null) would CREATE a ghost company-level
+            // row from what is supposed to be a read-only lookup.
+            $p->available_qty = $branchId !== null
                 ? (float) MasterProductStock::getOrCreateForProduct($p->id, $branchId)->available_quantity
-                : null;
+                : (float) MasterProductStock::where('product_id', $p->id)->sum('available_quantity');
         });
 
         return response()->json(['data' => $products]);

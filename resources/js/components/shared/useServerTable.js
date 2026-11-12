@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { useCompanySettings } from './CompanySettingsProvider';
+import { useLiveRefresh } from './LiveRefreshProvider';
 
 /**
  * Server-side table state: the browser holds only the current page and all
@@ -25,11 +26,11 @@ export default function useServerTable(endpoint, {
     debounceMs = 400,
     defaultPageSize = null,
 } = {}) {
-    const { defaultPagination } = useCompanySettings();
+    const { defaultPagination, loading: settingsLoading } = useCompanySettings();
     const [rows, setRows] = useState([]);
     const [meta, setMeta] = useState({ current_page: 1, last_page: 1, per_page: defaultPageSize || defaultPagination || 25, total: 0 });
     const [extra, setExtra] = useState({}); // e.g. status_counts returned alongside the paginator
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(() => settingsLoading && !defaultPageSize);
 
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(defaultPageSize || defaultPagination || 25);
@@ -86,9 +87,9 @@ export default function useServerTable(endpoint, {
     const paramsRef = useRef(params);
     paramsRef.current = params;
 
-    const load = useCallback(async () => {
+    const load = useCallback(async ({ silent = false } = {}) => {
         const seq = ++requestSeq.current;
-        setLoading(true);
+        if (!silent) setLoading(true);
         try {
             const res = await axios.get(endpoint, {
                 params: { ...paramsRef.current, page, per_page: pageSize === 'All' ? 'all' : pageSize },
@@ -105,19 +106,39 @@ export default function useServerTable(endpoint, {
             });
             setExtra(rest); // status_counts and any other meta siblings
         } catch (err) {
-            // A failed fetch must not leave stale rows under the new footer —
-            // clear to an honest empty state so the table matches reality.
+            // A failed foreground fetch must not leave stale rows under the
+            // new footer — clear to an honest empty state so the table
+            // matches reality. A failed background live-refresh keeps the
+            // rows it has; the next tick retries.
             if (seq === requestSeq.current) {
-                setRows([]);
-                setMeta({ current_page: 1, last_page: 1, per_page: pageSize, total: 0 });
+                if (!silent) {
+                    setRows([]);
+                    setMeta({ current_page: 1, last_page: 1, per_page: pageSize, total: 0 });
+                }
                 console.error('Table load failed:', err);
             }
         } finally {
-            if (seq === requestSeq.current) setLoading(false);
+            if (seq === requestSeq.current && !silent) setLoading(false);
         }
     }, [endpoint, page, pageSize]);
 
-    useEffect(() => { load(); }, [load, paramsKey]);
+    // Initial + param-change fetch. Gated on company settings so the first
+    // request already carries the resolved default_pagination instead of
+    // fetching at the fallback size and superseding itself. Deferred one
+    // macrotask so mount-time filter auto-selects (branch 'all' etc.) land
+    // in the same params — the cleanup cancels the pending timer when deps
+    // change first, collapsing the mount-time emit + first load into ONE
+    // request instead of two sequential ones.
+    useEffect(() => {
+        if (settingsLoading && !defaultPageSize) return undefined;
+        const id = setTimeout(() => { load(); }, 0);
+        return () => clearTimeout(id);
+    }, [load, paramsKey, settingsLoading, defaultPageSize]);
+
+    // Company live-refresh: silently re-fetch the current page of every
+    // server table on the configured interval. No-op when the setting is
+    // off or no LiveRefreshProvider is mounted.
+    useLiveRefresh(() => load({ silent: true }));
 
     const onFilterChange = useCallback((values) => {
         setFilterValues(values || {});

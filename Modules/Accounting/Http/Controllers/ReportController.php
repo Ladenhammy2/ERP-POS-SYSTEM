@@ -24,7 +24,7 @@ class ReportController extends Controller
         $request->validate([
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
-            'branch_id' => ['nullable', 'integer'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
         ]);
 
         $rows = $this->accountTotals($request);
@@ -56,7 +56,7 @@ class ReportController extends Controller
         $request->validate([
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
-            'branch_id' => ['nullable', 'integer'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
         ]);
 
         $rows = $this->accountTotals($request)->whereIn('account_type', ['income', 'expense']);
@@ -93,7 +93,7 @@ class ReportController extends Controller
     {
         $request->validate([
             'as_of' => ['nullable', 'date'],
-            'branch_id' => ['nullable', 'integer'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
         ]);
 
         $asOf = $request->input('as_of') ?: now()->toDateString();
@@ -147,12 +147,12 @@ class ReportController extends Controller
     public function ledger(Request $request): JsonResponse|\Symfony\Component\HttpFoundation\Response
     {
         $request->validate([
-            'account_id' => ['nullable', 'integer'],
+            'account_id' => ['nullable', 'integer', 'min:1'],
             'account_sub_type' => ['nullable', 'string', 'max:100'],
             'account_type' => ['required_with:account_sub_type', Rule::in(['asset', 'liability', 'equity', 'income', 'expense'])],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
-            'branch_id' => ['nullable', 'integer'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
         ]);
 
         $perPage = TableParams::perPage($request, 25);
@@ -331,8 +331,8 @@ class ReportController extends Controller
         $request->validate([
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
-            'branch_id' => ['nullable', 'integer'],
-            'account_id' => ['nullable', 'integer'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
+            'account_id' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $companyId = (int) session('current_company_id');

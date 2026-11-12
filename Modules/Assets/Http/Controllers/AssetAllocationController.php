@@ -57,6 +57,7 @@ class AssetAllocationController extends Controller
             ->where('ast_allocations.status', 'active');
 
         if ($request->filled('branch_id')) {
+            \App\Support\BranchScope::assertCanAccess($request->integer('branch_id'));
             $query->where('ast_allocations.branch_id', $request->integer('branch_id'));
         }
         if ($request->filled('receiver_id')) {
@@ -100,6 +101,7 @@ class AssetAllocationController extends Controller
             ->where('ast_allocations.status', 'revoked');
 
         if ($request->filled('branch_id')) {
+            \App\Support\BranchScope::assertCanAccess($request->integer('branch_id'));
             $query->where('ast_allocations.branch_id', $request->integer('branch_id'));
         }
         if ($request->filled('receiver_id')) {
@@ -139,9 +141,13 @@ class AssetAllocationController extends Controller
 
     public function revoke(Request $request, AssetAllocation $allocation): JsonResponse
     {
+        // Revoking returns stock to the asset's pool — gate on the
+        // allocation's branch (NULL = company-level → unrestricted only).
+        \App\Support\BranchScope::assertWritable($allocation->branch_id);
+
         $validated = $request->validate([
             'revoked_date' => ['required', 'date'],
-            'revoke_reason' => ['nullable', 'string'],
+            'revoke_reason' => ['nullable', 'string', 'max:2000'],
         ]);
 
         try {

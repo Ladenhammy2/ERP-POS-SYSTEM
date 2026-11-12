@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { DataTable, DateRangePicker, useToast } from '@shared';
+import { DataTable, DateRangePicker, useToast, useLiveRefresh } from '@shared';
 
 export default function CrmReportsPage({ permissions = [] }) {
     const toast = useToast();
@@ -10,8 +10,8 @@ export default function CrmReportsPage({ permissions = [] }) {
     const [range, setRange] = useState({ start: '', end: '' });
     const [loading, setLoading] = useState(true);
 
-    const load = useCallback(async () => {
-        setLoading(true);
+    const load = useCallback(async ({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         try {
             const params = {};
             if (range.start) params.start_date = range.start;
@@ -25,13 +25,14 @@ export default function CrmReportsPage({ permissions = [] }) {
             setConversion(c.data.data || []);
             setPipeline(p.data.data || []);
         } catch (e) {
-            toast.error('Failed to load CRM reports');
+            if (!silent) toast.error('Failed to load CRM reports');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     }, [range, toast]);
 
     useEffect(() => { load(); }, [load]);
+    useLiveRefresh(() => load({ silent: true }));
 
     const maxDeals = Math.max(1, ...pipeline.map((r) => r.total_deals));
 

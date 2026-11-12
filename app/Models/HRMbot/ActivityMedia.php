@@ -14,7 +14,10 @@ class ActivityMedia extends Model
 
     protected static function branchScopeIncludesSharedRows(): bool
     {
-        return false;
+        // Company-social record — targeting lives in target_audience /
+        // attendee lists, never branch_id. branch_id is stamped NULL so
+        // every branch (restricted users included) can see these rows.
+        return true;
     }
 
     protected $fillable = [
@@ -31,6 +34,19 @@ class ActivityMedia extends Model
     protected $casts = [
         'is_approved' => 'boolean',
     ];
+
+    /**
+     * R3 — media bytes live on the private `local` disk; `file_url` always
+     * resolves to the scoped `api/activity-media/{id}/file` endpoint, so a
+     * media link only serves inside the owner's company/branch slice. The
+     * stored value is the raw local key (`activity-media/{hash}`) for new
+     * uploads or the legacy `/storage/activity-media/…` URL, which the
+     * endpoint migrates to private storage on first fetch.
+     */
+    public function getFileUrlAttribute($value): ?string
+    {
+        return $value ? url("api/activity-media/{$this->id}/file") : $value;
+    }
 
     public function activity(): BelongsTo
     {

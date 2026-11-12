@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
-import { LineChart, DataTable, PieChart, useCurrencyFormatter } from '../../../../components/shared';
+import { LineChart, DataTable, PieChart, useCurrencyFormatter, useLiveRefresh } from '../../../../components/shared';
 import { CalendarDays, CheckCircle, Clock, XCircle, Calendar, Ban } from 'lucide-react';
 
 function StatCard({ title, value, icon: Icon, color }) {
@@ -29,13 +29,16 @@ export default function LeaveReportPage({ permissions = [] }) {
     const [topUsers, setTopUsers] = useState([]);
     const [loadError, setLoadError] = useState(false);
 
-    useEffect(() => {
+    const fetchReports = useCallback(() => {
         const fail = (err) => { console.error(err?.response?.data); setLoadError(true); };
         axios.get('api/leave-reports/charts').then((res) => setCharts(res.data.data)).catch(fail);
         axios.get('api/leave-reports/balance-summary').then((res) => setBalanceSummary(res.data.data)).catch(fail);
         axios.get('api/leave-reports/request-statistics').then((res) => setRequestStats(res.data.data)).catch(fail);
         axios.get('api/leave-reports/top-leave-users').then((res) => setTopUsers(res.data.data)).catch(fail);
     }, []);
+
+    useEffect(() => { fetchReports(); }, [fetchReports]);
+    useLiveRefresh(fetchReports);
 
     const balanceColumns = [
         { key: 'leave_type', label: 'Leave Type', sortable: true, render: (row) => (

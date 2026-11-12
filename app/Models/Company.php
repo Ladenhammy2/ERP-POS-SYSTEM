@@ -4,10 +4,18 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 
 class Company extends Model
 {
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        // Bust the cached api/company/current payload whenever the row is
+        // written (settings saves, suspension toggles, seeder updates).
+        static::saved(fn (Company $company) => Cache::forget("company:current:{$company->id}"));
+    }
 
     protected $fillable = [
         'name',
@@ -27,6 +35,9 @@ class Company extends Model
         'date_format',
         'default_pagination',
         'pos_idle_lock_minutes',
+        'page_live_refresh_seconds',
+        'pos_max_discount_percent',
+        'attendance_geofence_required',
         'default_currency_precision',
         'currency_symbol_position',
         'invoice_header_color',
@@ -50,6 +61,9 @@ class Company extends Model
         'receipt_settings' => 'array',
         'default_pagination' => 'integer',
         'pos_idle_lock_minutes' => 'integer',
+        'page_live_refresh_seconds' => 'integer',
+        'pos_max_discount_percent' => 'decimal:2',
+        'attendance_geofence_required' => 'boolean',
         'default_currency_precision' => 'integer',
         'default_retail_profit_percent' => 'decimal:4',
         'default_wholesale_profit_percent' => 'decimal:4',

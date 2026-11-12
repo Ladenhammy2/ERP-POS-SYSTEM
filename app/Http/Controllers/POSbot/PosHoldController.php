@@ -62,14 +62,15 @@ class PosHoldController extends Controller
 
         $validated = $request->validate([
             Idempotent::FIELD => Idempotent::rule(),
-            'customer_id' => ['nullable', \App\Support\TenantRule::exists('customers')],
+            'customer_id' => ['nullable', \App\Support\TenantRule::existsForBranch('customers')],
             'customer_name' => ['nullable', 'string', 'max:255'],
             'sale_date' => ['required', 'date'],
             'price_type' => ['nullable', 'in:retail,wholesale'],
             'grand_total' => ['nullable', 'numeric', 'min:0'],
             'item_count' => ['nullable', 'integer', 'min:0'],
-            'notes' => ['nullable', 'string'],
-            'cart_payload' => ['required', 'array'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
+            'cart_payload' => ['required', 'array', 'max:50'],
             'cart_payload.items' => ['required', 'array', 'min:1'],
             'cart_payload.items.*.quantity' => ['nullable', 'numeric', 'min:0'],
             'cart_payload.items.*.unit_price' => ['nullable', 'numeric', 'min:0'],
@@ -92,12 +93,31 @@ class PosHoldController extends Controller
             return $sum + max(0, $gross - $discount);
         }, 0.0), 4);
 
+        // A held cart lives at the cashier's working location — a NULL
+        // branch would vanish for restricted users (PosHold hard-narrows),
+        // so an unresolvable branch must reject, not silently mint one.
+        $branchId = \App\Support\BranchScope::writableBranchId(
+            $request,
+            session('current_branch_id') ? (int) session('current_branch_id') : null
+        );
+
+        $hasBranches = \App\Models\Branch::where('company_id', session('current_company_id'))
+            ->where('is_active', true)
+            ->exists();
+        if ($hasBranches && $branchId === null && \App\Support\BranchScope::accessibleIds() !== null) {
+            return response()->json([
+                'message' => 'Select a branch before parking the sale.',
+                'branch_required' => true,
+            ], 422);
+        }
+
         $holdReference = 'HOLD-' . strtoupper(Str::random(8));
 
-        $hold = Idempotent::run($request, PosHold::class, fn () => DB::transaction(function () use ($request, $validated, $holdReference, $itemCount, $grandTotal) {
+        $hold = Idempotent::run($request, PosHold::class, fn () => DB::transaction(function () use ($request, $validated, $holdReference, $itemCount, $grandTotal, $branchId) {
             $hold = PosHold::create([
                 ...Idempotent::attribute($request),
                 'hold_reference' => $holdReference,
+                'branch_id' => $branchId,
                 'customer_id' => $validated['customer_id'] ?? null,
                 'customer_name' => $validated['customer_name'] ?? null,
                 'sale_date' => $validated['sale_date'],

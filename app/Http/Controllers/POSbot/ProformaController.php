@@ -114,7 +114,7 @@ class ProformaController extends Controller
     public function nextProformaNo(): JsonResponse
     {
         return response()->json([
-            'data' => ['proforma_number' => Proforma::generateProformaNo()],
+            'data' => ['proforma_number' => Proforma::peekProformaNo()],
         ]);
     }
 
@@ -180,7 +180,7 @@ class ProformaController extends Controller
 
         $validated = $request->validate([
             Idempotent::FIELD => Idempotent::rule(),
-            'customer_id' => ['nullable', \App\Support\TenantRule::exists('customers')],
+            'customer_id' => ['nullable', \App\Support\TenantRule::existsForBranch('customers')],
             'sales_person_id' => ['nullable', \App\Support\TenantRule::companyUser()],
             'proforma_date' => ['required', 'date'],
             'valid_until' => ['nullable', 'date', 'after_or_equal:proforma_date'],
@@ -188,7 +188,10 @@ class ProformaController extends Controller
             'branch_id' => ['nullable', 'integer', 'min:0'],
             'payment_terms' => ['nullable', 'string', 'max:255'],
             'expected_ship_date' => ['nullable', 'date'],
-            'notes' => ['nullable', 'string'],
+            'invoice_discount_type' => ['nullable', 'in:NONE,FIXED,PERCENTAGE'],
+            'invoice_discount_value' => ['nullable', 'numeric', 'min:0'],
+            'order_tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', \App\Support\TenantRule::exists('products')],
             'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
@@ -205,6 +208,15 @@ class ProformaController extends Controller
         // exists targets — a crafted request could quote discontinued
         // stock.
         \App\Support\TenantRule::assertActive('products', array_column($validated['items'], 'product_id'));
+
+        $invoiceDiscountType = $validated['invoice_discount_type'] ?? 'NONE';
+        $invoiceDiscountValue = (float) ($validated['invoice_discount_value'] ?? 0);
+        $orderTaxRate = (float) ($validated['order_tax_rate'] ?? 0);
+
+        // Same catalog floor and discount cap as sales — a proforma is
+        // the price the customer will eventually be invoiced at.
+        \App\Support\PricingPolicy::assert($validated['items'], 'retail', null, Auth::user(),
+            ['invoice_discount_type' => $invoiceDiscountType, 'invoice_discount_value' => $invoiceDiscountValue]);
 
         $itemTaxes = $this->resolveLineTaxes($validated);
         $proformaNumber = Proforma::generateProformaNo();
@@ -225,7 +237,7 @@ class ProformaController extends Controller
 
         $proforma = null;
 
-        $proforma = Idempotent::run($request, Proforma::class, fn () => DB::transaction(function () use ($request, $validated, $proformaNumber, $status, $branchId, $itemTaxes) {
+        $proforma = Idempotent::run($request, Proforma::class, fn () => DB::transaction(function () use ($request, $validated, $proformaNumber, $status, $branchId, $itemTaxes, $invoiceDiscountType, $invoiceDiscountValue, $orderTaxRate) {
             $grossSubtotal = 0;
             $discountTotal = 0;
             $netSubtotal = 0;
@@ -243,6 +255,9 @@ class ProformaController extends Controller
                 'status' => $status,
                 'payment_terms' => $validated['payment_terms'] ?? null,
                 'expected_ship_date' => $validated['expected_ship_date'] ?? null,
+                'invoice_discount_type' => $invoiceDiscountType,
+                'invoice_discount_value' => $invoiceDiscountValue,
+                'order_tax_rate' => $orderTaxRate,
                 'notes' => $validated['notes'] ?? null,
                 'created_by' => Auth::id(),
             ]);
@@ -290,12 +305,18 @@ class ProformaController extends Controller
                 $grandTotal += $lineTotal;
             }
 
+            $invoiceDiscountAmount = $this->calculateDiscountAmount($grandTotal, $invoiceDiscountType, $invoiceDiscountValue);
+            $afterInvoiceDiscount = $grandTotal - $invoiceDiscountAmount;
+            $orderTaxAmount = $afterInvoiceDiscount * ($orderTaxRate / 100);
+
             $proforma->update([
                 'gross_subtotal' => $grossSubtotal,
                 'discount_total' => $discountTotal,
+                'invoice_discount_amount' => $invoiceDiscountAmount,
                 'net_subtotal' => $netSubtotal,
                 'tax_total' => $taxTotal,
-                'grand_total' => $grandTotal,
+                'order_tax_amount' => $orderTaxAmount,
+                'grand_total' => $afterInvoiceDiscount + $orderTaxAmount,
             ]);
 
             if ($proforma->wasRecentlyCreated) {
@@ -337,7 +358,7 @@ class ProformaController extends Controller
         }
 
         $validated = $request->validate([
-            'customer_id' => ['nullable', \App\Support\TenantRule::exists('customers')],
+            'customer_id' => ['nullable', \App\Support\TenantRule::existsForBranch('customers')],
             'sales_person_id' => ['nullable', \App\Support\TenantRule::companyUser()],
             'proforma_date' => ['required', 'date'],
             'valid_until' => ['nullable', 'date', 'after_or_equal:proforma_date'],
@@ -345,7 +366,10 @@ class ProformaController extends Controller
             'branch_id' => ['nullable', 'integer', 'min:0'],
             'payment_terms' => ['nullable', 'string', 'max:255'],
             'expected_ship_date' => ['nullable', 'date'],
-            'notes' => ['nullable', 'string'],
+            'invoice_discount_type' => ['nullable', 'in:NONE,FIXED,PERCENTAGE'],
+            'invoice_discount_value' => ['nullable', 'numeric', 'min:0'],
+            'order_tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', \App\Support\TenantRule::exists('products')],
             'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
@@ -363,12 +387,27 @@ class ProformaController extends Controller
             array_column($validated['items'], 'product_id'),
             $proforma->items()->pluck('product_id')->all());
 
+        // Omitted discount/tax fields keep the stored values — an edit
+        // that doesn't send them can't silently wipe a converted sale's
+        // invoice discount.
+        $invoiceDiscountType = $validated['invoice_discount_type'] ?? ($proforma->invoice_discount_type ?: 'NONE');
+        $invoiceDiscountValue = array_key_exists('invoice_discount_value', $validated)
+            ? (float) $validated['invoice_discount_value']
+            : (float) $proforma->invoice_discount_value;
+        $orderTaxRate = array_key_exists('order_tax_rate', $validated)
+            ? (float) $validated['order_tax_rate']
+            : (float) $proforma->order_tax_rate;
+
+        // Lines unchanged from the stored document are exempt.
+        \App\Support\PricingPolicy::assert($validated['items'], 'retail', $proforma->items()->get(), Auth::user(),
+            ['invoice_discount_type' => $invoiceDiscountType, 'invoice_discount_value' => $invoiceDiscountValue]);
+
         $itemTaxes = $this->resolveLineTaxes($validated);
         $oldValues = $proforma->getAttributes();
         $status = $validated['status'] ?? $proforma->status;
         $branchId = \App\Support\BranchScope::writableBranchId($request, $proforma->branch_id);
 
-        DB::transaction(function () use ($validated, $proforma, $oldValues, $status, $branchId, $itemTaxes) {
+        DB::transaction(function () use ($validated, $proforma, $oldValues, $status, $branchId, $itemTaxes, $invoiceDiscountType, $invoiceDiscountValue, $orderTaxRate) {
             $grossSubtotal = 0;
             $discountTotal = 0;
             $netSubtotal = 0;
@@ -384,6 +423,9 @@ class ProformaController extends Controller
                 'status' => $status,
                 'payment_terms' => $validated['payment_terms'] ?? null,
                 'expected_ship_date' => $validated['expected_ship_date'] ?? null,
+                'invoice_discount_type' => $invoiceDiscountType,
+                'invoice_discount_value' => $invoiceDiscountValue,
+                'order_tax_rate' => $orderTaxRate,
                 'notes' => $validated['notes'] ?? null,
             ]);
 
@@ -433,12 +475,18 @@ class ProformaController extends Controller
                 $grandTotal += $lineTotal;
             }
 
+            $invoiceDiscountAmount = $this->calculateDiscountAmount($grandTotal, $invoiceDiscountType, $invoiceDiscountValue);
+            $afterInvoiceDiscount = $grandTotal - $invoiceDiscountAmount;
+            $orderTaxAmount = $afterInvoiceDiscount * ($orderTaxRate / 100);
+
             $proforma->update([
                 'gross_subtotal' => $grossSubtotal,
                 'discount_total' => $discountTotal,
+                'invoice_discount_amount' => $invoiceDiscountAmount,
                 'net_subtotal' => $netSubtotal,
                 'tax_total' => $taxTotal,
-                'grand_total' => $grandTotal,
+                'order_tax_amount' => $orderTaxAmount,
+                'grand_total' => $afterInvoiceDiscount + $orderTaxAmount,
             ]);
 
             $this->logAudit('updated', $proforma, $oldValues, $proforma->fresh()->getAttributes());
@@ -711,7 +759,7 @@ class ProformaController extends Controller
                             $batchId = $batch->id;
                         }
 
-                        $batchSplits[] = ['batch_id' => $batch->id, 'quantity' => $batchQty];
+                        $batchSplits[] = ['batch_id' => $batch->id, 'quantity' => $batchQty, 'batch_number' => $batch->batch_number];
                         $remainingQty -= $batchQty;
                     }
                 }
@@ -755,37 +803,47 @@ class ProformaController extends Controller
                             'message' => "Insufficient stock for product {$product->name}. Available: ".(float) $masterStock->fresh()->available_quantity.", Requested: {$qty}",
                         ], 422));
                     }
-                    $originalQty = (float) $masterStock->quantity + $qty;
-
                     $customer = $proforma->customer;
-                    StockMovement::log([
+                    foreach (\App\Models\POSbot\SaleItemBatch::movementPayloads($batchSplits, $qty, (float) $masterStock->quantity, [
                         'product_id' => $item->product_id,
-                        'batch_id' => $batchId,
+                        'branch_id' => $branchId,
                         'movement_type' => 'POS_SALE',
                         'reference_no' => $invoiceNo,
                         'reference_type' => 'SALE',
                         'party_name' => $customer?->name ?? 'Walk-in Customer',
-                        'original_qty' => $originalQty,
-                        'quantity_delta' => -$qty,
-                        'new_qty' => (float) $masterStock->quantity,
                         'unit_cost' => $unitCost,
                         'notes' => "Sale from proforma {$proforma->proforma_number}: {$invoiceNo}",
-                    ]);
+                    ]) as $movementPayload) {
+                        StockMovement::log($movementPayload);
+                    }
                 }
             }
 
+            $invoiceDiscountType = $proforma->invoice_discount_type ?: 'NONE';
+            $invoiceDiscountValue = (float) $proforma->invoice_discount_value;
+            $invoiceDiscountAmount = $this->calculateDiscountAmount($grandTotal, $invoiceDiscountType, $invoiceDiscountValue);
+            $afterInvoiceDiscount = $grandTotal - $invoiceDiscountAmount;
+            $orderTaxRate = (float) $proforma->order_tax_rate;
+            $orderTaxAmount = $afterInvoiceDiscount * ($orderTaxRate / 100);
+            $finalGrandTotal = $afterInvoiceDiscount + $orderTaxAmount;
+
             // Conversion mints a fully-unpaid completed sale — the whole
             // total becomes receivable, so the credit ceiling applies.
-            \App\Support\CreditPolicy::assertCanExtend($proforma->customer_id, $grandTotal, $sale->id);
+            \App\Support\CreditPolicy::assertCanExtend($proforma->customer_id, $finalGrandTotal, $sale->id);
 
             $sale->update([
                 'gross_subtotal' => $grossSubtotal,
                 'discount_total' => $discountTotal,
+                'invoice_discount_type' => $invoiceDiscountType,
+                'invoice_discount_value' => $invoiceDiscountValue,
+                'invoice_discount_amount' => $invoiceDiscountAmount,
                 'net_subtotal' => $netSubtotal,
                 'tax_total' => $taxTotal,
-                'grand_total' => $grandTotal,
+                'order_tax_rate' => $orderTaxRate,
+                'order_tax_amount' => $orderTaxAmount,
+                'grand_total' => $finalGrandTotal,
                 'amount_paid' => 0,
-                'balance_due' => $grandTotal,
+                'balance_due' => $finalGrandTotal,
                 'payment_status' => 'UNPAID',
             ]);
 

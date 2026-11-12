@@ -46,7 +46,7 @@ class UserSecurityPhase2Test extends TestCase
         unset($attrs['is_superadmin']);
 
         $user = User::factory()->create([
-            'password' => bcrypt('SecretPass1'),
+            'password' => bcrypt('S3cr3t!1'),
             'status' => 'active',
             ...$attrs,
         ]);
@@ -79,7 +79,7 @@ class UserSecurityPhase2Test extends TestCase
         for ($i = 0; $i < 3; $i++) {
             $this->postJson('/api/login', [
                 'email' => 'lock@x.com',
-                'password' => 'wrong-password',
+                'password' => 'Wr0ng!x',
             ])->assertStatus(401);
         }
 
@@ -97,13 +97,13 @@ class UserSecurityPhase2Test extends TestCase
         // confirm the account exists (anti-enumeration).
         $locked = $this->postJson('/api/login', [
             'email' => 'lock@x.com',
-            'password' => 'SecretPass1',
+            'password' => 'S3cr3t!1',
         ])->assertStatus(401)
             ->assertJsonPath('message', 'Invalid credentials');
 
         $unknown = $this->postJson('/api/login', [
             'email' => 'nobody@x.com',
-            'password' => 'SecretPass1',
+            'password' => 'S3cr3t!1',
         ])->assertStatus(401)
             ->assertJsonPath('message', 'Invalid credentials');
 
@@ -139,7 +139,7 @@ class UserSecurityPhase2Test extends TestCase
             for ($i = 0; $i < 3; $i++) {
                 $this->postJson('/api/login', [
                     'email' => 'esc@x.com',
-                    'password' => 'wrong-password',
+                    'password' => 'Wr0ng!x',
                 ])->assertStatus(401);
             }
         };
@@ -172,7 +172,7 @@ class UserSecurityPhase2Test extends TestCase
             ->where('id', $user->id)->update(['locked_until' => now()->subMinute()]);
         $this->postJson('/api/login', [
             'email' => 'esc@x.com',
-            'password' => 'SecretPass1',
+            'password' => 'S3cr3t!1',
         ])->assertOk();
         $this->assertSame(0, (int) $user->fresh()->lockout_count);
     }
@@ -185,7 +185,7 @@ class UserSecurityPhase2Test extends TestCase
 
         $this->postJson('/api/login', [
             'email' => 'ok@x.com',
-            'password' => 'SecretPass1',
+            'password' => 'S3cr3t!1',
         ])->assertOk();
 
         $this->assertEquals(0, $user->fresh()->failed_login_count);
@@ -203,7 +203,7 @@ class UserSecurityPhase2Test extends TestCase
 
         $this->postJson('/api/login', [
             'email' => 'ip@x.com',
-            'password' => 'SecretPass1',
+            'password' => 'S3cr3t!1',
         ])->assertOk();
 
         $this->assertDatabaseHas('audit_logs', [
@@ -228,7 +228,7 @@ class UserSecurityPhase2Test extends TestCase
         $known->forceFill(['last_login_ip' => '127.0.0.1'])->save();
         $this->postJson('/api/login', [
             'email' => 'same@x.com',
-            'password' => 'SecretPass1',
+            'password' => 'S3cr3t!1',
         ])->assertOk();
 
         // First-ever login (last_login_ip null) — no anomaly row either.
@@ -237,7 +237,7 @@ class UserSecurityPhase2Test extends TestCase
         $first = $this->makeUser(['role' => 'cashier', 'email' => 'first@x.com']);
         $this->postJson('/api/login', [
             'email' => 'first@x.com',
-            'password' => 'SecretPass1',
+            'password' => 'S3cr3t!1',
         ])->assertOk();
 
         $this->assertSame(0, \App\Models\HRMbot\AuditLog::where('action', 'login_new_ip')->count());
@@ -326,7 +326,7 @@ class UserSecurityPhase2Test extends TestCase
         $user = User::create([
             'name' => 'Sneaky',
             'email' => 'sneaky@x.com',
-            'password' => 'WhateverPass1',
+            'password' => 'Wh@t3vr',
             'is_superadmin' => true,
         ]);
 
@@ -345,7 +345,7 @@ class UserSecurityPhase2Test extends TestCase
         $this->actingAs($admin)->postJson('/api/users', [
             'name' => 'New Cashier',
             'email' => 'cashier2@x.com',
-            'password' => 'InitialPass1',
+            'password' => 'In1t!al',
             'role' => $role->id,
             'status' => 'active',
         ])->assertStatus(201);
@@ -367,7 +367,7 @@ class UserSecurityPhase2Test extends TestCase
 
         $this->postJson('/api/login', [
             'email' => 'meta@x.com',
-            'password' => 'SecretPass1',
+            'password' => 'S3cr3t!1',
         ])->assertOk();
 
         $fresh = $user->fresh();

@@ -95,6 +95,9 @@ class DeviceEventIngestor
 
                 $event = AttendanceEvent::create([
                     'company_id' => $device->company_id,
+                    // Employee-owned row — the punch lives at the
+                    // employee's branch, not the device/session context.
+                    'branch_id' => $employee->branch_id,
                     'employee_id' => $employee->id,
                     'event_type' => $parsed['event_type'],
                     'event_time' => $occurredAt,

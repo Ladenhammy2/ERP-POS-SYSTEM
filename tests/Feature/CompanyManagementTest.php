@@ -60,7 +60,7 @@ class CompanyManagementTest extends TestCase
         unset($attrs['is_superadmin']);
 
         $user = User::factory()->create([
-            'password' => bcrypt('secret-pass-1'),
+            'password' => bcrypt('S3cr!t12'),
             'status' => 'active',
             ...$attrs,
         ]);

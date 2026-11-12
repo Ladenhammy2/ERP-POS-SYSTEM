@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react'
 import axios from 'axios';
 import {
     DataTable, DateRangePicker, FilterDropdown, BRANCH_FILTER,
-    useCurrencyFormatter, useCompanySettings, useDateFormatter, useToast,
+    useCurrencyFormatter, useCompanySettings, useDateFormatter, useToast, useLiveRefresh,
 } from '../../../../components/shared';
 import { Building2, Search, Download, FileSpreadsheet, FileText, FileDown } from 'lucide-react';
 
@@ -15,7 +15,9 @@ export default function SupplierLedgerView({ supplierId, permissions = [] }) {
 
     const [loading, setLoading] = useState(true);
     const [data, setData] = useState(null);
-    const [branchId, setBranchId] = useState('');
+    // 'all' = the filter's deterministic union default — starting here keeps
+    // the mount-time emit from changing state and re-firing the first fetch.
+    const [branchId, setBranchId] = useState('all');
     const [dateFrom, setDateFrom] = useState('');
     const [dateTo, setDateTo] = useState('');
     const [search, setSearch] = useState('');
@@ -33,19 +35,20 @@ export default function SupplierLedgerView({ supplierId, permissions = [] }) {
 
     const handleDownloadPdf = useCallback(() => window.open(pdfUrl, '_blank'), [pdfUrl]);
 
-    const fetchLedger = useCallback(() => {
-        setLoading(true);
+    const fetchLedger = useCallback(({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         const params = {};
         if (dateFrom) params.date_from = dateFrom;
         if (dateTo) params.date_to = dateTo;
         if (branchId) params.branch_id = branchId;
         axios.get(`api/supplier-reports/${supplierId}/ledger`, { params })
             .then((res) => setData(res.data.data))
-            .catch(() => toast.error('Failed to load supplier ledger'))
-            .finally(() => setLoading(false));
+            .catch(() => { if (!silent) toast.error('Failed to load supplier ledger'); })
+            .finally(() => { if (!silent) setLoading(false); });
     }, [supplierId, dateFrom, dateTo, branchId, toast]);
 
     useEffect(() => { fetchLedger(); }, [fetchLedger]);
+    useLiveRefresh(() => fetchLedger({ silent: true }));
 
     const supplier = data?.supplier;
     const company = data?.company;
@@ -160,7 +163,7 @@ export default function SupplierLedgerView({ supplierId, permissions = [] }) {
             <FilterDropdown variant="section" storageKey="report-filters:supplier-ledger" filters={filterConfig} values={filterValues} onChange={handleFilterChange} onClear={() => handleFilterChange({})} />
 
             {/* Statement + Ledger table — single unified section */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"><div aria-hidden="true" className="h-1 bg-blue-500" />
                 <div className="p-6 sm:p-8">
                     {/* Company profile (left) + Supplier Statement (right) */}
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-6 border-b border-slate-100 dark:border-slate-800">

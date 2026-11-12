@@ -4,14 +4,17 @@ namespace Modules\Superadmin\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
-use App\Models\HRMbot\AuditLog;
 use App\Models\User;
 use App\Support\TableParams;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Modules\Superadmin\Models\SaCompanyMeta;
+use Modules\Superadmin\Models\SaPackage;
+use Modules\Superadmin\Models\SaPayment;
 use Modules\Superadmin\Models\SaSubscription;
+use Modules\Superadmin\Support\SaAudit;
 
 /**
  * Platform view of every tenant — list, suspend, and impersonate.
@@ -65,6 +68,12 @@ class BusinessController extends Controller
 
     public function suspend(Company $company): JsonResponse
     {
+        // SA-07 — a no-op "suspend" must not mint a fresh audit row that
+        // reads like a real transition.
+        if (! $company->is_active) {
+            return response()->json(['message' => "Business \"{$company->name}\" is already suspended."], 422);
+        }
+
         $company->update(['is_active' => false]);
         $this->audit('business_suspended', $company, "Suspended business \"{$company->name}\"");
 
@@ -73,10 +82,60 @@ class BusinessController extends Controller
 
     public function activate(Company $company): JsonResponse
     {
+        if ($company->is_active) {
+            return response()->json(['message' => "Business \"{$company->name}\" is already active."], 422);
+        }
+
         $company->update(['is_active' => true]);
         $this->audit('business_activated', $company, "Activated business \"{$company->name}\"");
 
         return response()->json(['message' => "Business \"{$company->name}\" activated."]);
+    }
+
+    /**
+     * Direct package assignment — skips the checkout/payment flow for
+     * installs the platform owner manages manually. Creates a fresh ACTIVE
+     * subscription (latest-by-id wins in SubscriptionService::currentFor,
+     * so it supersedes whatever the company had). ends_at NULL means the
+     * subscription never expires — internal assignments don't lapse into
+     * write-lock.
+     */
+    public function assignPackage(Request $request, Company $company): JsonResponse
+    {
+        $validated = $request->validate([
+            'package_id' => ['required', 'integer', 'exists:sa_packages,id'],
+            'ends_at' => ['nullable', 'date', 'after_or_equal:today', 'before_or_equal:+50 years'],
+        ]);
+
+        // SA-07 — an instant ACTIVE assignment while a checkout sits in
+        // review would let that review "approve" on top of this plan.
+        if (SaPayment::where('company_id', $company->id)
+            ->where('status', SaPayment::STATUS_PENDING)->exists()) {
+            return response()->json(['message' => 'A payment review is pending for this business — resolve it first.'], 422);
+        }
+
+        $package = SaPackage::findOrFail($validated['package_id']);
+
+        $subscription = SaSubscription::create([
+            'company_id' => $company->id,
+            'package_id' => $package->id,
+            'status' => SaSubscription::STATUS_ACTIVE,
+            'starts_at' => now(),
+            'ends_at' => $validated['ends_at'] ?? null,
+            'price_paid' => 0,
+        ]);
+
+        // The per-company enabled-modules list caches for 5 minutes — the
+        // new package's module set must bite immediately, not after TTL.
+        Cache::forget('modules:enabled:' . $company->id);
+
+        $this->audit('package_assigned', $company,
+            "Assigned package \"{$package->name}\" to \"{$company->name}\"");
+
+        return response()->json([
+            'message' => "Package \"{$package->name}\" assigned to {$company->name}.",
+            'data' => $subscription,
+        ]);
     }
 
     /**
@@ -116,19 +175,7 @@ class BusinessController extends Controller
 
     private function audit(string $action, Company $company, string $description, ?int $actorId = null): void
     {
-        AuditLog::create([
-            'company_id' => $company->id,
-            'user_id' => $actorId ?? Auth::id(),
-            'module' => 'superadmin',
-            'action' => $action,
-            'subject_type' => 'Company',
-            'subject_id' => $company->id,
-            'subject_name' => $company->name,
-            'description' => $description,
-            'old_values' => null,
-            'new_values' => null,
-            'ip_address' => request()->ip(),
-            'user_agent' => request()->userAgent(),
-        ]);
+        SaAudit::write($action, 'Company', $company->id, $company->name, $description,
+            companyId: $company->id, actorId: $actorId);
     }
 }

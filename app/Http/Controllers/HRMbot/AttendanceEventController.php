@@ -113,17 +113,22 @@ class AttendanceEventController extends Controller
     public function clockIn(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
             'timezone' => ['required', 'string', 'max:50'],
             'source' => ['required', 'in:WEB,MOBILE_APP,KIOSK,BIOMETRIC,MANUAL'],
-            'latitude' => ['nullable', 'numeric'],
-            'longitude' => ['nullable', 'numeric'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'verification_method' => ['nullable', 'in:GPS,PIN,RFID,FINGERPRINT,FACE,MANUAL'],
         ]);
 
         $event = DB::transaction(function () use ($validated, $request) {
+            // The event belongs to the employee's branch, not the actor's
+            // session pin — a company-wide user working from another
+            // branch must not misattribute the punch.
+            $employee = Employee::withoutGlobalScopes()->find($validated['employee_id']);
             $event = AttendanceEvent::create([
                 'employee_id' => $validated['employee_id'],
+                'branch_id' => $employee?->branch_id,
                 'event_type' => 'CLOCK_IN',
                 'event_time' => now(),
                 'timezone' => $validated['timezone'],
@@ -150,17 +155,19 @@ class AttendanceEventController extends Controller
     public function clockOut(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
             'timezone' => ['required', 'string', 'max:50'],
             'source' => ['required', 'in:WEB,MOBILE_APP,KIOSK,BIOMETRIC,MANUAL'],
-            'latitude' => ['nullable', 'numeric'],
-            'longitude' => ['nullable', 'numeric'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'verification_method' => ['nullable', 'in:GPS,PIN,RFID,FINGERPRINT,FACE,MANUAL'],
         ]);
 
         $event = DB::transaction(function () use ($validated, $request) {
+            $employee = Employee::withoutGlobalScopes()->find($validated['employee_id']);
             $event = AttendanceEvent::create([
                 'employee_id' => $validated['employee_id'],
+                'branch_id' => $employee?->branch_id,
                 'event_type' => 'CLOCK_OUT',
                 'event_time' => now(),
                 'timezone' => $validated['timezone'],
@@ -187,17 +194,19 @@ class AttendanceEventController extends Controller
     public function breakStart(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
             'timezone' => ['required', 'string', 'max:50'],
             'source' => ['required', 'in:WEB,MOBILE_APP,KIOSK,BIOMETRIC,MANUAL'],
-            'latitude' => ['nullable', 'numeric'],
-            'longitude' => ['nullable', 'numeric'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'verification_method' => ['nullable', 'in:GPS,PIN,RFID,FINGERPRINT,FACE,MANUAL'],
         ]);
 
         $event = DB::transaction(function () use ($validated, $request) {
+            $employee = Employee::withoutGlobalScopes()->find($validated['employee_id']);
             $event = AttendanceEvent::create([
                 'employee_id' => $validated['employee_id'],
+                'branch_id' => $employee?->branch_id,
                 'event_type' => 'BREAK_START',
                 'event_time' => now(),
                 'timezone' => $validated['timezone'],
@@ -224,17 +233,19 @@ class AttendanceEventController extends Controller
     public function breakEnd(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
             'timezone' => ['required', 'string', 'max:50'],
             'source' => ['required', 'in:WEB,MOBILE_APP,KIOSK,BIOMETRIC,MANUAL'],
-            'latitude' => ['nullable', 'numeric'],
-            'longitude' => ['nullable', 'numeric'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'verification_method' => ['nullable', 'in:GPS,PIN,RFID,FINGERPRINT,FACE,MANUAL'],
         ]);
 
         $event = DB::transaction(function () use ($validated, $request) {
+            $employee = Employee::withoutGlobalScopes()->find($validated['employee_id']);
             $event = AttendanceEvent::create([
                 'employee_id' => $validated['employee_id'],
+                'branch_id' => $employee?->branch_id,
                 'event_type' => 'BREAK_END',
                 'event_time' => now(),
                 'timezone' => $validated['timezone'],
@@ -261,14 +272,14 @@ class AttendanceEventController extends Controller
     public function sync(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'events' => ['required', 'array'],
-            'events.*.employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
+            'events' => ['required', 'array', 'max:2000'],
+            'events.*.employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
             'events.*.event_type' => ['required', 'in:CLOCK_IN,BREAK_START,BREAK_END,CLOCK_OUT'],
             'events.*.client_timestamp' => ['required', 'date'],
             'events.*.timezone' => ['required', 'string', 'max:50'],
-            'events.*.client_signature' => ['required', 'string'],
-            'events.*.latitude' => ['nullable', 'numeric'],
-            'events.*.longitude' => ['nullable', 'numeric'],
+            'events.*.client_signature' => ['required', 'string', 'max:255'],
+            'events.*.latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'events.*.longitude' => ['nullable', 'numeric', 'between:-180,180'],
         ]);
 
         $ingested = 0;
@@ -277,7 +288,7 @@ class AttendanceEventController extends Controller
         $timestampPolicy = app(\App\Services\Attendance\PunchTimestampPolicy::class);
 
         foreach ($validated['events'] as $eventData) {
-            $employee = Employee::find($eventData['employee_id']);
+            $employee = Employee::withoutGlobalScopes()->find($eventData['employee_id']);
             if (!$employee) {
                 $rejected++;
                 $errors[] = "Employee not found for event";
@@ -337,6 +348,7 @@ class AttendanceEventController extends Controller
 
             $event = AttendanceEvent::create([
                 'employee_id' => $eventData['employee_id'],
+                'branch_id' => $employee->branch_id,
                 'event_type' => $eventData['event_type'],
                 'event_time' => $occurredAt,
                 'timezone' => $eventData['timezone'],

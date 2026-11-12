@@ -383,8 +383,6 @@ export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRan
 
     const emit = (patch) => onChange?.({ ...values, ...patch });
 
-    if (companyResult !== null && companyOptions.length === 0 && !sessionCompanyId) return null;
-
     const hasDateRange = !!(dateRange?.start && dateRange?.end);
     const activeCount = (values.company_id ? 1 : 0)
         + (values.branch_id ? 1 : 0)
@@ -407,18 +405,23 @@ export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRan
         </div>
     );
 
+    // Below all hooks — an early return here would crash on the next render
+    // (React error #300: fewer hooks than expected) when company options
+    // resolve to an empty list (e.g. superadmin holds no company).
+    if (companyResult !== null && companyOptions.length === 0 && !sessionCompanyId) return null;
+
     return (
-        <div className="rounded-lg border border-gray-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl" />
             <button
                 type="button"
                 onClick={() => setSectionOpen((prev) => !prev)}
                 className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs sm:py-2 sm:text-sm font-medium text-gray-600 dark:text-slate-300 hover:text-gray-800 dark:hover:text-slate-100 transition"
             >
                 <span className="inline-flex items-center gap-2">
-                    <Funnel className="w-4 h-4" />
+                    <Funnel className="w-4 h-4 text-[#00b4a0]" />
                     Filters
                     {activeCount > 0 && (
-                        <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-indigo-600 rounded-full">
+                        <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-[#00b4a0] rounded-full">
                             {activeCount}
                         </span>
                     )}
@@ -830,17 +833,17 @@ export default function FilterDropdown({ filters = [], values = {}, onChange, on
     // preference persists via storageKey.
     if (variant === 'section') {
         return (
-            <div className="rounded-lg border border-gray-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl" />
                 <button
                     type="button"
                     onClick={() => setSectionOpen((prev) => !prev)}
                     className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs sm:py-2 sm:text-sm font-medium text-gray-600 dark:text-slate-300 hover:text-gray-800 dark:hover:text-slate-100 transition"
                 >
                     <span className="inline-flex items-center gap-2">
-                        <Funnel className="w-4 h-4" />
+                        <Funnel className="w-4 h-4 text-[#00b4a0]" />
                         Filters
                         {activeCount > 0 && (
-                            <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-indigo-600 rounded-full">
+                            <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-[#00b4a0] rounded-full">
                                 {activeCount}
                             </span>
                         )}

@@ -101,7 +101,7 @@ class CashRegisterRequiredTest extends TestCase
     {
         return [
             'customer_id' => null,
-            'sale_date' => '2026-10-28',
+            'sale_date' => now()->toDateString(),
             'price_type' => 'retail',
             'status' => 'COMPLETED',
             'items' => [[
@@ -126,7 +126,7 @@ class CashRegisterRequiredTest extends TestCase
             'enabled' => true,
             'method' => 'CASH',
             'amount' => 20,
-            'date' => '2026-10-28',
+            'date' => now()->toDateString(),
         ]));
 
         $response->assertStatus(422);
@@ -144,7 +144,7 @@ class CashRegisterRequiredTest extends TestCase
             'enabled' => true,
             'method' => 'CASH_UNLINKED',
             'amount' => 20,
-            'date' => '2026-10-28',
+            'date' => now()->toDateString(),
         ]));
 
         $response->assertStatus(422);
@@ -163,7 +163,7 @@ class CashRegisterRequiredTest extends TestCase
             'enabled' => true,
             'method' => 'CASH',
             'amount' => 20,
-            'date' => '2026-10-28',
+            'date' => now()->toDateString(),
         ]));
 
         $response->assertStatus(201);
@@ -180,7 +180,7 @@ class CashRegisterRequiredTest extends TestCase
             'enabled' => true,
             'method' => 'BANK_TRANSFER',
             'amount' => 20,
-            'date' => '2026-10-28',
+            'date' => now()->toDateString(),
         ]))->assertStatus(201);
 
         $this->assertSame(1, Sale::count());
@@ -218,7 +218,7 @@ class CashRegisterRequiredTest extends TestCase
 
         // Cash payment with no open drawer → rejected.
         $this->actingAs($cashier)->postJson("/api/sales/{$sale->id}/payments", [
-            'payment_date' => '2026-10-28',
+            'payment_date' => now()->toDateString(),
             'amount' => 20,
             'payment_method' => 'CASH',
         ])->assertStatus(422)->assertJsonPath('register_required', true);
@@ -229,7 +229,7 @@ class CashRegisterRequiredTest extends TestCase
         // stamped so the Z-report counts it.
         $register = $this->openRegister($cashier, $company);
         $this->actingAs($cashier)->postJson("/api/sales/{$sale->id}/payments", [
-            'payment_date' => '2026-10-28',
+            'payment_date' => now()->toDateString(),
             'amount' => 20,
             'payment_method' => 'CASH',
         ])->assertStatus(201);
@@ -250,14 +250,14 @@ class CashRegisterRequiredTest extends TestCase
             'enabled' => true,
             'method' => 'BANK_TRANSFER',
             'amount' => 20,
-            'date' => '2026-10-28',
+            'date' => now()->toDateString(),
         ]))->assertStatus(201);
         $sale = Sale::firstOrFail();
         $saleItem = $sale->items()->firstOrFail();
 
         $response = $this->actingAs($cashier)->postJson('/api/sales-returns', [
             'sale_id' => $sale->id,
-            'return_date' => '2026-10-28',
+            'return_date' => now()->toDateString(),
             'items' => [[
                 'sale_item_id' => $saleItem->id,
                 'quantity' => 1,
@@ -285,7 +285,7 @@ class CashRegisterRequiredTest extends TestCase
             'enabled' => true,
             'method' => 'CASH',
             'amount' => 20,
-            'date' => '2026-10-28',
+            'date' => now()->toDateString(),
         ]))->assertStatus(201);
 
         $this->assertSame(1, Sale::count());
@@ -302,7 +302,7 @@ class CashRegisterRequiredTest extends TestCase
             'enabled' => true,
             'method' => 'BANK_TRANSFER',
             'amount' => 20,
-            'date' => '2026-10-28',
+            'date' => now()->toDateString(),
         ]))->assertStatus(201);
         $sale = Sale::firstOrFail();
         $payment = $sale->payments()->firstOrFail();
@@ -311,7 +311,7 @@ class CashRegisterRequiredTest extends TestCase
         // Switching the method to CASH with no open drawer → same rejection
         // as a cash payment at create.
         $this->actingAs($cashier)->putJson("/api/sales/{$sale->id}/payments/{$payment->id}", [
-            'payment_date' => '2026-10-28',
+            'payment_date' => now()->toDateString(),
             'amount' => 20,
             'payment_method' => 'CASH',
         ])->assertStatus(422)->assertJsonPath('register_required', true);
@@ -323,7 +323,7 @@ class CashRegisterRequiredTest extends TestCase
         // cash reconciles on the editor's Z-report.
         $register = $this->openRegister($cashier, $company);
         $this->actingAs($cashier)->putJson("/api/sales/{$sale->id}/payments/{$payment->id}", [
-            'payment_date' => '2026-10-28',
+            'payment_date' => now()->toDateString(),
             'amount' => 20,
             'payment_method' => 'CASH',
         ])->assertStatus(200);
@@ -339,14 +339,18 @@ class CashRegisterRequiredTest extends TestCase
         $cashier = $this->makeUser($company, 'cashier', ['sales.view', 'sales.create', 'sales.payment']);
         $manager = $this->makeUser($company, 'manager', ['sales.view', 'sales.payment']);
 
-        // Teller's cash sale stamps the sale with their drawer.
+        // Teller's cash sale stamps the sale with their drawer. The manager's
+        // edit below trims the amount and raises balance_due — the sale needs
+        // a credit identity for that.
         $register = $this->openRegister($cashier, $company);
-        $this->actingAs($cashier)->postJson('/api/sales', $this->salePayload($product, [
+        $payload = $this->salePayload($product, [
             'enabled' => true,
             'method' => 'CASH',
             'amount' => 20,
-            'date' => '2026-10-28',
-        ]))->assertStatus(201);
+            'date' => now()->toDateString(),
+        ]);
+        $payload['customer_id'] = $this->makeCustomer($company);
+        $this->actingAs($cashier)->postJson('/api/sales', $payload)->assertStatus(201);
         $sale = Sale::firstOrFail();
         $payment = $sale->payments()->firstOrFail();
         $this->assertSame($register->id, $sale->register_id);
@@ -355,7 +359,7 @@ class CashRegisterRequiredTest extends TestCase
         // physically sits in the teller's drawer, so the register link must
         // survive and no drawer is demanded of the editor.
         $this->actingAs($manager)->putJson("/api/sales/{$sale->id}/payments/{$payment->id}", [
-            'payment_date' => '2026-10-28',
+            'payment_date' => now()->toDateString(),
             'amount' => 15,
             'payment_method' => 'CASH',
         ])->assertStatus(200);

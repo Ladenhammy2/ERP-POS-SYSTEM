@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import {
     useToast, Button, Modal, FormContainer, FormSection,
-    useCurrencyFormatter, useCompanySettings, useDateFormatter,
+    useCurrencyFormatter, useCompanySettings, useDateFormatter, useLiveRefresh,
 } from '../../../../components/shared';
 import { StatusBadge, PriorityBadge, statusLabels } from '../components/deliveryStatus';
 import { Truck, PackageCheck, Check, X, Ban, MapPin, User, Phone, DollarSign, Calendar, ClipboardList, Send } from 'lucide-react';
@@ -73,22 +73,21 @@ export default function DeliveryViewPage({ deliveryId, onBack, permissions = [] 
     const { formatDate, formatDateTime } = useDateFormatter();
     const currencyCode = settings?.default_currency_code || '';
 
-    const fetchDelivery = async () => {
+    const fetchDelivery = useCallback(async ({ silent = false } = {}) => {
         if (!deliveryId) return;
-        setLoading(true);
+        if (!silent) setLoading(true);
         try {
             const res = await axios.get(`api/deliveries/${deliveryId}`);
             setDelivery(res.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load delivery');
+            if (!silent) toast.error(err.response?.data?.message || 'Failed to load delivery');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
-    };
+    }, [deliveryId, toast]);
 
-    useEffect(() => {
-        fetchDelivery();
-    }, [deliveryId]);
+    useEffect(() => { fetchDelivery(); }, [fetchDelivery]);
+    useLiveRefresh(() => fetchDelivery({ silent: true }));
 
     const doAction = async (url, successMsg, body) => {
         setActionLoading(true);

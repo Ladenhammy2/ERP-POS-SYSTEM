@@ -104,12 +104,16 @@ class PayslipController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // The money leaves the employee's branch — the payment account must
+        // match it or be company-level (same contract as the posting gate).
+        $paymentAccountBranch = Employee::find($request->integer('employee_id'))?->branch_id;
+
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
             // Required — an unperioded payslip dodges the dedup guard and
             // the assignment date-windowing, so every payslip must belong
             // to a period (legacy NULL rows are grandfathered).
-            'payroll_period_id' => ['required', \App\Support\TenantRule::exists('payroll_periods')],
+            'payroll_period_id' => ['required', \App\Support\TenantRule::existsForBranch('payroll_periods')],
             'basic_salary' => ['required', 'numeric', 'min:0'],
             'currency_code' => ['required', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode()],
             'basic_salary_2' => ['nullable', 'numeric', 'min:0'],
@@ -118,14 +122,14 @@ class PayslipController extends Controller
             'tax_amount_2' => ['nullable', 'numeric', 'min:0'],
             'pay_date' => ['nullable', 'date'],
             'payment_method' => ['required', 'in:bank_transfer,cash,cheque,mobile_money'],
-            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule()],
+            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule(), AccountingPoster::paymentAccountBranchRule($paymentAccountBranch)],
             // Payslips are born as drafts — forward transitions go through
             // the governed approve / mark-paid endpoints, never the form.
             'status' => ['sometimes', 'in:draft'],
-            'notes' => ['nullable', 'string'],
-            'items' => ['nullable', 'array'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'items' => ['nullable', 'array', 'max:500'],
             'items.*.type' => ['required', 'in:allowance,deduction'],
-            'items.*.name' => ['required', 'string'],
+            'items.*.name' => ['required', 'string', 'max:255'],
             'items.*.amount' => ['required', 'numeric', 'min:0'],
             'items.*.currency_code' => ['required', 'string', 'size:3'],
             'items.*.is_manual' => ['nullable', 'boolean'],
@@ -178,6 +182,7 @@ class PayslipController extends Controller
                 foreach ($validated['items'] as $item) {
                     $payslip->items()->create([
                         'type' => $item['type'],
+                        'branch_id' => $payslip->branch_id,
                         'name' => $item['name'],
                         'amount' => $item['amount'],
                         'currency_code' => $item['currency_code'],
@@ -230,9 +235,11 @@ class PayslipController extends Controller
             ], 403);
         }
 
+        $paymentAccountBranch = Employee::find($request->integer('employee_id'))?->branch_id;
+
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
-            'payroll_period_id' => ['required', \App\Support\TenantRule::exists('payroll_periods')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
+            'payroll_period_id' => ['required', \App\Support\TenantRule::existsForBranch('payroll_periods')],
             'basic_salary' => ['required', 'numeric', 'min:0'],
             'currency_code' => ['required', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode($payslip->currency_code)],
             'basic_salary_2' => ['nullable', 'numeric', 'min:0'],
@@ -241,14 +248,14 @@ class PayslipController extends Controller
             'tax_amount_2' => ['nullable', 'numeric', 'min:0'],
             'pay_date' => ['nullable', 'date'],
             'payment_method' => ['required', 'in:bank_transfer,cash,cheque,mobile_money'],
-            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule()],
+            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule(), AccountingPoster::paymentAccountBranchRule($paymentAccountBranch)],
             // Edits never move the lifecycle — approve / mark-paid are the
             // only governed transitions (with their permission + SoD checks).
             'status' => ['sometimes', 'in:' . $payslip->status],
-            'notes' => ['nullable', 'string'],
-            'items' => ['nullable', 'array'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'items' => ['nullable', 'array', 'max:500'],
             'items.*.type' => ['required', 'in:allowance,deduction'],
-            'items.*.name' => ['required', 'string'],
+            'items.*.name' => ['required', 'string', 'max:255'],
             'items.*.amount' => ['required', 'numeric', 'min:0'],
             'items.*.currency_code' => ['required', 'string', 'size:3'],
             'items.*.is_manual' => ['nullable', 'boolean'],
@@ -302,6 +309,7 @@ class PayslipController extends Controller
                 foreach ($validated['items'] as $item) {
                     $payslip->items()->create([
                         'type' => $item['type'],
+                        'branch_id' => $payslip->branch_id,
                         'name' => $item['name'],
                         'amount' => $item['amount'],
                         'currency_code' => $item['currency_code'],
@@ -399,7 +407,7 @@ class PayslipController extends Controller
         }
 
         $validated = $request->validate([
-            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule()],
+            'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule(), AccountingPoster::paymentAccountBranchRule($payslip->branch_id)],
         ]);
 
         $oldValues = $payslip->getAttributes();
@@ -466,9 +474,9 @@ class PayslipController extends Controller
     public function generate(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'payroll_period_id' => ['required', \App\Support\TenantRule::exists('payroll_periods')],
-            'employee_ids' => ['nullable', 'array'],
-            'employee_ids.*' => [\App\Support\TenantRule::exists('employees')],
+            'payroll_period_id' => ['required', \App\Support\TenantRule::existsForBranch('payroll_periods')],
+            'employee_ids' => ['nullable', 'array', 'max:2000'],
+            'employee_ids.*' => [\App\Support\TenantRule::existsForBranch('employees')],
         ]);
 
         $period = PayrollPeriod::findOrFail($validated['payroll_period_id']);
@@ -543,9 +551,9 @@ class PayslipController extends Controller
     public function regenerate(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'payroll_period_id' => ['nullable', \App\Support\TenantRule::exists('payroll_periods')],
-            'employee_ids' => ['nullable', 'array'],
-            'employee_ids.*' => [\App\Support\TenantRule::exists('employees')],
+            'payroll_period_id' => ['nullable', \App\Support\TenantRule::existsForBranch('payroll_periods')],
+            'employee_ids' => ['nullable', 'array', 'max:2000'],
+            'employee_ids.*' => [\App\Support\TenantRule::existsForBranch('employees')],
         ]);
 
         if (!empty($validated['payroll_period_id'])) {

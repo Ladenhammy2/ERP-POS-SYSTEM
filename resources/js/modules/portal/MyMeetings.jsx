@@ -1,6 +1,7 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import { useToast } from '../../components/shared/ToastProvider';
+import { useLiveRefresh } from '../../components/shared';
 import { useDateFormatter } from '../../components/shared/useDateFormatter';
 import { Video, Calendar, Clock, MapPin, Link as LinkIcon, Eye, Users } from 'lucide-react';
 import { StatusBadge, TypeBadge, statusConfig } from '../hrmbot/meetings/components/meetingStatus';
@@ -12,21 +13,20 @@ export default function MyMeetings({ onView }) {
     const [activeTab, setActiveTab] = useState('upcoming');
     const toast = useToast();
 
-    const fetchMeetings = async () => {
-        setLoading(true);
+    const fetchMeetings = useCallback(async ({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         try {
             const res = await axios.get('api/self/meetings');
             setMeetings(res.data.data || []);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load your meetings');
+            if (!silent) toast.error(err.response?.data?.message || 'Failed to load your meetings');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
-    };
+    }, [toast]);
 
-    useEffect(() => {
-        fetchMeetings();
-    }, []);
+    useEffect(() => { fetchMeetings(); }, [fetchMeetings]);
+    useLiveRefresh(() => fetchMeetings({ silent: true }));
 
     const today = useMemo(() => toDateInputValue(new Date()), [toDateInputValue]);
     const getMeetingDateKey = (meetingDate) => {

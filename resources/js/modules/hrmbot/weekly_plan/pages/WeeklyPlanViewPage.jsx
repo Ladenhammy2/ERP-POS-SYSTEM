@@ -4,6 +4,7 @@ import { useToast } from '../../../../components/shared/ToastProvider';
 import Button from '../../../../components/shared/Button';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 import { sanitizeHtml } from '../../../../components/shared/sanitizeHtml';
+import { useLiveRefresh } from '../../../../components/shared';
 import { ArrowLeft, CalendarClock, CheckCircle, XCircle, Clock } from 'lucide-react';
 
 const priorityStyles = {
@@ -97,18 +98,19 @@ export default function WeeklyPlanViewPage({ planId, permissions = [], onBack })
     const [dayActionLoading, setDayActionLoading] = useState(null);
     const toast = useToast();
 
-    const fetchPlan = useCallback(() => {
+    const fetchPlan = useCallback(({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         axios.get(`api/weekly-plans/${planId}`)
             .then((res) => setPlan(res.data.data))
-            .catch((err) => toast.error(err.response?.data?.message || 'Failed to load plan'))
-            .finally(() => setLoading(false));
+            .catch((err) => { if (!silent) toast.error(err.response?.data?.message || 'Failed to load plan'); })
+            .finally(() => { if (!silent) setLoading(false); });
     }, [planId, toast]);
 
     useEffect(() => {
         if (!planId) return;
-        setLoading(true);
         fetchPlan();
     }, [planId, fetchPlan]);
+    useLiveRefresh(() => fetchPlan({ silent: true }));
 
     const handleApproveDay = async (planDate) => {
         setDayActionLoading(`approve-${planDate}`);

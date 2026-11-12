@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { useToast, Button, FormContainer, FormSection, FormLabel, useCurrencyFormatter, useCompanySettings } from '../../../components/shared';
+import { useToast, Button, FormContainer, FormSection, FormLabel, useCurrencyFormatter, useCompanySettings, useLiveRefresh } from '../../../components/shared';
 import {
     Package, ArrowLeft, Pencil, Boxes, Wrench, PackageCheck,
     Tag, Barcode, DollarSign, Percent, Layers, Truck, ShieldCheck,
@@ -57,20 +57,21 @@ export default function ViewProductPage({ productId, onCancel, onEdit }) {
     const { settings } = useCompanySettings();
     const currencyCode = settings?.default_currency_code || '';
 
-    useEffect(() => {
+    const fetchProduct = useCallback(async ({ silent = false } = {}) => {
         if (!productId) return;
-        const fetchProduct = async () => {
-            try {
-                const res = await axios.get(`api/products/${productId}`);
-                setProduct(res.data.data);
-            } catch {
-                toast.error('Failed to load product data');
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchProduct();
-    }, [productId]);
+        if (!silent) setLoading(true);
+        try {
+            const res = await axios.get(`api/products/${productId}`);
+            setProduct(res.data.data);
+        } catch {
+            if (!silent) toast.error('Failed to load product data');
+        } finally {
+            if (!silent) setLoading(false);
+        }
+    }, [productId, toast]);
+
+    useEffect(() => { fetchProduct(); }, [fetchProduct]);
+    useLiveRefresh(() => fetchProduct({ silent: true }));
 
     if (loading) {
         return (

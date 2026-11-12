@@ -63,9 +63,9 @@ function MonthCalendar({ viewMonth, setViewMonth, tempStart, tempEnd, onDayClick
                             onClick={() => onDayClick(dateStr)}
                             className={`text-center text-sm py-2.5 rounded transition ${
                                 isStart || isEnd
-                                    ? 'bg-indigo-600 text-white font-medium'
+                                    ? 'bg-[#00b4a0] text-white font-medium'
                                     : isInRange
-                                    ? isDark ? 'bg-indigo-900/50 text-indigo-400' : 'bg-indigo-50 text-indigo-600'
+                                    ? isDark ? 'bg-[#00b4a0]/20 text-teal-300' : 'bg-[#00b4a0]/10 text-teal-700'
                                     : isDark ? 'text-slate-300 hover:bg-slate-700' : 'text-gray-600 hover:bg-gray-100'
                             }`}
                         >
@@ -198,7 +198,7 @@ export default function DateRangePicker({ startDate, endDate, onChange, presetsE
                 onClick={() => setOpen(!open)}
                 className={`inline-flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 border rounded-lg text-xs sm:text-sm transition-colors duration-300 ${isDark ? 'bg-slate-800 border-slate-600 text-slate-300 hover:bg-slate-700' : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'} ${buttonClassName}`}
             >
-                <Calendar className={`w-4 h-4 transition-colors duration-300 ${isDark ? 'text-slate-400' : 'text-gray-400'}`} />
+                <Calendar className="w-4 h-4 text-[#00b4a0] transition-colors duration-300" />
                 <span className={(!startDate || !endDate) ? (isDark ? 'text-slate-500' : 'text-gray-400') : ''}>{displayText}</span>
                 {startDate && endDate && (
                     <X
@@ -272,7 +272,7 @@ export default function DateRangePicker({ startDate, endDate, onChange, presetsE
                                         className={`text-left px-4 py-2.5 text-sm rounded-lg transition ${
                                             isDark
                                                 ? 'text-slate-300 hover:bg-slate-700 hover:text-white'
-                                                : 'text-gray-600 hover:bg-indigo-50 hover:text-indigo-600'
+                                                : 'text-gray-600 hover:bg-[#e6fffb] hover:text-[#00b4a0]'
                                         }`}
                                     >
                                         {p.label}
@@ -291,7 +291,7 @@ export default function DateRangePicker({ startDate, endDate, onChange, presetsE
                                     className={`shrink-0 px-3.5 py-2 text-xs font-medium rounded-full border transition ${
                                         isDark
                                             ? 'text-slate-300 border-slate-600 hover:bg-slate-700'
-                                            : 'text-gray-600 border-gray-300 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300'
+                                            : 'text-gray-600 border-gray-300 hover:bg-[#e6fffb] hover:text-[#00b4a0] hover:border-[#00b4a0]/40'
                                     }`}
                                 >
                                     {p.label}
@@ -321,7 +321,7 @@ export default function DateRangePicker({ startDate, endDate, onChange, presetsE
                             </button>
                             <button
                                 onClick={handleApply}
-                                className="px-5 py-2.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition"
+                                className="px-5 py-2.5 text-sm bg-[#00b4a0] hover:bg-[#009d8b] text-white rounded-lg transition"
                             >
                                 Apply
                             </button>

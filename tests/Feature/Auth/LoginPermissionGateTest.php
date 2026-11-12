@@ -25,7 +25,7 @@ class LoginPermissionGateTest extends TestCase
         $user = User::factory()->create([
             'role' => $roleCode,
             'email' => $roleCode . '@example.com',
-            'password' => bcrypt('correct-password'),
+            'password' => bcrypt('C0r!pw1'),
         ]);
 
         $company = Company::create([
@@ -45,7 +45,7 @@ class LoginPermissionGateTest extends TestCase
 
         $response = $this->postJson('/api/login', [
             'email' => 'cashier@example.com',
-            'password' => 'correct-password',
+            'password' => 'C0r!pw1',
         ]);
 
         $response->assertStatus(403);
@@ -65,7 +65,7 @@ class LoginPermissionGateTest extends TestCase
 
         $response = $this->postJson('/api/login', [
             'email' => 'employee@example.com',
-            'password' => 'correct-password',
+            'password' => 'C0r!pw1',
         ]);
 
         $response->assertStatus(200);
@@ -79,7 +79,7 @@ class LoginPermissionGateTest extends TestCase
 
         $response = $this->postJson('/api/login', [
             'email' => 'admin@example.com',
-            'password' => 'correct-password',
+            'password' => 'C0r!pw1',
         ]);
 
         $response->assertStatus(200);
@@ -99,7 +99,7 @@ class LoginPermissionGateTest extends TestCase
 
         $response = $this->postJson('/api/login', [
             'email' => 'cashier@example.com',
-            'password' => 'correct-password',
+            'password' => 'C0r!pw1',
         ]);
 
         $response->assertStatus(200);
@@ -120,10 +120,47 @@ class LoginPermissionGateTest extends TestCase
 
         $response = $this->postJson('/api/login', [
             'email' => 'cashier@example.com',
-            'password' => 'correct-password',
+            'password' => 'C0r!pw1',
         ]);
 
         $response->assertStatus(403);
         $this->assertGuest();
+    }
+
+    public function test_superadmin_lands_on_attached_company_not_alphabetical_first(): void
+    {
+        // 'AAA Rentals' sorts before 'ZZZ Seeded' — the attachment must
+        // win, so the seeded default tenant stays the landing company
+        // even after a rename changes sort order.
+        $other = Company::create([
+            'name' => 'AAA Rentals', 'is_active' => true, 'default_currency_code' => 'USD',
+        ]);
+        $seeded = Company::create([
+            'name' => 'ZZZ Seeded', 'is_active' => true, 'default_currency_code' => 'USD',
+        ]);
+
+        $super = User::factory()->create([
+            'email' => 'owner@example.com',
+            'password' => bcrypt('C0r!pw1'),
+            'role' => 'admin',
+        ]);
+        $super->forceFill(['is_superadmin' => true])->save();
+        $super->companies()->attach($seeded->id);
+
+        $this->assertSame($seeded->id, $super->accessibleCompanies()->first()->id);
+
+        $response = $this->postJson('/api/login', [
+            'email' => 'owner@example.com',
+            'password' => 'C0r!pw1',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('user.current_company_id', $seeded->id);
+
+        // The other tenant is still reachable — attachment only reorders.
+        $this->assertContains(
+            $other->id,
+            collect($response->json('user.companies'))->pluck('id')
+        );
     }
 }

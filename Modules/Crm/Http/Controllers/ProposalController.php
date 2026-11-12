@@ -121,6 +121,7 @@ class ProposalController extends Controller
             'proforma_id' => ['nullable', Rule::exists('proformas', 'id')->where('company_id', $companyId)],
             'subject' => ['required', 'string', 'max:255'],
             'body' => ['required', 'string', 'max:100000'],
+            'branch_id' => ['nullable', Rule::exists('branches', 'id')->where('company_id', $companyId)],
         ]);
 
         if ($resp = BranchGuard::check($request, creating: true)) {
@@ -265,7 +266,7 @@ class ProposalController extends Controller
             'contact_id' => ['required', Rule::exists('crm_leads_and_customers', 'id')->where('company_id', $companyId)],
             'template_id' => ['nullable', Rule::exists('crm_proposal_templates', 'id')->where('company_id', $companyId)],
             'proforma_id' => ['nullable', Rule::exists('proformas', 'id')->where('company_id', $companyId)],
-            'email' => ['nullable', 'email'],
+            'email' => ['nullable', 'email', 'max:255'],
             'recipient_confirmed' => ['nullable', 'boolean'],
             'subject' => ['required', 'string', 'max:255'],
             'body' => ['required', 'string', 'max:100000'],
@@ -273,6 +274,7 @@ class ProposalController extends Controller
             'attachments.*' => ['string', 'max:500', ProposalAttachment::rule()],
             'update_life_stage' => ['nullable', 'boolean'],
             'target_life_stage_id' => ['nullable', 'required_if:update_life_stage,true', Rule::exists('crm_life_stages', 'id')->where('company_id', $companyId)],
+            'branch_id' => ['nullable', Rule::exists('branches', 'id')->where('company_id', $companyId)],
         ]);
 
         if ($resp = BranchGuard::check($request, creating: true)) {
@@ -284,7 +286,11 @@ class ProposalController extends Controller
         $proposal = Idempotent::run($request, CrmProposal::class, fn () => DB::transaction(function () use ($validated, $companyId, $merger, $request) {
             $proposal = CrmProposal::create([
                 'company_id' => $companyId,
-                'branch_id' => session('current_branch_id'),
+                // Submitted branch wins — BranchGuard already authorized it;
+                // when absent the key stays out so the model hook defaults.
+                ...(array_key_exists('branch_id', $validated)
+                    ? ['branch_id' => $validated['branch_id']]
+                    : ['branch_id' => session('current_branch_id')]),
                 'contact_id' => $validated['contact_id'],
                 'template_id' => $validated['template_id'] ?? null,
                 'proforma_id' => $validated['proforma_id'] ?? null,
@@ -315,7 +321,7 @@ class ProposalController extends Controller
     public function send(Request $request, CrmProposal $proposal): JsonResponse
     {
         $validated = $request->validate([
-            'email' => ['nullable', 'email'],
+            'email' => ['nullable', 'email', 'max:255'],
             'recipient_confirmed' => ['nullable', 'boolean'],
             'attachments' => ['nullable', 'array', 'max:10'],
             'attachments.*' => ['string', 'max:500', ProposalAttachment::rule()],
@@ -417,16 +423,25 @@ class ProposalController extends Controller
      * the proposal-attachments prefix (regex already guarantees shape —
      * normalize strips any legacy /storage/ url prefix).
      */
-    private function normalizedAttachments(array $validated): ?array
+    private function normalizedAttachments(array $validated, ?int $companyId = null): ?array
     {
         if (empty($validated['attachments'])) {
             return null;
         }
 
-        return array_values(array_map(
+        $paths = array_values(array_map(
             fn ($p) => ProposalAttachment::normalize($p),
             $validated['attachments']
         ));
+
+        // The prefix is shared across tenants — only own-uploaded
+        // (company subdir) or already-referenced paths may be attached.
+        ProposalAttachment::assertAccessible(
+            $paths,
+            $companyId ?? (int) session('current_company_id')
+        );
+
+        return $paths;
     }
 
     /**
@@ -457,7 +472,7 @@ class ProposalController extends Controller
     {
         AuditLog::create([
             'company_id' => $proposal->company_id ?? session('current_company_id'),
-            'branch_id' => $proposal->branch_id ?? session('current_branch_id'),
+            'branch_id' => $proposal->branch_id, // NULL stays NULL (company-level subject)
             'user_id' => Auth::id(),
             'module' => 'crm_proposal',
             'action' => $action,

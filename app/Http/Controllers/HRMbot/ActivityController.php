@@ -136,7 +136,10 @@ class ActivityController extends Controller
             $activity = Activity::create(array_merge($validated, [
                 'created_by' => Auth::id(),
                 'updated_by' => Auth::id(),
-                'branch_id' => session('current_branch_id'),
+                // Company-social row — targeting lives in target_audience,
+                // never a branch stamp (SCOPE-001). Explicit NULL keeps the
+                // creating-hook auto-fill from pinning the session branch.
+                'branch_id' => null,
             ]));
 
             $this->logAudit('created', $activity, null, $activity->getAttributes());
@@ -214,13 +217,25 @@ class ActivityController extends Controller
     public function destroy(Activity $activity): JsonResponse
     {
         // Media rows cascade-delete with the activity but their files live
-        // on the public disk — collect the paths now, unlink post-commit so
-        // a rolled-back delete can't orphan the rows' files.
-        $filePaths = $activity->media()
-            ->pluck('file_url')
-            ->map(fn ($url) => str_replace('/storage/', '', parse_url($url, PHP_URL_PATH)))
-            ->filter()
-            ->all();
+        // on the private disk — collect the raw keys now (the file_url
+        // accessor returns the serving endpoint, not a path), unlink
+        // post-commit so a rolled-back delete can't orphan files.
+        $localKeys = [];
+        $publicKeys = [];
+        foreach ($activity->media()->get() as $medium) {
+            $stored = $medium->getRawOriginal('file_url');
+            if (! $stored) {
+                continue;
+            }
+            if (str_starts_with($stored, 'activity-media/')) {
+                $localKeys[] = $stored;
+            } else {
+                $key = preg_replace('#^.*/storage/#', '', (string) parse_url($stored, PHP_URL_PATH));
+                if ($key) {
+                    $publicKeys[] = $key;
+                }
+            }
+        }
 
         DB::transaction(function () use ($activity) {
             $oldValues = $activity->getAttributes();
@@ -231,8 +246,11 @@ class ActivityController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $activityTitle);
         });
 
-        if ($filePaths) {
-            Storage::disk('public')->delete($filePaths);
+        if ($localKeys) {
+            Storage::disk('local')->delete($localKeys);
+        }
+        if ($publicKeys) {
+            Storage::disk('public')->delete($publicKeys);
         }
 
         return response()->json([
@@ -291,7 +309,7 @@ class ActivityController extends Controller
     public function checkIn(Request $request, Activity $activity): JsonResponse
     {
         $validated = $request->validate([
-            'ticket_hash' => ['required', 'string'],
+            'ticket_hash' => ['required', 'string', 'max:128'],
         ]);
 
         $participant = $activity->participants()
@@ -313,7 +331,7 @@ class ActivityController extends Controller
                 'check_in_time' => now(),
             ]);
 
-            $this->awardPoints($participant->user_id, $activity, 20);
+            $this->awardPoints($participant->user_id, $activity, 20, 'check_in');
             $this->logAudit('updated', $activity, $oldValues, $participant->fresh()->getAttributes(),
                 $participant->user?->name,
                 "Checked in \"{$participant->user?->name}\" for \"{$activity->title}\" (QR)");
@@ -350,7 +368,7 @@ class ActivityController extends Controller
                 'check_in_time' => now(),
             ]);
 
-            $this->awardPoints($participant->user_id, $activity, 20);
+            $this->awardPoints($participant->user_id, $activity, 20, 'check_in');
             $this->logAudit('updated', $activity, $oldValues, $participant->fresh()->getAttributes(),
                 $participant->user?->name,
                 "Manually checked in \"{$participant->user?->name}\" for \"{$activity->title}\"");
@@ -461,9 +479,9 @@ class ActivityController extends Controller
         return $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'category' => ['required', Rule::in(self::CATEGORIES)],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'location_type' => ['nullable', Rule::in(self::LOCATION_TYPES)],
-            'venue_address_or_link' => ['nullable', 'string'],
+            'venue_address_or_link' => ['nullable', 'string', 'max:500'],
             'start_datetime' => ['required', 'date'],
             'end_datetime' => ['required', 'date', 'after:start_datetime'],
             'max_capacity' => ['nullable', 'integer', 'min:1'],
@@ -473,10 +491,10 @@ class ActivityController extends Controller
             'actual_cost' => ['nullable', 'numeric', 'min:0'],
             'actual_cost_2' => ['nullable', 'numeric', 'min:0'],
             'organizer_user_id' => ['nullable', \App\Support\TenantRule::companyUser()],
-            'target_audience' => ['nullable', 'array'],
-            'target_audience.departments' => ['nullable', 'array'],
-            'target_audience.departments.*' => ['integer', \App\Support\TenantRule::exists('departments')],
-            'target_audience.locations' => ['nullable', 'array'],
+            'target_audience' => ['nullable', 'array', 'max:10'],
+            'target_audience.departments' => ['nullable', 'array', 'max:200'],
+            'target_audience.departments.*' => ['integer', \App\Support\TenantRule::existsForBranch('departments')],
+            'target_audience.locations' => ['nullable', 'array', 'max:200'],
             'target_audience.locations.*' => ['string', 'max:255'],
         ]);
     }

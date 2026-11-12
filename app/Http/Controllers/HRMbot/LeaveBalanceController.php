@@ -160,8 +160,8 @@ class LeaveBalanceController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
-            'leave_type_id' => ['required', \App\Support\TenantRule::exists('leave_types')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
+            'leave_type_id' => ['required', \App\Support\TenantRule::existsForBranch('leave_types')],
             'year' => ['required', 'integer', 'min:2000', 'max:2100'],
             'allocated_days' => ['nullable', 'numeric', 'min:0'],
             'carried_forward_days' => ['nullable', 'numeric', 'min:0'],
@@ -199,7 +199,7 @@ class LeaveBalanceController extends Controller
 
         // Land the balance in the employee's branch — a NULL employee
         // branch means a company-level row shared across branches.
-        $validated['branch_id'] = Employee::whereKey($validated['employee_id'])->value('branch_id');
+        $validated['branch_id'] = Employee::withoutGlobalScopes()->whereKey($validated['employee_id'])->value('branch_id');
 
         $balance = DB::transaction(function () use ($validated) {
             $balance = LeaveBalance::create($validated);
@@ -217,8 +217,8 @@ class LeaveBalanceController extends Controller
     public function update(Request $request, LeaveBalance $leaveBalance): JsonResponse
     {
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
-            'leave_type_id' => ['required', \App\Support\TenantRule::exists('leave_types')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
+            'leave_type_id' => ['required', \App\Support\TenantRule::existsForBranch('leave_types')],
             'year' => ['required', 'integer', 'min:2000', 'max:2100'],
             'allocated_days' => ['nullable', 'numeric', 'min:0'],
             'carried_forward_days' => ['nullable', 'numeric', 'min:0'],
@@ -273,7 +273,7 @@ class LeaveBalanceController extends Controller
             $validated['carried_forward_days'] = 0;
         }
 
-        $validated['branch_id'] = Employee::whereKey($validated['employee_id'])->value('branch_id');
+        $validated['branch_id'] = Employee::withoutGlobalScopes()->whereKey($validated['employee_id'])->value('branch_id');
 
         $oldValues = $leaveBalance->getAttributes();
 

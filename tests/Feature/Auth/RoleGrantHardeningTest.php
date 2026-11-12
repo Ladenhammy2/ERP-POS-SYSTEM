@@ -62,7 +62,7 @@ class RoleGrantHardeningTest extends TestCase
         unset($attrs['is_superadmin']);
 
         $user = User::factory()->create([
-            'password' => bcrypt('secret-pass-1'),
+            'password' => bcrypt('S3cr!t12'),
             'status' => 'active',
             ...$attrs,
         ]);
@@ -140,7 +140,7 @@ class RoleGrantHardeningTest extends TestCase
         $role = $this->makeRole('temp-cashier', ['sales.view'], $this->company->id);
 
         $this->actingAs($admin)->postJson('/api/users', [
-            'name' => 'Temp', 'email' => 'temp@x.com', 'password' => 'Secret123',
+            'name' => 'Temp', 'email' => 'temp@x.com', 'password' => 'S3cret!3',
             'role' => $role->id, 'status' => 'active',
             'role_expires_at' => now()->addDays(30)->toDateTimeString(),
         ])->assertCreated();
@@ -253,7 +253,7 @@ class RoleGrantHardeningTest extends TestCase
         $role = $this->elevatedRole();
 
         $this->actingAs($requester)->postJson('/api/users', [
-            'name' => 'Elevated', 'email' => 'elev@x.com', 'password' => 'Secret123',
+            'name' => 'Elevated', 'email' => 'elev@x.com', 'password' => 'S3cret!3',
             'role' => $role->id, 'status' => 'active',
         ])->assertCreated()->assertJsonPath('role_pending_approval', true);
 
@@ -265,7 +265,7 @@ class RoleGrantHardeningTest extends TestCase
 
         // The permissionless-login gate keeps the account dead until approved.
         $this->postJson('/api/login', [
-            'email' => 'elev@x.com', 'password' => 'Secret123',
+            'email' => 'elev@x.com', 'password' => 'S3cret!3',
         ])->assertForbidden();
     }
 
@@ -276,7 +276,7 @@ class RoleGrantHardeningTest extends TestCase
         $role = $this->elevatedRole();
 
         $this->actingAs($requester)->postJson('/api/users', [
-            'name' => 'Elevated', 'email' => 'elev2@x.com', 'password' => 'Secret123',
+            'name' => 'Elevated', 'email' => 'elev2@x.com', 'password' => 'S3cret!3',
             'role' => $role->id, 'status' => 'active',
         ])->assertCreated();
 
@@ -298,7 +298,7 @@ class RoleGrantHardeningTest extends TestCase
 
         $expiresAt = now()->addDays(10)->toDateTimeString();
         $this->actingAs($requester)->postJson('/api/users', [
-            'name' => 'Elevated', 'email' => 'elev3@x.com', 'password' => 'Secret123',
+            'name' => 'Elevated', 'email' => 'elev3@x.com', 'password' => 'S3cret!3',
             'role' => $role->id, 'status' => 'active', 'role_expires_at' => $expiresAt,
         ])->assertCreated();
 
@@ -331,7 +331,7 @@ class RoleGrantHardeningTest extends TestCase
         $role = $this->elevatedRole();
 
         $this->actingAs($requester)->postJson('/api/users', [
-            'name' => 'Elevated', 'email' => 'elev4@x.com', 'password' => 'Secret123',
+            'name' => 'Elevated', 'email' => 'elev4@x.com', 'password' => 'S3cret!3',
             'role' => $role->id, 'status' => 'active',
         ])->assertCreated();
 
@@ -399,7 +399,7 @@ class RoleGrantHardeningTest extends TestCase
         $role = $this->elevatedRole();
 
         $this->actingAs($requester)->postJson('/api/users', [
-            'name' => 'Elevated', 'email' => 'elev5@x.com', 'password' => 'Secret123',
+            'name' => 'Elevated', 'email' => 'elev5@x.com', 'password' => 'S3cret!3',
             'role' => $role->id, 'status' => 'active',
         ])->assertCreated();
 

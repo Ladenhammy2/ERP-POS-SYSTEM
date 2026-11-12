@@ -56,7 +56,7 @@ class OpeningStockController extends Controller
             'branch_id' => ['nullable', \App\Support\TenantRule::exists('branches')],
             'product_id' => ['required', \App\Support\TenantRule::exists('products')],
             'entry_date' => ['required', 'date'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', 'in:draft,posted'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.batch_number' => ['nullable', 'string', 'max:255'],
@@ -189,7 +189,7 @@ class OpeningStockController extends Controller
         $validated = $request->validate([
             'branch_id' => ['nullable', \App\Support\TenantRule::exists('branches')],
             'entry_date' => ['required', 'date'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', 'in:draft,posted'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.batch_number' => ['nullable', 'string', 'max:255'],
@@ -329,7 +329,7 @@ class OpeningStockController extends Controller
 
     public function nextReference(): JsonResponse
     {
-        return response()->json(['data' => ['reference_no' => $this->generateReferenceNo()]]);
+        return response()->json(['data' => ['reference_no' => $this->peekReferenceNo()]]);
     }
 
     /**
@@ -356,6 +356,21 @@ class OpeningStockController extends Controller
         $date = now()->format('Ymd');
         $companyId = session('current_company_id');
         $next = NumberSequence::nextForColumn(
+            "posbot.opening_stock:{$companyId}:{$date}",
+            (new OpeningStockHeader)->getTable(),
+            'reference_no',
+            "OS-{$date}-",
+            ['company_id' => $companyId]
+        );
+
+        return 'OS-' . $date . '-' . str_pad($next, 3, '0', STR_PAD_LEFT);
+    }
+
+    private function peekReferenceNo(): string
+    {
+        $date = now()->format('Ymd');
+        $companyId = session('current_company_id');
+        $next = NumberSequence::peekForColumn(
             "posbot.opening_stock:{$companyId}:{$date}",
             (new OpeningStockHeader)->getTable(),
             'reference_no',

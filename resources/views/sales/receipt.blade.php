@@ -37,7 +37,11 @@
             max-width: {{ $paperWidth === 58 ? '30mm' : '42mm' }};
             max-height: 15mm;
             filter: grayscale(100%);
-            margin-bottom: 4px;
+            /* Block + auto margins: stays centered even when injected into
+               the SPA DOM, where Tailwind's preflight forces img{display:block}
+               and text-align alone can no longer center it. */
+            display: block;
+            margin: 0 auto 4px;
         }
         .shop-name {
             font-size: 15px;

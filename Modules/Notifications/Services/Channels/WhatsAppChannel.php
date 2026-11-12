@@ -2,9 +2,10 @@
 
 namespace Modules\Notifications\Services\Channels;
 
-use Illuminate\Support\Facades\Http;
 use Modules\Notifications\Models\NtfLog;
 use Modules\Notifications\Models\NtfSetting;
+use Modules\Notifications\Support\ErrorScrubber;
+use Modules\Notifications\Support\SafeGatewayUrl;
 use RuntimeException;
 
 /**
@@ -40,7 +41,8 @@ class WhatsAppChannel
             $params[$cfg['instance_param'] ?? 'instance'] = $cfg['instance_id'];
         }
 
-        $request = Http::timeout(15);
+        // NTF-01 — re-resolve at send time; never follow redirects.
+        $request = SafeGatewayUrl::httpRequest($cfg['url'], 'whatsapp_config.url');
         if (! empty($cfg['token'])) {
             $request = $request->withToken($cfg['token']);
         }
@@ -48,7 +50,13 @@ class WhatsAppChannel
         $response = $request->post($cfg['url'], $params);
 
         if ($response->failed()) {
-            throw new RuntimeException("WhatsApp API HTTP {$response->status()}: {$response->body()}");
+            throw new RuntimeException("WhatsApp API HTTP {$response->status()}: ".self::excerpt($response->body()));
         }
+    }
+
+    /** See SmsChannel::excerpt — bound + secret-scrub upstream bodies. */
+    private static function excerpt(string $body): string
+    {
+        return ErrorScrubber::clean($body, 200);
     }
 }

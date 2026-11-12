@@ -330,15 +330,15 @@ export default function ProductReportPage({ permissions = [] }) {
     const renderBreakdownTable = () => {
         switch (activeBreakdownTab) {
             case 'product':
-                return <DataTable title="Product Performance" columns={productColumns} data={breakdowns.product || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="product-report-by-product" emptyMessage="No product data." totals={productTotals} showAddedOn={false} />;
+                return <DataTable card={false} title="Product Performance" columns={productColumns} data={breakdowns.product || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="product-report-by-product" emptyMessage="No product data." totals={productTotals} showAddedOn={false} />;
             case 'category':
-                return <DataTable title="By Category" columns={categoryColumns} data={breakdowns.category || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="product-report-by-category" emptyMessage="No category data." totals={categoryTotals} showAddedOn={false} />;
+                return <DataTable card={false} title="By Category" columns={categoryColumns} data={breakdowns.category || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="product-report-by-category" emptyMessage="No category data." totals={categoryTotals} showAddedOn={false} />;
             case 'brand':
-                return <DataTable title="By Brand" columns={brandColumns} data={breakdowns.brand || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="product-report-by-brand" emptyMessage="No brand data." totals={brandTotals} showAddedOn={false} />;
+                return <DataTable card={false} title="By Brand" columns={brandColumns} data={breakdowns.brand || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="product-report-by-brand" emptyMessage="No brand data." totals={brandTotals} showAddedOn={false} />;
             case 'branch':
-                return <DataTable title="By Branch" columns={branchColumns} data={breakdowns.branch || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="product-report-by-branch" emptyMessage="No branch data." totals={branchTotals} showAddedOn={false} />;
+                return <DataTable card={false} title="By Branch" columns={branchColumns} data={breakdowns.branch || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="product-report-by-branch" emptyMessage="No branch data." totals={branchTotals} showAddedOn={false} />;
             case 'movements':
-                return <DataTable title="Stock Movements" columns={movementColumns} {...movementsTable.tableProps} searchable exportable permissions={permissions} exportFilename="product-report-movements" emptyMessage="No stock movements found." totals={movementTotals} showAddedOn={false} />;
+                return <DataTable card={false} title="Stock Movements" columns={movementColumns} {...movementsTable.tableProps} searchable exportable permissions={permissions} exportFilename="product-report-movements" emptyMessage="No stock movements found." totals={movementTotals} showAddedOn={false} />;
             default:
                 return null;
         }
@@ -383,13 +383,13 @@ export default function ProductReportPage({ permissions = [] }) {
 
             {/* Charts Row 1: Trend + Category Distribution */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Revenue & Profit Trend {currencyCode ? `(${currencyCode})` : ''}</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>Loading chart...</div>
                         : charts?.trend ? <LineChart data={charts.trend} height={350} />
                         : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>No data available.</div>}
                 </div>
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Revenue by Category</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>Loading chart...</div>
                         : charts?.category_distribution?.length > 0 ? <PieChart data={charts.category_distribution} height={350} />
@@ -399,19 +399,19 @@ export default function ProductReportPage({ permissions = [] }) {
 
             {/* Charts Row 2: Top by revenue/qty/profit */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Top 10 by Revenue</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
                         : charts?.top_by_revenue?.length > 0 ? <BarChart data={charts.top_by_revenue} color="#6366f1" height={300} currency={currencyCode} seriesName="Revenue" />
                         : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
                 </div>
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Top 10 by Quantity</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
                         : charts?.top_by_quantity?.length > 0 ? <BarChart data={charts.top_by_quantity} color="#f59e0b" height={300} seriesName="Qty" />
                         : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
                 </div>
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Top 10 by Profit</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
                         : charts?.top_by_profit?.length > 0 ? <BarChart data={charts.top_by_profit} color="#22c55e" height={300} currency={currencyCode} seriesName="Profit" />
@@ -421,13 +421,13 @@ export default function ProductReportPage({ permissions = [] }) {
 
             {/* Charts Row 3: Stock Status + Brand Distribution */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Stock Status Distribution</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
                         : charts?.stock_status_distribution?.length > 0 ? <PieChart data={charts.stock_status_distribution} height={300} />
                         : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
                 </div>
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Revenue by Brand</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
                         : charts?.brand_distribution?.length > 0 ? <PieChart data={charts.brand_distribution} height={300} />
@@ -436,7 +436,7 @@ export default function ProductReportPage({ permissions = [] }) {
             </div>
 
             {/* Breakdown Tables — Tabbed */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"><div aria-hidden="true" className="h-1 bg-blue-500" />
                 <div className="border-b border-slate-200 dark:border-slate-700">
                     <nav className="flex gap-1 overflow-x-auto px-2">
                         {BREAKDOWN_TABS.map((tab) => {

@@ -841,15 +841,18 @@ class RepairModuleTest extends TestCase
         $this->assertSame(40.0, (float) $job->fresh()->sale->balance_due);
     }
 
-    public function test_credit_override_permission_bypasses_limit(): void
+    public function test_credit_limit_blocks_repair_invoice_too(): void
     {
         $company = $this->makeCompany();
-        $manager = $this->makeStaff($company, ['repair.invoices.manage', 'sales.credit_override']);
+        // No permission bypasses the ceiling — not even full manage.
+        $manager = $this->makeStaff($company, ['repair.invoices.manage', 'sales.manage']);
         $customer = $this->makeCustomer($company);
         $customer->update(['credit_limit' => 10]);
         $job = $this->makeJobSheet($company, $customer);
 
-        $this->actingAs($manager)->postJson("repair/api/job-sheets/{$job->id}/invoice", ['charges' => [['kind' => 'labor', 'amount' => 100]]])->assertCreated();
+        $this->actingAs($manager)->postJson("repair/api/job-sheets/{$job->id}/invoice", ['charges' => [['kind' => 'labor', 'amount' => 100]]])
+            ->assertStatus(422)
+            ->assertJsonPath('credit_limit_exceeded', true);
     }
 
     // ─── R8: branch consistency ──────────────────────────────────────

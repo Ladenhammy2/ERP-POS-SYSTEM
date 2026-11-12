@@ -59,7 +59,11 @@ class PostingService
 
             $tax = round((float) $sale->tax_total + (float) $sale->order_tax_amount, 4);
             $grandTotal = (float) $sale->grand_total;
-            $revenue = round($grandTotal - $tax, 4);
+            // Line + invoice discounts are debited to the contra-revenue
+            // account so the ledger shows gross revenue less discounts —
+            // the net revenue credit is unchanged.
+            $discounts = round((float) $sale->discount_total + (float) $sale->invoice_discount_amount, 4);
+            $revenue = round($grandTotal - $tax + $discounts, 4);
             $cogs = round($sale->items->sum(fn ($i) => (float) $i->quantity * (float) $i->unit_cost), 4);
 
             // Payments recorded later via the payments endpoint post their own
@@ -87,6 +91,7 @@ class PostingService
             // AR covers what the sale journal itself leaves unpaid; external
             // payment journals draw AR down separately.
             $this->push($lines, 'sale.receivable', round($grandTotal - $inlinePaid, 4), 'debit');
+            $this->push($lines, 'sale.discounts', $discounts, 'debit');
             $this->push($lines, 'sale.revenue', $revenue, 'credit');
             $this->push($lines, 'sale.tax_payable', $tax, 'credit');
 
@@ -829,7 +834,9 @@ class PostingService
 
             AuditLog::withoutGlobalScopes()->create([
                 'company_id' => $companyId,
-                'branch_id' => session('current_branch_id'),
+                // Company-level failure record — the actor's session branch
+                // says nothing about which document failed to post.
+                'branch_id' => null,
                 'user_id' => Auth::id(),
                 'module' => 'Accounting',
                 'action' => 'posting_failed',
@@ -856,10 +863,16 @@ class PostingService
     private function notifyFailure(PostingFailure $failure): void
     {
         try {
+            // Posting failures name cross-branch source ids and errors —
+            // company-wide data, so only unrestricted members qualify
+            // (a branch-restricted admin must not get them).
             $recipients = User::query()
                 ->whereHas('companies', fn ($q) => $q->where('companies.id', $failure->company_id))
                 ->get()
-                ->filter(fn (User $u) => $u->isAdmin() || $u->hasPermission('accounting.manage'));
+                ->filter(fn (User $u) =>
+                    $u->accessibleBranchIds($failure->company_id) === null
+                        && ($u->isAdmin() || $u->hasPermission('accounting.manage'))
+                );
 
             if ($recipients->isNotEmpty()) {
                 Notification::send($recipients, new AccountingPostingFailedNotification($failure));

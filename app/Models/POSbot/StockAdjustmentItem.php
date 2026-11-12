@@ -28,6 +28,23 @@ class StockAdjustmentItem extends Model
         'new_quantity' => 'decimal:4',
     ];
 
+    protected $appends = ['unit_cost', 'line_value'];
+
+    /**
+     * Cost basis used to value this line — the bound batch's own intake
+     * cost when one is named, otherwise the product's current cost.
+     * Same rule the P&L report applies to adjustment write-offs.
+     */
+    public function getUnitCostAttribute(): float
+    {
+        return (float) ($this->batch?->unit_cost ?? $this->product?->cost_price ?? 0);
+    }
+
+    public function getLineValueAttribute(): float
+    {
+        return (float) $this->adjusted_quantity * $this->unit_cost;
+    }
+
     public function header()
     {
         return $this->belongsTo(StockAdjustmentHeader::class, 'stock_adjustment_header_id');

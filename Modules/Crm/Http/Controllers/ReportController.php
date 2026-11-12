@@ -38,13 +38,20 @@ class ReportController extends Controller
                 // access (and validated ?branch_id=) on the joined rows.
                 BranchScope::constrain($join, 'f.branch_id', $request, includeSharedRows: true);
             })
+            // Company members only — via company_user or a branch of this
+            // company. users.role is global, so `role = admin` would list
+            // every tenant's admins in this company's report.
             ->where(function ($q) use ($companyId) {
-                $q->where('u.role', 'admin')
-                    ->orWhereExists(function ($sub) use ($companyId) {
-                        $sub->from('company_user')
-                            ->whereColumn('company_user.user_id', 'u.id')
-                            ->where('company_user.company_id', $companyId);
-                    });
+                $q->whereExists(function ($sub) use ($companyId) {
+                    $sub->from('company_user')
+                        ->whereColumn('company_user.user_id', 'u.id')
+                        ->where('company_user.company_id', $companyId);
+                })->orWhereExists(function ($sub) use ($companyId) {
+                    $sub->from('branch_user')
+                        ->join('branches', 'branches.id', '=', 'branch_user.branch_id')
+                        ->whereColumn('branch_user.user_id', 'u.id')
+                        ->where('branches.company_id', $companyId);
+                });
             })
             ->groupBy('u.id', 'u.name')
             ->select(

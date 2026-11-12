@@ -34,9 +34,9 @@ class SendController extends Controller
         }
 
         $validated = $request->validate([
-            'trigger' => 'required|string',
-            'document_type' => 'required|string',
-            'document_id' => 'required|integer',
+            'trigger' => 'required|string|max:100',
+            'document_type' => 'required|string|max:100',
+            'document_id' => 'required|integer|min:1',
         ]);
 
         $model = $this->resolveDocument($validated['document_type'], $validated['document_id'], $validated['trigger']);
@@ -53,9 +53,9 @@ class SendController extends Controller
         }
 
         $validated = $request->validate([
-            'trigger' => 'required|string',
-            'document_type' => 'required|string',
-            'document_id' => 'required|integer',
+            'trigger' => 'required|string|max:100',
+            'document_type' => 'required|string|max:100',
+            'document_id' => 'required|integer|min:1',
             'channels' => 'required|array|min:1',
             'channels.*' => 'in:email,sms,whatsapp,in_app,push',
             'email' => 'nullable|email|max:255',
@@ -112,7 +112,8 @@ class SendController extends Controller
                     ! empty($validated['email']) || ! empty($validated['phone'])
                     || ! empty($validated['subject']) || ! empty($validated['bodies'])),
                 'logs' => count($logIds),
-            ]
+            ],
+            $model->branch_id
         );
 
         return empty($logIds)

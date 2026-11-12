@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { QRCodeSVG } from 'qrcode.react';
 import { useToast } from '../../components/shared/ToastProvider';
+import { useLiveRefresh } from '../../components/shared';
 import { useDateFormatter } from '../../components/shared/useDateFormatter';
 import { ArrowLeft, Calendar, Clock, MapPin, Users, Star, Upload, CheckCircle2 } from 'lucide-react';
 
@@ -17,22 +18,21 @@ export default function MyActivityViewPage({ activityId, onBack }) {
     const [uploading, setUploading] = useState(false);
     const toast = useToast();
 
-    const fetchActivity = async () => {
+    const fetchActivity = useCallback(async ({ silent = false } = {}) => {
         try {
             const res = await axios.get(`api/self/activities/${activityId}`);
             setActivity(res.data.data);
             setMyParticipant(res.data.my_participant);
             setMyFeedback(res.data.my_feedback);
         } catch (err) {
-            toast.error('Failed to load activity');
+            if (!silent) toast.error('Failed to load activity');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
-    };
+    }, [activityId, toast]);
 
-    useEffect(() => {
-        fetchActivity();
-    }, [activityId]);
+    useEffect(() => { fetchActivity(); }, [fetchActivity]);
+    useLiveRefresh(() => fetchActivity({ silent: true }));
 
     const handleRsvp = async (rsvpStatus) => {
         setRsvpLoading(true);
@@ -73,7 +73,7 @@ export default function MyActivityViewPage({ activityId, onBack }) {
             await axios.post(`api/self/activities/${activityId}/media`, formData, {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
-            toast.success('Media uploaded');
+            toast.success('Media uploaded — pending review');
             fetchActivity();
         } catch (err) {
             toast.error('Upload failed');
@@ -150,13 +150,16 @@ export default function MyActivityViewPage({ activityId, onBack }) {
                             <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-4">Media Gallery</h3>
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                                 {activity.media.map((m) => (
-                                    <div key={m.id} className="rounded-lg overflow-hidden border border-gray-200 dark:border-slate-800">
+                                    <div key={m.id} className="relative rounded-lg overflow-hidden border border-gray-200 dark:border-slate-800">
                                         {m.media_type === 'Image' ? (
                                             <img src={m.file_url} alt={m.caption || ''} className="w-full h-32 object-cover" />
                                         ) : m.media_type === 'Video' ? (
                                             <video src={m.file_url} className="w-full h-32 object-cover" controls />
                                         ) : (
                                             <div className="w-full h-32 flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-400 text-xs">{m.media_type}</div>
+                                        )}
+                                        {!m.is_approved && (
+                                            <span className="absolute bottom-1 left-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-300">Pending review</span>
                                         )}
                                     </div>
                                 ))}

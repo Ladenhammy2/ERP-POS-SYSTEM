@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
+import { printUrl } from '../../../lib/printDoc';
 import {
-    useToast, useCompanySettings, useDateFormatter, useCurrencyFormatter, Button, FormSection, Modal, DeleteConfirmation,
+    useToast, useCompanySettings, useDateFormatter, useCurrencyFormatter, Button, FormSection, Modal, DeleteConfirmation, useLiveRefresh,
 } from '../../../components/shared';
 import {
     ArrowLeft, Printer, Pencil, Rocket, XCircle, Trash2, Hash, Calendar, GitBranch, Package,
@@ -43,46 +44,26 @@ export default function ViewStockAdjustmentPage({ adjustmentId, onCancel, onEdit
     const canCancel = permissions.includes('stock_adjustment.cancel');
     const canPrint = permissions.includes('stock_adjustment.print');
 
-    const fetchAdjustment = useCallback(async () => {
+    const fetchAdjustment = useCallback(async ({ silent = false } = {}) => {
         if (!adjustmentId) return;
-        setLoading(true);
+        if (!silent) setLoading(true);
         try {
             const res = await axios.get(`api/stock-adjustments/${adjustmentId}`);
             setAdjustment(res.data.data);
         } catch {
-            toast.error('Failed to load stock adjustment');
+            if (!silent) toast.error('Failed to load stock adjustment');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     }, [adjustmentId, toast]);
 
     useEffect(() => {
         fetchAdjustment();
     }, [fetchAdjustment]);
+    useLiveRefresh(() => fetchAdjustment({ silent: true }));
 
     const printPdf = (url) => {
-        const existing = document.getElementById('print-pdf-iframe');
-        if (existing) existing.remove();
-
-        const iframe = document.createElement('iframe');
-        iframe.id = 'print-pdf-iframe';
-        iframe.style.position = 'fixed';
-        iframe.style.left = '-9999px';
-        iframe.style.top = '-9999px';
-        iframe.style.width = '1px';
-        iframe.style.height = '1px';
-        iframe.style.border = 'none';
-        iframe.src = url;
-        iframe.onload = () => {
-            try {
-                iframe.contentWindow?.focus();
-                iframe.contentWindow?.print();
-            } catch {
-                window.open(url, '_blank');
-                iframe.remove();
-            }
-        };
-        document.body.appendChild(iframe);
+        return printUrl(url, 'Stock Adjustment');
     };
 
     const handlePrint = () => printPdf(`api/stock-adjustments/${adjustmentId}/pdf`);
@@ -249,10 +230,24 @@ export default function ViewStockAdjustmentPage({ adjustmentId, onCancel, onEdit
                                 {statusMeta.label}
                             </span>
                         </div>
-                        <div className="flex items-center justify-between py-2">
-                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Net Stock Adjustment</span>
-                            <span className={`text-lg font-bold ${netQty < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
+                        <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                            <span className="text-sm text-slate-500 dark:text-slate-400">Net Stock Adjustment</span>
+                            <span className={`text-sm font-medium ${netQty < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
                                 {netQty >= 0 ? '+' : ''}{formatAmount(netQty)} units
+                            </span>
+                        </div>
+                        <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                            <span className="text-sm text-slate-500 dark:text-slate-400">Value Added</span>
+                            <span className="text-sm font-medium text-green-600 dark:text-green-400">+{formatAmount(adjustment.value_added || 0)}</span>
+                        </div>
+                        <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                            <span className="text-sm text-slate-500 dark:text-slate-400">Value Written Off</span>
+                            <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatAmount(adjustment.value_written_off || 0)}</span>
+                        </div>
+                        <div className="flex items-center justify-between py-2">
+                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Net Adjustment Value</span>
+                            <span className={`text-lg font-bold ${(adjustment.net_value || 0) < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
+                                {(adjustment.net_value || 0) >= 0 ? '+' : ''}{formatAmount(adjustment.net_value || 0)}
                             </span>
                         </div>
                     </div>
@@ -278,6 +273,8 @@ export default function ViewStockAdjustmentPage({ adjustmentId, onCancel, onEdit
                                 <th className="px-4 py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">Current</th>
                                 <th className="px-4 py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">Adj Qty</th>
                                 <th className="px-4 py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">New Qty</th>
+                                <th className="px-4 py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">Unit Cost</th>
+                                <th className="px-4 py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">Value</th>
                                 <th className="px-4 py-2.5 text-left font-medium text-slate-500 dark:text-slate-400">Reason</th>
                                 <th className="px-4 py-2.5 text-left font-medium text-slate-500 dark:text-slate-400">Notes</th>
                             </tr>
@@ -306,6 +303,8 @@ export default function ViewStockAdjustmentPage({ adjustmentId, onCancel, onEdit
                                         <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-300">{formatAmount(item.current_quantity)}</td>
                                         <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-300">{formatAmount(item.adjusted_quantity)}</td>
                                         <td className="px-4 py-3 text-right font-medium text-slate-700 dark:text-slate-200">{formatAmount(item.new_quantity)}</td>
+                                        <td className="px-4 py-3 text-right text-slate-600 dark:text-slate-300">{formatAmount(item.unit_cost || 0)}</td>
+                                        <td className="px-4 py-3 text-right font-medium text-slate-700 dark:text-slate-200">{formatAmount(item.line_value || 0)}</td>
                                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{REASON_LABELS[item.reason] || item.reason}</td>
                                         <td className="px-4 py-3 text-slate-500 dark:text-slate-400 text-xs">{item.notes || '—'}</td>
                                     </tr>
@@ -360,6 +359,7 @@ export default function ViewStockAdjustmentPage({ adjustmentId, onCancel, onEdit
 
             {deleteModalOpen && (
                 <DeleteConfirmation
+                    isOpen={deleteModalOpen}
                     title="Delete Stock Adjustment"
                     message={adjustment.status === 'posted'
                         ? `Are you sure you want to delete posted adjustment "${adjustment.reference_no}"? All stock changes will be reversed and stock movements removed. This action cannot be undone.`

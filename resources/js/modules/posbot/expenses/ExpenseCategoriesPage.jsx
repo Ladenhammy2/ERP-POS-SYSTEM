@@ -192,7 +192,7 @@ export default function ExpenseCategoriesPage({ onBack, embedded = false, permis
 
             {/* Create/Edit Modal */}
             <Modal
-                open={showModal}
+                isOpen={showModal}
                 onClose={() => setShowModal(false)}
                 title={editing ? 'Edit Category' : 'New Category'}
                 size="md"
@@ -265,7 +265,7 @@ export default function ExpenseCategoriesPage({ onBack, embedded = false, permis
             </Modal>
 
             <DeleteConfirmation
-                open={!!itemToDelete}
+                isOpen={!!itemToDelete}
                 title="Delete Category"
                 message={`Are you sure you want to delete "${itemToDelete?.name}"?`}
                 onConfirm={handleDelete}

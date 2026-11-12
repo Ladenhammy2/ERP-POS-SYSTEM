@@ -564,10 +564,10 @@ class GoodsReceivedNoteTest extends TestCase
     }
 
     /**
-     * Receiving stock whose expiry is already past requires an explicit
-     * receive_expired confirm — otherwise dead stock lands silently.
+     * A GRN never lands expired stock — a past expiry date is rejected
+     * outright, and the legacy receive_expired flag is not an override.
      */
-    public function test_receiving_expired_stock_requires_confirm(): void
+    public function test_receiving_expired_stock_is_rejected(): void
     {
         [$admin, $company] = $this->setupCompanyScope();
         $product = $this->makeProduct($company);
@@ -578,26 +578,29 @@ class GoodsReceivedNoteTest extends TestCase
         $this->actingAs($admin)->postJson('/api/grns', $this->receivePayload($po, [
             'expiry_date' => $past,
         ]))->assertStatus(422)
-            ->assertJsonPath('receiving_expired', true);
+            ->assertJsonPath('expired_expiry_date', true);
+
+        // The old confirm flag must not slip expired stock through.
+        $this->actingAs($admin)->postJson('/api/grns', $this->receivePayload($po, [
+            'expiry_date' => $past,
+            'receive_expired' => true,
+        ]))->assertStatus(422)
+            ->assertJsonPath('expired_expiry_date', true);
 
         $this->assertSame(0, GoodsReceivedNote::count());
+        $this->assertSame(0, ProductBatch::where('product_id', $product->id)->count());
     }
 
-    public function test_confirmed_expired_receipt_lands_as_unsellable_batch(): void
+    public function test_expiry_today_is_still_receivable(): void
     {
         [$admin, $company] = $this->setupCompanyScope();
         $product = $this->makeProduct($company);
         $supplier = $this->makeSupplier($company);
         $po = $this->makeOrder($admin, $company, $supplier, $product);
 
-        $past = now()->subDay()->toDateString();
+        // "Expired" = strictly before today in the company timezone.
         $this->actingAs($admin)->postJson('/api/grns', $this->receivePayload($po, [
-            'expiry_date' => $past,
-            'receive_expired' => true,
+            'expiry_date' => \App\Support\BatchExpiryPolicy::today()->toDateString(),
         ]))->assertStatus(201);
-
-        $batch = ProductBatch::where('product_id', $product->id)->firstOrFail();
-        $this->assertSame('EXPIRED', $batch->status);
-        $this->assertTrue(\App\Support\BatchExpiryPolicy::isExpired($batch));
     }
 }

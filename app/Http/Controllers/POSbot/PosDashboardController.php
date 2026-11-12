@@ -124,7 +124,7 @@ class PosDashboardController extends Controller
             }
             $data['total_purchases'] = PurchaseOrder::sumReceivedValue($query);
             $data['total_purchases_count'] = (int) $query->count();
-            $data['credit_purchases'] = PurchaseOrder::sumReceivedValue(clone $query->where('balance_due', '>', 0));
+            $data['credit_purchases'] = PurchaseOrder::sumReceivedValue((clone $query)->where('balance_due', '>', 0));
             $data['paid_purchases'] = (float) $query->sum('total_paid');
             $data['total_paid_to_suppliers'] = (float) $query->sum('total_paid');
             $data['total_purchase_balance'] = (float) $query->sum('balance_due');
@@ -149,14 +149,16 @@ class PosDashboardController extends Controller
             $data['total_purchase_return'] = (float) $query->sum('grand_total');
         }
 
-        // Expenses
+        // Expenses — paid portion only, consistent with the P&L's cash
+        // basis: unpaid expenses are liabilities, not spend yet.
         if ($this->tableExists('expenses')) {
-            $query = DB::table('expenses')->whereNull('expenses.deleted_at')->where('company_id', $companyId);
+            $query = DB::table('expenses')->whereNull('expenses.deleted_at')->where('company_id', $companyId)
+                ->whereIn('payment_status', ['PARTIALLY_PAID', 'PAID']);
             BranchScope::constrain($query, 'branch_id', $request);
             if ($hasRange && $this->columnExists('expenses', 'expense_date')) {
                 $query->whereBetween('expense_date', [$dateFrom, $dateTo]);
             }
-            $data['total_expenses'] = (float) $query->sum('amount');
+            $data['total_expenses'] = (float) $query->sum('amount_paid');
         }
 
         $data['currency_code'] = $currencyCode;

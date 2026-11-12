@@ -577,7 +577,7 @@ class CustomerReportController extends Controller
                 'total_revenue' => (float) ($sales->total_revenue ?? 0),
                 'total_paid' => (float) ($sales->total_paid ?? 0),
                 'total_outstanding' => (float) ($sales->total_outstanding ?? 0),
-                'last_order_date' => $sales->last_order_date,
+                'last_order_date' => $sales?->last_order_date,
             ];
         });
 

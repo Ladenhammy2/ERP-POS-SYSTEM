@@ -1,8 +1,8 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
     DataTable, useCurrencyFormatter, useCompanySettings, useDateFormatter,
-    useColumnPresets, useToast, KpiCard,
+    useColumnPresets, useToast, KpiCard, useLiveRefresh,
 } from '../../../../components/shared';
 import {
     ArrowLeft, ShoppingCart, CreditCard, RotateCcw, Truck, DollarSign,
@@ -51,13 +51,16 @@ export default function SupplierDetailPage({ supplierId, onCancel, permissions =
     const [data, setData] = useState(null);
     const [activeTab, setActiveTab] = useState('purchase_orders');
 
-    useEffect(() => {
-        setLoading(true);
+    const fetchData = useCallback(({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         axios.get(`api/supplier-reports/${supplierId}/transactions`)
             .then((res) => setData(res.data.data))
-            .catch(() => toast.error('Failed to load supplier transactions'))
-            .finally(() => setLoading(false));
+            .catch(() => { if (!silent) toast.error('Failed to load supplier transactions'); })
+            .finally(() => { if (!silent) setLoading(false); });
     }, [supplierId, toast]);
+
+    useEffect(() => { fetchData(); }, [fetchData]);
+    useLiveRefresh(() => fetchData({ silent: true }));
 
     const supplier = data?.summary?.supplier;
     const totals = data?.summary?.totals;
@@ -183,7 +186,7 @@ export default function SupplierDetailPage({ supplierId, onCancel, permissions =
             </div>
 
             {/* Tabbed Tables */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"><div aria-hidden="true" className="h-1 bg-blue-500" />
                 <div className="border-b border-slate-200 dark:border-slate-700">
                     <nav className="flex gap-1 overflow-x-auto px-2">
                         {TABS.map((tab) => {
@@ -209,6 +212,7 @@ export default function SupplierDetailPage({ supplierId, onCancel, permissions =
                 <div className="p-4">
                     {activeTab === 'purchase_orders' && (
                         <DataTable
+                            card={false}
                             title="Purchase Orders"
                             columns={purchaseOrderColumns}
                             data={purchaseOrders}
@@ -223,6 +227,7 @@ export default function SupplierDetailPage({ supplierId, onCancel, permissions =
                     )}
                     {activeTab === 'payments' && (
                         <DataTable
+                            card={false}
                             title="Purchase Payments"
                             columns={paymentColumns}
                             data={payments}
@@ -237,6 +242,7 @@ export default function SupplierDetailPage({ supplierId, onCancel, permissions =
                     )}
                     {activeTab === 'returns' && (
                         <DataTable
+                            card={false}
                             title="Purchase Returns"
                             columns={returnColumns}
                             data={returns}

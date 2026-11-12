@@ -1,8 +1,8 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import {
     useToast, FormContainer, FormSection,
-    useCurrencyFormatter, useCompanySettings, useDateFormatter,
+    useCurrencyFormatter, useCompanySettings, useDateFormatter, useLiveRefresh,
 } from '../../../components/shared';
 import {
     Hash, Calendar, Truck, FileText, Package, Calculator, Printer, PackageCheck, GitBranch, CreditCard,
@@ -42,8 +42,9 @@ export default function ViewPurchaseOrderPage({ purchaseOrderId, onCancel, onEdi
     const canEdit = po && canEditOrders && (po.status === 'PENDING' || po.status === 'ORDERED');
     const canReceive = po && canReceiveStock && (po.status === 'ORDERED' || po.status === 'PARTIALLY_RECEIVED');
 
-    useEffect(() => {
+    const fetchOrder = useCallback(({ silent = false } = {}) => {
         if (!purchaseOrderId) return;
+        if (!silent) setLoading(true);
         Promise.all([
             axios.get(`api/purchase-orders/${purchaseOrderId}`),
             axios.get(`api/purchase-orders/${purchaseOrderId}/payments`),
@@ -52,9 +53,12 @@ export default function ViewPurchaseOrderPage({ purchaseOrderId, onCancel, onEdi
                 setPo(poRes.data.data);
                 setPayments(payRes.data.data || []);
             })
-            .catch(() => toast.error('Failed to load purchase order'))
-            .finally(() => setLoading(false));
+            .catch(() => { if (!silent) toast.error('Failed to load purchase order'); })
+            .finally(() => { if (!silent) setLoading(false); });
     }, [purchaseOrderId, toast]);
+
+    useEffect(() => { fetchOrder(); }, [fetchOrder]);
+    useLiveRefresh(() => fetchOrder({ silent: true }));
 
     if (loading) {
         return (

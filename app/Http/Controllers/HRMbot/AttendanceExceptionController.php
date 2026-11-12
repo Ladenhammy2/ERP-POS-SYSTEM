@@ -119,7 +119,7 @@ class AttendanceExceptionController extends Controller
     private function applyResolution(Request $request, AttendanceException $attendanceException, string $status): void
     {
         $validated = $request->validate([
-            'resolution_notes' => ['nullable', 'string'],
+            'resolution_notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         if ($attendanceException->status !== 'OPEN') {

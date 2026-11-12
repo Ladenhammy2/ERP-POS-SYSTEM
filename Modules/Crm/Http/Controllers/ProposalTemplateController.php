@@ -24,8 +24,8 @@ class ProposalTemplateController extends Controller
     {
         $validated = $request->validate([
             'subject' => ['required', 'string', 'max:255'],
-            'body' => ['required', 'string'],
-            'attachments' => ['nullable', 'array'],
+            'body' => ['required', 'string', 'max:65535'],
+            'attachments' => ['nullable', 'array', 'max:20'],
             'attachments.*' => ['string', 'max:500', ProposalAttachment::rule()],
         ]);
 
@@ -36,10 +36,20 @@ class ProposalTemplateController extends Controller
                 fn ($p) => ProposalAttachment::normalize($p),
                 $validated['attachments']
             ));
+            ProposalAttachment::assertAccessible(
+                $validated['attachments'],
+                (int) session('current_company_id')
+            );
         }
 
         $validated['created_by'] = Auth::id();
-        $template = CrmProposalTemplate::create($validated);
+
+        $template = DB::transaction(function () use ($validated) {
+            $template = CrmProposalTemplate::create($validated);
+            $this->logAudit('created', $template);
+
+            return $template;
+        });
 
         return response()->json(['message' => 'Template created.', 'data' => $template], 201);
     }
@@ -48,8 +58,8 @@ class ProposalTemplateController extends Controller
     {
         $validated = $request->validate([
             'subject' => ['sometimes', 'string', 'max:255'],
-            'body' => ['sometimes', 'string'],
-            'attachments' => ['nullable', 'array'],
+            'body' => ['sometimes', 'string', 'max:65535'],
+            'attachments' => ['nullable', 'array', 'max:20'],
             'attachments.*' => ['string', 'max:500', ProposalAttachment::rule()],
         ]);
 
@@ -58,18 +68,49 @@ class ProposalTemplateController extends Controller
                 fn ($p) => ProposalAttachment::normalize($p),
                 $validated['attachments']
             ));
+            ProposalAttachment::assertAccessible(
+                $validated['attachments'],
+                $proposalTemplate->company_id
+            );
         }
 
-        $proposalTemplate->update($validated);
+        $oldValues = $proposalTemplate->getAttributes();
+
+        DB::transaction(function () use ($proposalTemplate, $validated, $oldValues) {
+            $proposalTemplate->update($validated);
+            $this->logAudit('updated', $proposalTemplate, $oldValues);
+        });
 
         return response()->json(['message' => 'Template updated.', 'data' => $proposalTemplate]);
     }
 
     public function destroy(CrmProposalTemplate $proposalTemplate): JsonResponse
     {
-        $proposalTemplate->delete();
+        $oldValues = $proposalTemplate->getAttributes();
+
+        DB::transaction(function () use ($proposalTemplate, $oldValues) {
+            $this->logAudit('deleted', $proposalTemplate, $oldValues);
+            $proposalTemplate->delete();
+        });
 
         return response()->json(['message' => 'Template deleted.']);
+    }
+
+    private function logAudit(string $action, CrmProposalTemplate $template, ?array $oldValues = null): void
+    {
+        \App\Models\HRMbot\AuditLog::create([
+            'company_id' => $template->company_id ?? session('current_company_id'),
+            'branch_id' => null, // company-level subject
+            'user_id' => Auth::id(),
+            'module' => 'crm_proposal_template',
+            'action' => $action,
+            'subject_type' => 'CrmProposalTemplate',
+            'subject_id' => $template->id,
+            'subject_name' => $template->subject,
+            'description' => "CRM proposal template {$template->subject} {$action}",
+            'old_values' => $oldValues,
+            'new_values' => $action === 'deleted' ? null : $template->fresh()->getAttributes(),
+        ]);
     }
 
     /**
@@ -88,9 +129,11 @@ class ProposalTemplateController extends Controller
         $template = CrmProposalTemplate::withoutGlobalScopes()
             ->where('company_id', $companyId)
             ->findOrFail($validated['template_id']);
-        $contact = \Modules\Crm\Models\CrmContact::withoutGlobalScopes()
-            ->where('company_id', $companyId)
-            ->findOrFail($validated['contact_id']);
+        // Scoped lookup — merge tags substitute real PII, so the contact
+        // must sit inside the caller's branch slice (not merely the
+        // company) like assertRelatedVisible enforces on proposals.
+        $contact = \Modules\Crm\Models\CrmContact::whereKey($validated['contact_id'])
+            ->firstOrFail();
 
         // Unsaved stub so {proposal_*} tags preview against this template.
         $stub = new \Modules\Crm\Models\CrmProposal([
@@ -124,8 +167,10 @@ class ProposalTemplateController extends Controller
         ]);
 
         $file = $request->file('file');
+        // Company-scoped upload dir — the stored path itself names the
+        // owning tenant, so attach/send can verify without a registry.
         $path = $file->store(
-            rtrim(ProposalAttachment::PREFIX, '/'),
+            rtrim(ProposalAttachment::companyPrefix((int) session('current_company_id')), '/'),
             ProposalAttachment::STORE_DISK
         );
 

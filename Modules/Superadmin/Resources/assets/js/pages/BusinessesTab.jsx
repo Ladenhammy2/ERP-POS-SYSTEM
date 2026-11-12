@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import axios from 'axios';
-import { PauseCircle, PlayCircle, LogIn, RefreshCw } from 'lucide-react';
-import { DataTable, Button, useToast, useServerTable } from '@shared';
+import { PauseCircle, PlayCircle, LogIn, RefreshCw, PackageCheck } from 'lucide-react';
+import { DataTable, Button, Modal, FormLabel, useToast, useServerTable } from '@shared';
 
 const STATUS_STYLES = {
     active: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
@@ -15,8 +15,44 @@ const STATUS_STYLES = {
 export default function BusinessesTab() {
     const toast = useToast();
     const [busy, setBusy] = useState(null);
+    const [assigning, setAssigning] = useState(null);
+    const [assignForm, setAssignForm] = useState({ package_id: '', ends_at: '' });
+    const [packages, setPackages] = useState(null);
+    const [saving, setSaving] = useState(false);
 
     const table = useServerTable('superadmin/api/businesses', { defaultSort: 'name', defaultDir: 'asc' });
+
+    const openAssign = async (row) => {
+        setAssigning(row);
+        setAssignForm({ package_id: row.subscription?.package?.id || '', ends_at: '' });
+        if (packages === null) {
+            try {
+                const res = await axios.get('superadmin/api/packages');
+                setPackages(res.data.data || []);
+            } catch (e) {
+                toast.error('Failed to load packages');
+                setPackages([]);
+            }
+        }
+    };
+
+    const saveAssign = async () => {
+        if (!assignForm.package_id) return;
+        setSaving(true);
+        try {
+            const res = await axios.post(`superadmin/api/businesses/${assigning.id}/assign-package`, {
+                package_id: Number(assignForm.package_id),
+                ends_at: assignForm.ends_at || null,
+            });
+            toast.success(res.data.message || 'Package assigned');
+            setAssigning(null);
+            table.refresh();
+        } catch (e) {
+            toast.error(e.response?.data?.message || 'Assign failed');
+        } finally {
+            setSaving(false);
+        }
+    };
 
     const act = async (row, action, confirmText) => {
         if (confirmText && !window.confirm(confirmText)) return;
@@ -76,6 +112,7 @@ export default function BusinessesTab() {
     ], []);
 
     const rowActions = useMemo(() => [
+        { key: 'assign', label: 'Assign package', icon: PackageCheck, onClick: openAssign },
         { key: 'impersonate', label: 'Login as', icon: LogIn,
             onClick: (row) => act(row, 'impersonate', `Log in as the owner of "${row.name}"?`),
             disabled: (row) => busy === `impersonate:${row.id}` },
@@ -98,16 +135,63 @@ export default function BusinessesTab() {
     ], []);
 
     return (
-        <DataTable
-            title="Businesses"
-            columns={columns}
-            {...table.tableProps}
-            searchable
-            searchPlaceholder="Search name or email…"
-            filters={tableFilters}
-            emptyMessage="No businesses registered yet."
-            rowActions={rowActions}
-            actions={<Button icon={RefreshCw} size="sm" variant="secondary" onClick={() => table.refresh()}>Refresh</Button>}
-        />
+        <>
+            <DataTable
+                title="Businesses"
+                columns={columns}
+                {...table.tableProps}
+                searchable
+                searchPlaceholder="Search name or email…"
+                filters={tableFilters}
+                emptyMessage="No businesses registered yet."
+                rowActions={rowActions}
+                actions={<Button icon={RefreshCw} size="sm" variant="secondary" onClick={() => table.refresh()}>Refresh</Button>}
+            />
+
+            <Modal isOpen={!!assigning} onClose={() => setAssigning(null)} title="Assign Package" size="md">
+                {assigning && (
+                    <div className="space-y-4">
+                        <p className="text-sm text-slate-500 dark:text-slate-400">
+                            Assign a package to <strong>{assigning.name}</strong> directly — no payment
+                            is recorded. The package's limits and module allowlist take effect
+                            immediately.
+                            {assigning.subscription && (
+                                <> Current: <strong>{assigning.subscription.package?.name || '—'}</strong> ({assigning.subscription.status}).</>
+                            )}
+                        </p>
+                        <div>
+                            <FormLabel>Package</FormLabel>
+                            <select
+                                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+                                value={assignForm.package_id}
+                                onChange={(e) => setAssignForm((f) => ({ ...f, package_id: e.target.value }))}
+                            >
+                                <option value="">{packages === null ? 'Loading…' : 'Select a package…'}</option>
+                                {(packages || []).map((p) => (
+                                    <option key={p.id} value={p.id}>
+                                        {p.name}{p.is_active ? '' : ' (internal)'} — {p.enabled_modules === null ? 'all modules' : `${(p.enabled_modules || []).length} modules`}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <div>
+                            <FormLabel>Expiry date (blank = never expires)</FormLabel>
+                            <input
+                                type="date"
+                                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+                                value={assignForm.ends_at}
+                                onChange={(e) => setAssignForm((f) => ({ ...f, ends_at: e.target.value }))}
+                            />
+                        </div>
+                        <div className="flex justify-end gap-2">
+                            <Button variant="secondary" onClick={() => setAssigning(null)}>Cancel</Button>
+                            <Button variant="primary" disabled={saving || !assignForm.package_id} onClick={saveAssign}>
+                                {saving ? 'Assigning…' : 'Assign'}
+                            </Button>
+                        </div>
+                    </div>
+                )}
+            </Modal>
+        </>
     );
 }

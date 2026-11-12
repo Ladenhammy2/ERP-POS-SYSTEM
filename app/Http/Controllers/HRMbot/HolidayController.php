@@ -67,13 +67,17 @@ class HolidayController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // Holidays apply to every employee's working-day math company-wide
+        // — a restricted actor must not declare one for the whole company.
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'holiday_date' => ['required', 'date'],
             'is_recurring' => ['boolean'],
         ]);
 
-        $holiday = Holiday::create($validated);
+        $holiday = Holiday::create(array_merge($validated, ['branch_id' => null]));
 
         $this->logAudit('created', $holiday, null, $holiday->getAttributes());
 
@@ -85,6 +89,8 @@ class HolidayController extends Controller
 
     public function update(Request $request, Holiday $holiday): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'holiday_date' => ['required', 'date'],
@@ -105,6 +111,8 @@ class HolidayController extends Controller
 
     public function destroy(Holiday $holiday): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
+
         $oldValues = $holiday->getAttributes();
         $holidayName = $holiday->name;
 

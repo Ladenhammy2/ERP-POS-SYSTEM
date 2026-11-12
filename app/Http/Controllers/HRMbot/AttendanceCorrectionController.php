@@ -10,6 +10,7 @@ use App\Models\HRMbot\AttendanceCorrection;
 use App\Models\HRMbot\AttendanceEvent;
 use App\Models\HRMbot\AttendanceException;
 use App\Models\HRMbot\AuditLog;
+use App\Models\HRMbot\Employee;
 use App\Services\Attendance\AttendanceCalculationEngine;
 use App\Jobs\CalculateAttendanceJob;
 use Carbon\Carbon;
@@ -96,9 +97,14 @@ class AttendanceCorrectionController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
-            'attendance_daily_id' => ['nullable', \App\Support\TenantRule::exists('attendance_daily')],
-            'exception_id' => ['nullable', \App\Support\TenantRule::exists('attendance_exceptions')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
+            // Daily/exception rows are pinned to the submitted,
+            // branch-checked employee — a foreign branch's row can never
+            // be referenced here.
+            'attendance_daily_id' => ['nullable', \App\Support\TenantRule::exists('attendance_daily')
+                ->where('employee_id', $request->integer('employee_id'))],
+            'exception_id' => ['nullable', \App\Support\TenantRule::exists('attendance_exceptions')
+                ->where('employee_id', $request->integer('employee_id'))],
             'correction_type' => ['required', 'in:MISSING_PUNCH,TIME_ADJUSTMENT,STATUS_OVERRIDE,MANUAL_ENTRY'],
             'target_date' => ['required', 'date'],
             'requested_event_type' => ['nullable', 'in:CLOCK_IN,BREAK_START,BREAK_END,CLOCK_OUT'],
@@ -106,6 +112,10 @@ class AttendanceCorrectionController extends Controller
             'requested_status' => ['nullable', 'in:PRESENT,ABSENT,LATE,ON_LEAVE,HOLIDAY,INCOMPLETE,MISSED_PUNCH', 'required_if:correction_type,STATUS_OVERRIDE'],
             'reason' => ['required', 'string'],
         ]);
+
+        // Employee-owned row — stamp the employee's branch, never the
+        // actor's session pin.
+        $validated['branch_id'] = Employee::withoutGlobalScopes()->whereKey($validated['employee_id'])->value('branch_id');
 
         $correction = AttendanceCorrection::create($validated);
         $correction->load(['employee.department', 'approver', 'exception']);
@@ -139,7 +149,7 @@ class AttendanceCorrectionController extends Controller
         }
 
         $validated = $request->validate([
-            'rejection_reason' => ['nullable', 'string'],
+            'rejection_reason' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $oldValues = $attendanceCorrection->getAttributes();
@@ -157,6 +167,7 @@ class AttendanceCorrectionController extends Controller
             && $attendanceCorrection->requested_time) {
             AttendanceEvent::create([
                 'employee_id' => $attendanceCorrection->employee_id,
+                'branch_id' => $attendanceCorrection->employee?->branch_id,
                 'event_type' => $attendanceCorrection->requested_event_type,
                 'event_time' => Carbon::parse($attendanceCorrection->requested_time),
                 'timezone' => 'UTC',
@@ -192,7 +203,7 @@ class AttendanceCorrectionController extends Controller
         }
 
         $validated = $request->validate([
-            'rejection_reason' => ['required', 'string'],
+            'rejection_reason' => ['required', 'string', 'max:2000'],
         ]);
 
         $oldValues = $attendanceCorrection->getAttributes();

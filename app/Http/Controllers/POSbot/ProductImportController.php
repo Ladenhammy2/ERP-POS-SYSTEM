@@ -68,6 +68,20 @@ class ProductImportController extends Controller
     {
         try {
             $rows = $this->service->readRows($request->file('file'), $request->shouldUseHeader());
+
+            // SA-12 — EnforceSubscription can only pre-check "already at
+            // cap"; a bulk file must be bounded against actual headroom or
+            // one import blows past the package's product limit.
+            $gate = app()->bound('superadmin.gating') ? app('superadmin.gating') : null;
+            $headroom = $gate?->limitHeadroom((int) session('current_company_id'), 'product');
+            if ($headroom !== null && count($rows) > $headroom) {
+                return response()->json([
+                    'message' => "Your package allows {$headroom} more product(s); this file has ".count($rows)." row(s). Remove rows or upgrade your subscription.",
+                    'code' => 'package_limit_reached',
+                    'resource' => 'product',
+                ], 402);
+            }
+
             $summary = $this->service->import($rows, $request->skipErrors());
         } catch (\Throwable $e) {
             return response()->json([

@@ -229,12 +229,12 @@ export default function ProductTrendReportPage({ permissions = [] }) {
     const renderBreakdownTable = () => {
         switch (activeBreakdownTab) {
             case 'category':
-                return <DataTable title="Trend by Category" columns={breakdownColumns} data={breakdowns.category || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="product-trend-by-category" emptyMessage="No category data." totals={breakdownTotals} showAddedOn={false} />;
+                return <DataTable card={false} title="Trend by Category" columns={breakdownColumns} data={breakdowns.category || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="product-trend-by-category" emptyMessage="No category data." totals={breakdownTotals} showAddedOn={false} />;
             case 'brand':
-                return <DataTable title="Trend by Brand" columns={breakdownColumns} data={breakdowns.brand || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="product-trend-by-brand" emptyMessage="No brand data." totals={breakdownTotals} showAddedOn={false} />;
+                return <DataTable card={false} title="Trend by Brand" columns={breakdownColumns} data={breakdowns.brand || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="product-trend-by-brand" emptyMessage="No brand data." totals={breakdownTotals} showAddedOn={false} />;
             default: {
                 const label = BREAKDOWN_TABS.find((t) => t.key === activeBreakdownTab)?.label || 'Products';
-                return <DataTable {...itemsTable.tableProps} title={`Trending Products — ${label}`} columns={itemColumns} permissions={permissions} exportFilename={`product-trend-${activeBreakdownTab}`} emptyMessage="No products matched in this period." totals={itemTotals} showAddedOn={false} />;
+                return <DataTable card={false} {...itemsTable.tableProps} title={`Trending Products — ${label}`} columns={itemColumns} permissions={permissions} exportFilename={`product-trend-${activeBreakdownTab}`} emptyMessage="No products matched in this period." totals={itemTotals} showAddedOn={false} />;
             }
         }
     };
@@ -286,13 +286,13 @@ export default function ProductTrendReportPage({ permissions = [] }) {
 
             {/* Charts Row 1: Direction Distribution + Velocity Trend */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Trend Direction</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
                         : charts?.direction_distribution?.length > 0 ? <PieChart data={charts.direction_distribution} height={300} />
                         : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
                 </div>
-                <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Sales Velocity — Top 5 Products (Qty over Time)</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
                         : charts?.velocity_trend?.length > 0 ? <LineChart data={charts.velocity_trend} height={300} />
@@ -302,13 +302,13 @@ export default function ProductTrendReportPage({ permissions = [] }) {
 
             {/* Charts Row 2: Top Gainers + Top Losers */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Top 10 Gainers (Units Gained)</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
                         : charts?.top_gainers?.length > 0 ? <BarChart data={charts.top_gainers} color="#22c55e" height={300} seriesName="Units Gained" />
                         : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
                 </div>
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Top 10 Losers (Units Lost)</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
                         : charts?.top_losers?.length > 0 ? <BarChart data={charts.top_losers} color="#ef4444" height={300} seriesName="Units Lost" />
@@ -317,7 +317,7 @@ export default function ProductTrendReportPage({ permissions = [] }) {
             </div>
 
             {/* Breakdown Tables — Tabbed */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"><div aria-hidden="true" className="h-1 bg-blue-500" />
                 <div className="border-b border-slate-200 dark:border-slate-700">
                     <nav className="flex gap-1 overflow-x-auto px-2">
                         {BREAKDOWN_TABS.map((tab) => {

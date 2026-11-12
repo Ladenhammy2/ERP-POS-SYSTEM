@@ -141,12 +141,26 @@ class JobSheetController extends Controller
             ...$this->rules(),
         ]);
 
+        // Branch resolution BEFORE the transaction: a submitted id/0 is
+        // access-gated (0 = company-level, unrestricted only), absent =
+        // session branch — and a restricted user resolving to nothing may
+        // not mint a NULL-branch ticket they'd never see again (the model
+        // hard-narrows, shared rows are off).
+        $branchId = BranchScope::writableBranchId($request, session('current_branch_id'));
+        if ($branchId === null && BranchScope::accessibleIds() !== null) {
+            throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
+                'message' => 'Select a branch to create this job sheet under.',
+                'branch_required' => true,
+            ], 422));
+        }
+
         // Create + audit inside ONE transaction — a failed audit write
         // rolls the ticket back (fail-closed #22), and a duplicate-key
         // race loser replays the winner's row via Idempotent::run.
-        $jobSheet = Idempotent::run($request, RepJobSheet::class, fn () => DB::transaction(function () use ($request, $validated) {
+        $jobSheet = Idempotent::run($request, RepJobSheet::class, fn () => DB::transaction(function () use ($request, $validated, $branchId) {
             $jobSheet = JobSheetService::create([
                 ...$validated,
+                'branch_id' => $branchId,
                 ...Idempotent::attribute($request),
             ]);
 
@@ -453,8 +467,13 @@ class JobSheetController extends Controller
     private function rules(bool $updating = false): array
     {
         return [
-            'customer_id' => [$updating ? 'sometimes' : 'required', \App\Support\TenantRule::exists('customers')],
-            'brand_id' => ['nullable', \App\Support\TenantRule::exists('rep_brands')],
+            'customer_id' => [$updating ? 'sometimes' : 'required', \App\Support\TenantRule::existsForBranch('customers')],
+            // Branch is chosen at intake and locked afterwards — moving a
+            // job would strand its part reservations on the wrong shelf.
+            'branch_id' => $updating
+                ? ['prohibited']
+                : ['nullable', 'integer', 'min:0'],
+            'brand_id' => ['nullable', \App\Support\TenantRule::existsForBranch('rep_brands')],
             'model_id' => ['nullable', \App\Support\TenantRule::exists('rep_device_models')],
             'serial_imei' => ['nullable', 'string', 'max:50'],
             'device_password' => ['nullable', 'string', 'max:100'],

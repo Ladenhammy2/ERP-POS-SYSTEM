@@ -21,6 +21,7 @@ class EmployeeShiftAssignment extends Model
 
     protected $fillable = [
         'company_id',
+        'branch_id',
         'employee_id',
         'shift_definition_id',
         'effective_from',

@@ -55,15 +55,19 @@ class TemplateController extends Controller
      */
     public function update(Request $request, string $trigger): JsonResponse
     {
+        // Templates drive every customer-facing message company-wide —
+        // restricted holders read but never rewrite them.
+        BranchScope::assertCanViewCompanyLevel();
+
         abort_unless(array_key_exists($trigger, ContextFactory::TRIGGERS), 404);
 
         $validated = $request->validate([
             'email_subject' => 'nullable|string|max:255',
-            'email_body' => 'nullable|string',
-            'sms_body' => 'nullable|string',
-            'whatsapp_body' => 'nullable|string',
+            'email_body' => 'nullable|string|max:65535',
+            'sms_body' => 'nullable|string|max:65535',
+            'whatsapp_body' => 'nullable|string|max:65535',
             'in_app_title' => 'nullable|string|max:255',
-            'in_app_body' => 'nullable|string',
+            'in_app_body' => 'nullable|string|max:65535',
             'auto_send_email' => 'nullable|boolean',
             'auto_send_sms' => 'nullable|boolean',
             'auto_send_whatsapp' => 'nullable|boolean',

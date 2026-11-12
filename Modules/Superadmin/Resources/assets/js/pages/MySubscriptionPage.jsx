@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { Crown, CheckCircle, Upload, AlertTriangle, Landmark } from 'lucide-react';
-import { Button, Modal, FormLabel, useToast, useCurrencyFormatter, useDateFormatter, sanitizeHtml } from '@shared';
+import { Button, Modal, FormLabel, useToast, useCurrencyFormatter, useDateFormatter, sanitizeHtml, useLiveRefresh } from '@shared';
 
 const STATUS_META = {
     live: { label: 'Active', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
@@ -63,15 +63,16 @@ export default function MySubscriptionPage() {
     const [proof, setProof] = useState(null);
     const [busy, setBusy] = useState(false);
 
-    const load = () => {
-        setLoading(true);
+    const load = useCallback(({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         axios.get('superadmin/api/my/subscription')
             .then((res) => setData(res.data.data))
-            .catch(() => toast.error('Failed to load subscription'))
-            .finally(() => setLoading(false));
-    };
+            .catch(() => { if (!silent) toast.error('Failed to load subscription'); })
+            .finally(() => { if (!silent) setLoading(false); });
+    }, [toast]);
 
-    useEffect(load, []);
+    useEffect(() => { load(); }, [load]);
+    useLiveRefresh(() => load({ silent: true }));
 
     const applyCoupon = async () => {
         try {

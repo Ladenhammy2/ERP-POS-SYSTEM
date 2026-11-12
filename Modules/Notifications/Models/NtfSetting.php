@@ -4,6 +4,7 @@ namespace Modules\Notifications\Models;
 
 use App\Models\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
+use Modules\Notifications\Support\SecretMasker;
 
 class NtfSetting extends Model
 {
@@ -54,15 +55,9 @@ class NtfSetting extends Model
 
     private static function maskSecrets(array $cfg): array
     {
-        foreach ($cfg as $k => $v) {
-            if (is_array($v)) {
-                $cfg[$k] = self::maskSecrets($v);
-            } elseif (is_string($v) && $v !== ''
-                && preg_match('/key|token|secret|password|auth|credential/i', (string) $k)) {
-                $cfg[$k] = str_repeat('•', 8);
-            }
-        }
-
-        return $cfg;
+        // NTF-02 — structure-aware masking: the whole headers/extra_params
+        // subtree is secret-carrying, and the widened key list covers
+        // sig/hmac/pass/private aliases the old regex missed.
+        return SecretMasker::mask($cfg);
     }
 }

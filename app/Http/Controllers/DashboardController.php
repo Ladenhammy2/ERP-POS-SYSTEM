@@ -70,7 +70,7 @@ class DashboardController extends Controller
 
         $leaveSummaryQuery = DB::table('leave_requests')
             ->join('employees', 'leave_requests.employee_id', '=', 'employees.id')
-            ->where('employees.company_id', session('current_company_id'))
+            ->where('employees.company_id', $companyId)
             ->select('leave_requests.status', DB::raw('COUNT(*) as count'), DB::raw('COALESCE(SUM(leave_requests.total_days), 0) as total_days'))
             ->groupBy('leave_requests.status');
         BranchScope::constrain($leaveSummaryQuery, 'leave_requests.branch_id', $request);

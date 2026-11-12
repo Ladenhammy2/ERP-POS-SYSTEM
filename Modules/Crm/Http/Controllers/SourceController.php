@@ -76,7 +76,7 @@ class SourceController extends Controller
     {
         AuditLog::create([
             'company_id' => $source->company_id ?? session('current_company_id'),
-            'branch_id' => session('current_branch_id'),
+            'branch_id' => null, // company-level config — never a branch stamp
             'user_id' => Auth::id(),
             'module' => 'crm_metadata',
             'action' => $action,

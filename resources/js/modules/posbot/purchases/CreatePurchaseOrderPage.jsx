@@ -6,6 +6,7 @@ import {
     sanitizeInteger, blockNonIntegerKeys,
 } from '../../../components/shared';
 import { useIdempotentSubmit } from '../../../components/shared/useIdempotentSubmit';
+import { toastLoadError } from '../../../lib/loadError';
 import {
     Save, Rocket, Hash, Calendar, Truck, FileText, Package,
     Calculator, AlertCircle, GitBranch, Percent,
@@ -150,8 +151,8 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
                     tax_rate_id: item.tax_rate_id ?? null,
                 })));
             }
-        } catch {
-            toast.error('Failed to load initial data');
+        } catch (err) {
+            toastLoadError(toast, err, 'Failed to load initial data');
         } finally {
             setLoading(false);
         }

@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\Schema;
  */
 class PurgeLogsCommand extends Command
 {
+    // scope-exempt: retention sweep — strips aged log bodies uniformly; exposes nothing.
+
     protected $signature = 'notifications:purge-logs
                             {--days= : Override the retention window in days}';
 

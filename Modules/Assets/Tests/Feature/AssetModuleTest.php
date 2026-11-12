@@ -10,7 +10,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Session;
-use Modules\Assets\Database\Seeders\AssetSeeder;
+use Modules\Assets\Database\Seeders\AssetsSeeder;
 use Modules\Assets\Models\Asset;
 use Modules\Assets\Models\AssetAllocation;
 use Modules\Assets\Models\AssetCategory;
@@ -47,8 +47,8 @@ class AssetModuleTest extends TestCase
 
         Session::put('current_company_id', $this->company->id);
         Role::firstOrCreate(['code' => 'admin'], ['name' => 'Admin']);
-        AssetSeeder::seedPermissions();
-        AssetSeeder::seedForCompany($this->company->id);
+        AssetsSeeder::seedPermissions();
+        AssetsSeeder::seedForCompany($this->company->id);
     }
 
     private function service(): AssetService

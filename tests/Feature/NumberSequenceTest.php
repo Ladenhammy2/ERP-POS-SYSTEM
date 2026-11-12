@@ -68,6 +68,42 @@ class NumberSequenceTest extends TestCase
         $this->assertSame(9, NumberSequence::nextForColumn('probe.c1', 'seq_probe_scoped', 'doc_no', 'TST-', ['company_id' => 1]));
     }
 
+    public function test_peek_reads_but_does_not_consume(): void
+    {
+        $first = NumberSequence::peek('test.peek', fn () => 0);
+        $second = NumberSequence::peek('test.peek', fn () => 0);
+
+        $this->assertSame(1, $first);
+        $this->assertSame($first, $second);
+        $this->assertSame(0, DB::table('number_sequences')->where('name', 'test.peek')->count());
+
+        // The mint that follows returns exactly what the preview showed.
+        $this->assertSame($first, NumberSequence::next('test.peek', fn () => 0));
+        $this->assertSame(2, NumberSequence::peek('test.peek', fn () => 0));
+    }
+
+    public function test_peek_for_column_seeds_without_consuming(): void
+    {
+        Schema::create('seq_peek_probe', function (Blueprint $table) {
+            $table->id();
+            $table->string('doc_no');
+        });
+
+        DB::table('seq_peek_probe')->insert([['doc_no' => 'TST-7']]);
+
+        $this->assertSame(8, NumberSequence::peekForColumn('peek.probe', 'seq_peek_probe', 'doc_no', 'TST-'));
+        $this->assertSame(0, DB::table('number_sequences')->where('name', 'peek.probe')->count());
+        $this->assertSame(8, NumberSequence::nextForColumn('peek.probe', 'seq_peek_probe', 'doc_no', 'TST-'));
+    }
+
+    public function test_sale_invoice_peek_matches_next_mint(): void
+    {
+        $peeked = Sale::peekInvoiceNo();
+
+        $this->assertSame($peeked, Sale::peekInvoiceNo());
+        $this->assertSame($peeked, Sale::generateInvoiceNo());
+    }
+
     public function test_generated_invoice_numbers_are_unique_and_sequential(): void
     {
         $first = Sale::generateInvoiceNo();

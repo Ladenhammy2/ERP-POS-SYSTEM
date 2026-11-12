@@ -48,7 +48,16 @@ class TransferController extends Controller
             ],
             'client_request_id' => Idempotent::rule(),
             'memo' => ['nullable', 'string', 'max:1000'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
         ]);
+
+        // Branch-aware write: 0 = company-level (unrestricted only),
+        // positive = assertCanAccess. A restricted user with no working
+        // branch would mint a NULL draft they cannot see or approve.
+        $branchId = \App\Support\BranchScope::writableBranchId($request, session('current_branch_id'));
+        if (\App\Support\BranchScope::accessibleIds() !== null && $branchId === null) {
+            return response()->json(['message' => 'Select a branch before creating a transfer.'], 422);
+        }
 
         if ($existing = Idempotent::existing(Journal::class, $request)) {
             return response()->json([
@@ -67,11 +76,12 @@ class TransferController extends Controller
             // Single transaction: the sufficiency check locks the account
             // rows, so a concurrent transfer can't spend the same balance.
             $journal = Idempotent::run($request, Journal::class, fn () =>
-                DB::transaction(function () use ($validated, $companyId, $lines) {
+                DB::transaction(function () use ($validated, $companyId, $lines, $branchId) {
                     $this->ledger->assertSufficientBalances($lines, $companyId);
 
                     return $this->ledger->draft([
                         'entry_date' => $validated['entry_date'],
+                        'branch_id' => $branchId,
                         'memo' => $validated['memo'] ?? 'Fund transfer',
                         'source_type' => 'fund_transfer',
                         'client_request_id' => $validated['client_request_id'] ?? null,
@@ -87,7 +97,7 @@ class TransferController extends Controller
         // approval writes its own audit row via JournalController::approve).
         AuditLog::create([
             'company_id' => $companyId,
-            'branch_id' => session('current_branch_id'),
+            'branch_id' => $journal->branch_id ?? session('current_branch_id'),
             'user_id' => Auth::id(),
             'module' => 'accounting_journal',
             'action' => 'fund_transfer_drafted',

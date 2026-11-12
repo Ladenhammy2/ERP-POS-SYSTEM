@@ -135,6 +135,22 @@ class BranchScope
     }
 
     /**
+     * Gate a mutation by the SUBJECT's branch — NULL means company-level
+     * config and requires unrestricted company access; a real branch id
+     * must be inside the actor's slice. For scope-bound models the second
+     * half is belt-and-braces (the global scope already hid the row), but
+     * it also covers unscoped service/console writes.
+     */
+    public static function assertWritable(?int $branchId): void
+    {
+        if ($branchId === null) {
+            static::assertCanViewCompanyLevel();
+        } else {
+            static::assertCanAccess($branchId);
+        }
+    }
+
+    /**
      * Request attribute set when the filter explicitly selects "All
      * Branches" (?branch_id=all). Marks the accessible-union view so the
      * session's pinned branch must not re-narrow the query.

@@ -186,7 +186,7 @@ class StockTransferController extends Controller
     public function nextTransferNo(): JsonResponse
     {
         return response()->json([
-            'data' => ['transfer_number' => StockTransfer::generateTransferNo()],
+            'data' => ['transfer_number' => StockTransfer::peekTransferNo()],
         ]);
     }
 
@@ -517,16 +517,16 @@ class StockTransferController extends Controller
             'source_branch_id' => ['required', 'integer', 'min:0'],
             'destination_branch_id' => ['required', 'integer', 'min:0'],
             'dispatch_date' => ['required', 'date'],
-            'carrier_name' => ['nullable', 'string'],
-            'reference_no' => ['nullable', 'string'],
-            'notes' => ['nullable', 'string'],
+            'carrier_name' => ['nullable', 'string', 'max:255'],
+            'reference_no' => ['nullable', 'string', 'max:255'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'status' => ['nullable', 'in:DRAFT,IN_TRANSIT'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', \App\Support\TenantRule::exists('products')],
             'items.*.source_batch_id' => ['nullable', \App\Support\TenantRule::exists('product_batches')],
             'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
             'items.*.unit_cost' => ['required', 'numeric', 'min:0'],
-            'items.*.batch_number' => ['nullable', 'string'],
+            'items.*.batch_number' => ['nullable', 'string', 'max:255'],
             'items.*.mfg_date' => ['nullable', 'date'],
             'items.*.expiry_date' => ['nullable', 'date'],
         ]);
@@ -811,16 +811,16 @@ class StockTransferController extends Controller
             'source_branch_id' => ['required', 'integer', 'min:0'],
             'destination_branch_id' => ['required', 'integer', 'min:0'],
             'dispatch_date' => ['required', 'date'],
-            'carrier_name' => ['nullable', 'string'],
-            'reference_no' => ['nullable', 'string'],
-            'notes' => ['nullable', 'string'],
+            'carrier_name' => ['nullable', 'string', 'max:255'],
+            'reference_no' => ['nullable', 'string', 'max:255'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'status' => ['nullable', 'in:DRAFT,IN_TRANSIT'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', \App\Support\TenantRule::exists('products')],
             'items.*.source_batch_id' => ['nullable', \App\Support\TenantRule::exists('product_batches')],
             'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
             'items.*.unit_cost' => ['required', 'numeric', 'min:0'],
-            'items.*.batch_number' => ['nullable', 'string'],
+            'items.*.batch_number' => ['nullable', 'string', 'max:255'],
             'items.*.mfg_date' => ['nullable', 'date'],
             'items.*.expiry_date' => ['nullable', 'date'],
         ]);
@@ -999,7 +999,7 @@ class StockTransferController extends Controller
 
         $validated = $request->validate([
             'items' => ['required', 'array', 'min:1'],
-            'items.*.id' => ['required', 'integer'],
+            'items.*.id' => ['required', 'integer', 'min:1'],
             'items.*.quantity_received' => ['required', 'numeric', 'min:0'],
         ]);
 

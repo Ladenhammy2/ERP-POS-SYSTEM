@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
-import { useCurrencyFormatter } from '../../../../components/shared';
+import { useCurrencyFormatter, useLiveRefresh } from '../../../../components/shared';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 import Button from '../../../../components/shared/Button';
 import { ArrowLeft, Receipt } from 'lucide-react';
@@ -13,14 +13,17 @@ export default function PayslipViewPage({ payslipId, onBack }) {
     const { toFixed } = useCurrencyFormatter();
     const { formatDate } = useDateFormatter();
 
-    useEffect(() => {
+    const fetchPayslip = useCallback(({ silent = false } = {}) => {
         if (!payslipId) return;
-        setLoading(true);
+        if (!silent) setLoading(true);
         axios.get(`api/payslips/${payslipId}`)
             .then((res) => setPayslip(res.data.data))
-            .catch((err) => toast.error(err.response?.data?.message || 'Failed to load payslip'))
-            .finally(() => setLoading(false));
-    }, [payslipId]);
+            .catch((err) => { if (!silent) toast.error(err.response?.data?.message || 'Failed to load payslip'); })
+            .finally(() => { if (!silent) setLoading(false); });
+    }, [payslipId, toast]);
+
+    useEffect(() => { fetchPayslip(); }, [fetchPayslip]);
+    useLiveRefresh(() => fetchPayslip({ silent: true }));
 
     if (loading) {
         return (

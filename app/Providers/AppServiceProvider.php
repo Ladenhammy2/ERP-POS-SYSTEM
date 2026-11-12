@@ -35,14 +35,40 @@ class AppServiceProvider extends ServiceProvider
             fn (\App\Models\HRMbot\AuditLog $log) => \App\Support\SecurityAlertMap::dispatch($log)
         );
 
+        // R1 — stamp a real company_id column on every database-channel
+        // notification. The payload key (data.company_id) is authoritative
+        // when the notification type sets it; the acting request's session
+        // company is the fallback so a type that forgets the key is still
+        // attributed instead of defaulting to user-global. Console sends
+        // (schedulers) carry no session — they rely on the payload key.
+        \Illuminate\Support\Facades\Event::listen(
+            \Illuminate\Notifications\Events\NotificationSent::class,
+            function (\Illuminate\Notifications\Events\NotificationSent $event) {
+                if ($event->channel !== 'database'
+                    || ! $event->response instanceof \Illuminate\Notifications\DatabaseNotification) {
+                    return;
+                }
+
+                $companyId = data_get($event->response->data ?? [], 'company_id')
+                    ?? \Illuminate\Support\Facades\Session::get('current_company_id');
+
+                if ($companyId !== null && $event->response->company_id === null) {
+                    $event->response->company_id = (int) $companyId;
+                    $event->response->saveQuietly();
+                }
+            }
+        );
+
         // Single password policy for every set-site: user self-change,
         // admin assigns, self-registration, portal contacts, and the email
         // reset flow all consume Password::default().
-        // uncompromised() calls the HIBP corpus — skipped under tests so the
-        // suite doesn't depend on network availability.
+        // Min 6 chars (no max) with upper+lower+digit+symbol.
+        // uncompromised() was dropped — the HIBP corpus rejected valid
+        // user-chosen passwords and put a network call inside validation
+        // (flaky on shared hosts).
         \Illuminate\Validation\Rules\Password::defaults(function () {
-            $rule = \Illuminate\Validation\Rules\Password::min(8)->mixedCase()->numbers();
-            return app()->runningUnitTests() ? $rule : $rule->uncompromised();
+            return \Illuminate\Validation\Rules\Password::min(6)
+                ->mixedCase()->numbers()->symbols();
         });
 
         $this->configureRateLimiting();

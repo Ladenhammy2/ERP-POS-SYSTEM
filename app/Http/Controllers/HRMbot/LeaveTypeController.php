@@ -111,19 +111,40 @@ class LeaveTypeController extends Controller
         return response()->json(['data' => $leaveTypes]);
     }
 
+    /**
+     * Lightweight label resolution for async selects — open like
+     * search() so permissionless portal sessions (My Leave) can resolve
+     * a chosen type's label without needing leave.view or a `viewed`
+     * audit row per resolution.
+     */
+    public function lookup(LeaveType $leaveType): JsonResponse
+    {
+        return response()->json(['data' => [
+            'id' => $leaveType->id,
+            'name' => $leaveType->name,
+            'code' => $leaveType->code,
+            'default_days' => $leaveType->default_days,
+            'is_paid' => $leaveType->is_paid,
+        ]]);
+    }
+
     public function store(Request $request): JsonResponse
     {
+        // Leave types are company-level config used by every branch's
+        // balances — restricted holders read but never mutate them.
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:50', \App\Support\TenantRule::unique('leave_types', 'code')],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'default_days' => ['nullable', 'numeric', 'min:0'],
             'is_paid' => ['boolean'],
             'is_carry_forward' => ['boolean'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
         ]);
 
-        $leaveType = LeaveType::create($validated);
+        $leaveType = LeaveType::create(array_merge($validated, ['branch_id' => null]));
 
         $this->logAudit('created', $leaveType, null, $leaveType->getAttributes());
 
@@ -144,10 +165,12 @@ class LeaveTypeController extends Controller
 
     public function update(Request $request, LeaveType $leaveType): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:50', \App\Support\TenantRule::unique('leave_types', 'code')->ignore($leaveType->id)],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'default_days' => ['nullable', 'numeric', 'min:0'],
             'is_paid' => ['boolean'],
             'is_carry_forward' => ['boolean'],
@@ -181,6 +204,8 @@ class LeaveTypeController extends Controller
 
     public function destroy(LeaveType $leaveType): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
+
         // withTrashed: a type whose requests were all soft-deleted still
         // can't be deleted — the FK cascade would hard-delete the
         // preserved history.

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { Lock, Unlock } from 'lucide-react';
-import { DataTable, Modal, Button, FormLabel, useDateFormatter, useToast } from '@shared';
+import { DataTable, Modal, Button, FormLabel, useDateFormatter, useToast, useLiveRefresh } from '@shared';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -20,15 +20,16 @@ export default function PeriodsPage() {
     const [reopenReason, setReopenReason] = useState('');
     const [reopeningSaving, setReopeningSaving] = useState(false);
 
-    const fetchPeriods = useCallback(() => {
-        setLoading(true);
+    const fetchPeriods = useCallback(({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         axios.get('accounting/api/accounting-periods')
             .then((res) => setPeriods(res.data.data || []))
-            .catch(() => toast.error('Failed to load periods'))
-            .finally(() => setLoading(false));
+            .catch(() => { if (!silent) toast.error('Failed to load periods'); })
+            .finally(() => { if (!silent) setLoading(false); });
     }, [toast]);
 
     useEffect(() => { fetchPeriods(); }, [fetchPeriods]);
+    useLiveRefresh(() => fetchPeriods({ silent: true }));
 
     const close = () => {
         axios.post('accounting/api/accounting-periods/close', { year, month })

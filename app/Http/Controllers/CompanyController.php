@@ -8,6 +8,7 @@ use App\Models\HRMbot\AuditLog;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 
 class CompanyController extends Controller
 {
@@ -177,10 +178,14 @@ class CompanyController extends Controller
     {
         $company = Company::findOrFail($id);
 
-        // Tenant members may only edit companies they belong to — an
-        // unscoped id let a tenant admin modify any other tenant.
+        // Company settings are company-level config (gateways, currency,
+        // timezone, receipt layout) — membership isn't enough. A
+        // branch-restricted holder of `companies.edit` reaches the company
+        // via accessibleCompanies() but must not rewrite tenant-wide
+        // settings; hasCompanyAccess() is false the moment they hold any
+        // branch rows in that company.
         $user = Auth::user();
-        if ($user && ! $user->isSuperadmin() && ! $user->accessibleCompanies()->contains('id', $company->id)) {
+        if ($user && ! $user->isSuperadmin() && ! $user->hasCompanyAccess($company->id)) {
             return response()->json(['message' => 'You do not have access to this company.'], 403);
         }
 
@@ -335,17 +340,52 @@ class CompanyController extends Controller
     public function current(): JsonResponse
     {
         $companyId = session('current_company_id');
-        $company = $companyId ? Company::with('currency')->find($companyId) : null;
 
-        if (!$company) {
-            $user = Auth::user();
-            $company = $user?->accessibleCompanies()->first();
-            if ($company) {
-                session(['current_company_id' => $company->id]);
+        if (!$companyId) {
+            $first = Auth::user()?->accessibleCompanies()->first();
+            if ($first) {
+                session(['current_company_id' => $first->id]);
+                $companyId = $first->id;
             }
         }
 
-        return response()->json(['data' => $company ? $this->hideGatewaySecrets($company) : null]);
+        // Settings shape changes only via save() — Company::booted forgets
+        // this key on write. The redacted array is cached, never the model
+        // (keeps gateway secrets out of the cache store entirely).
+        $data = $companyId
+            ? Cache::remember("company:current:{$companyId}", now()->addMinutes(10), function () use ($companyId) {
+                $company = Company::with('currency')->find($companyId);
+                return $company ? $this->hideGatewaySecrets($company)->toArray() : null;
+            })
+            : null;
+
+        // Live (uncached) subscription summary — the SPA's lock gate
+        // reads it, so approvals/expiry must show on the next request,
+        // not after the 10-min cache above. Absent module → key omitted,
+        // clients treat that as unrestricted.
+        if (is_array($data)) {
+            try {
+                $moduleOn = collect(\App\Support\Modules::enabled())
+                    ->contains('name', 'Superadmin');
+                if ($moduleOn) {
+                    $service = app(\Modules\Superadmin\Services\SubscriptionService::class);
+                    $sub = $service->governingFor($companyId);
+                    $data['subscription'] = $sub === null
+                        ? ['status' => 'none']
+                        : [
+                            'status' => $service->effectiveStatus($companyId),
+                            'package' => $sub->package?->name,
+                            'trial_ends_at' => $sub->trial_ends_at,
+                            'ends_at' => $sub->ends_at,
+                        ];
+                }
+            } catch (\Throwable) {
+                // Module present but unmigrated/broken — never block the
+                // company payload on billing state.
+            }
+        }
+
+        return response()->json(['data' => $data]);
     }
 
     // Branding files live under public/logos and public/letterheads — the
@@ -438,7 +478,7 @@ class CompanyController extends Controller
             'email' => 'nullable|email|max:255',
             'phone' => 'nullable|string|max:50',
             'website' => 'nullable|url|max:255',
-            'address' => 'nullable|string',
+            'address' => 'nullable|string|max:500',
             'city' => 'nullable|string|max:100',
             'state' => 'nullable|string|max:100',
             'postal_code' => 'nullable|string|max:20',
@@ -450,10 +490,13 @@ class CompanyController extends Controller
             'date_format' => 'nullable|string|max:50',
             'default_pagination' => 'nullable|integer|min:1|max:500',
             'pos_idle_lock_minutes' => 'nullable|integer|min:1|max:480',
+            'page_live_refresh_seconds' => 'nullable|integer|min:0|max:3600',
+            'pos_max_discount_percent' => 'nullable|numeric|min:0|max:100',
+            'attendance_geofence_required' => 'nullable|boolean',
             'default_currency_precision' => 'nullable|integer|min:0|max:6',
             'currency_symbol_position' => 'nullable|string|in:before,after',
             'invoice_header_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
-            'receipt_settings' => 'nullable|array',
+            'receipt_settings' => 'nullable|array|max:50',
             'receipt_settings.mode' => 'nullable|string|in:a4,thermal',
             'receipt_settings.paper_width' => 'nullable|integer|in:58,80',
             'receipt_settings.show_logo' => 'nullable|boolean',
@@ -469,11 +512,11 @@ class CompanyController extends Controller
             'default_retail_profit_percent' => 'nullable|numeric|min:0|max:100',
             'default_wholesale_profit_percent' => 'nullable|numeric|min:0|max:100',
             'fiscal_year_start' => 'nullable|date',
-            'email_gateway_config' => 'nullable|array',
+            'email_gateway_config' => 'nullable|array|max:50',
             'email_gateway_config.from_address' => 'nullable|email|max:255',
             'email_gateway_config.from_name' => 'nullable|string|max:255',
             'email_gateway_config.reply_to' => 'nullable|email|max:255',
-            'sms_gateway_config' => 'nullable|array',
+            'sms_gateway_config' => 'nullable|array|max:50',
             'sms_gateway_config.endpoint' => 'nullable|url|max:255',
             'sms_gateway_config.api_key' => 'nullable|string|max:255',
             'sms_gateway_config.sender_id' => 'nullable|string|max:50',
@@ -481,7 +524,7 @@ class CompanyController extends Controller
             'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'letterhead_path' => 'nullable|string|max:255',
             'letterhead' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
-            'description' => 'nullable|string',
+            'description' => 'nullable|string|max:2000',
             'is_active' => 'boolean',
         ];
     }

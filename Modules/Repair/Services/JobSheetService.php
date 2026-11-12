@@ -24,7 +24,12 @@ class JobSheetService
     {
         return DB::transaction(function () use ($data) {
             $companyId = (int) session('current_company_id');
-            $branchId = session('current_branch_id');
+            // The controller resolves branch_id through
+            // BranchScope::writableBranchId (submitted value wins, access
+            // checked, 0 = company-level). Explicit NULL stays NULL.
+            $branchId = array_key_exists('branch_id', $data)
+                ? $data['branch_id']
+                : session('current_branch_id');
 
             $statusId = $data['status_id'] ?? self::defaultStatusId($companyId);
 

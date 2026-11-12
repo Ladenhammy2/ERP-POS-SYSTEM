@@ -1,12 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import { User, Mail, Phone, Building2, Briefcase, Shield, Calendar, AlertCircle, Lock, CheckCircle } from 'lucide-react';
+import { User, Mail, Phone, Building2, Briefcase, Shield, Calendar, AlertCircle, Lock, ShieldCheck } from 'lucide-react';
 import { ChangePasswordModal } from '../../components/shared';
 
 export default function AdminProfile({ user }) {
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
     const [showPasswordModal, setShowPasswordModal] = useState(false);
+    const [showGrantList, setShowGrantList] = useState(false);
 
     useEffect(() => {
         axios.get('api/auth/profile')
@@ -14,6 +15,30 @@ export default function AdminProfile({ user }) {
             .catch(() => {})
             .finally(() => setLoading(false));
     }, []);
+
+    // Group `ns.action` codes into module rows: "Users — view · create · …"
+    // (hook lives above the early returns — React error #310 otherwise)
+    const permGroups = useMemo(() => {
+        const groups = {};
+        (profile?.permissions || []).forEach((code) => {
+            const [ns, ...rest] = String(code).split('.');
+            (groups[ns] ||= []).push(rest.join('.') || 'manage');
+        });
+        return Object.entries(groups).sort(([a], [b]) => a.localeCompare(b));
+    }, [profile]);
+
+    const moduleLabel = (ns) => ns.split(/[_-]/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+    const actionLabel = (a) => a.replace(/[._]/g, ' ');
+
+    const InfoRow = ({ icon: Icon, label, value }) => (
+        <div className="flex items-start gap-3 py-3 border-b border-gray-100 dark:border-slate-800 last:border-0">
+            <Icon className="w-5 h-5 text-gray-400 flex-shrink-0 mt-0.5" />
+            <div className="flex-1 min-w-0">
+                <p className="text-xs text-gray-500 dark:text-slate-400">{label}</p>
+                <p className="text-sm font-medium text-gray-800 dark:text-slate-200">{value || '-'}</p>
+            </div>
+        </div>
+    );
 
     if (loading) {
         return <div className="text-center py-12 text-gray-400">Loading profile...</div>;
@@ -28,15 +53,7 @@ export default function AdminProfile({ user }) {
         );
     }
 
-    const InfoRow = ({ icon: Icon, label, value }) => (
-        <div className="flex items-start gap-3 py-3 border-b border-gray-100 dark:border-slate-800 last:border-0">
-            <Icon className="w-5 h-5 text-gray-400 flex-shrink-0 mt-0.5" />
-            <div className="flex-1 min-w-0">
-                <p className="text-xs text-gray-500 dark:text-slate-400">{label}</p>
-                <p className="text-sm font-medium text-gray-800 dark:text-slate-200">{value || '-'}</p>
-            </div>
-        </div>
-    );
+    const unrestricted = Boolean(profile.is_admin || profile.is_superadmin);
 
     return (
         <div className="space-y-6">
@@ -119,15 +136,44 @@ export default function AdminProfile({ user }) {
                 {/* Permissions */}
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6 lg:col-span-2">
                     <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4">Permissions</h3>
-                    {profile.permissions && profile.permissions.length > 0 ? (
-                        <div className="flex flex-wrap gap-2">
-                            {profile.permissions.map((perm) => (
-                                <span key={perm} className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300">
-                                    <CheckCircle className="w-3 h-3" /> {perm}
-                                </span>
+                    {unrestricted && (
+                        <div className="flex items-start gap-3 mb-4 px-4 py-3 rounded-lg bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800">
+                            <ShieldCheck className="w-5 h-5 text-indigo-600 dark:text-indigo-400 mt-0.5 shrink-0" />
+                            <div className="flex-1 min-w-0">
+                                <p className="text-sm font-semibold text-indigo-800 dark:text-indigo-200">
+                                    {profile.is_superadmin ? 'Platform owner' : 'Administrator'}
+                                </p>
+                                <p className="text-xs text-indigo-700 dark:text-indigo-300 mt-0.5">
+                                    Unrestricted access — this account bypasses permission checks on every
+                                    module{profile.permissions?.length > 0 && ` (the role carries ${profile.permissions.length} granted codes for completeness)`}.
+                                </p>
+                                {profile.permissions?.length > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowGrantList((v) => !v)}
+                                        className="mt-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 underline underline-offset-2 hover:text-indigo-800 dark:hover:text-indigo-200"
+                                    >
+                                        {showGrantList ? 'Hide grant list' : `Show all ${profile.permissions.length} granted codes`}
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                    {profile.permissions && profile.permissions.length > 0 && (!unrestricted || showGrantList) ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2.5">
+                            {permGroups.map(([ns, actions]) => (
+                                <div key={ns} className="flex items-baseline gap-2">
+                                    <span className="w-36 shrink-0 text-xs font-semibold text-gray-600 dark:text-slate-300 truncate" title={moduleLabel(ns)}>
+                                        {moduleLabel(ns)}
+                                    </span>
+                                    <span className="text-xs text-gray-500 dark:text-slate-400">
+                                        {actions.map(actionLabel).join(' · ')}
+                                    </span>
+                                </div>
                             ))}
                         </div>
-                    ) : (
+                    ) : null}
+                    {(!profile.permissions || profile.permissions.length === 0) && (
                         <p className="text-sm text-gray-400">No specific permissions assigned</p>
                     )}
                 </div>

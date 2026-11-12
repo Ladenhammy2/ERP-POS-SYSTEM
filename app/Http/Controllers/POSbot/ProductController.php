@@ -342,7 +342,7 @@ class ProductController extends Controller
 
     public function nextSku(): JsonResponse
     {
-        return response()->json(['data' => ['sku' => $this->generateSku()]]);
+        return response()->json(['data' => ['sku' => $this->peekSku()]]);
     }
 
     public function store(Request $request): JsonResponse
@@ -357,8 +357,10 @@ class ProductController extends Controller
             'brand_id' => ['nullable', \App\Support\TenantRule::exists('product_brands')],
             'description' => ['nullable', 'string', 'max:5000'],
             // Image is a remote URL rendered in <img> — must be a real
-            // http(s) URL, never a free-form string.
+            // http(s) URL, never a free-form string. An uploaded file
+            // (image_file) wins over the URL when both are present.
             'image' => ['nullable', 'url', 'starts_with:https://,http://', 'max:2048'],
+            'image_file' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:4096'],
             'cost_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.9999'],
             'retail_profit_percent' => ['nullable', 'numeric', 'min:0', 'max:99999.9999'],
             'selling_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.9999'],
@@ -392,11 +394,30 @@ class ProductController extends Controller
             'sellable_online' => ['nullable', 'boolean'],
             'fast_key' => ['nullable', 'boolean'],
             'age_restriction' => ['nullable', 'in:none,18_plus,21_plus,prescription'],
-            'supplier_id' => ['nullable', \App\Support\TenantRule::exists('suppliers')],
+            'supplier_id' => ['nullable', \App\Support\TenantRule::existsForBranch('suppliers')],
             'supplier_product_code' => ['nullable', 'string', 'max:255'],
-            'warranty_policy_id' => ['nullable', \App\Support\TenantRule::exists('warranty_policies')],
+            'warranty_policy_id' => ['nullable', \App\Support\TenantRule::existsForBranch('warranty_policies')],
             'is_active' => ['nullable', 'boolean'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
         ]);
+
+        if ($request->hasFile('image_file')) {
+            $filename = $request->file('image_file')->hashName();
+            $request->file('image_file')->move(public_path('product-images'), $filename);
+            $validated['image'] = asset('product-images/' . $filename);
+        }
+        unset($validated['image_file']);
+
+        // Catalog ownership: submitted branch wins ('0' = company-level,
+        // unrestricted-gated), else the session pin. A restricted user who
+        // resolves NULL would mint company-level config — gate it.
+        $branchId = BranchScope::writableBranchId(
+            $request,
+            session('current_branch_id') ? (int) session('current_branch_id') : null
+        );
+        if ($branchId === null) {
+            BranchScope::assertCanViewCompanyLevel();
+        }
 
         // tax_type is canonical; keep the legacy tax_inclusive flag in sync so
         // older consumers never see the two fields disagree.
@@ -433,9 +454,10 @@ class ProductController extends Controller
         // race with a concurrent create; translate the collision into
         // the same friendly 422 instead of a raw 500.
         try {
-            $product = DB::transaction(function () use ($validated, $sku) {
+            $product = DB::transaction(function () use ($validated, $sku, $branchId) {
                 $product = Product::create(array_merge($validated, [
                     'sku' => $sku,
+                    'branch_id' => $branchId,
                 ]));
 
                 $this->logAudit('created', $product, null, $product->getAttributes());
@@ -459,6 +481,9 @@ class ProductController extends Controller
 
     public function update(Request $request, Product $product): JsonResponse
     {
+        // NULL-branch products are shared company-level config.
+        BranchScope::assertWritable($product->branch_id);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'sku' => ['nullable', 'string', 'max:64'],
@@ -471,6 +496,7 @@ class ProductController extends Controller
             // Image is a remote URL rendered in <img> — must be a real
             // http(s) URL, never a free-form string.
             'image' => ['nullable', 'url', 'starts_with:https://,http://', 'max:2048'],
+            'image_file' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:4096'],
             'cost_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.9999'],
             'retail_profit_percent' => ['nullable', 'numeric', 'min:0', 'max:99999.9999'],
             'selling_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.9999'],
@@ -504,11 +530,18 @@ class ProductController extends Controller
             'sellable_online' => ['nullable', 'boolean'],
             'fast_key' => ['nullable', 'boolean'],
             'age_restriction' => ['nullable', 'in:none,18_plus,21_plus,prescription'],
-            'supplier_id' => ['nullable', \App\Support\TenantRule::exists('suppliers')],
+            'supplier_id' => ['nullable', \App\Support\TenantRule::existsForBranch('suppliers')],
             'supplier_product_code' => ['nullable', 'string', 'max:255'],
-            'warranty_policy_id' => ['nullable', \App\Support\TenantRule::exists('warranty_policies')],
+            'warranty_policy_id' => ['nullable', \App\Support\TenantRule::existsForBranch('warranty_policies')],
             'is_active' => ['nullable', 'boolean'],
         ]);
+
+        if ($request->hasFile('image_file')) {
+            $filename = $request->file('image_file')->hashName();
+            $request->file('image_file')->move(public_path('product-images'), $filename);
+            $validated['image'] = asset('product-images/' . $filename);
+        }
+        unset($validated['image_file']);
 
         // Barcode uniqueness on update too — ignore self.
         if (!empty($validated['barcode'])) {
@@ -552,6 +585,14 @@ class ProductController extends Controller
             return $this->uniqueConflictResponse($e);
         }
 
+        // An image that was replaced or cleared frees its file — but only
+        // when it lives under this app's product-images dir (never an
+        // external URL, never another tenant's path).
+        $fresh = $product->fresh();
+        if (($oldValues['image'] ?? null) && $oldValues['image'] !== $fresh->image) {
+            $this->deleteProductImageFile($oldValues['image']);
+        }
+
         return response()->json([
             'message' => 'Product updated successfully',
             'data' => $product->fresh()->load(['category', 'brand', 'unit', 'supplier', 'warrantyPolicy', 'masterProductStock']),
@@ -560,6 +601,8 @@ class ProductController extends Controller
 
     public function destroy(Product $product): JsonResponse
     {
+        BranchScope::assertWritable($product->branch_id);
+
         // Check if the product has any stock records with stock in them
         $hasSaleItems = SaleItem::where('product_id', $product->id)->exists();
         $hasPurchaseItems = PurchaseOrderItem::where('product_id', $product->id)->where('received_qty', '>', 0)->exists();
@@ -610,10 +653,47 @@ class ProductController extends Controller
         ], 422);
     }
 
+    /**
+     * Unlink a stored product image — only when the value points at this
+     * install's own public/product-images dir. basename + a strict filename
+     * whitelist make traversal impossible; external URLs are ignored.
+     */
+    private function deleteProductImageFile(?string $image): void
+    {
+        $path = parse_url((string) $image, PHP_URL_PATH) ?: '';
+        $appBase = rtrim((string) (parse_url(config('app.url'), PHP_URL_PATH) ?: ''), '/');
+        $prefix = $appBase . '/product-images/';
+        if (! str_starts_with($path, $prefix)) {
+            return;
+        }
+        $filename = basename($path);
+        if (preg_match('/^[A-Za-z0-9._-]+$/', $filename) !== 1) {
+            return;
+        }
+        $file = public_path('product-images/' . $filename);
+        if (is_file($file)) {
+            @unlink($file);
+        }
+    }
+
     private function generateSku(): string
     {
         $companyId = session('current_company_id');
         $next = NumberSequence::nextForColumn(
+            "posbot.product.sku:{$companyId}",
+            (new Product)->getTable(),
+            'sku',
+            'PRD-',
+            ['company_id' => $companyId]
+        );
+
+        return 'PRD-' . str_pad($next, 4, '0', STR_PAD_LEFT);
+    }
+
+    private function peekSku(): string
+    {
+        $companyId = session('current_company_id');
+        $next = NumberSequence::peekForColumn(
             "posbot.product.sku:{$companyId}",
             (new Product)->getTable(),
             'sku',

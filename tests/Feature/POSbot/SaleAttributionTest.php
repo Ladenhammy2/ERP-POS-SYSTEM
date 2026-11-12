@@ -76,7 +76,7 @@ class SaleAttributionTest extends TestCase
     private function salePayload(Product $product, ?int $salesPersonId = null): array
     {
         return [
-            'sale_date' => '2026-10-28',
+            'sale_date' => now()->toDateString(),
             'price_type' => 'retail',
             'status' => 'DRAFT',
             'sales_person_id' => $salesPersonId,
@@ -165,7 +165,7 @@ class SaleAttributionTest extends TestCase
 
         $saleId = $this->actingAs($admin)->postJson('/api/sales', [
             'customer_id' => $customer->id,
-            'sale_date' => '2026-10-28',
+            'sale_date' => now()->toDateString(),
             'price_type' => 'retail',
             'status' => 'COMPLETED',
             'items' => [[
@@ -181,7 +181,7 @@ class SaleAttributionTest extends TestCase
 
         $response = $this->actingAs($cashier)
             ->postJson("/api/sales/{$saleId}/payments", [
-                'payment_date' => '2026-10-28',
+                'payment_date' => now()->toDateString(),
                 'amount' => 10,
                 'payment_method' => 'BANK_TRANSFER',
                 'collected_by' => $admin->id,
@@ -207,7 +207,7 @@ class SaleAttributionTest extends TestCase
 
         $saleId = $this->actingAs($admin)->postJson('/api/sales', [
             'customer_id' => $customer->id,
-            'sale_date' => '2026-10-28',
+            'sale_date' => now()->toDateString(),
             'price_type' => 'retail',
             'status' => 'COMPLETED',
             'items' => [[
@@ -223,7 +223,7 @@ class SaleAttributionTest extends TestCase
 
         $response = $this->actingAs($cashier)
             ->postJson("/api/sales/{$saleId}/payments", [
-                'payment_date' => '2026-10-28',
+                'payment_date' => now()->toDateString(),
                 'amount' => 10,
                 'payment_method' => 'BANK_TRANSFER',
                 'collected_by' => $cashier->id,

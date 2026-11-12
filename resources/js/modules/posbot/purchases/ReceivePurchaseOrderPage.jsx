@@ -1,11 +1,12 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
-    useToast, Button, FormContainer, FormSection, CartTable, Modal,
+    useToast, Button, FormContainer, FormSection, CartTable,
     useCurrencyFormatter, useCompanySettings, useDateFormatter, DateChooser,
     sanitizeInteger, blockNonIntegerKeys, AsyncSelect,
 } from '../../../components/shared';
 import { useIdempotentSubmit } from '../../../components/shared/useIdempotentSubmit';
+import { toastLoadError } from '../../../lib/loadError';
 import {
     Hash, Calendar, Truck, FileText, Package, Calculator,
     Pencil, Zap, AlertCircle, PackageCheck, GitBranch, CreditCard, DollarSign, Percent,
@@ -65,6 +66,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
     const [supplierId, setSupplierId] = useState('');
     const [supplierInvoiceNo, setSupplierInvoiceNo] = useState('');
     const [receivedDate, setReceivedDate] = useState(() => toDateInputValue(new Date()));
+    const todayStr = toDateInputValue(new Date());
     const [notes, setNotes] = useState('');
     const [rows, setRows] = useState([]);
     const [recordPayment, setRecordPayment] = useState(false);
@@ -73,9 +75,6 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
     const [paymentAmount, setPaymentAmount] = useState('');
     const [paymentDate, setPaymentDate] = useState(() => toDateInputValue(new Date()));
     const [paymentNotes, setPaymentNotes] = useState('');
-    // Product ids the user confirmed receiving as already-expired stock.
-    const [receiveExpiredIds, setReceiveExpiredIds] = useState([]);
-    const [expiredConfirm, setExpiredConfirm] = useState(null); // {productId, message}
     const [poPayments, setPoPayments] = useState([]);
     const [poTotalPaid, setPoTotalPaid] = useState(0);
 
@@ -87,8 +86,8 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
             if (purchaseOrderId) {
                 await loadPO(purchaseOrderId);
             }
-        } catch {
-            toast.error('Failed to load initial data');
+        } catch (err) {
+            toastLoadError(toast, err, 'Failed to load initial data');
         } finally {
             setLoading(false);
         }
@@ -374,13 +373,15 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                     value={row.expiry_date}
                     onChange={(val) => updateRow('expiry_date', val)}
                     disabled={!row.expiry_tracking}
-                    minDate={row.mfg_date || ''}
+                    // Expired stock is never received — the picker floors at
+                    // today (or the MFG date, whichever is later).
+                    minDate={[row.mfg_date || '', todayStr].sort().pop()}
                     placeholder={row.expiry_tracking ? 'Required' : 'N/A'}
-                    buttonClassName={inputCls + ' text-center disabled:opacity-50' + (row.expiry_tracking && !row.expiry_date ? ' border-red-400' : '')}
+                    buttonClassName={inputCls + ' text-center disabled:opacity-50' + ((row.expiry_tracking && !row.expiry_date) || (row.expiry_date && row.expiry_date < todayStr) ? ' border-red-400' : '')}
                 />
             ),
         },
-    ], [formatCurrency, formatAmount, currencyCode, receivedDate]);
+    ], [formatCurrency, formatAmount, currencyCode, receivedDate, todayStr]);
 
     const validate = () => {
         if (!po) {
@@ -405,6 +406,10 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
             }
             if (r.expiry_tracking && !r.expiry_date) {
                 toast.error(`Line ${i + 1}: expiry date is required — this product is expiry-tracked`);
+                return false;
+            }
+            if (r.expiry_date && r.expiry_date < todayStr) {
+                toast.error(`Line ${i + 1}: expiry date is in the past — expired stock cannot be received`);
                 return false;
             }
             if (r.mfg_date && r.expiry_date && r.mfg_date >= r.expiry_date) {
@@ -441,7 +446,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
         return true;
     };
 
-    const buildPayload = (confirmedExpired = receiveExpiredIds) => {
+    const buildPayload = () => {
         const payload = {
             client_request_id: requestId(),
             purchase_order_id: po.id,
@@ -461,7 +466,6 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                     batch_no: r.batch_no || null,
                     mfg_date: r.mfg_date || null,
                     expiry_date: r.expiry_date || null,
-                    receive_expired: confirmedExpired.includes(r.product_id),
                 })),
         };
         if (recordPayment && (parseFloat(paymentAmount) || 0) > 0) {
@@ -477,11 +481,11 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
         return payload;
     };
 
-    const handleConfirm = (confirmedExpired = receiveExpiredIds) => guard(async () => {
+    const handleConfirm = () => guard(async () => {
         if (!validate()) return;
         setSaving(true);
         try {
-            const res = await axios.post('api/grns', buildPayload(confirmedExpired));
+            const res = await axios.post('api/grns', buildPayload());
             toast.success(res.data.message || 'Goods received note created. Stock updated.');
             rotateRequestId();
             if (onComplete) {
@@ -490,25 +494,11 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                 onCancel?.();
             }
         } catch (err) {
-            const data = err.response?.data;
-            // Receiving already-expired stock needs an explicit confirm —
-            // the batch lands unsellable; the flag proves it was deliberate.
-            if (data?.receiving_expired) {
-                setExpiredConfirm({ productId: data.product_id, message: data.message });
-            } else {
-                toast.error(data?.message || 'Failed to create GRN');
-            }
+            toast.error(err.response?.data?.message || 'Failed to create GRN');
         } finally {
             setSaving(false);
         }
     });
-
-    const confirmExpiredReceipt = () => {
-        const next = [...receiveExpiredIds, expiredConfirm.productId];
-        setReceiveExpiredIds(next);
-        setExpiredConfirm(null);
-        handleConfirm(next);
-    };
 
     if (loading) {
         return (
@@ -976,25 +966,6 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                 </div>
             )}
 
-            <Modal
-                isOpen={!!expiredConfirm}
-                onClose={() => setExpiredConfirm(null)}
-                title="Receiving expired stock"
-                size="md"
-                footer={(
-                    <div className="flex justify-end gap-2">
-                        <Button variant="secondary" onClick={() => setExpiredConfirm(null)}>Cancel</Button>
-                        <Button variant="primary" onClick={confirmExpiredReceipt}>
-                            Receive as expired
-                        </Button>
-                    </div>
-                )}
-            >
-                <div className="flex items-start gap-3 text-sm text-slate-600 dark:text-slate-300">
-                    <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-                    <p>{expiredConfirm?.message}</p>
-                </div>
-            </Modal>
         </FormContainer>
     );
 }

@@ -135,7 +135,10 @@ class PurchaseOrder extends Model
                 'purchase_orders.created_by',
                 'purchase_orders.order_date',
                 'purchase_orders.total_paid',
-                DB::raw('COALESCE(SUM(CASE WHEN purchase_order_items.received_qty > 0 THEN purchase_order_items.line_total * CASE WHEN purchase_order_items.received_qty >= purchase_order_items.ordered_qty THEN 1 ELSE purchase_order_items.received_qty * 1.0 / NULLIF(purchase_order_items.ordered_qty, 0) END ELSE 0 END), 0) as received_grand_total')
+                'purchase_orders.grand_total',
+                'purchase_orders.net_subtotal',
+                'purchase_orders.tax_total',
+                DB::raw('COALESCE(SUM(CASE WHEN purchase_order_items.received_qty > 0 THEN purchase_order_items.line_total * CASE WHEN purchase_order_items.received_qty >= purchase_order_items.ordered_qty THEN 1 ELSE purchase_order_items.received_qty * 1.0 / NULLIF(purchase_order_items.ordered_qty, 0) END ELSE 0 END), 0) as received_line_base')
             )
             ->groupBy(
                 'purchase_orders.id',
@@ -143,11 +146,24 @@ class PurchaseOrder extends Model
                 'purchase_orders.branch_id',
                 'purchase_orders.created_by',
                 'purchase_orders.order_date',
-                'purchase_orders.total_paid'
+                'purchase_orders.total_paid',
+                'purchase_orders.grand_total',
+                'purchase_orders.net_subtotal',
+                'purchase_orders.tax_total'
             )
             ->get()
             ->map(function ($row) {
-                $receivedGrandTotal = (float) ($row->received_grand_total ?? 0);
+                // The payable follows grand_total, not the pre-discount line
+                // sum: received lines are prorated, then scaled by the
+                // header-adjustment factor so invoice discounts, order tax
+                // and shipping are all reflected in what is actually owed.
+                // Without it a discounted PO could never reach PAID status
+                // and AP carried a phantom balance.
+                $lineGrandTotal = (float) ($row->net_subtotal ?? 0) + (float) ($row->tax_total ?? 0);
+                // lineGrandTotal = 0 means legacy rows with no header
+                // breakdown — keep the pre-fix line-sum basis (factor 1).
+                $factor = $lineGrandTotal > 0 ? (float) $row->grand_total / $lineGrandTotal : 1;
+                $receivedGrandTotal = round((float) ($row->received_line_base ?? 0) * $factor, 4);
                 $totalPaid = (float) ($row->total_paid ?? 0);
                 $row->received_grand_total = $receivedGrandTotal;
                 $row->received_balance_due = max(0, round($receivedGrandTotal - $totalPaid, 4));

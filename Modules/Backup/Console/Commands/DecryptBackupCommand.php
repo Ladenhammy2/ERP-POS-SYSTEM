@@ -7,6 +7,8 @@ use Modules\Backup\Support\BackupCrypto;
 
 class DecryptBackupCommand extends Command
 {
+    // scope-exempt: platform worker — operates on a backup archive, not tenant rows.
+
     protected $signature = 'backup:decrypt {file : backup filename in storage/app/backups, or a full path to an .enc file}
                                          {--out= : output path (default: same dir, .enc stripped)}';
 

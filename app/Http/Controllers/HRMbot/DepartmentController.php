@@ -109,7 +109,7 @@ class DepartmentController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:50', \App\Support\TenantRule::unique('departments', 'code')],
             'description' => ['nullable', 'string', 'max:1000'],
-            'head_of_department_id' => ['nullable', \App\Support\TenantRule::exists('employees')],
+            'head_of_department_id' => ['nullable', \App\Support\TenantRule::existsForBranch('employees')],
             'status' => ['required', Rule::in(['active', 'inactive'])],
             'branch_id' => $this->companyHasBranches()
                 ? ['required', 'integer', \App\Support\TenantRule::exists('branches')]
@@ -153,7 +153,7 @@ class DepartmentController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:50', \App\Support\TenantRule::unique('departments', 'code')->ignore($department->id)],
             'description' => ['nullable', 'string', 'max:1000'],
-            'head_of_department_id' => ['nullable', \App\Support\TenantRule::exists('employees')],
+            'head_of_department_id' => ['nullable', \App\Support\TenantRule::existsForBranch('employees')],
             'status' => ['required', Rule::in(['active', 'inactive'])],
             'branch_id' => $this->companyHasBranches()
                 ? ['required', 'integer', \App\Support\TenantRule::exists('branches')]

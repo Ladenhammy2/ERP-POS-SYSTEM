@@ -114,17 +114,19 @@ class EmployeeDeductionController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
-            'deduction_id' => ['required', \App\Support\TenantRule::exists('deductions')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
+            'deduction_id' => ['required', \App\Support\TenantRule::existsForBranch('deductions')],
             'amount' => ['nullable', 'numeric', 'min:0'],
             'currency_code' => ['nullable', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode()],
             'start_date' => ['nullable', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $validated['company_id'] = Session::get('current_company_id');
-        $validated['branch_id'] = Session::get('current_branch_id');
+        // Employee-owned row — the assignment belongs at the employee's
+        // branch, not wherever the actor's session happens to be pinned.
+        $validated['branch_id'] = Employee::withoutGlobalScopes()->whereKey($validated['employee_id'])->value('branch_id');
 
         $this->assertNoOverlappingAssignment($validated);
 
@@ -147,16 +149,18 @@ class EmployeeDeductionController extends Controller
     public function update(Request $request, EmployeeDeduction $employeeDeduction): JsonResponse
     {
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
-            'deduction_id' => ['required', \App\Support\TenantRule::exists('deductions')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
+            'deduction_id' => ['required', \App\Support\TenantRule::existsForBranch('deductions')],
             'amount' => ['nullable', 'numeric', 'min:0'],
             'currency_code' => ['nullable', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode($employeeDeduction->currency_code)],
             'start_date' => ['nullable', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $this->assertNoOverlappingAssignment($validated, $employeeDeduction->id);
+        // Employee may have been re-pointed — re-stamp its branch.
+        $validated['branch_id'] = Employee::withoutGlobalScopes()->whereKey($validated['employee_id'])->value('branch_id');
         $oldValues = $employeeDeduction->getAttributes();
 
         $employeeDeduction = DB::transaction(function () use ($validated, $employeeDeduction, $oldValues) {

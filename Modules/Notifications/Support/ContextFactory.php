@@ -384,6 +384,7 @@ class ContextFactory
             'name' => $company->name,
             'email' => $company->email ?? '',
             'phone' => $company->phone ?? '',
+            'precision' => (int) ($company->default_currency_precision ?? 2),
         ] : [];
     }
 

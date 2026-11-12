@@ -51,6 +51,12 @@ class LedgerService
         $entryDate = $entry['entry_date'] ?? now()->toDateString();
         $sourceType = $entry['source_type'] ?? null;
         $sourceId = $entry['source_id'] ?? null;
+        // array_key_exists — a caller that RESOLVED branch null (explicit
+        // company-level, or a NULL-branch source document) must not silently
+        // fall back to the actor's session branch.
+        $branchId = array_key_exists('branch_id', $entry)
+            ? $entry['branch_id']
+            : session('current_branch_id');
 
         $this->assertPeriodOpen($companyId, $entryDate);
 
@@ -61,13 +67,13 @@ class LedgerService
             }
         }
 
-        $lines = $this->normalizeLines($entry['lines'] ?? [], $companyId, $entry['branch_id'] ?? null);
+        $lines = $this->normalizeLines($entry['lines'] ?? [], $companyId, $branchId);
         $this->assertBalanced($lines);
 
-        return DB::transaction(function () use ($entry, $companyId, $entryDate, $sourceType, $sourceId, $lines) {
+        return DB::transaction(function () use ($entry, $companyId, $entryDate, $sourceType, $sourceId, $lines, $branchId) {
             $journal = Journal::withoutGlobalScopes()->create([
                 'company_id' => $companyId,
-                'branch_id' => $entry['branch_id'] ?? session('current_branch_id'),
+                'branch_id' => $branchId,
                 'journal_no' => Journal::generateJournalNo($companyId),
                 'entry_date' => $entryDate,
                 'reference_number' => $entry['reference_number'] ?? null,
@@ -100,16 +106,20 @@ class LedgerService
     {
         $companyId = $entry['company_id'] ?? (int) session('current_company_id');
         $entryDate = $entry['entry_date'] ?? now()->toDateString();
+        // See post() — explicit null means company-level, never session.
+        $branchId = array_key_exists('branch_id', $entry)
+            ? $entry['branch_id']
+            : session('current_branch_id');
 
         $this->assertPeriodOpen($companyId, $entryDate);
 
-        $lines = $this->normalizeLines($entry['lines'] ?? [], $companyId, $entry['branch_id'] ?? null);
+        $lines = $this->normalizeLines($entry['lines'] ?? [], $companyId, $branchId);
         $this->assertBalanced($lines);
 
-        return DB::transaction(function () use ($entry, $companyId, $entryDate, $lines) {
+        return DB::transaction(function () use ($entry, $companyId, $entryDate, $lines, $branchId) {
             $journal = Journal::withoutGlobalScopes()->create([
                 'company_id' => $companyId,
-                'branch_id' => $entry['branch_id'] ?? session('current_branch_id'),
+                'branch_id' => $branchId,
                 'journal_no' => Journal::generateJournalNo($companyId),
                 'entry_date' => $entryDate,
                 'reference_number' => $entry['reference_number'] ?? null,
@@ -205,6 +215,10 @@ class LedgerService
     public function reverse(Journal $journal, ?string $memo = null): Journal
     {
         abort_if($journal->status !== 'posted', 422, 'Only posted journals can be voided.');
+
+        // Same gate as approve/discard: restricted users only touch journals
+        // inside their branches, and never company-level (NULL) ones.
+        $this->assertJournalBranchAccess($journal);
 
         $lines = $journal->lines->map(fn ($l) => [
             'account_id' => $l->account_id,
@@ -523,6 +537,16 @@ class LedgerService
             $account = $accounts->get($line['account_id']);
             abort_unless($account, 422, "Account {$line['account_id']} not found.");
             abort_unless($account->company_id === $journal->company_id, 422, "Account {$account->id} belongs to another company.");
+            // A journal may only move accounts that live at its own branch
+            // or are company-level — a branch-A draft must never debit a
+            // branch-B till, whatever the caller validated.
+            abort_unless(
+                $account->branch_id === null
+                    || $journal->branch_id === null
+                    || (int) $account->branch_id === (int) $journal->branch_id,
+                422,
+                "Account {$account->account_number} belongs to a different branch than this journal."
+            );
 
             $journal->lines()->create([
                 'account_id' => $account->id,

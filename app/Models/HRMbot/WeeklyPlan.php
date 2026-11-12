@@ -23,6 +23,7 @@ class WeeklyPlan extends Model
 
     protected $fillable = [
         'company_id',
+        'branch_id',
         'employee_id',
         'created_by',
         'week_start_date',

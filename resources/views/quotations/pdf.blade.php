@@ -412,6 +412,18 @@
                 <td class="label">Total Tax</td>
                 <td class="value">{{ $fmt($quotation->tax_total) }}</td>
             </tr>
+            @if((float) $quotation->invoice_discount_amount > 0)
+            <tr>
+                <td class="label">Quote Discount</td>
+                <td class="value">-{{ $fmt($quotation->invoice_discount_amount) }}</td>
+            </tr>
+            @endif
+            @if((float) $quotation->order_tax_amount > 0)
+            <tr>
+                <td class="label">Order Tax</td>
+                <td class="value">{{ $fmt($quotation->order_tax_amount) }}</td>
+            </tr>
+            @endif
             <tr class="grand-total">
                 <td class="label">Grand Quote Total</td>
                 <td class="value">{{ $fmt($quotation->grand_total) }}</td>

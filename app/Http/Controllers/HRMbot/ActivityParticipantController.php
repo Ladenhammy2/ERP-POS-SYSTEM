@@ -39,7 +39,7 @@ class ActivityParticipantController extends Controller
 
         $validated = $request->validate([
             'rsvp_status' => ['required', Rule::in(['Attending', 'Declined', 'Waitlisted', 'Interested'])],
-            'dietary_or_special_notes' => ['nullable', 'string'],
+            'dietary_or_special_notes' => ['nullable', 'string', 'max:2000'],
             'plus_ones' => ['nullable', 'integer', 'min:0', 'max:5'],
         ]);
 
@@ -96,7 +96,7 @@ class ActivityParticipantController extends Controller
             }
 
             if ($rsvpStatus === 'Attending') {
-                $this->awardPoints($userId, $activity, 10);
+                $this->awardPoints($userId, $activity, 10, 'rsvp_attending');
             }
 
             $this->logAudit('rsvp_updated', $participant, $oldValues, $participant->fresh()->getAttributes(),

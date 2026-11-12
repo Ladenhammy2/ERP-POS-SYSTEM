@@ -40,6 +40,28 @@ class StockAdjustmentHeader extends Model
         'net_quantity' => 'decimal:4',
     ];
 
+    protected $appends = ['value_added', 'value_written_off', 'net_value', 'total_value'];
+
+    public function getValueAddedAttribute(): float
+    {
+        return (float) $this->items->where('direction', 'ADD')->sum(fn ($i) => $i->line_value);
+    }
+
+    public function getValueWrittenOffAttribute(): float
+    {
+        return (float) $this->items->where('direction', 'SUBTRACT')->sum(fn ($i) => $i->line_value);
+    }
+
+    public function getNetValueAttribute(): float
+    {
+        return $this->value_added - $this->value_written_off;
+    }
+
+    public function getTotalValueAttribute(): float
+    {
+        return $this->value_added + $this->value_written_off;
+    }
+
     public function items()
     {
         return $this->hasMany(StockAdjustmentItem::class, 'stock_adjustment_header_id');

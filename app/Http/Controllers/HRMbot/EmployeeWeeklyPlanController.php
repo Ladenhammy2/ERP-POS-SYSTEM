@@ -21,7 +21,15 @@ class EmployeeWeeklyPlanController extends Controller
 {
     private function getEmployee(): ?Employee
     {
-        return Employee::where('user_id', Auth::id())->first();
+        $employee = Employee::withoutGlobalScope('branch')->where('user_id', Auth::id())->first();
+
+        // Inactive (terminated) employees lose ALL portal access even while
+        // their user account stays active.
+        if ($employee && $employee->status !== 'active') {
+            abort(403, 'Your employee account is inactive.');
+        }
+
+        return $employee;
     }
 
     /**
@@ -56,19 +64,19 @@ class EmployeeWeeklyPlanController extends Controller
         return response()->json(['data' => $customer]);
     }
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $employee = $this->getEmployee();
         if (!$employee) {
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $plans = WeeklyPlan::where('employee_id', $employee->id)
-            ->with(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->orderBy('plan_date')])
+        $plans = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)
+            ->with(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->withoutGlobalScope('branch')->orderBy('plan_date')])
             ->orderBy('id', 'desc')
-            ->get();
+            ->paginate(min(max((int) $request->input('per_page', 50), 1), 200));
 
-        return response()->json(['data' => $plans]);
+        return response()->json($plans);
     }
 
     public function show($id): JsonResponse
@@ -78,9 +86,9 @@ class EmployeeWeeklyPlanController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $plan = WeeklyPlan::where('employee_id', $employee->id)
+        $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)
             ->where('id', $id)
-            ->with(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->orderBy('plan_date')])
+            ->with(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->withoutGlobalScope('branch')->orderBy('plan_date')])
             ->first();
 
         if (!$plan) {
@@ -101,12 +109,12 @@ class EmployeeWeeklyPlanController extends Controller
             'week_start_date' => ['required', 'date'],
             'week_end_date' => ['required', 'date', 'after_or_equal:week_start_date'],
             'title' => ['nullable', 'string', 'max:255'],
-            'notes' => ['nullable', 'string'],
-            'days' => ['required', 'array', 'min:1'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'days' => ['required', 'array', 'min:1', 'max:31'],
             'days.*.plan_date' => ['required', 'date'],
             'days.*.sort_order' => ['nullable', 'integer', 'min:0'],
             'days.*.planned_location' => ['nullable', 'string', 'max:255'],
-            'days.*.planned_customer_id' => ['nullable', \App\Support\TenantRule::exists('customers')],
+            'days.*.planned_customer_id' => ['nullable', \App\Support\TenantRule::existsForBranch('customers')],
             'days.*.planned_area' => ['nullable', 'string', 'max:255'],
             'days.*.planned_priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
             'days.*.planned_description' => ['nullable', 'string', 'max:60000'],
@@ -115,9 +123,9 @@ class EmployeeWeeklyPlanController extends Controller
         $plan = \DB::transaction(function () use ($validated, $employee) {
             // Lock the employee row first — concurrent creates for the same
             // employee serialize here, so the overlap check can't be raced.
-            Employee::where('id', $employee->id)->lockForUpdate()->firstOrFail();
+            Employee::withoutGlobalScope('branch')->where('id', $employee->id)->lockForUpdate()->firstOrFail();
 
-            $conflict = WeeklyPlan::where('employee_id', $employee->id)
+            $conflict = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)
                 ->where('week_start_date', '<=', $validated['week_end_date'])
                 ->where('week_end_date', '>=', $validated['week_start_date'])
                 ->exists();
@@ -130,6 +138,7 @@ class EmployeeWeeklyPlanController extends Controller
 
             $plan = WeeklyPlan::create([
                 'employee_id' => $employee->id,
+                'branch_id' => $employee->branch_id,
                 'created_by' => Auth::id(),
                 'week_start_date' => $validated['week_start_date'],
                 'week_end_date' => $validated['week_end_date'],
@@ -146,8 +155,9 @@ class EmployeeWeeklyPlanController extends Controller
                 if (!isset($sortCounters[$dateKey])) {
                     $sortCounters[$dateKey] = 0;
                 }
-                $plan->days()->create([
+                $plan->days()->withoutGlobalScope('branch')->create([
                     'plan_date' => $day['plan_date'],
+                    'branch_id' => $plan->branch_id,
                     'day_of_week' => $date->dayOfWeekIso - 1,
                     'sort_order' => $day['sort_order'] ?? $sortCounters[$dateKey],
                     'planned_location' => $day['planned_location'] ?? null,
@@ -164,7 +174,7 @@ class EmployeeWeeklyPlanController extends Controller
             return $plan;
         });
 
-        $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->orderBy('plan_date')]);
+        $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->withoutGlobalScope('branch')->orderBy('plan_date')]);
 
         return response()->json([
             'message' => 'Weekly plan created successfully',
@@ -179,7 +189,7 @@ class EmployeeWeeklyPlanController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $plan = WeeklyPlan::where('employee_id', $employee->id)->where('id', $id)->first();
+        $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
             return response()->json(['message' => 'Weekly plan not found.'], 404);
         }
@@ -201,13 +211,13 @@ class EmployeeWeeklyPlanController extends Controller
         if (in_array($plan->status, ['draft', 'rejected'])) {
             $validated = $request->validate([
                 'title' => ['nullable', 'string', 'max:255'],
-                'notes' => ['nullable', 'string'],
-                'days' => ['sometimes', 'array'],
+                'notes' => ['nullable', 'string', 'max:2000'],
+                'days' => ['sometimes', 'array', 'max:31'],
                 'days.*.id' => ['nullable', \App\Support\TenantRule::exists('weekly_plan_days')],
                 'days.*.plan_date' => ['sometimes', 'date'],
                 'days.*.sort_order' => ['nullable', 'integer', 'min:0'],
                 'days.*.planned_location' => ['nullable', 'string', 'max:255'],
-                'days.*.planned_customer_id' => ['nullable', \App\Support\TenantRule::exists('customers')],
+                'days.*.planned_customer_id' => ['nullable', \App\Support\TenantRule::existsForBranch('customers')],
                 'days.*.planned_area' => ['nullable', 'string', 'max:255'],
                 'days.*.planned_priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
                 'days.*.planned_description' => ['nullable', 'string', 'max:60000'],
@@ -222,7 +232,7 @@ class EmployeeWeeklyPlanController extends Controller
                 if (isset($validated['days'])) {
                     // Delete entries not in the payload
                     $sentIds = collect($validated['days'])->pluck('id')->filter()->toArray();
-                    $plan->days()->whereNotIn('id', $sentIds)->delete();
+                    $plan->days()->withoutGlobalScope('branch')->whereNotIn('id', $sentIds)->delete();
 
                     $sortCounters = [];
                     foreach ($validated['days'] as $day) {
@@ -234,7 +244,7 @@ class EmployeeWeeklyPlanController extends Controller
                         $sortOrder = $day['sort_order'] ?? ($dateKey ? $sortCounters[$dateKey] : 0);
 
                         if (!empty($day['id'])) {
-                            $existing = $plan->days()->find($day['id']);
+                            $existing = $plan->days()->withoutGlobalScope('branch')->find($day['id']);
                             if ($existing) {
                                 $existing->update([
                                     'plan_date' => $day['plan_date'] ?? $existing->plan_date,
@@ -248,7 +258,7 @@ class EmployeeWeeklyPlanController extends Controller
                             }
                         } else {
                             $date = isset($day['plan_date']) ? Carbon::parse($day['plan_date']) : null;
-                            $plan->days()->create([
+                            $plan->days()->withoutGlobalScope('branch')->create([
                                 'plan_date' => $day['plan_date'],
                                 'day_of_week' => $date ? ($date->dayOfWeekIso - 1) : 0,
                                 'sort_order' => $sortOrder,
@@ -270,14 +280,16 @@ class EmployeeWeeklyPlanController extends Controller
         } else {
             // plan_approved: only actual_* fields editable; log every change
             $validated = $request->validate([
-                'days' => ['required', 'array'],
+                'days' => ['required', 'array', 'max:31'],
                 'days.*.id' => ['required', \App\Support\TenantRule::exists('weekly_plan_days')],
                 'days.*.actual_location' => ['nullable', 'string', 'max:255'],
-                'days.*.actual_customer_id' => ['nullable', \App\Support\TenantRule::exists('customers')],
+                'days.*.actual_customer_id' => ['nullable', \App\Support\TenantRule::existsForBranch('customers')],
                 'days.*.actual_area' => ['nullable', 'string', 'max:255'],
                 'days.*.actual_priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
                 'days.*.actual_description' => ['nullable', 'string', 'max:60000'],
                 'days.*.execution_notes' => ['nullable', 'string', 'max:60000'],
+                'days.*.execution_latitude' => ['nullable', 'numeric', 'between:-90,90'],
+                'days.*.execution_longitude' => ['nullable', 'numeric', 'between:-180,180'],
             ]);
 
             \DB::transaction(function () use ($validated, $plan, $oldValues) {
@@ -291,7 +303,7 @@ class EmployeeWeeklyPlanController extends Controller
                 foreach ($validated['days'] as $day) {
                     $day['actual_description'] = HtmlSanitizer::clean($day['actual_description'] ?? null);
                     $day['execution_notes'] = HtmlSanitizer::clean($day['execution_notes'] ?? null);
-                    $existing = $plan->days()->find($day['id']);
+                    $existing = $plan->days()->withoutGlobalScope('branch')->find($day['id']);
                     if (!$existing) {
                         continue;
                     }
@@ -310,6 +322,7 @@ class EmployeeWeeklyPlanController extends Controller
                                 WeeklyPlanChangeLog::create([
                                     'weekly_plan_id' => $plan->id,
                                     'weekly_plan_day_id' => $existing->id,
+                                    'branch_id' => $plan->branch_id,
                                     'field' => $field,
                                     'old_value' => $oldValue,
                                     'new_value' => $newValue,
@@ -327,6 +340,8 @@ class EmployeeWeeklyPlanController extends Controller
                         'actual_priority' => $day['actual_priority'] ?? $existing->actual_priority,
                         'actual_description' => $day['actual_description'] ?? $existing->actual_description,
                         'execution_notes' => $day['execution_notes'] ?? $existing->execution_notes,
+                        'execution_latitude' => $day['execution_latitude'] ?? $existing->execution_latitude,
+                        'execution_longitude' => $day['execution_longitude'] ?? $existing->execution_longitude,
                     ]);
                 }
 
@@ -334,7 +349,7 @@ class EmployeeWeeklyPlanController extends Controller
             });
         }
 
-        $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->orderBy('plan_date')]);
+        $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->withoutGlobalScope('branch')->orderBy('plan_date')]);
 
         return response()->json([
             'message' => 'Weekly plan updated successfully',
@@ -349,7 +364,7 @@ class EmployeeWeeklyPlanController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $plan = WeeklyPlan::where('employee_id', $employee->id)->where('id', $id)->first();
+        $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
             return response()->json(['message' => 'Weekly plan not found.'], 404);
         }
@@ -361,14 +376,16 @@ class EmployeeWeeklyPlanController extends Controller
         }
 
         $validated = $request->validate([
-            'days' => ['required', 'array'],
+            'days' => ['required', 'array', 'max:31'],
             'days.*.id' => ['required', \App\Support\TenantRule::exists('weekly_plan_days')],
             'days.*.actual_location' => ['nullable', 'string', 'max:255'],
-            'days.*.actual_customer_id' => ['nullable', \App\Support\TenantRule::exists('customers')],
+            'days.*.actual_customer_id' => ['nullable', \App\Support\TenantRule::existsForBranch('customers')],
             'days.*.actual_area' => ['nullable', 'string', 'max:255'],
             'days.*.actual_priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
             'days.*.actual_description' => ['nullable', 'string', 'max:60000'],
             'days.*.execution_notes' => ['nullable', 'string', 'max:60000'],
+            'days.*.execution_latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'days.*.execution_longitude' => ['nullable', 'numeric', 'between:-180,180'],
         ]);
 
         $actualFields = [
@@ -384,7 +401,7 @@ class EmployeeWeeklyPlanController extends Controller
             foreach ($validated['days'] as $day) {
                 $day['actual_description'] = HtmlSanitizer::clean($day['actual_description'] ?? null);
                 $day['execution_notes'] = HtmlSanitizer::clean($day['execution_notes'] ?? null);
-                $existing = $plan->days()->find($day['id']);
+                $existing = $plan->days()->withoutGlobalScope('branch')->find($day['id']);
                 if (!$existing) {
                     continue;
                 }
@@ -402,6 +419,7 @@ class EmployeeWeeklyPlanController extends Controller
                             WeeklyPlanChangeLog::create([
                                 'weekly_plan_id' => $plan->id,
                                 'weekly_plan_day_id' => $existing->id,
+                                'branch_id' => $plan->branch_id,
                                 'field' => $field,
                                 'old_value' => $oldValue,
                                 'new_value' => $newValue,
@@ -419,6 +437,8 @@ class EmployeeWeeklyPlanController extends Controller
                     'actual_priority' => $day['actual_priority'] ?? $existing->actual_priority,
                     'actual_description' => $day['actual_description'] ?? $existing->actual_description,
                     'execution_notes' => $day['execution_notes'] ?? $existing->execution_notes,
+                    'execution_latitude' => $day['execution_latitude'] ?? $existing->execution_latitude,
+                    'execution_longitude' => $day['execution_longitude'] ?? $existing->execution_longitude,
                 ]);
             }
 
@@ -438,7 +458,7 @@ class EmployeeWeeklyPlanController extends Controller
             $this->logAudit('updated', $plan, $oldValues, $plan->fresh()->getAttributes(), null, 'Saved execution details on weekly plan');
         });
 
-        $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->orderBy('plan_date')]);
+        $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->withoutGlobalScope('branch')->orderBy('plan_date')]);
 
         return response()->json([
             'message' => 'Execution details saved for selected day(s).',
@@ -453,7 +473,7 @@ class EmployeeWeeklyPlanController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $plan = WeeklyPlan::where('employee_id', $employee->id)->where('id', $id)->first();
+        $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
             return response()->json(['message' => 'Weekly plan not found.'], 404);
         }
@@ -471,12 +491,12 @@ class EmployeeWeeklyPlanController extends Controller
         }
 
         $validated = $request->validate([
-            'days' => ['required', 'array'],
+            'days' => ['required', 'array', 'max:31'],
             'days.*.id' => ['nullable', \App\Support\TenantRule::exists('weekly_plan_days')],
             'days.*.plan_date' => ['required', 'date'],
             'days.*.sort_order' => ['nullable', 'integer', 'min:0'],
             'days.*.planned_location' => ['nullable', 'string', 'max:255'],
-            'days.*.planned_customer_id' => ['nullable', \App\Support\TenantRule::exists('customers')],
+            'days.*.planned_customer_id' => ['nullable', \App\Support\TenantRule::existsForBranch('customers')],
             'days.*.planned_area' => ['nullable', 'string', 'max:255'],
             'days.*.planned_priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
             'days.*.planned_description' => ['nullable', 'string', 'max:60000'],
@@ -495,7 +515,7 @@ class EmployeeWeeklyPlanController extends Controller
                 $sortOrder = $day['sort_order'] ?? $sortCounters[$dateKey];
 
                 if (!empty($day['id'])) {
-                    $existing = $plan->days()->find($day['id']);
+                    $existing = $plan->days()->withoutGlobalScope('branch')->find($day['id']);
                     if ($existing) {
                         $existing->update([
                             'plan_date' => $day['plan_date'] ?? $existing->plan_date,
@@ -509,7 +529,7 @@ class EmployeeWeeklyPlanController extends Controller
                     }
                 } else {
                     $date = isset($day['plan_date']) ? Carbon::parse($day['plan_date']) : null;
-                    $plan->days()->create([
+                    $plan->days()->withoutGlobalScope('branch')->create([
                         'plan_date' => $day['plan_date'],
                         'day_of_week' => $date ? ($date->dayOfWeekIso - 1) : 0,
                         'sort_order' => $sortOrder,
@@ -526,7 +546,7 @@ class EmployeeWeeklyPlanController extends Controller
             $this->logAudit('updated', $plan, $oldValues, $plan->fresh()->getAttributes(), null, 'Saved planned day details on weekly plan');
         });
 
-        $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->orderBy('plan_date')]);
+        $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->withoutGlobalScope('branch')->orderBy('plan_date')]);
 
         return response()->json([
             'message' => 'Day details saved successfully.',
@@ -541,7 +561,7 @@ class EmployeeWeeklyPlanController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $plan = WeeklyPlan::where('employee_id', $employee->id)->where('id', $id)->first();
+        $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
             return response()->json(['message' => 'Weekly plan not found.'], 404);
         }
@@ -579,7 +599,7 @@ class EmployeeWeeklyPlanController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $plan = WeeklyPlan::where('employee_id', $employee->id)->where('id', $id)->first();
+        $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
             return response()->json(['message' => 'Weekly plan not found.'], 404);
         }
@@ -616,7 +636,7 @@ class EmployeeWeeklyPlanController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $plan = WeeklyPlan::where('employee_id', $employee->id)->where('id', $id)->first();
+        $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
             return response()->json(['message' => 'Weekly plan not found.'], 404);
         }
@@ -661,7 +681,7 @@ class EmployeeWeeklyPlanController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $plan = WeeklyPlan::where('employee_id', $employee->id)->where('id', $id)->first();
+        $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
             return response()->json(['message' => 'Weekly plan not found.'], 404);
         }
@@ -716,7 +736,7 @@ class EmployeeWeeklyPlanController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $plan = WeeklyPlan::where('employee_id', $employee->id)->where('id', $id)->first();
+        $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
             return response()->json(['message' => 'Weekly plan not found.'], 404);
         }
@@ -756,7 +776,7 @@ class EmployeeWeeklyPlanController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $plan = WeeklyPlan::where('employee_id', $employee->id)->where('id', $id)->first();
+        $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
             return response()->json(['message' => 'Weekly plan not found.'], 404);
         }
@@ -771,19 +791,21 @@ class EmployeeWeeklyPlanController extends Controller
             'plan_date' => ['required', 'date'],
         ]);
 
-        $day = $plan->days()->where('plan_date', $validated['plan_date'])->first();
-        if (!$day) {
+        // A plan_date can hold multiple entries — they move together, so
+        // no row can be left draft while its siblings go pending.
+        $days = $plan->days()->withoutGlobalScope('branch')->where('plan_date', $validated['plan_date'])->get();
+        if ($days->isEmpty()) {
             return response()->json(['message' => 'Day not found in this plan.'], 404);
         }
 
-        if (!in_array($day->day_status, ['draft', 'rejected'])) {
+        if ($days->contains(fn ($d) => !in_array($d->day_status, ['draft', 'rejected']))) {
             return response()->json([
                 'message' => 'Only draft or rejected days can be submitted for approval.',
             ], 403);
         }
 
         // Require at least one entry with a planned_location
-        $hasContent = $plan->days()
+        $hasContent = $plan->days()->withoutGlobalScope('branch')
             ->where('plan_date', $validated['plan_date'])
             ->whereNotNull('planned_location')
             ->where('planned_location', '!=', '')
@@ -795,11 +817,11 @@ class EmployeeWeeklyPlanController extends Controller
             ], 422);
         }
 
-        $planDate = $day->plan_date?->toDateString() ?? $validated['plan_date'];
-        $oldDayStatus = $day->day_status;
+        $planDate = $days->first()->plan_date?->toDateString() ?? $validated['plan_date'];
+        $oldDayStatus = $days->first()->day_status;
 
-        \DB::transaction(function () use ($day, $plan, $planDate, $oldDayStatus) {
-            $day->update([
+        \DB::transaction(function () use ($days, $plan, $planDate, $oldDayStatus) {
+            $days->each->update([
                 'day_status' => 'pending',
                 'day_submitted_at' => now(),
                 'day_rejection_reason' => null,
@@ -808,7 +830,7 @@ class EmployeeWeeklyPlanController extends Controller
             $this->logAudit('submitted', $plan, ['day_date' => $planDate, 'day_status' => $oldDayStatus], ['day_date' => $planDate, 'day_status' => 'pending'], null, "Submitted day {$planDate} for approval on weekly plan");
         });
 
-        $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->orderBy('plan_date')]);
+        $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->withoutGlobalScope('branch')->orderBy('plan_date')]);
 
         return response()->json([
             'message' => 'Day submitted for approval',
@@ -826,7 +848,7 @@ class EmployeeWeeklyPlanController extends Controller
             return response()->json(['message' => 'Employee record not found.'], 404);
         }
 
-        $plan = WeeklyPlan::where('employee_id', $employee->id)->where('id', $id)->first();
+        $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
             return response()->json(['message' => 'Weekly plan not found.'], 404);
         }
@@ -835,21 +857,21 @@ class EmployeeWeeklyPlanController extends Controller
             'plan_date' => ['required', 'date'],
         ]);
 
-        $day = $plan->days()->where('plan_date', $validated['plan_date'])->first();
-        if (!$day) {
+        $days = $plan->days()->withoutGlobalScope('branch')->where('plan_date', $validated['plan_date'])->get();
+        if ($days->isEmpty()) {
             return response()->json(['message' => 'Day not found in this plan.'], 404);
         }
 
-        if ($day->day_status !== 'pending') {
+        if ($days->contains(fn ($d) => $d->day_status !== 'pending')) {
             return response()->json([
                 'message' => 'Only pending days can be withdrawn.',
             ], 403);
         }
 
-        $planDate = $day->plan_date?->toDateString() ?? $validated['plan_date'];
+        $planDate = $days->first()->plan_date?->toDateString() ?? $validated['plan_date'];
 
-        \DB::transaction(function () use ($day, $plan, $planDate) {
-            $day->update([
+        \DB::transaction(function () use ($days, $plan, $planDate) {
+            $days->each->update([
                 'day_status' => 'draft',
                 'day_submitted_at' => null,
             ]);
@@ -857,7 +879,7 @@ class EmployeeWeeklyPlanController extends Controller
             $this->logAudit('updated', $plan, ['day_date' => $planDate, 'day_status' => 'pending'], ['day_date' => $planDate, 'day_status' => 'draft'], null, "Withdrew day {$planDate} submission on weekly plan");
         });
 
-        $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->orderBy('plan_date')]);
+        $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->withoutGlobalScope('branch')->orderBy('plan_date')]);
 
         return response()->json([
             'message' => 'Day submission withdrawn. You can edit and resubmit.',

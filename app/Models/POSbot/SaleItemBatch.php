@@ -55,6 +55,48 @@ class SaleItemBatch extends Model
     }
 
     /**
+     * Build one POS_SALE movement payload per consumed portion — every
+     * lot's draw gets its own ledger row (a single first-batch row
+     * misattributes multi-lot lines). Portions emit in FEFO order; the
+     * unbatched remainder (splits covering less than the line) is emitted
+     * last with batch_id null. $fields is the shared movement payload;
+     * per-portion keys are merged over it.
+     */
+    public static function movementPayloads(array $splits, float $qty, float $masterAfter, array $fields): array
+    {
+        $payloads = [];
+        $running = $masterAfter + $qty;
+        $remaining = $qty;
+
+        foreach ($splits as $split) {
+            $portion = min((float) ($split['quantity'] ?? 0), $remaining);
+            if ($portion <= 0) {
+                continue;
+            }
+            $remaining -= $portion;
+            $payloads[] = array_merge($fields, [
+                'batch_id' => $split['batch_id'] ?? null,
+                'original_qty' => $running,
+                'quantity_delta' => -$portion,
+                'new_qty' => $running -= $portion,
+                'notes' => ($fields['notes'] ?? '') . (!empty($split['batch_number'])
+                    ? ", Batch: {$split['batch_number']}" : ''),
+            ]);
+        }
+
+        if ($remaining > 0.0001) {
+            $payloads[] = array_merge($fields, [
+                'batch_id' => null,
+                'original_qty' => $running,
+                'quantity_delta' => -$remaining,
+                'new_qty' => $running - $remaining,
+            ]);
+        }
+
+        return $payloads;
+    }
+
+    /**
      * Batch-stock restore for a sale line: returns each consumed portion
      * to the lot it actually came from. Legacy items (no split rows) fall
      * back to restoring the whole quantity into batch_id.

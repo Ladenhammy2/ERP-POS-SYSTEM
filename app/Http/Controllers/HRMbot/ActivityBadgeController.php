@@ -12,6 +12,7 @@ use App\Models\HRMbot\ActivityUserPoint;
 use App\Models\HRMbot\AuditLog;
 use App\Models\HRMbot\Activity;
 use App\Models\HRMbot\ActivityParticipant;
+use App\Support\BranchScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -81,16 +82,20 @@ class ActivityBadgeController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // Badges are the company's award catalog — restricted holders read
+        // and award but never define them.
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'icon' => ['nullable', 'string', 'max:100'],
-            'criteria' => ['nullable', 'array'],
+            'criteria' => ['nullable', 'array', 'max:50'],
         ]);
 
         $badge = DB::transaction(function () use ($validated) {
             $badge = ActivityBadge::create(array_merge($validated, [
-                'branch_id' => session('current_branch_id'),
+                'branch_id' => null,
             ]));
             $this->logAudit('created', $badge, null, $badge->getAttributes());
             return $badge;
@@ -104,11 +109,13 @@ class ActivityBadgeController extends Controller
 
     public function update(Request $request, ActivityBadge $activityBadge): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'icon' => ['nullable', 'string', 'max:100'],
-            'criteria' => ['nullable', 'array'],
+            'criteria' => ['nullable', 'array', 'max:50'],
         ]);
 
         DB::transaction(function () use ($validated, $activityBadge) {
@@ -125,6 +132,8 @@ class ActivityBadgeController extends Controller
 
     public function destroy(ActivityBadge $activityBadge): JsonResponse
     {
+        BranchScope::assertCanViewCompanyLevel();
+
         DB::transaction(function () use ($activityBadge) {
             $oldValues = $activityBadge->getAttributes();
             $activityBadge->delete();
@@ -138,8 +147,8 @@ class ActivityBadgeController extends Controller
     public function award(Request $request, Activity $activity): JsonResponse
     {
         $validated = $request->validate([
-            'badge_id' => ['required', \App\Support\TenantRule::exists('activity_badges')],
-            'user_ids' => ['nullable', 'array'],
+            'badge_id' => ['required', \App\Support\TenantRule::existsForBranch('activity_badges')],
+            'user_ids' => ['nullable', 'array', 'max:2000'],
             'user_ids.*' => [\App\Support\TenantRule::companyUser()],
             'engagement_points' => ['nullable', 'integer', 'min:0'],
         ]);

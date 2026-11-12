@@ -80,4 +80,14 @@ class GoodsReceivedNote extends Model
 
         return $prefix.str_pad($next, 4, '0', STR_PAD_LEFT);
     }
+
+    public static function peekGrnNumber(?int $companyId = null): string
+    {
+        $companyId = $companyId ?? session('current_company_id');
+        $prefix = "GRN-".now()->year."-";
+        $key = 'posbot.grn:'.$prefix.($companyId ? 'c'.$companyId.':' : '');
+        $next = NumberSequence::peekForColumn($key, (new static)->getTable(), 'grn_number', $prefix, $companyId ? ['company_id' => $companyId] : []);
+
+        return $prefix.str_pad($next, 4, '0', STR_PAD_LEFT);
+    }
 }

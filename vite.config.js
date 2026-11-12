@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import laravel from 'laravel-vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
 
 // Plug-and-play module entries — only bundled when the module folder
 // exists, so removing Modules/<Name> never breaks the build.
@@ -33,6 +34,36 @@ export default defineConfig({
         }),
         tailwindcss(),
         react(),
+        VitePWA({
+            registerType: 'autoUpdate',
+            // Registration is wired manually in resources/js/main.jsx via
+            // virtual:pwa-register — the blade shell isn't an HTML entry
+            // the plugin can inject into.
+            injectRegister: false,
+            manifest: false, // public/manifest.webmanifest is served directly
+            devOptions: { enabled: false },
+            workbox: {
+                // Precache the immutable build output (content-hashed).
+                globPatterns: ['**/*.{js,css,svg,png,ico,woff,woff2}'],
+                maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+                // The app shell is blade-rendered (no static index.html), so
+                // navigations go NetworkFirst: fresh HTML online, last-cached
+                // shell offline. API/data responses are never cached — the
+                // terminal's IndexedDB catalog is the offline data path.
+                navigateFallback: null,
+                runtimeCaching: [
+                    {
+                        urlPattern: ({ request }) => request.mode === 'navigate',
+                        handler: 'NetworkFirst',
+                        options: {
+                            cacheName: 'app-shell',
+                            networkTimeoutSeconds: 3,
+                            cacheableResponse: { statuses: [200] },
+                        },
+                    },
+                ],
+            },
+        }),
     ],
     server: {
         host: 'localhost',

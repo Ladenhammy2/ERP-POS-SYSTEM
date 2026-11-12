@@ -146,4 +146,14 @@ class Expense extends Model
 
         return $prefix.str_pad($next, 5, '0', STR_PAD_LEFT);
     }
+
+    public static function peekExpenseNo(?int $companyId = null): string
+    {
+        $companyId = $companyId ?? session('current_company_id');
+        $prefix = "EXP-".now()->year."-";
+        $key = 'posbot.expense:'.$prefix.($companyId ? 'c'.$companyId.':' : '');
+        $next = NumberSequence::peekForColumn($key, (new static)->getTable(), 'expense_number', $prefix, $companyId ? ['company_id' => $companyId] : []);
+
+        return $prefix.str_pad($next, 5, '0', STR_PAD_LEFT);
+    }
 }

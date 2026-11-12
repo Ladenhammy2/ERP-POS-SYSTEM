@@ -35,8 +35,13 @@ class Quotation extends Model
         'status',
         'gross_subtotal',
         'discount_total',
+        'invoice_discount_type',
+        'invoice_discount_value',
+        'invoice_discount_amount',
         'net_subtotal',
         'tax_total',
+        'order_tax_rate',
+        'order_tax_amount',
         'grand_total',
         'notes',
         'converted_sale_id',
@@ -48,8 +53,12 @@ class Quotation extends Model
         'valid_until' => 'date:Y-m-d',
         'gross_subtotal' => 'decimal:4',
         'discount_total' => 'decimal:4',
+        'invoice_discount_value' => 'decimal:4',
+        'invoice_discount_amount' => 'decimal:4',
         'net_subtotal' => 'decimal:4',
         'tax_total' => 'decimal:4',
+        'order_tax_rate' => 'decimal:4',
+        'order_tax_amount' => 'decimal:4',
         'grand_total' => 'decimal:4',
     ];
 
@@ -89,6 +98,16 @@ class Quotation extends Model
         $prefix = "QT-".now()->year."-";
         $key = 'posbot.quotation:'.$prefix.($companyId ? 'c'.$companyId.':' : '');
         $next = NumberSequence::nextForColumn($key, (new static)->getTable(), 'quote_number', $prefix, $companyId ? ['company_id' => $companyId] : []);
+
+        return $prefix.str_pad($next, 5, '0', STR_PAD_LEFT);
+    }
+
+    public static function peekQuoteNo(?int $companyId = null): string
+    {
+        $companyId = $companyId ?? session('current_company_id');
+        $prefix = "QT-".now()->year."-";
+        $key = 'posbot.quotation:'.$prefix.($companyId ? 'c'.$companyId.':' : '');
+        $next = NumberSequence::peekForColumn($key, (new static)->getTable(), 'quote_number', $prefix, $companyId ? ['company_id' => $companyId] : []);
 
         return $prefix.str_pad($next, 5, '0', STR_PAD_LEFT);
     }

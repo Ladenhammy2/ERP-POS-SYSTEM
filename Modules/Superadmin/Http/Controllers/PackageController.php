@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Superadmin\Models\SaPackage;
 use Modules\Superadmin\Models\SaSetting;
+use Modules\Superadmin\Support\SaAudit;
 
 class PackageController extends Controller
 {
@@ -37,16 +38,29 @@ class PackageController extends Controller
         return response()->json($query->paginate(TableParams::perPage($request, 25)));
     }
 
+    /** Fields worth diffing in the audit trail. */
+    private const AUDITED = ['name', 'description', 'price', 'interval', 'trial_days',
+        'grace_days', 'branch_limit', 'user_limit', 'product_limit', 'invoice_limit',
+        'enabled_modules', 'is_active', 'sort_order'];
+
     public function store(Request $request): JsonResponse
     {
         $package = SaPackage::create($request->validate($this->rules()));
+
+        SaAudit::write('package_created', 'SaPackage', $package->id, $package->name,
+            "Package \"{$package->name}\" created ({$package->price} ".SaSetting::billingCurrency()."/{$package->interval})",
+            null, $package->only(self::AUDITED));
 
         return response()->json(['message' => 'Package created', 'data' => $package], 201);
     }
 
     public function update(Request $request, SaPackage $package): JsonResponse
     {
+        $before = $package->only(self::AUDITED);
         $package->update($request->validate($this->rules()));
+
+        SaAudit::write('package_updated', 'SaPackage', $package->id, $package->name,
+            "Package \"{$package->name}\" updated", $before, $package->fresh()->only(self::AUDITED));
 
         return response()->json(['message' => 'Package updated', 'data' => $package]);
     }
@@ -57,6 +71,9 @@ class PackageController extends Controller
             return response()->json(['message' => 'Package has subscriptions — deactivate it instead.'], 422);
         }
 
+        SaAudit::write('package_deleted', 'SaPackage', $package->id, $package->name,
+            "Package \"{$package->name}\" deleted", $package->only(self::AUDITED), null);
+
         $package->delete();
 
         return response()->json(['message' => 'Package deleted']);
@@ -66,19 +83,19 @@ class PackageController extends Controller
     {
         return [
             'name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'price' => 'required|numeric|min:0',
+            'description' => 'nullable|string|max:2000',
+            'price' => 'required|numeric|min:0|max:99999999.9999',
             'interval' => 'required|in:month,year',
             'trial_days' => 'nullable|integer|min:0|max:3650',
             'grace_days' => 'nullable|integer|min:0|max:90',
-            'branch_limit' => 'nullable|integer|min:1',
-            'user_limit' => 'nullable|integer|min:1',
-            'product_limit' => 'nullable|integer|min:1',
-            'invoice_limit' => 'nullable|integer|min:1',
-            'enabled_modules' => 'nullable|array',
+            'branch_limit' => 'nullable|integer|min:1|max:100000',
+            'user_limit' => 'nullable|integer|min:1|max:100000',
+            'product_limit' => 'nullable|integer|min:1|max:1000000',
+            'invoice_limit' => 'nullable|integer|min:1|max:1000000',
+            'enabled_modules' => 'nullable|array|max:50',
             'enabled_modules.*' => 'string|max:50',
             'is_active' => 'boolean',
-            'sort_order' => 'nullable|integer|min:0',
+            'sort_order' => 'nullable|integer|min:0|max:999999',
         ];
     }
 }

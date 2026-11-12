@@ -1,7 +1,7 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import { useToast } from '../../components/shared/ToastProvider';
-import { DataTable, Modal, Button, FormSection, FormLabel, useCurrencyFormatter, AsyncSelect } from '../../components/shared';
+import { DataTable, Modal, Button, FormSection, FormLabel, useCurrencyFormatter, AsyncSelect, useLiveRefresh } from '../../components/shared';
 import { useDateFormatter } from '../../components/shared/useDateFormatter';
 import { StatusBadge } from '../hrmbot/advance_salary/advanceSalaryStatus';
 import { Wallet, Plus, Eye } from 'lucide-react';
@@ -26,21 +26,20 @@ export default function MyAdvanceSalary() {
     });
     const toast = useToast();
 
-    const fetchRequests = async () => {
-        setLoading(true);
+    const fetchRequests = useCallback(async ({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         try {
             const res = await axios.get('api/self/advance-salary');
             setRequests(res.data.data || []);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load your advance salary requests');
+            if (!silent) toast.error(err.response?.data?.message || 'Failed to load your advance salary requests');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
-    };
+    }, [toast]);
 
-    useEffect(() => {
-        fetchRequests();
-    }, []);
+    useEffect(() => { fetchRequests(); }, [fetchRequests]);
+    useLiveRefresh(() => fetchRequests({ silent: true }));
 
     const handleSubmit = async (e) => {
         e.preventDefault();

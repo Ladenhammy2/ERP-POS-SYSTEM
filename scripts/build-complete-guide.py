@@ -35,6 +35,9 @@ MODULES = [
         "meetings", "documents", "activities", "shifts", "attendance",
         "reports",
     ], "Human resources: staff, payroll, attendance, leave and HR tooling."),
+    ("Employee Portal", "portal", [
+        "employee-portal",
+    ], "The employee self-service portal: payslips, leave, attendance, plans, deliveries, sales, documents, meetings, activities and notifications — every record scoped to the caller's own employee identity."),
     ("CRM", "crm", [
         "module-lifecycle", "contacts", "followups", "proposals",
         "campaigns", "client-portal", "dashboard-reports", "settings",
@@ -52,6 +55,9 @@ MODULES = [
         "chart-of-accounts", "journals-transfers", "payment-accounts",
         "reports", "periods-integrity",
     ], "Double-entry ledger: chart of accounts, journals, mappings, reports and posting integrity."),
+    ("Assets", "assets", [
+        "assets",
+    ], "Physical asset register: allocations, revocations, maintenance and company-level settings."),
     ("System Monitor", "system-monitor", [
         "module-lifecycle", "system-monitor-page",
     ], "Live operations dashboard: online users, terminals, activity feed, server resources, alerts and security events."),
@@ -105,10 +111,11 @@ def main():
     parts = [
         "# Sehacore — Complete System Documentation\n",
         "> One combined guide covering every module of the system, in the "
-        "canonical order: POS, HRM, CRM, Repairs, Notification Center, "
-        "Accounting, then Administration (Users, Roles, Permissions, "
-        "Currencies, Settings, Companies, Branches, Audit Trail). Each "
-        "section starts on a new page.\n",
+        "canonical order: POS, HRM, Employee Portal, CRM, Repairs, "
+        "Notification Center, Accounting, Assets, System Monitor, then "
+        "Administration (Users, Roles, Permissions, Currencies, Settings, "
+        "Companies, Branches, Audit Trail). Each section starts on a new "
+        "page.\n",
         "\n## Contents\n",
     ]
 

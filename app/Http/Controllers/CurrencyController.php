@@ -71,6 +71,8 @@ class CurrencyController extends Controller
 
     public function store(Request $request)
     {
+        $this->assertSuperadmin();
+
         $validated = $request->validate([
             'code' => 'required|string|size:3|unique:currencies,code',
             'name' => 'required|string|max:255',
@@ -104,6 +106,8 @@ class CurrencyController extends Controller
 
     public function update(Request $request, Currency $currency)
     {
+        $this->assertSuperadmin();
+
         $validated = $request->validate([
             // Immutable — consumers store the code as a loose string (no
             // FK), so renaming orphans every reference silently.
@@ -125,6 +129,8 @@ class CurrencyController extends Controller
 
     public function destroy(Currency $currency)
     {
+        $this->assertSuperadmin();
+
         $breakdown = $this->referenceBreakdown($currency->code);
         if ($breakdown) {
             return response()->json([
@@ -141,6 +147,16 @@ class CurrencyController extends Controller
         });
 
         return response()->json(['message' => 'Currency deleted successfully']);
+    }
+
+    /**
+     * Currencies are platform-wide reference data — tenant admins read the
+     * list and pickers freely, but create/update/delete is the platform
+     * owner's alone. Enforced here, not just hidden in the UI.
+     */
+    private function assertSuperadmin(): void
+    {
+        abort_unless(Auth::user()?->isSuperadmin(), 403, 'Only the platform owner can manage currencies.');
     }
 
     /** code => total references, for the index decoration (one pass). */

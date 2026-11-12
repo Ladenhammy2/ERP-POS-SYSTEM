@@ -1,7 +1,7 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import { useToast } from '../../components/shared/ToastProvider';
-import { KpiCard, Button, Modal } from '../../components/shared';
+import { KpiCard, Button, Modal, useLiveRefresh } from '../../components/shared';
 import StatusBadge, { ExpiryBadge } from '../hrmbot/document/components/DocumentStatusBadge';
 import DocumentTypeBadge from '../hrmbot/document/components/DocumentTypeBadge';
 import MyDocumentTable from './MyDocumentTable';
@@ -17,8 +17,8 @@ export default function MyDocuments({ onNew, onView }) {
     const [actionLoading, setActionLoading] = useState(false);
     const toast = useToast();
 
-    const fetchData = async () => {
-        setLoading(true);
+    const fetchData = useCallback(async ({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         try {
             const [docsRes, reqRes] = await Promise.all([
                 axios.get('api/self/documents'),
@@ -28,13 +28,14 @@ export default function MyDocuments({ onNew, onView }) {
             setSummary(docsRes.data.summary || {});
             setRequiredTypes(reqRes.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load documents');
+            if (!silent) toast.error(err.response?.data?.message || 'Failed to load documents');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
-    };
+    }, [toast]);
 
-    useEffect(() => { fetchData(); }, []);
+    useEffect(() => { fetchData(); }, [fetchData]);
+    useLiveRefresh(() => fetchData({ silent: true }));
 
     const filteredDocs = useMemo(() => {
         if (activeTab === 'pending') return documents.filter((d) => d.status === 'pending_review');

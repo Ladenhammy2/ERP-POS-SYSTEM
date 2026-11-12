@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
-import { useCurrencyFormatter } from '../../../../components/shared';
+import { useCurrencyFormatter, useLiveRefresh } from '../../../../components/shared';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 import { ArrowLeft, Users, Image as ImageIcon, Star, BarChart3, QrCode, CheckCircle2, XCircle, Clock, Upload, Trash2, Award } from 'lucide-react';
 import { getCategoryMeta, getStatusMeta, getLocationMeta, getRsvpMeta } from '../components/activityConstants';
@@ -30,27 +30,27 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
     const toast = useToast();
     const { formatAmount } = useCurrencyFormatter();
 
-    const fetchActivity = async () => {
+    const fetchActivity = useCallback(async ({ silent = false } = {}) => {
         try {
             const res = await axios.get(`api/activities/${activityId}`);
             setActivity(res.data.data);
             setMedia(res.data.data.media || []);
             setFeedback(res.data.data.feedback || []);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load activity');
+            if (!silent) toast.error(err.response?.data?.message || 'Failed to load activity');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
-    };
+    }, [activityId, toast]);
 
-    const fetchParticipants = async () => {
+    const fetchParticipants = useCallback(async ({ silent = false } = {}) => {
         try {
             const res = await axios.get(`api/activities/${activityId}/participants`);
             setParticipants(res.data.data || []);
         } catch (err) {
-            toast.error('Failed to load participants');
+            if (!silent) toast.error('Failed to load participants');
         }
-    };
+    }, [activityId, toast]);
 
     const fetchFeedbackSummary = async () => {
         try {
@@ -83,7 +83,16 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
 
     useEffect(() => {
         fetchActivity();
-    }, [activityId]);
+    }, [fetchActivity]);
+
+    // Company live-refresh — activity, media and feedback always update;
+    // tab-scoped data refreshes only while its tab is open.
+    useLiveRefresh(() => {
+        fetchActivity({ silent: true });
+        if (activeTab === 'participants' || activeTab === 'checkin') fetchParticipants({ silent: true });
+        if (activeTab === 'feedback') fetchFeedbackSummary();
+        if (activeTab === 'analytics') fetchAnalytics();
+    });
 
     useEffect(() => {
         if (activeTab === 'participants') fetchParticipants();
@@ -157,6 +166,16 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
             toast.error(err.response?.data?.message || 'Upload failed');
         } finally {
             setUploading(false);
+        }
+    };
+
+    const handleMediaApprove = async (mediaId) => {
+        try {
+            await axios.post(`api/activity-media/${mediaId}/approve`);
+            toast.success('Media approved');
+            fetchActivity();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Approval failed');
         }
     };
 
@@ -470,14 +489,29 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                                     <div className="p-2">
                                         <p className="text-xs text-gray-500 dark:text-slate-400 truncate">{m.caption || m.media_type}</p>
                                         <p className="text-xs text-gray-400 dark:text-slate-500">by {m.uploader?.name || 'Unknown'}</p>
+                                        {!m.is_approved && (
+                                            <span className="inline-block mt-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">Pending review</span>
+                                        )}
                                     </div>
                                     {canManage && (
-                                        <button
-                                            onClick={() => handleMediaDelete(m.id)}
-                                            className="absolute top-2 right-2 p-1.5 bg-red-600 text-white rounded-lg opacity-0 group-hover:opacity-100 transition"
-                                        >
-                                            <Trash2 className="w-3.5 h-3.5" />
-                                        </button>
+                                        <div className="absolute top-2 right-2 flex gap-1.5 opacity-0 group-hover:opacity-100 transition">
+                                            {!m.is_approved && (
+                                                <button
+                                                    onClick={() => handleMediaApprove(m.id)}
+                                                    title="Approve"
+                                                    className="p-1.5 bg-green-600 text-white rounded-lg"
+                                                >
+                                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                                </button>
+                                            )}
+                                            <button
+                                                onClick={() => handleMediaDelete(m.id)}
+                                                title="Delete"
+                                                className="p-1.5 bg-red-600 text-white rounded-lg"
+                                            >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                            </button>
+                                        </div>
                                     )}
                                 </div>
                             ))}

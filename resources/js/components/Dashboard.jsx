@@ -3,6 +3,7 @@ import axios from 'axios';
 import { Layout, KpiCard, Button, LeaveCalendar, LineChart, DateRangePicker, useCurrencyFormatter, DataTable, WorldClock } from './shared';
 import { modulePages } from '../moduleRegistry';
 import { useEnabledModules } from '../navigation/enabledModules';
+import { isHrmKey } from '../navigation/adminNavigation';
 import { DollarSign, CreditCard, Users, TrendingUp, Building2, Receipt, UserCheck, Gift, MinusCircle, Wallet, Activity, Video, Bell, Package } from 'lucide-react';
 
 const namedLazy = (loader, name) => lazy(() => loader().then((m) => ({ default: m[name] })));
@@ -137,6 +138,9 @@ const CustomerDetailPage = namedLazy(() => import('../modules/posbot/reports'), 
 const SupplierDetailPage = namedLazy(() => import('../modules/posbot/reports'), 'SupplierDetailPage');
 const RecycleBinPage = namedLazy(() => import('../modules/posbot/trash'), 'RecycleBinPage');
 const AdminProfile = namedLazy(() => import('../modules/admin/AdminProfile'), 'default');
+const PlaceholderPage = namedLazy(() => import('../modules/admin/PlaceholderPage'), 'default');
+const DocumentationPage = namedLazy(() => import('../modules/admin/DocumentationPage'), 'default');
+const SystemUpdatesPage = namedLazy(() => import('../modules/admin/SystemUpdatesPage'), 'default');
 
 function PageLoader() {
     return (
@@ -249,18 +253,25 @@ export default function Dashboard({ user, onLogout }) {
     };
 
     useEffect(() => {
-        const params = {};
-        if (dateRange.start && dateRange.end) {
-            params.start_date = dateRange.start;
-            params.end_date = dateRange.end;
-        }
-        axios.get('api/dashboard/stats', { params }).then((res) => {
-            setDashboardStats(res.data.data);
-        }).catch((err) => { console.error('Dashboard stats error:', err?.response?.data); });
-        axios.get('api/dashboard/payroll-overview', { params }).then((res) => {
-            setPayrollChart(res.data.data || []);
-            setTrendsChart(res.data.trends || []);
-        }).catch((err) => { console.error('Payroll overview error:', err?.response?.data); });
+        const fetchWidgets = () => {
+            const params = {};
+            if (dateRange.start && dateRange.end) {
+                params.start_date = dateRange.start;
+                params.end_date = dateRange.end;
+            }
+            axios.get('api/dashboard/stats', { params }).then((res) => {
+                setDashboardStats(res.data.data);
+            }).catch((err) => { console.error('Dashboard stats error:', err?.response?.data); });
+            axios.get('api/dashboard/payroll-overview', { params }).then((res) => {
+                setPayrollChart(res.data.data || []);
+                setTrendsChart(res.data.trends || []);
+            }).catch((err) => { console.error('Payroll overview error:', err?.response?.data); });
+        };
+        fetchWidgets();
+        // Live refresh — window event keeps this component unsubscribed
+        // from the tick context, so the page tree isn't re-rendered.
+        window.addEventListener('app:live-refresh', fetchWidgets);
+        return () => window.removeEventListener('app:live-refresh', fetchWidgets);
     }, [currentCompanyId, dateRange.start, dateRange.end]);
 
     useEffect(() => {
@@ -585,6 +596,8 @@ export default function Dashboard({ user, onLogout }) {
             ? 'Supplier Detail'
             : activeKey === 'pos.terminal'
             ? 'POS Terminal'
+            : activeKey === 'pos.home'
+            ? 'POS Dashboard'
             : activeKey === 'home'
             ? 'Home'
             : activeKey === 'advance_salary'
@@ -597,9 +610,19 @@ export default function Dashboard({ user, onLogout }) {
             ? 'My Subscription'
             : activeKey === 'system.monitor'
             ? 'System Monitor'
+            : activeKey === 'system.updates'
+            ? 'System Updates'
+            : activeKey === 'documentation'
+            ? 'Documentation'
             : 'Dashboard';
 
     const renderContent = () => {
+        // Core HRM feature gated like a plug-in module — nav hides the
+        // items, this stops stale keys/direct URLs reaching HR pages.
+        if (isHrmKey(activeKey) && !(enabledModules?.includes('HRM'))) {
+            return <ModuleUnavailable />;
+        }
+
         if (activeKey === 'admin_profile') {
             return <AdminProfile user={user} />;
         }
@@ -608,13 +631,13 @@ export default function Dashboard({ user, onLogout }) {
             return <ChatPage onBack={() => setActiveKey('home')} />;
         }
 
-        if (activeKey === 'home') {
+        if (activeKey === 'home' || activeKey === 'pos.home') {
             const canViewDashboard = (user?.permissions || []).includes('pos_dashboard.view');
             return canViewDashboard ? <PosHomePage /> : <WorldClock />;
         }
 
         if (activeKey === 'pos.terminal') {
-            return <PosTerminalPage onBack={() => setActiveKey('home')} onViewSale={(saleId) => { setViewingSaleId(saleId); setActiveKey('pos.sales.view'); }} />;
+            return <PosTerminalPage onBack={() => setActiveKey('pos.home')} onViewSale={(saleId) => { setViewingSaleId(saleId); setActiveKey('pos.sales.view'); }} user={user} />;
         }
 
         if (activeKey === 'pos.products' || activeKey === 'pos.products.all' || activeKey === 'pos.products.category' || activeKey === 'pos.products.brand' || activeKey === 'pos.products.variation' || activeKey === 'pos.products.units' || activeKey === 'pos.products.warranty' || activeKey === 'pos.products.tax' || activeKey === 'pos.products.import' || activeKey === 'pos.products.import_stock') {
@@ -1369,6 +1392,14 @@ export default function Dashboard({ user, onLogout }) {
             return <MySubscriptionPage permissions={user?.permissions || []} user={user} />;
         }
 
+        if (activeKey === 'system.updates') {
+            return <SystemUpdatesPage />;
+        }
+
+        if (activeKey === 'documentation') {
+            return <DocumentationPage />;
+        }
+
         if (activeKey === 'pos.reports') {
             return <PosReportsTabbedPage
                 permissions={user?.permissions || []}
@@ -1452,7 +1483,7 @@ export default function Dashboard({ user, onLogout }) {
         }
 
         if (activeKey === 'currency') {
-            return <CurrencyPage permissions={user?.permissions || []} />;
+            return <CurrencyPage permissions={user?.permissions || []} user={user} />;
         }
 
         if (activeKey === 'settings' || activeKey === 'settings.general') {
@@ -2075,7 +2106,7 @@ export default function Dashboard({ user, onLogout }) {
             hasCompanyAccess={hasCompanyAccess}
             posButtonKey="pos.terminal"
             hideSidebar={activeKey === 'pos.terminal'}
-            onBack={activeKey === 'home' || activeKey === 'pos.terminal' ? null : () => window.history.back()}
+            onBack={activeKey === 'home' || activeKey === 'pos.home' || activeKey === 'pos.terminal' ? null : () => window.history.back()}
             onNotificationClick={(n) => {
                 if (n.data?.meeting_id) {
                     setViewingMeetingId(n.data.meeting_id);

@@ -70,6 +70,14 @@ class RoleController extends Controller
             return response()->json(['message' => 'No company context — cannot create a role.'], 422);
         }
 
+        // Minting a role definition is company-level config — the catalog
+        // can power (or expose) users across every branch, not just the
+        // creator's slice. Restricted actors keep read visibility (visibleTo)
+        // but can't author tenant-wide grants.
+        if (! $actor->isSuperadmin()) {
+            \App\Support\BranchScope::assertCanViewCompanyLevel();
+        }
+
         $validated = $request->validate([
             'name' => [
                 'required', 'string', 'max:255',
@@ -78,7 +86,7 @@ class RoleController extends Controller
                 ),
             ],
             'code' => ['required', 'string', 'max:100', 'unique:roles,code'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
             'company_id' => ['nullable', 'exists:companies,id'],
         ]);
@@ -153,7 +161,7 @@ class RoleController extends Controller
                     ->where(fn ($q) => $targetCompanyId ? $q->where('company_id', $targetCompanyId) : $q->whereNull('company_id')),
             ],
             'code' => ['required', 'string', 'max:100', Rule::unique('roles', 'code')->ignore($role->id)],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
             'company_id' => ['nullable', 'exists:companies,id'],
         ]);
@@ -265,13 +273,11 @@ class RoleController extends Controller
      */
     private function flagWritableAndSystem(iterable $roles, \App\Models\User $actor): void
     {
-        $accessible = $actor->isSuperadmin()
-            ? null
-            : $actor->accessibleCompanies()->pluck('id');
-
         foreach ($roles as $role) {
+            // Mirrors isWritableBy: unrestricted membership in the owning
+            // tenant, not mere branch-derived reach.
             $role->is_writable = $actor->isSuperadmin()
-                || ($role->company_id !== null && $accessible->contains($role->company_id));
+                || ($role->company_id !== null && $actor->hasCompanyAccess($role->company_id));
             $role->is_system = in_array($role->code, self::SYSTEM_ROLES, true);
         }
     }

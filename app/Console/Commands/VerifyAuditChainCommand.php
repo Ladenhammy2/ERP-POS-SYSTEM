@@ -12,6 +12,8 @@ use Illuminate\Console\Command;
  */
 class VerifyAuditChainCommand extends Command
 {
+    // scope-exempt: integrity check spans the entire audit hash chain by design; read-only, returns nothing tenant-specific.
+
     protected $signature = 'audit:verify-chain';
 
     protected $description = 'Verify the audit_logs hash chain (detect deleted or mutated audit rows)';

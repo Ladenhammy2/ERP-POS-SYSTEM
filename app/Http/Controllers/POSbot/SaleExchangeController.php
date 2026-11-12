@@ -35,13 +35,13 @@ class SaleExchangeController extends Controller
             'sale_id' => ['required', \App\Support\TenantRule::exists('sales')],
             'return_date' => ['required', 'date'],
             'reason' => ['required', 'in:CUSTOMER_RETURN,DAMAGED,WRONG_PRODUCT,DEFECTIVE,WRONG_SIZE,OTHER'],
-            'notes' => ['nullable', 'string'],
-            'customer_id' => ['nullable', \App\Support\TenantRule::exists('customers')],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'customer_id' => ['nullable', \App\Support\TenantRule::existsForBranch('customers')],
             'return_items' => ['required', 'array', 'min:1'],
             'return_items.*.sale_item_id' => ['required', \App\Support\TenantRule::existsForParent('sale_items', 'sales', 'sale_id')],
             'return_items.*.quantity' => ['required', 'numeric', 'min:0.01'],
             'return_items.*.condition' => ['required', 'in:RESALABLE,DAMAGED,DEFECTIVE,EXPIRED,OTHER'],
-            'new_items' => ['nullable', 'array'],
+            'new_items' => ['nullable', 'array', 'max:500'],
             'new_items.*.product_id' => ['required', \App\Support\TenantRule::exists('products')],
             'new_items.*.batch_id' => ['nullable', \App\Support\TenantRule::exists('product_batches')],
             'new_items.*.quantity' => ['required', 'numeric', 'min:0.01'],
@@ -55,6 +55,14 @@ class SaleExchangeController extends Controller
             'settlement_account_id' => ['nullable', \App\Support\AccountingPoster::paymentAccountRule()],
             'settlement_reference_no' => ['nullable', 'string', 'max:255'],
         ]);
+
+        // Settlement money lands on the original sale's branch — the
+        // account must match it or be company-level.
+        $subjectBranch = \App\Models\POSbot\Sale::whereKey((int) $validated['sale_id'])->value('branch_id');
+        \App\Support\AccountingPoster::assertPaymentAccountForBranch(
+            $validated['settlement_account_id'] ?? null,
+            $subjectBranch === null ? null : (int) $subjectBranch
+        );
 
         \App\Support\BackdatePolicy::assert($validated['return_date'], 'return date');
         \App\Support\TenantRule::assertActive('products', array_column($validated['new_items'] ?? [], 'product_id'));

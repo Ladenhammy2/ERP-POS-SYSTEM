@@ -326,13 +326,15 @@
         <thead>
             <tr>
                 <th style="width: 5%;">#</th>
-                <th style="width: 25%;">Product</th>
-                <th style="width: 12%;">Batch #</th>
-                <th style="width: 10%;" class="center">Direction</th>
-                <th style="width: 11%;" class="right">Current Qty</th>
-                <th style="width: 11%;" class="right">Adj Qty</th>
-                <th style="width: 11%;" class="right">New Qty</th>
-                <th style="width: 15%;">Reason</th>
+                <th style="width: 21%;">Product</th>
+                <th style="width: 10%;">Batch #</th>
+                <th style="width: 9%;" class="center">Direction</th>
+                <th style="width: 9%;" class="right">Current Qty</th>
+                <th style="width: 8%;" class="right">Adj Qty</th>
+                <th style="width: 9%;" class="right">New Qty</th>
+                <th style="width: 10%;" class="right">Unit Cost</th>
+                <th style="width: 10%;" class="right">Value</th>
+                <th style="width: 9%;">Reason</th>
             </tr>
         </thead>
         <tbody>
@@ -356,6 +358,8 @@
                     <td class="right">{{ $fmtNum($item->current_quantity) }}</td>
                     <td class="right">{{ $fmtNum($item->adjusted_quantity) }}</td>
                     <td class="right" style="font-weight: 600;">{{ $fmtNum($item->new_quantity) }}</td>
+                    <td class="right">{{ $currencyCode }} {{ $fmtNum($item->unit_cost) }}</td>
+                    <td class="right" style="font-weight: 600;">{{ $currencyCode }} {{ $fmtNum($item->line_value) }}</td>
                     <td>{{ $reasonLabels[$item->reason] ?? $item->reason }}</td>
                 </tr>
             @endforeach
@@ -368,9 +372,21 @@
                 <td class="label">Total Line Items</td>
                 <td class="value">{{ $adjustment->total_items }}</td>
             </tr>
-            <tr class="grand-total">
+            <tr>
                 <td class="label">Net Stock Adjustment</td>
                 <td class="value">{{ ($adjustment->net_quantity >= 0 ? '+' : '') . $fmtNum($adjustment->net_quantity) }} units</td>
+            </tr>
+            <tr>
+                <td class="label">Value Added</td>
+                <td class="value">{{ $currencyCode }} {{ $fmtNum($adjustment->value_added) }}</td>
+            </tr>
+            <tr>
+                <td class="label">Value Written Off</td>
+                <td class="value">{{ $currencyCode }} {{ $fmtNum($adjustment->value_written_off) }}</td>
+            </tr>
+            <tr class="grand-total">
+                <td class="label">Net Adjustment Value</td>
+                <td class="value">{{ $currencyCode }} {{ ($adjustment->net_value >= 0 ? '+' : '-') . $fmtNum(abs($adjustment->net_value)) }}</td>
             </tr>
         </table>
     </div>

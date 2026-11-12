@@ -109,7 +109,7 @@ class CashPayoutRequiredTest extends TestCase
             'company_id' => $company->id,
             'po_number' => 'PO-' . uniqid(),
             'supplier_id' => $supplier->id,
-            'order_date' => '2026-10-28',
+            'order_date' => now()->toDateString(),
             'status' => 'PARTIALLY_RECEIVED',
             'payment_status' => 'UNPAID',
             'total_amount' => 100,
@@ -136,7 +136,7 @@ class CashPayoutRequiredTest extends TestCase
         return Expense::create([
             'company_id' => $company->id,
             'expense_number' => 'EXP-' . uniqid(),
-            'expense_date' => '2026-10-28',
+            'expense_date' => now()->toDateString(),
             'description' => 'Office supplies',
             'amount' => 50,
             'amount_paid' => 0,
@@ -154,7 +154,7 @@ class CashPayoutRequiredTest extends TestCase
         $po = $this->makeReceivableOrder($company, $owner); // F5 — payer must differ from PO creator
 
         $response = $this->actingAs($buyer)->postJson("/api/purchase-orders/{$po->id}/payments", [
-            'payment_date' => '2026-10-28',
+            'payment_date' => now()->toDateString(),
             'amount' => 40,
             'payment_method' => 'CASH',
         ]);
@@ -171,7 +171,7 @@ class CashPayoutRequiredTest extends TestCase
         $po = $this->makeReceivableOrder($company, $owner);
 
         $this->actingAs($buyer)->postJson("/api/purchase-orders/{$po->id}/payments", [
-            'payment_date' => '2026-10-28',
+            'payment_date' => now()->toDateString(),
             'amount' => 40,
             'payment_method' => 'CASH_UNLINKED',
         ])->assertStatus(422)->assertJsonPath('register_required', true);
@@ -186,7 +186,7 @@ class CashPayoutRequiredTest extends TestCase
         $po = $this->makeReceivableOrder($company, $owner);
 
         $this->actingAs($buyer)->postJson("/api/purchase-orders/{$po->id}/payments", [
-            'payment_date' => '2026-10-28',
+            'payment_date' => now()->toDateString(),
             'amount' => 40,
             'payment_method' => 'BANK_TRANSFER',
         ])->assertStatus(201);
@@ -203,7 +203,7 @@ class CashPayoutRequiredTest extends TestCase
         $po = $this->makeReceivableOrder($company, $owner);
 
         $this->actingAs($buyer)->postJson("/api/purchase-orders/{$po->id}/payments", [
-            'payment_date' => '2026-10-28',
+            'payment_date' => now()->toDateString(),
             'amount' => 40,
             'payment_method' => 'CASH',
         ])->assertStatus(201);
@@ -218,7 +218,7 @@ class CashPayoutRequiredTest extends TestCase
         $expense = $this->makeApprovedExpense($company, $clerk);
 
         $response = $this->actingAs($clerk)->postJson("/api/expenses/{$expense->id}/payments", [
-            'payment_date' => '2026-10-28',
+            'payment_date' => now()->toDateString(),
             'amount' => 50,
             'payment_method' => 'CASH',
         ]);
@@ -236,7 +236,7 @@ class CashPayoutRequiredTest extends TestCase
         $expense = $this->makeApprovedExpense($company, $clerk);
 
         $this->actingAs($clerk)->postJson("/api/expenses/{$expense->id}/payments", [
-            'payment_date' => '2026-10-28',
+            'payment_date' => now()->toDateString(),
             'amount' => 50,
             'payment_method' => 'CASH',
         ])->assertStatus(201);
@@ -252,7 +252,7 @@ class CashPayoutRequiredTest extends TestCase
         // Inline initial payments no longer exist — any payment on creation
         // is rejected; only the dedicated payments endpoint records cash.
         $response = $this->actingAs($clerk)->postJson('/api/expenses', [
-            'expense_date' => '2026-10-28',
+            'expense_date' => now()->toDateString(),
             'description' => 'Fuel',
             'amount' => 30,
             'status' => 'DRAFT',
@@ -278,7 +278,7 @@ class CashPayoutRequiredTest extends TestCase
             'company_id' => $company->id,
             'po_number' => 'PO-' . uniqid(),
             'supplier_id' => $supplier->id,
-            'order_date' => '2026-10-28',
+            'order_date' => now()->toDateString(),
             'status' => 'ORDERED',
             'payment_status' => 'UNPAID',
             'total_amount' => 100,
@@ -299,7 +299,7 @@ class CashPayoutRequiredTest extends TestCase
         $response = $this->actingAs($receiver)->postJson('/api/grns', [
             'purchase_order_id' => $po->id,
             'supplier_id' => $supplier->id,
-            'received_date' => '2026-10-28',
+            'received_date' => now()->toDateString(),
             'items' => [[
                 'po_item_id' => $item->id,
                 'product_id' => $product->id,
@@ -312,7 +312,7 @@ class CashPayoutRequiredTest extends TestCase
                 'enabled' => true,
                 'method' => 'CASH',
                 'amount' => 100,
-                'date' => '2026-10-28',
+                'date' => now()->toDateString(),
             ],
         ]);
 
@@ -330,7 +330,7 @@ class CashPayoutRequiredTest extends TestCase
         $po = $this->makeReceivableOrder($company, $owner);
 
         $this->actingAs($manager)->postJson("/api/purchase-orders/{$po->id}/payments", [
-            'payment_date' => '2026-10-28',
+            'payment_date' => now()->toDateString(),
             'amount' => 40,
             'payment_method' => 'CASH',
         ])->assertStatus(201);

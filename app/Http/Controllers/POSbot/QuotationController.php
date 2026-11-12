@@ -115,7 +115,7 @@ class QuotationController extends Controller
     public function nextQuoteNo(): JsonResponse
     {
         return response()->json([
-            'data' => ['quote_number' => Quotation::generateQuoteNo()],
+            'data' => ['quote_number' => Quotation::peekQuoteNo()],
         ]);
     }
 
@@ -181,13 +181,16 @@ class QuotationController extends Controller
 
         $validated = $request->validate([
             Idempotent::FIELD => Idempotent::rule(),
-            'customer_id' => ['nullable', \App\Support\TenantRule::exists('customers')],
+            'customer_id' => ['nullable', \App\Support\TenantRule::existsForBranch('customers')],
             'sales_person_id' => ['nullable', \App\Support\TenantRule::companyUser()],
             'quote_date' => ['required', 'date'],
             'valid_until' => ['required', 'date', 'after_or_equal:quote_date'],
             'status' => ['nullable', 'in:DRAFT,SENT'],
             'branch_id' => ['nullable', 'integer', 'min:0'],
-            'notes' => ['nullable', 'string'],
+            'invoice_discount_type' => ['nullable', 'in:NONE,FIXED,PERCENTAGE'],
+            'invoice_discount_value' => ['nullable', 'numeric', 'min:0'],
+            'order_tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', \App\Support\TenantRule::exists('products')],
             'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
@@ -204,6 +207,15 @@ class QuotationController extends Controller
         // exists targets — a crafted request could quote discontinued
         // stock.
         \App\Support\TenantRule::assertActive('products', array_column($validated['items'], 'product_id'));
+
+        $invoiceDiscountType = $validated['invoice_discount_type'] ?? 'NONE';
+        $invoiceDiscountValue = (float) ($validated['invoice_discount_value'] ?? 0);
+        $orderTaxRate = (float) ($validated['order_tax_rate'] ?? 0);
+
+        // Prices are customer-facing even on a quote — the catalog floor
+        // and discount cap apply before the document is ever stored.
+        \App\Support\PricingPolicy::assert($validated['items'], 'retail', null, Auth::user(),
+            ['invoice_discount_type' => $invoiceDiscountType, 'invoice_discount_value' => $invoiceDiscountValue]);
 
         $itemTaxes = $this->resolveLineTaxes($validated);
         $quoteNumber = Quotation::generateQuoteNo();
@@ -224,7 +236,7 @@ class QuotationController extends Controller
 
         $quotation = null;
 
-        $quotation = Idempotent::run($request, Quotation::class, fn () => DB::transaction(function () use ($request, $validated, $quoteNumber, $status, $branchId, $itemTaxes) {
+        $quotation = Idempotent::run($request, Quotation::class, fn () => DB::transaction(function () use ($request, $validated, $quoteNumber, $status, $branchId, $itemTaxes, $invoiceDiscountType, $invoiceDiscountValue, $orderTaxRate) {
             $grossSubtotal = 0;
             $discountTotal = 0;
             $netSubtotal = 0;
@@ -240,6 +252,9 @@ class QuotationController extends Controller
                 'quote_date' => $validated['quote_date'],
                 'valid_until' => $validated['valid_until'],
                 'status' => $status,
+                'invoice_discount_type' => $invoiceDiscountType,
+                'invoice_discount_value' => $invoiceDiscountValue,
+                'order_tax_rate' => $orderTaxRate,
                 'notes' => $validated['notes'] ?? null,
                 'created_by' => Auth::id(),
             ]);
@@ -287,12 +302,18 @@ class QuotationController extends Controller
                 $grandTotal += $lineTotal;
             }
 
+            $invoiceDiscountAmount = $this->calculateDiscountAmount($grandTotal, $invoiceDiscountType, $invoiceDiscountValue);
+            $afterInvoiceDiscount = $grandTotal - $invoiceDiscountAmount;
+            $orderTaxAmount = $afterInvoiceDiscount * ($orderTaxRate / 100);
+
             $quotation->update([
                 'gross_subtotal' => $grossSubtotal,
                 'discount_total' => $discountTotal,
+                'invoice_discount_amount' => $invoiceDiscountAmount,
                 'net_subtotal' => $netSubtotal,
                 'tax_total' => $taxTotal,
-                'grand_total' => $grandTotal,
+                'order_tax_amount' => $orderTaxAmount,
+                'grand_total' => $afterInvoiceDiscount + $orderTaxAmount,
             ]);
 
             if ($quotation->wasRecentlyCreated) {
@@ -334,13 +355,16 @@ class QuotationController extends Controller
         }
 
         $validated = $request->validate([
-            'customer_id' => ['nullable', \App\Support\TenantRule::exists('customers')],
+            'customer_id' => ['nullable', \App\Support\TenantRule::existsForBranch('customers')],
             'sales_person_id' => ['nullable', \App\Support\TenantRule::companyUser()],
             'quote_date' => ['required', 'date'],
             'valid_until' => ['required', 'date', 'after_or_equal:quote_date'],
             'status' => ['nullable', 'in:DRAFT,SENT'],
             'branch_id' => ['nullable', 'integer', 'min:0'],
-            'notes' => ['nullable', 'string'],
+            'invoice_discount_type' => ['nullable', 'in:NONE,FIXED,PERCENTAGE'],
+            'invoice_discount_value' => ['nullable', 'numeric', 'min:0'],
+            'order_tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', \App\Support\TenantRule::exists('products')],
             'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
@@ -358,12 +382,28 @@ class QuotationController extends Controller
             array_column($validated['items'], 'product_id'),
             $quotation->items()->pluck('product_id')->all());
 
+        // Omitted discount/tax fields keep the stored values — an edit
+        // that doesn't send them can't silently wipe a converted sale's
+        // invoice discount.
+        $invoiceDiscountType = $validated['invoice_discount_type'] ?? ($quotation->invoice_discount_type ?: 'NONE');
+        $invoiceDiscountValue = array_key_exists('invoice_discount_value', $validated)
+            ? (float) $validated['invoice_discount_value']
+            : (float) $quotation->invoice_discount_value;
+        $orderTaxRate = array_key_exists('order_tax_rate', $validated)
+            ? (float) $validated['order_tax_rate']
+            : (float) $quotation->order_tax_rate;
+
+        // Lines unchanged from the stored document are exempt — a
+        // quantity edit never re-gates a manager-priced line.
+        \App\Support\PricingPolicy::assert($validated['items'], 'retail', $quotation->items()->get(), Auth::user(),
+            ['invoice_discount_type' => $invoiceDiscountType, 'invoice_discount_value' => $invoiceDiscountValue]);
+
         $itemTaxes = $this->resolveLineTaxes($validated);
         $oldValues = $quotation->getAttributes();
         $status = $validated['status'] ?? $quotation->status;
         $branchId = \App\Support\BranchScope::writableBranchId($request, $quotation->branch_id);
 
-        DB::transaction(function () use ($validated, $quotation, $oldValues, $status, $branchId, $itemTaxes) {
+        DB::transaction(function () use ($validated, $quotation, $oldValues, $status, $branchId, $itemTaxes, $invoiceDiscountType, $invoiceDiscountValue, $orderTaxRate) {
             $grossSubtotal = 0;
             $discountTotal = 0;
             $netSubtotal = 0;
@@ -377,6 +417,9 @@ class QuotationController extends Controller
                 'quote_date' => $validated['quote_date'],
                 'valid_until' => $validated['valid_until'],
                 'status' => $status,
+                'invoice_discount_type' => $invoiceDiscountType,
+                'invoice_discount_value' => $invoiceDiscountValue,
+                'order_tax_rate' => $orderTaxRate,
                 'notes' => $validated['notes'] ?? null,
             ]);
 
@@ -426,12 +469,18 @@ class QuotationController extends Controller
                 $grandTotal += $lineTotal;
             }
 
+            $invoiceDiscountAmount = $this->calculateDiscountAmount($grandTotal, $invoiceDiscountType, $invoiceDiscountValue);
+            $afterInvoiceDiscount = $grandTotal - $invoiceDiscountAmount;
+            $orderTaxAmount = $afterInvoiceDiscount * ($orderTaxRate / 100);
+
             $quotation->update([
                 'gross_subtotal' => $grossSubtotal,
                 'discount_total' => $discountTotal,
+                'invoice_discount_amount' => $invoiceDiscountAmount,
                 'net_subtotal' => $netSubtotal,
                 'tax_total' => $taxTotal,
-                'grand_total' => $grandTotal,
+                'order_tax_amount' => $orderTaxAmount,
+                'grand_total' => $afterInvoiceDiscount + $orderTaxAmount,
             ]);
 
             $this->logAudit('updated', $quotation, $oldValues, $quotation->fresh()->getAttributes());
@@ -664,7 +713,7 @@ class QuotationController extends Controller
                             $batchId = $batch->id;
                         }
 
-                        $batchSplits[] = ['batch_id' => $batch->id, 'quantity' => $batchQty];
+                        $batchSplits[] = ['batch_id' => $batch->id, 'quantity' => $batchQty, 'batch_number' => $batch->batch_number];
                         $remainingQty -= $batchQty;
                     }
                 }
@@ -708,37 +757,47 @@ class QuotationController extends Controller
                             'message' => "Insufficient stock for product {$product->name}. Available: ".(float) $masterStock->fresh()->available_quantity.", Requested: {$qty}",
                         ], 422));
                     }
-                    $originalQty = (float) $masterStock->quantity + $qty;
-
                     $customer = $quotation->customer;
-                    StockMovement::log([
+                    foreach (\App\Models\POSbot\SaleItemBatch::movementPayloads($batchSplits, $qty, (float) $masterStock->quantity, [
                         'product_id' => $item->product_id,
-                        'batch_id' => $batchId,
+                        'branch_id' => $branchId,
                         'movement_type' => 'POS_SALE',
                         'reference_no' => $invoiceNo,
                         'reference_type' => 'SALE',
                         'party_name' => $customer?->name ?? 'Walk-in Customer',
-                        'original_qty' => $originalQty,
-                        'quantity_delta' => -$qty,
-                        'new_qty' => (float) $masterStock->quantity,
                         'unit_cost' => $unitCost,
                         'notes' => "Sale from quotation {$quotation->quote_number}: {$invoiceNo}",
-                    ]);
+                    ]) as $movementPayload) {
+                        StockMovement::log($movementPayload);
+                    }
                 }
             }
 
+            $invoiceDiscountType = $quotation->invoice_discount_type ?: 'NONE';
+            $invoiceDiscountValue = (float) $quotation->invoice_discount_value;
+            $invoiceDiscountAmount = $this->calculateDiscountAmount($grandTotal, $invoiceDiscountType, $invoiceDiscountValue);
+            $afterInvoiceDiscount = $grandTotal - $invoiceDiscountAmount;
+            $orderTaxRate = (float) $quotation->order_tax_rate;
+            $orderTaxAmount = $afterInvoiceDiscount * ($orderTaxRate / 100);
+            $finalGrandTotal = $afterInvoiceDiscount + $orderTaxAmount;
+
             // Conversion mints a fully-unpaid completed sale — the whole
             // total becomes receivable, so the credit ceiling applies.
-            \App\Support\CreditPolicy::assertCanExtend($quotation->customer_id, $grandTotal, $sale->id);
+            \App\Support\CreditPolicy::assertCanExtend($quotation->customer_id, $finalGrandTotal, $sale->id);
 
             $sale->update([
                 'gross_subtotal' => $grossSubtotal,
                 'discount_total' => $discountTotal,
+                'invoice_discount_type' => $invoiceDiscountType,
+                'invoice_discount_value' => $invoiceDiscountValue,
+                'invoice_discount_amount' => $invoiceDiscountAmount,
                 'net_subtotal' => $netSubtotal,
                 'tax_total' => $taxTotal,
-                'grand_total' => $grandTotal,
+                'order_tax_rate' => $orderTaxRate,
+                'order_tax_amount' => $orderTaxAmount,
+                'grand_total' => $finalGrandTotal,
                 'amount_paid' => 0,
-                'balance_due' => $grandTotal,
+                'balance_due' => $finalGrandTotal,
                 'payment_status' => 'UNPAID',
             ]);
 

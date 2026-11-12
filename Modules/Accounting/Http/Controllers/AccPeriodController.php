@@ -24,6 +24,10 @@ class AccPeriodController extends Controller
 
     public function close(Request $request): JsonResponse
     {
+        // Periods are company-global — closing/reopening one freezes (or
+        // rewrites) EVERY branch's books, so this lever is unrestricted-only.
+        \App\Support\BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'year' => ['required', 'integer', 'min:2000', 'max:2100'],
             'month' => ['required', 'integer', 'min:1', 'max:12'],
@@ -58,6 +62,8 @@ class AccPeriodController extends Controller
 
     public function reopen(Request $request): JsonResponse
     {
+        \App\Support\BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'year' => ['required', 'integer', 'min:2000', 'max:2100'],
             'month' => ['required', 'integer', 'min:1', 'max:12'],

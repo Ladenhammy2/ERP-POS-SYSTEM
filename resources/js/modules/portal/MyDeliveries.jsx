@@ -1,6 +1,7 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import { useToast } from '../../components/shared/ToastProvider';
+import { useLiveRefresh } from '../../components/shared';
 import Modal from '../../components/shared/Modal';
 import { Truck } from 'lucide-react';
 import MyDeliveryTable from './MyDeliveryTable';
@@ -16,21 +17,20 @@ export default function MyDeliveries({ onNew, onEdit, onView }) {
     const [actionLoading, setActionLoading] = useState(false);
     const toast = useToast();
 
-    const fetchDeliveries = async () => {
-        setLoading(true);
+    const fetchDeliveries = useCallback(async ({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         try {
             const res = await axios.get('api/self/deliveries');
             setDeliveries(res.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load your deliveries');
+            if (!silent) toast.error(err.response?.data?.message || 'Failed to load your deliveries');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
-    };
+    }, [toast]);
 
-    useEffect(() => {
-        fetchDeliveries();
-    }, []);
+    useEffect(() => { fetchDeliveries(); }, [fetchDeliveries]);
+    useLiveRefresh(() => fetchDeliveries({ silent: true }));
 
     const handleDelete = async (item) => {
         try {

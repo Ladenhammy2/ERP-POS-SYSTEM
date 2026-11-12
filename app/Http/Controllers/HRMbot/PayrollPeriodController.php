@@ -92,9 +92,21 @@ class PayrollPeriodController extends Controller
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
+            // 0 = company-level period (covers every branch) — unrestricted
+            // users only; a filled id is assertCanAccess-gated.
+            'branch_id' => ['nullable', 'integer', 'min:0'],
         ]);
 
-        $branchId = $this->newPeriodBranchId();
+        $branchId = BranchScope::writableBranchId($request, session('current_branch_id') ? (int) session('current_branch_id') : null);
+
+        // A restricted user must land on a real branch — a NULL period
+        // covers the whole company, which is a company-level write.
+        if ($branchId === null && BranchScope::accessibleIds() !== null) {
+            return response()->json([
+                'message' => 'Select a branch for this payroll period — company-level periods are restricted to company-level users.',
+                'errors' => ['branch_id' => ['branch_required']],
+            ], 422);
+        }
 
         if ($this->nameExists($validated['name'], null, $branchId)) {
             return response()->json([
@@ -108,6 +120,7 @@ class PayrollPeriodController extends Controller
             ], 422);
         }
 
+        $validated['branch_id'] = $branchId;
         $period = PayrollPeriod::create($validated);
 
         $this->logAudit('created', $period, null, $period->getAttributes());
@@ -138,6 +151,8 @@ class PayrollPeriodController extends Controller
 
     public function update(Request $request, PayrollPeriod $payrollPeriod): JsonResponse
     {
+        $this->assertWritable($payrollPeriod);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'start_date' => ['required', 'date'],
@@ -171,6 +186,8 @@ class PayrollPeriodController extends Controller
 
     public function destroy(PayrollPeriod $payrollPeriod): JsonResponse
     {
+        $this->assertWritable($payrollPeriod);
+
         // Close (soft-delete) the period. The row is retained so every
         // attached payslip keeps its period label; it simply disappears from
         // pickers and active lists.
@@ -225,27 +242,14 @@ class PayrollPeriodController extends Controller
     }
 
     /**
-     * The branch_id a new period will be stamped with — mirrors the
-     * BelongsToCompany creating hook (session branch, else the single
-     * accessible branch for restricted users, else NULL = company-level).
+     * Company-level (NULL-branch) periods cover every branch — writing one
+     * is a company-level act, gated like every other module's masters.
      */
-    private function newPeriodBranchId(): ?int
+    private function assertWritable(PayrollPeriod $period): void
     {
-        $branchId = session('current_branch_id');
-        if ($branchId) {
-            return (int) $branchId;
+        if ($period->branch_id === null) {
+            BranchScope::assertCanViewCompanyLevel();
         }
-
-        $user = Auth::user();
-        $companyId = session('current_company_id');
-        if ($user && $companyId && ! $user->isSuperadmin() && ! $user->hasCompanyAccess($companyId)) {
-            $accessible = $user->accessibleBranchIds($companyId);
-            if (is_array($accessible) && count($accessible) === 1) {
-                return (int) $accessible[0];
-            }
-        }
-
-        return null;
     }
 
     private function logAudit(string $action, ?PayrollPeriod $period, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null): void

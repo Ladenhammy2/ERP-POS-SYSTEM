@@ -12,9 +12,11 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Session;
 use Modules\Notifications\Database\Seeders\NotificationsSeeder;
 use Modules\Notifications\Models\NtfLog;
+use Modules\Notifications\Services\DispatchService;
 use Modules\Notifications\Models\NtfSetting;
 use Modules\Notifications\Models\NtfTemplate;
 use Modules\Notifications\Support\TagParser;
@@ -40,6 +42,10 @@ class NotificationHardeningTest extends TestCase
         $user = User::factory()->create(['role' => 'admin']);
         $user->companies()->attach($company);
         Session::put('current_company_id', $company->id);
+        // NTF-08 — settings/template/send/resend sit behind
+        // password.confirm; these tests exercise authorization, so the
+        // marker rides along like current_company_id.
+        Session::put('auth.password_confirmed_at', time());
 
         return $user;
     }
@@ -59,6 +65,7 @@ class NotificationHardeningTest extends TestCase
             $user->branches()->attach($branch);
         }
         Session::put('current_company_id', $company->id);
+        Session::put('auth.password_confirmed_at', time());
 
         return $user;
     }
@@ -276,7 +283,9 @@ class NotificationHardeningTest extends TestCase
         $masked = NtfSetting::forCompany($company->id)->masked();
 
         $this->assertSame('••••••••', $masked['sms_config']['headers']['Authorization']);
-        $this->assertSame('ok', $masked['sms_config']['headers']['X-Other']);
+        // NTF-02 — headers is an opaque credential map: every leaf is
+        // masked, not just key-named ones.
+        $this->assertSame('••••••••', $masked['sms_config']['headers']['X-Other']);
     }
 
     public function test_masked_secrets_echoed_back_are_preserved_recursively(): void
@@ -348,14 +357,14 @@ class NotificationHardeningTest extends TestCase
         $admin = $this->makeAdmin($company);
 
         $this->actingAs($admin)->putJson('notifications/api/settings', [
-            'smtp_config' => ['host' => 'smtp.example.com', 'password' => 'real-secret'],
+            'smtp_config' => ['host' => '192.168.1.25', 'password' => 'R3al!x1'],
         ])->assertOk();
 
         $audit = AuditLog::withoutGlobalScopes()
             ->where('module', 'notifications')->where('action', 'settings_updated')->latest('id')->first();
 
         $this->assertNotNull($audit);
-        $this->assertStringNotContainsString('real-secret', json_encode($audit->new_values));
+        $this->assertStringNotContainsString('R3al!x1', json_encode($audit->new_values));
     }
 
     public function test_test_email_only_goes_to_own_address_without_override(): void
@@ -788,5 +797,351 @@ class NotificationHardeningTest extends TestCase
 
         $this->assertSame(2, NtfLog::withoutGlobalScopes()
             ->where('template_for', 'security_alert')->where('channel', 'in_app')->count());
+    }
+
+    // ─── NTF-01: SSRF — resolved-IP validation + send-time recheck ──
+
+    public function test_metadata_ip_literals_and_mapped_ipv6_are_rejected(): void
+    {
+        $company = $this->makeCompany();
+        $admin = $this->makeAdmin($company);
+
+        foreach ([
+            'http://169.254.169.254/latest/meta-data',
+            'http://169.254.170.2/v2/credentials',
+            'http://169.254.42.42/x',
+            'https://[::ffff:169.254.169.254]/x',
+            'http://0.0.0.1/x',
+        ] as $url) {
+            $this->actingAs($admin)->putJson('notifications/api/settings', [
+                'sms_config' => ['url' => $url],
+            ])->assertStatus(422);
+        }
+    }
+
+    public function test_private_lan_and_loopback_gateways_are_allowed(): void
+    {
+        $company = $this->makeCompany();
+        $admin = $this->makeAdmin($company);
+
+        // RFC1918/LAN gateways over http are a legitimate deployment —
+        // only metadata/link-local space is refused.
+        $this->actingAs($admin)->putJson('notifications/api/settings', [
+            'sms_config' => ['url' => 'http://192.168.1.25:8080/send'],
+        ])->assertOk();
+        $this->actingAs($admin)->putJson('notifications/api/settings', [
+            'sms_config' => ['url' => 'http://localhost:8080/send'],
+        ])->assertOk();
+    }
+
+    public function test_unresolvable_host_must_use_https(): void
+    {
+        $company = $this->makeCompany();
+        $admin = $this->makeAdmin($company);
+
+        // An unresolvable host can't prove it's private — plaintext is
+        // refused (send-time recheck stays authoritative for delivery).
+        $this->actingAs($admin)->putJson('notifications/api/settings', [
+            'sms_config' => ['url' => 'http://no-such-host.invalid/send'],
+        ])->assertStatus(422);
+
+        // …but a TLS URL to a private-DNS-only host saves fine — the
+        // send-time recheck governs delivery.
+        $this->actingAs($admin)->putJson('notifications/api/settings', [
+            'sms_config' => ['url' => 'https://no-such-host.invalid/send'],
+        ])->assertOk();
+    }
+
+    public function test_smtp_metadata_host_is_rejected(): void
+    {
+        $company = $this->makeCompany();
+        $admin = $this->makeAdmin($company);
+
+        $this->actingAs($admin)->putJson('notifications/api/settings', [
+            'smtp_config' => ['host' => '169.254.169.254', 'port' => 587],
+        ])->assertStatus(422);
+    }
+
+    public function test_send_time_ssrf_check_blocks_a_stale_config(): void
+    {
+        $company = $this->makeCompany();
+        $this->makeAdmin($company);
+
+        // Written straight to the model — stands in for a pre-hardening
+        // row or a DNS record that flipped to metadata after saving.
+        NtfSetting::forCompany($company->id)->update([
+            'sms_config' => ['url' => 'https://169.254.169.254/send'],
+        ]);
+
+        $log = NtfLog::withoutGlobalScopes()->create([
+            'company_id' => $company->id, 'channel' => 'sms',
+            'template_for' => 'new_sale', 'recipient_address' => '+255700000000',
+            'message_body' => 'x', 'status' => 'queued',
+        ]);
+
+        app(DispatchService::class)->deliver($log);
+
+        $fresh = $log->fresh();
+        $this->assertSame('failed', $fresh->status);
+        $this->assertStringContainsString('forbidden', strtolower((string) $fresh->error_message));
+    }
+
+    // ─── NTF-02: structure-aware secret masking ──────────────────────
+
+    public function test_opaque_maps_and_credential_aliases_are_masked(): void
+    {
+        $company = $this->makeCompany();
+        NtfSetting::forCompany($company->id)->update([
+            'sms_config' => [
+                'url' => 'https://gw.example.com',
+                'headers' => ['X-Custom' => 'plain-but-opaque'],
+                'extra_params' => ['sig' => 'deadbeef', 'route' => '4'],
+            ],
+        ]);
+
+        $masked = NtfSetting::forCompany($company->id)->masked();
+
+        // Every leaf inside headers/extra_params is credential-capable —
+        // masked regardless of key name; sig matches the widened list.
+        $this->assertSame('••••••••', $masked['sms_config']['headers']['X-Custom']);
+        $this->assertSame('••••••••', $masked['sms_config']['extra_params']['sig']);
+        $this->assertSame('••••••••', $masked['sms_config']['extra_params']['route']);
+        $this->assertSame('https://gw.example.com', $masked['sms_config']['url']);
+    }
+
+    public function test_settings_audit_masks_opaque_map_leaves(): void
+    {
+        $company = $this->makeCompany();
+        $admin = $this->makeAdmin($company);
+
+        $this->actingAs($admin)->putJson('notifications/api/settings', [
+            'sms_config' => [
+                'url' => 'http://192.168.1.25/send',
+                'extra_params' => ['sig' => 'deadbeef-secret'],
+            ],
+        ])->assertOk();
+
+        $audit = AuditLog::withoutGlobalScopes()
+            ->where('module', 'notifications')->where('action', 'settings_updated')->latest('id')->first();
+
+        $this->assertNotNull($audit);
+        $this->assertStringNotContainsString('deadbeef-secret', json_encode($audit->new_values));
+    }
+
+    // ─── NTF-03: JSON-shaped gateway errors are scrubbed ─────────────
+
+    public function test_gateway_error_bodies_are_scrubbed_of_quoted_secrets(): void
+    {
+        $company = $this->makeCompany();
+        $this->makeAdmin($company);
+        NtfSetting::forCompany($company->id)->update([
+            // Public IP literal — no DNS needed, passes the https rule.
+            'sms_config' => ['url' => 'https://1.1.1.1/send'],
+        ]);
+        Http::fake(['*' => Http::response(
+            '{"error":"denied","api_key":"sk-live-9x","password":"abc123"}', 500)]);
+
+        $log = NtfLog::withoutGlobalScopes()->create([
+            'company_id' => $company->id, 'channel' => 'sms',
+            'template_for' => 'new_sale', 'recipient_address' => '+255700000000',
+            'message_body' => 'x', 'status' => 'queued',
+        ]);
+
+        app(DispatchService::class)->deliver($log);
+
+        $err = (string) $log->fresh()->error_message;
+        $this->assertSame('failed', $log->fresh()->status);
+        $this->assertStringNotContainsString('sk-live-9x', $err);
+        $this->assertStringNotContainsString('abc123', $err);
+    }
+
+    // ─── NTF-04: atomic delivery claim — no duplicate sends ──────────
+
+    public function test_double_deliver_claims_once_and_sends_once(): void
+    {
+        $company = $this->makeCompany();
+        $admin = $this->makeAdmin($company);
+        NotificationsSeeder::seedForCompany($company->id);
+
+        $log = NtfLog::withoutGlobalScopes()->create([
+            'company_id' => $company->id, 'channel' => 'in_app',
+            'template_for' => 'security_alert',
+            'recipient_address' => (string) $admin->id, 'recipient_name' => $admin->name,
+            'message_body' => 'test alert', 'status' => 'queued',
+        ]);
+
+        // Two in-memory instances of the same row — the stale one loses
+        // the atomic claim after the first delivery lands.
+        $a = NtfLog::withoutGlobalScopes()->find($log->id);
+        $b = NtfLog::withoutGlobalScopes()->find($log->id);
+
+        app(DispatchService::class)->deliver($a);
+        app(DispatchService::class)->deliver($b);
+
+        $this->assertSame('sent', $log->fresh()->status);
+        $this->assertSame(1, DB::table('notifications')->count());
+    }
+
+    public function test_in_flight_log_cannot_be_resent(): void
+    {
+        $company = $this->makeCompany();
+        $admin = $this->makeAdmin($company);
+
+        $log = NtfLog::withoutGlobalScopes()->create([
+            'company_id' => $company->id, 'channel' => 'email',
+            'template_for' => 'new_sale', 'recipient_address' => 'a@b.com',
+            'message_body' => 'x', 'status' => 'queued',
+        ]);
+
+        $this->actingAs($admin)->postJson("notifications/api/logs/{$log->id}/resend")
+            ->assertStatus(422);
+
+        $log->update(['status' => 'sending']);
+        $this->actingAs($admin)->postJson("notifications/api/logs/{$log->id}/resend")
+            ->assertStatus(422);
+    }
+
+    // ─── NTF-05: test-email is self-only for tenant users ────────────
+
+    public function test_admin_test_email_also_goes_to_own_address_only(): void
+    {
+        $company = $this->makeCompany();
+        $admin = $this->makeAdmin($company);
+        $admin->update(['email' => 'me@example.com']);
+
+        // Even a tenant admin may not use the configured gateway as a
+        // bounded phishing relay — foreign addresses need superadmin.
+        $this->actingAs($admin)->postJson('notifications/api/settings/test-email', [
+            'email' => 'victim@example.com',
+        ])->assertForbidden();
+    }
+
+    // ─── NTF-06: system-mail sender domain is pinned ─────────────────
+
+    public function test_system_mode_sender_must_use_platform_domain(): void
+    {
+        config(['mail.from.address' => 'noreply@sehacore.test']);
+        $company = $this->makeCompany();
+        $admin = $this->makeAdmin($company);
+
+        $this->actingAs($admin)->putJson('notifications/api/settings', [
+            'email_mode' => 'system',
+            'email_from_address' => 'ceo@evil.com',
+        ])->assertStatus(422);
+
+        $this->actingAs($admin)->putJson('notifications/api/settings', [
+            'email_mode' => 'system',
+            'email_from_address' => 'tenant@sehacore.test',
+        ])->assertOk();
+    }
+
+    public function test_custom_smtp_relay_allows_its_own_sender(): void
+    {
+        config(['mail.from.address' => 'noreply@sehacore.test']);
+        $company = $this->makeCompany();
+        $admin = $this->makeAdmin($company);
+
+        // Custom mode + own SMTP host → the tenant's relay, their
+        // envelope — the platform-domain rule doesn't apply.
+        $this->actingAs($admin)->putJson('notifications/api/settings', [
+            'email_mode' => 'custom',
+            'email_from_address' => 'billing@tenant-corp.com',
+            'smtp_config' => ['host' => '192.168.1.25', 'port' => 587],
+        ])->assertOk();
+    }
+
+    public function test_switching_to_system_with_foreign_stored_sender_is_refused(): void
+    {
+        config(['mail.from.address' => 'noreply@sehacore.test']);
+        $company = $this->makeCompany();
+        $admin = $this->makeAdmin($company);
+
+        // Foreign sender stored under custom+host; flipping the mode
+        // makes the platform mailer carry it — must still refuse.
+        NtfSetting::forCompany($company->id)->update([
+            'email_mode' => 'custom',
+            'email_from_address' => 'ceo@evil.com',
+            'smtp_config' => ['host' => '192.168.1.25'],
+        ]);
+
+        $this->actingAs($admin)->putJson('notifications/api/settings', [
+            'email_mode' => 'system',
+        ])->assertStatus(422);
+    }
+
+    // ─── NTF-07: PDF branding path is folder-confined ────────────────
+
+    public function test_document_pdf_asset_rejects_traversal_and_foreign_folders(): void
+    {
+        $method = new \ReflectionMethod(\Modules\Notifications\Support\DocumentPdf::class, 'asset');
+        $method->setAccessible(true);
+
+        foreach (['logos/../../config/app.php', '../secret.png', 'logos/../x.png', 'config/app.php'] as $bad) {
+            [$b64] = $method->invoke(null, $bad, 'logos', 'image/png');
+            $this->assertNull($b64, "path {$bad} must not resolve");
+        }
+
+        // A real file inside the designated folder still resolves.
+        @mkdir(public_path('logos'), 0775, true);
+        file_put_contents(public_path('logos/ntf-test.png'), 'fakepng');
+        try {
+            [$b64] = $method->invoke(null, 'logos/ntf-test.png', 'logos', 'image/png');
+            $this->assertSame('fakepng', base64_decode((string) $b64));
+        } finally {
+            @unlink(public_path('logos/ntf-test.png'));
+        }
+    }
+
+    // ─── NTF-08: high-impact writes need a fresh confirmation ────────
+
+    public function test_sensitive_writes_require_fresh_password_confirmation(): void
+    {
+        $company = $this->makeCompany();
+        $admin = $this->makeAdmin($company);
+        Session::forget('auth.password_confirmed_at');
+
+        $this->actingAs($admin)->putJson('notifications/api/settings', [
+            'daily_summary_time' => '08:00',
+        ])->assertStatus(423);
+        $this->actingAs($admin)->putJson('notifications/api/templates/new_sale', [
+            'sms_body' => 'hi',
+        ])->assertStatus(423);
+        $this->actingAs($admin)->postJson('notifications/api/settings/test-email', [
+            'email' => 'a@b.com',
+        ])->assertStatus(423);
+
+        // After confirming, the same write lands.
+        Session::put('auth.password_confirmed_at', time());
+        $this->actingAs($admin)->putJson('notifications/api/settings', [
+            'daily_summary_time' => '08:00',
+        ])->assertOk();
+    }
+
+    // ─── NTF-09: batches_table renders as a table in email bodies ────
+
+    public function test_batches_table_renders_raw_in_email_bodies(): void
+    {
+        $out = TagParser::parse('{batches_table}', [
+            'extra' => ['batches_table' => '<table><tr><td>B-1</td></tr></table>'],
+        ], true);
+
+        $this->assertStringContainsString('<table>', $out);
+        $this->assertStringNotContainsString('&lt;table', $out);
+    }
+
+    // ─── NTF-11: internal_users is editor-tier only ──────────────────
+
+    public function test_internal_users_hidden_from_view_tier(): void
+    {
+        $company = $this->makeCompany();
+        $viewer = $this->makeRestrictedUser($company, ['notifications.center']);
+
+        $response = $this->actingAs($viewer)->getJson('notifications/api/settings');
+        $response->assertOk();
+        $this->assertSame([], $response->json('internal_users'));
+
+        $admin = $this->makeAdmin($company);
+        $response = $this->actingAs($admin)->getJson('notifications/api/settings');
+        $this->assertNotEmpty($response->json('internal_users'));
     }
 }

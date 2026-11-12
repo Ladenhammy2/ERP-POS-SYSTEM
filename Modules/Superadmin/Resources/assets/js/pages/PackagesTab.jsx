@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import axios from 'axios';
 import { Plus, Pencil, Trash2, RefreshCw } from 'lucide-react';
 import { DataTable, Button, Modal, FormLabel, DeleteConfirmation, useToast, useServerTable } from '@shared';
@@ -15,6 +15,7 @@ const EMPTY = {
     name: '', description: '', price: '', interval: 'month',
     trial_days: 14, grace_days: 3, sort_order: 0,
     branch_limit: '', user_limit: '', product_limit: '', invoice_limit: '',
+    enabled_modules: null,
     is_active: true,
 };
 
@@ -25,12 +26,31 @@ export default function PackagesTab() {
     const [deleting, setDeleting] = useState(null);
     const [form, setForm] = useState(EMPTY);
     const [saving, setSaving] = useState(false);
+    const [modules, setModules] = useState([]);
 
     const table = useServerTable('superadmin/api/packages', { defaultSort: 'sort_order', defaultDir: 'asc' });
 
+    // The global module manifests — the checkbox catalog. enabled_modules
+    // is an allowlist against these names; Superadmin is always granted by
+    // the gate so it renders locked-on.
+    useEffect(() => {
+        axios.get('api/modules')
+            .then((res) => setModules(Array.isArray(res.data) ? res.data : []))
+            .catch(() => {});
+    }, []);
+
     const open = (row) => {
         setEditing(row || { id: null });
-        setForm(row ? { ...EMPTY, ...row, enabled_modules: undefined } : EMPTY);
+        setForm(row ? { ...EMPTY, ...row } : EMPTY);
+    };
+
+    const toggleModule = (name) => {
+        const all = modules.map((m) => m.name);
+        const current = form.enabled_modules == null ? all : form.enabled_modules;
+        const next = current.includes(name) ? current.filter((n) => n !== name) : [...current, name];
+        // Checking every module collapses back to null ("all"), which also
+        // auto-grants modules installed later.
+        setForm((f) => ({ ...f, enabled_modules: next.length >= all.length ? null : next }));
     };
 
     const save = async () => {
@@ -83,13 +103,20 @@ export default function PackagesTab() {
         ) },
         { key: 'trial_days', label: 'Trial', sortable: true, accessor: (row) => `${row.trial_days}d`,
             render: (row) => `${row.trial_days}d` },
+        { key: 'enabled_modules', label: 'Modules', render: (row) => (
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+                {row.enabled_modules === null
+                    ? 'All'
+                    : `${(row.enabled_modules || []).length} of ${modules.length}`}
+            </span>
+        ) },
         { key: 'subscriptions_count', label: 'Subs', sortable: true },
         { key: 'is_active', label: 'Status', render: (row) => (
             <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${row.is_active ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400'}`}>
                 {row.is_active ? 'Active' : 'Inactive'}
             </span>
         ) },
-    ], [bill]);
+    ], [bill, modules]);
 
     const rowActions = useMemo(() => [
         { key: 'edit', label: 'Edit', icon: Pencil, onClick: open },
@@ -152,6 +179,30 @@ export default function PackagesTab() {
                     <div>
                         <FormLabel>Sort order</FormLabel>
                         <input type="number" min="0" className={inputCls} value={form.sort_order} onChange={set('sort_order')} />
+                    </div>
+                    <div className="col-span-2">
+                        <FormLabel>Module access</FormLabel>
+                        <p className="mb-2 text-xs text-slate-400">
+                            Companies on this package can only use the checked modules — unchecked
+                            modules disappear from their navigation and their APIs return 403.
+                            Check every module to grant all (including modules installed later).
+                        </p>
+                        <div className="grid grid-cols-3 gap-2">
+                            {modules.map((m) => {
+                                const always = m.name === 'Superadmin';
+                                const checked = always
+                                    || form.enabled_modules == null
+                                    || (form.enabled_modules || []).includes(m.name);
+                                return (
+                                    <label key={m.name}
+                                        className={`flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 ${always ? 'opacity-60' : 'cursor-pointer'}`}>
+                                        <input type="checkbox" disabled={always} checked={!!checked}
+                                            onChange={() => toggleModule(m.name)} />
+                                        {m.title || m.name}{always ? ' (always)' : ''}
+                                    </label>
+                                );
+                            })}
+                        </div>
                     </div>
                     <label className="col-span-2 flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                         <input type="checkbox" checked={!!form.is_active} onChange={set('is_active')} />

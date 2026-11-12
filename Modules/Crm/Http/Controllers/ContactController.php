@@ -127,7 +127,7 @@ class ContactController extends Controller
 
             AuditLog::create([
                 'company_id' => session('current_company_id'),
-                'branch_id' => session('current_branch_id'),
+                'branch_id' => null, // bulk export — no single subject branch
                 'user_id' => Auth::id(),
                 'module' => 'crm_contact',
                 'action' => 'exported',
@@ -276,6 +276,10 @@ class ContactController extends Controller
             return [];
         }
 
+        $user = Auth::user();
+        $viewAll = $user?->hasPermission('crm.view_all') ?? false;
+        $accessible = \App\Support\BranchScope::accessibleIds();
+
         return CrmContact::withoutGlobalScopes()
             ->where('company_id', $companyId)
             ->where(function ($q) use ($email, $phone, $phoneExpr) {
@@ -287,13 +291,28 @@ class ContactController extends Controller
                 }
             })
             ->limit(5)
-            ->get(['id', 'first_name', 'last_name', 'company_name', 'email', 'mobile'])
-            ->map(fn ($c) => [
-                'id' => $c->id,
-                'name' => trim("{$c->first_name} {$c->last_name}") ?: $c->company_name,
-                'email' => $c->email,
-                'mobile' => $c->mobile,
-            ])->values()->all();
+            ->get(['id', 'first_name', 'last_name', 'company_name', 'email', 'mobile', 'branch_id', 'assigned_to', 'created_by'])
+            ->map(function ($c) use ($user, $viewAll, $accessible) {
+                // The duplicate MATCH is company-wide by design — but the
+                // preview must not leak PII for contacts the caller can't
+                // see (foreign branch, or outside the assigned-only tier).
+                $inBranchSlice = $accessible === null
+                    || $c->branch_id === null
+                    || in_array((int) $c->branch_id, $accessible, true);
+                $visible = $inBranchSlice
+                    && ($viewAll
+                        || $c->assigned_to === $user?->id
+                        || $c->created_by === $user?->id);
+
+                return [
+                    'id' => $c->id,
+                    'name' => $visible
+                        ? (trim("{$c->first_name} {$c->last_name}") ?: $c->company_name)
+                        : null,
+                    'email' => $visible ? $c->email : null,
+                    'mobile' => $visible ? $c->mobile : null,
+                ];
+            })->values()->all();
     }
 
     public function show(CrmContact $contact): JsonResponse
@@ -520,7 +539,7 @@ class ContactController extends Controller
     {
         AuditLog::create([
             'company_id' => $contact->company_id ?? session('current_company_id'),
-            'branch_id' => $contact->branch_id ?? session('current_branch_id'),
+            'branch_id' => $contact->branch_id, // NULL stays NULL (company-level subject)
             'user_id' => Auth::id(),
             'module' => 'crm_contact',
             'action' => $action,

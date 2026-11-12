@@ -16,9 +16,31 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
     const [loading, setLoading] = useState(false);
     const [retryAfter, setRetryAfter] = useState(0);
     const [appVersion, setAppVersion] = useState('');
+    const [unverifiedEmail, setUnverifiedEmail] = useState(null);
+    const [resendBusy, setResendBusy] = useState(false);
+    // Two-hop activation: the emailed GET link lands here carrying a
+    // signed POST URL — only a human clicking the button fires it, so
+    // mail-scanner prefetches can't activate the account.
+    const [activateUrl, setActivateUrl] = useState(null);
+    const [activateBusy, setActivateBusy] = useState(false);
 
     useEffect(() => {
         getAppVersion().then(setAppVersion);
+    }, []);
+
+    // Landing params from the verification email — ?verified=1 after a
+    // successful click, ?verify_error=1 for a tampered/expired link.
+    useEffect(() => {
+        const p = new URLSearchParams(window.location.search);
+        const verified = p.get('verified');
+        const verifyError = p.get('verify_error');
+        const activateUrl = p.get('activate_url');
+        if (verified) setInfo('Email verified — you can now sign in.');
+        if (verifyError) setError('That verification link is invalid or has expired.');
+        if (activateUrl) setActivateUrl(activateUrl);
+        if (verified || verifyError || activateUrl) {
+            window.history.replaceState(null, '', window.location.pathname);
+        }
     }, []);
     const [isDark, setIsDark] = useState(() => {
         const savedTheme = localStorage.getItem('theme');
@@ -100,10 +122,45 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
 
     const newPasswordMismatch = () => password !== passwordConfirm;
 
+    const activateAccount = async () => {
+        setActivateBusy(true);
+        setError(''); setInfo('');
+        try {
+            const res = await axios.post(activateUrl);
+            setInfo(res.data?.message || 'Account activated — you can now sign in.');
+            setActivateUrl(null);
+        } catch (err) {
+            setError(err.response?.status === 403
+                ? 'That activation link is invalid or has expired — request a new one from the sign-in page.'
+                : (err.response?.data?.message || 'That activation link is invalid or has expired.'));
+            setActivateUrl(null);
+        } finally {
+            setActivateBusy(false);
+        }
+    };
+
+    const resendVerification = async () => {
+        setResendBusy(true);
+        try {
+            const res = await axios.post('superadmin/api/email/resend', { email: unverifiedEmail });
+            setInfo(res.data.message || 'If that account exists and needs verification, a new link is on its way.');
+            setError('');
+            setUnverifiedEmail(null);
+        } catch (err) {
+            setInfo(err.response?.data?.message || 'If that account exists and needs verification, a new link is on its way.');
+            setError('');
+            setUnverifiedEmail(null);
+        } finally {
+            setResendBusy(false);
+        }
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (isLocked) return;
         setError('');
+        setInfo('');
+        setUnverifiedEmail(null);
         setLoading(true);
 
         try {
@@ -123,6 +180,9 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                 setError(`Too many login attempts. Please try again in ${seconds} seconds.`);
             } else {
                 setError(err.response?.data?.message || 'Login failed. Please try again.');
+                if (err.response?.data?.code === 'email_unverified') {
+                    setUnverifiedEmail(email);
+                }
             }
         } finally {
             setLoading(false);
@@ -131,10 +191,10 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
 
     return (
         <div className={`relative min-h-screen flex items-center justify-center p-4 sm:p-8 transition-colors duration-300 ${isDark ? 'bg-slate-900' : 'bg-[#e9f2f5]'}`}>
-            <div className={`relative w-full max-w-4xl flex flex-col md:flex-row rounded-[30px] shadow-2xl overflow-hidden transition-colors duration-300 ${isDark ? 'bg-slate-800' : 'bg-white'}`}>
+            <div className={`relative w-full ${mode === 'register' ? 'max-w-7xl' : 'max-w-4xl'} flex flex-col md:flex-row rounded-[30px] shadow-2xl overflow-hidden transition-colors duration-300 ${isDark ? 'bg-slate-800' : 'bg-white'}`}>
                 {/* Left Panel - Welcome */}
                 <div
-                    className="md:w-1/2 flex flex-col items-center justify-center text-center text-white px-8 py-14 md:py-20"
+                    className={`${mode === 'register' ? 'md:w-1/3' : 'md:w-1/2'} flex flex-col items-center justify-center text-center text-white px-8 py-14 md:py-20`}
                     style={{
                         background: 'linear-gradient(160deg, #14b8cf 0%, #07a2ba 55%, #0795ad 100%)',
                         borderBottomRightRadius: '50%',
@@ -159,7 +219,7 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                 </div>
 
                 {/* Right Panel - Form */}
-                <div className={`md:w-1/2 relative px-8 sm:px-12 py-10 sm:py-14 flex flex-col justify-center transition-colors duration-300 ${isDark ? 'bg-slate-800' : 'bg-white'}`}>
+                <div className={`${mode === 'register' ? 'md:w-2/3 md:max-h-[92vh] md:overflow-y-auto py-8 sm:py-10' : 'md:w-1/2 py-10 sm:py-14'} relative px-8 sm:px-12 flex flex-col justify-center transition-colors duration-300 ${isDark ? 'bg-slate-800' : 'bg-white'}`}>
                     {/* Theme Toggle */}
                     <button
                         type="button"
@@ -247,18 +307,18 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                                         value={password}
                                         onChange={(e) => setPassword(e.target.value)}
                                         required
-                                        minLength={8}
+                                        minLength={6}
                                         autoFocus
                                         disabled={isLocked}
                                         className={`w-full pl-4 pr-11 py-3.5 rounded-lg outline-none transition text-base disabled:opacity-50 ${isDark ? 'bg-slate-600 text-white placeholder-slate-400 focus:ring-2 focus:ring-cyan-400' : 'bg-[#eef2f4] text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-cyan-300'}`}
-                                        placeholder="New password (8+ chars, mixed case + number)"
+                                        placeholder="New password (min 6 chars, upper/lowercase, number, symbol)"
                                     />
                                     <input
                                         type="password"
                                         value={passwordConfirm}
                                         onChange={(e) => setPasswordConfirm(e.target.value)}
                                         required
-                                        minLength={8}
+                                        minLength={6}
                                         disabled={isLocked}
                                         className={`w-full pl-4 pr-11 py-3.5 rounded-lg outline-none transition text-base disabled:opacity-50 ${isDark ? 'bg-slate-600 text-white placeholder-slate-400 focus:ring-2 focus:ring-cyan-400' : 'bg-[#eef2f4] text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-cyan-300'}`}
                                         placeholder="Confirm new password"
@@ -276,6 +336,32 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                                 </form>
                             )}
                         </>
+                    ) : activateUrl ? (
+                        <>
+                            <h1 className={`text-3xl sm:text-4xl font-extrabold mb-3 ${isDark ? 'text-white' : 'text-gray-800'}`}>Activate your account</h1>
+                            <p className={`text-sm mb-7 ${isDark ? 'text-slate-300' : 'text-gray-500'}`}>
+                                One last step — confirm the activation to enable sign-in for your business.
+                            </p>
+
+                            {error && (
+                                <div className={`border px-4 py-3 rounded-lg mb-5 text-sm ${isDark ? 'bg-red-900/30 border-red-800 text-red-300' : 'bg-red-50 border-red-200 text-red-600'}`}>{error}</div>
+                            )}
+
+                            <div className="pt-2 flex items-center gap-4">
+                                <button
+                                    type="button"
+                                    onClick={activateAccount}
+                                    disabled={activateBusy}
+                                    className="sm:min-w-[220px] text-white font-semibold py-3 px-10 rounded-full transition duration-200 disabled:opacity-50 shadow-lg hover:opacity-90"
+                                    style={{ background: 'linear-gradient(90deg, #0795ad 0%, #14b8cf 100%)' }}
+                                >
+                                    {activateBusy ? 'Activating…' : 'Activate Account'}
+                                </button>
+                                <button type="button" onClick={() => setActivateUrl(null)} className={`text-sm font-medium ${isDark ? 'text-slate-300 hover:text-white' : 'text-gray-500 hover:text-gray-700'}`}>
+                                    Back to Login
+                                </button>
+                            </div>
+                        </>
                     ) : (
                         <>
                             <h1 className={`text-3xl sm:text-4xl font-extrabold mb-8 transition-colors duration-300 ${isDark ? 'text-white' : 'text-gray-800'}`}>Login</h1>
@@ -285,7 +371,20 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                                     {isLocked
                                         ? `Too many login attempts. Please try again in ${retryAfter} second${retryAfter === 1 ? '' : 's'}.`
                                         : error}
+                                    {unverifiedEmail && (
+                                        <button
+                                            type="button"
+                                            onClick={resendVerification}
+                                            disabled={resendBusy}
+                                            className={`mt-2 block font-semibold underline disabled:opacity-50 ${isDark ? 'text-red-200' : 'text-red-700'}`}
+                                        >
+                                            {resendBusy ? 'Sending…' : 'Resend verification email'}
+                                        </button>
+                                    )}
                                 </div>
+                            )}
+                            {info && (
+                                <div className={`border px-4 py-3 rounded-lg mb-5 text-sm ${isDark ? 'bg-emerald-900/30 border-emerald-800 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-700'}`}>{info}</div>
                             )}
 
                             <form onSubmit={handleSubmit} className="space-y-4">

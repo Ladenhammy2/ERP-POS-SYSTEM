@@ -68,13 +68,14 @@ export default function PaymentFormModal({
     const [form, setForm] = useState({
         payment_date: '',
         amount: '',
-        payment_method: 'CASH_UNLINKED',
+        payment_method: 'CASH',
         payment_account_id: '',
         reference_no: '',
         collected_by: '',
         notes: '',
     });
     const [paymentAccounts, setPaymentAccounts] = useState([]);
+    const [paymentMethodDefaults, setPaymentMethodDefaults] = useState({});
     const [collectorUsers, setCollectorUsers] = useState([]);
     const enabledModules = useEnabledModules();
     const accountingEnabled = enabledModules?.includes('Accounting') ?? false;
@@ -85,7 +86,7 @@ export default function PaymentFormModal({
             setForm({
                 payment_date: defaultDate,
                 amount: '',
-                payment_method: 'CASH_UNLINKED',
+                payment_method: 'CASH',
                 payment_account_id: '',
                 reference_no: '',
                 collected_by: '',
@@ -95,6 +96,9 @@ export default function PaymentFormModal({
                 axios.get('accounting/api/payment-accounts')
                     .then((res) => setPaymentAccounts(res.data.data || []))
                     .catch(() => setPaymentAccounts([]));
+                axios.get('accounting/api/payment-accounts/method-defaults')
+                    .then((res) => setPaymentMethodDefaults(res.data.data || {}))
+                    .catch(() => setPaymentMethodDefaults({}));
             }
             if (showCollectedBy) {
                 axios.get('api/users/search')
@@ -103,6 +107,16 @@ export default function PaymentFormModal({
             }
         }
     }, [isOpen, defaultDate, accountingEnabled, showCollectedBy]);
+
+    // "Payment Account" defaults to the method's tender.* mapped account
+    // (cash → cash on hand) once the mappings arrive — never overwrites an
+    // explicit user pick.
+    useEffect(() => {
+        if (isOpen && form.payment_method && !form.payment_account_id) {
+            const def = paymentMethodDefaults[form.payment_method];
+            if (def) setForm((d) => ({ ...d, payment_account_id: def }));
+        }
+    }, [isOpen, form.payment_method, form.payment_account_id, paymentMethodDefaults]);
 
     if (!isOpen) return null;
 
@@ -338,7 +352,7 @@ export default function PaymentFormModal({
                                     <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Payment Method</label>
                                     <select
                                         value={form.payment_method}
-                                        onChange={set('payment_method')}
+                                        onChange={(e) => setForm((d) => ({ ...d, payment_method: e.target.value, payment_account_id: paymentMethodDefaults[e.target.value] ?? '' }))}
                                         className={inputCls}
                                     >
                                         <option value="CASH">Cash</option>

@@ -163,7 +163,7 @@ class SupplierController extends Controller
 
     public function nextCode(): JsonResponse
     {
-        return response()->json(['data' => ['code' => $this->generateSupplierCode()]]);
+        return response()->json(['data' => ['code' => $this->peekSupplierCode()]]);
     }
 
     public function store(Request $request): JsonResponse
@@ -178,27 +178,38 @@ class SupplierController extends Controller
             'website' => ['nullable', 'string', 'max:255'],
             'tax_number' => ['nullable', 'string', 'max:100'],
             'registration_number' => ['nullable', 'string', 'max:100'],
-            'address' => ['nullable', 'string'],
+            'address' => ['nullable', 'string', 'max:500'],
             'city' => ['nullable', 'string', 'max:100'],
             'state' => ['nullable', 'string', 'max:100'],
             'postal_code' => ['nullable', 'string', 'max:20'],
             'country' => ['nullable', 'string', 'max:100'],
-            'opening_balance' => ['nullable', 'numeric'],
+            'opening_balance' => ['nullable', 'numeric', 'max:999999999999'],
             'bank_name' => ['nullable', 'string', 'max:255'],
             'bank_account' => ['nullable', 'string', 'max:100'],
             'lead_time_days' => ['nullable', 'integer', 'min:0'],
             'payment_terms' => ['nullable', 'string', 'max:100'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'is_active' => ['nullable', 'boolean'],
             'notification_opt_out' => ['nullable', 'boolean'],
+            'branch_id' => ['nullable', 'integer', 'min:0'],
         ]);
+
+        // Submitted branch wins ('0' = company-level, unrestricted-gated),
+        // else the session pin — company-level create is unrestricted-only.
+        $branchId = BranchScope::writableBranchId(
+            $request,
+            session('current_branch_id') ? (int) session('current_branch_id') : null
+        );
+        if ($branchId === null) {
+            BranchScope::assertCanViewCompanyLevel();
+        }
 
         $code = $this->generateSupplierCode();
 
-        $supplier = DB::transaction(function () use ($validated, $code) {
+        $supplier = DB::transaction(function () use ($validated, $code, $branchId) {
             $supplier = Supplier::create(array_merge($validated, [
                 'code' => $code,
-                'branch_id' => session('current_branch_id'),
+                'branch_id' => $branchId,
             ]));
 
             $this->logAudit('created', $supplier, null, $supplier->getAttributes());
@@ -219,6 +230,8 @@ class SupplierController extends Controller
 
     public function update(Request $request, Supplier $supplier): JsonResponse
     {
+        BranchScope::assertWritable($supplier->branch_id);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'type' => ['nullable', 'in:individual,business'],
@@ -229,17 +242,17 @@ class SupplierController extends Controller
             'website' => ['nullable', 'string', 'max:255'],
             'tax_number' => ['nullable', 'string', 'max:100'],
             'registration_number' => ['nullable', 'string', 'max:100'],
-            'address' => ['nullable', 'string'],
+            'address' => ['nullable', 'string', 'max:500'],
             'city' => ['nullable', 'string', 'max:100'],
             'state' => ['nullable', 'string', 'max:100'],
             'postal_code' => ['nullable', 'string', 'max:20'],
             'country' => ['nullable', 'string', 'max:100'],
-            'opening_balance' => ['nullable', 'numeric'],
+            'opening_balance' => ['nullable', 'numeric', 'max:999999999999'],
             'bank_name' => ['nullable', 'string', 'max:255'],
             'bank_account' => ['nullable', 'string', 'max:100'],
             'lead_time_days' => ['nullable', 'integer', 'min:0'],
             'payment_terms' => ['nullable', 'string', 'max:100'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'is_active' => ['nullable', 'boolean'],
             'notification_opt_out' => ['nullable', 'boolean'],
         ]);
@@ -260,6 +273,8 @@ class SupplierController extends Controller
 
     public function destroy(Supplier $supplier): JsonResponse
     {
+        BranchScope::assertWritable($supplier->branch_id);
+
         // Transaction-linked suppliers are referenced by documents and
         // products whose FKs are nullOnDelete — deleting would silently
         // strip the link. Table-level checks so trashed documents count
@@ -293,6 +308,20 @@ class SupplierController extends Controller
     {
         $companyId = session('current_company_id');
         $next = NumberSequence::nextForColumn(
+            "posbot.supplier.code:{$companyId}",
+            (new Supplier)->getTable(),
+            'code',
+            'SP-',
+            ['company_id' => $companyId]
+        );
+
+        return 'SP-' . str_pad($next, 4, '0', STR_PAD_LEFT);
+    }
+
+    private function peekSupplierCode(): string
+    {
+        $companyId = session('current_company_id');
+        $next = NumberSequence::peekForColumn(
             "posbot.supplier.code:{$companyId}",
             (new Supplier)->getTable(),
             'code',

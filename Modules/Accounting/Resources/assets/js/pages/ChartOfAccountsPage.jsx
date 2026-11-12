@@ -6,7 +6,7 @@ import {
     DataTable, FilterDropdown, Modal, Button, FormLabel,
     AsyncSelect, DeleteConfirmation, DateChooser,
     useCurrencyFormatter, useCompanySettings, useToast,
-    BRANCH_FILTER,
+    BRANCH_FILTER, useLiveRefresh,
 } from '@shared';
 
 const TYPE_OPTIONS = [
@@ -50,8 +50,8 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
     const [openingAmounts, setOpeningAmounts] = useState({});
     const [openingSaving, setOpeningSaving] = useState(false);
 
-    const fetchAccounts = useCallback(() => {
-        setLoading(true);
+    const fetchAccounts = useCallback(({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         Promise.all([
             axios.get('accounting/api/accounts'),
             axios.get('accounting/api/account-sub-types'),
@@ -60,11 +60,12 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
                 setAccounts(accRes.data.data || []);
                 setSubTypes(stRes.data.data || []);
             })
-            .catch(() => toast.error('Failed to load accounts'))
-            .finally(() => setLoading(false));
+            .catch(() => { if (!silent) toast.error('Failed to load accounts'); })
+            .finally(() => { if (!silent) setLoading(false); });
     }, [toast]);
 
     useEffect(() => { fetchAccounts(); }, [fetchAccounts]);
+    useLiveRefresh(() => fetchAccounts({ silent: true }));
 
     const filterConfig = useMemo(() => [
         BRANCH_FILTER,

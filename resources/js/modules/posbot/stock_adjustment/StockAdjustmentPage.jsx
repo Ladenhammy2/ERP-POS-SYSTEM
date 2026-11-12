@@ -35,6 +35,7 @@ function emptyRow() {
         reason: 'CORRECTION',
         notes: '',
         batches: [],
+        unit_cost: 0,
     };
 }
 
@@ -83,6 +84,7 @@ export default function StockAdjustmentPage({ adjustmentId, onBack }) {
                         reason: item.reason,
                         notes: item.notes || '',
                         batches: [],
+                        unit_cost: parseFloat(item.unit_cost) || 0,
                     })));
                 }
             } else {
@@ -120,6 +122,7 @@ export default function StockAdjustmentPage({ adjustmentId, onBack }) {
                         reason: item.reason,
                         notes: item.notes || '',
                         batches: [],
+                        unit_cost: parseFloat(item.unit_cost) || 0,
                     })));
                 }
             }
@@ -134,19 +137,36 @@ export default function StockAdjustmentPage({ adjustmentId, onBack }) {
         fetchInitialData();
     }, [fetchInitialData]);
 
+    // Value basis mirrors the P&L report: the bound batch's own intake
+    // cost when one is picked, otherwise the product's current cost.
+    const rowUnitCost = useCallback((row) => {
+        const batch = row.batch_id ? row.batches?.find((b) => String(b.id) === String(row.batch_id)) : null;
+        return parseFloat(batch?.unit_cost ?? row.unit_cost) || 0;
+    }, []);
+
+    const rowLineValue = useCallback((row) => (parseFloat(row.adjusted_quantity) || 0) * rowUnitCost(row), [rowUnitCost]);
+
     const totals = useMemo(() => {
         let totalIncrease = 0;
         let totalDecrease = 0;
+        let valueIncrease = 0;
+        let valueDecrease = 0;
         rows.forEach((r) => {
             const qty = parseFloat(r.adjusted_quantity) || 0;
-            if (r.direction === 'ADD') totalIncrease += qty;
-            else totalDecrease += qty;
+            const val = qty * (r.batch_id
+                ? (parseFloat(r.batches?.find((b) => String(b.id) === String(r.batch_id))?.unit_cost) || 0)
+                : (parseFloat(r.unit_cost) || 0));
+            if (r.direction === 'ADD') { totalIncrease += qty; valueIncrease += val; }
+            else { totalDecrease += qty; valueDecrease += val; }
         });
         return {
             lineCount: rows.length,
             totalIncrease,
             totalDecrease,
             net: totalIncrease - totalDecrease,
+            valueIncrease,
+            valueDecrease,
+            netValue: valueIncrease - valueDecrease,
         };
     }, [rows]);
 
@@ -167,6 +187,7 @@ export default function StockAdjustmentPage({ adjustmentId, onBack }) {
                 reason: 'CORRECTION',
                 notes: '',
                 batches: stockData.batches || [],
+                unit_cost: parseFloat(stockData.cost_price) || 0,
             };
         } catch {
             toast.error('Failed to fetch product stock');
@@ -200,6 +221,7 @@ export default function StockAdjustmentPage({ adjustmentId, onBack }) {
                     new_quantity: stock.current_stock + delta,
                     batches,
                     batch_id: batchStillValid ? r.batch_id : '',
+                    unit_cost: parseFloat(stock.cost_price) || r.unit_cost,
                 };
             }));
         } catch {
@@ -235,7 +257,7 @@ export default function StockAdjustmentPage({ adjustmentId, onBack }) {
                     <option value="">— None —</option>
                     {row.batches?.map((b) => (
                         <option key={b.id} value={b.id}>
-                            {b.batch_number} ({b.current_quantity})
+                            {b.batch_number} ({b.current_quantity}){b.expiry_date ? ` · exp ${String(b.expiry_date).slice(0, 10)}` : ''}
                         </option>
                     ))}
                 </select>
@@ -320,6 +342,17 @@ export default function StockAdjustmentPage({ adjustmentId, onBack }) {
             ),
         },
         {
+            key: 'line_value',
+            label: 'Adj Value',
+            className: 'text-right',
+            width: '7rem',
+            render: (row) => (
+                <span className="text-slate-600 dark:text-slate-300 font-medium whitespace-nowrap">
+                    {formatAmount(rowLineValue(row))}
+                </span>
+            ),
+        },
+        {
             key: 'reason',
             label: 'Reason',
             className: 'text-left',
@@ -348,7 +381,7 @@ export default function StockAdjustmentPage({ adjustmentId, onBack }) {
                 />
             ),
         },
-    ], []);
+    ], [rowLineValue, formatAmount]);
 
     const validate = () => {
         if (!adjustmentDate) {
@@ -546,10 +579,24 @@ export default function StockAdjustmentPage({ adjustmentId, onBack }) {
                             <span className="text-sm text-slate-500 dark:text-slate-400">Total Stock Decrease</span>
                             <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatAmount(totals.totalDecrease)} units</span>
                         </div>
-                        <div className="flex items-center justify-between py-2">
-                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Net Stock Adjustment</span>
-                            <span className={`text-lg font-bold ${totals.net >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                        <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                            <span className="text-sm text-slate-500 dark:text-slate-400">Net Stock Adjustment</span>
+                            <span className={`text-sm font-medium ${totals.net >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
                                 {totals.net >= 0 ? '+' : ''}{formatAmount(totals.net)} units
+                            </span>
+                        </div>
+                        <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                            <span className="text-sm text-slate-500 dark:text-slate-400">Value Added</span>
+                            <span className="text-sm font-medium text-green-600 dark:text-green-400">+{formatAmount(totals.valueIncrease)}</span>
+                        </div>
+                        <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                            <span className="text-sm text-slate-500 dark:text-slate-400">Value Written Off</span>
+                            <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatAmount(totals.valueDecrease)}</span>
+                        </div>
+                        <div className="flex items-center justify-between py-2">
+                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Net Adjustment Value</span>
+                            <span className={`text-lg font-bold ${totals.netValue >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                                {totals.netValue >= 0 ? '+' : ''}{formatAmount(totals.netValue)}
                             </span>
                         </div>
                     </div>

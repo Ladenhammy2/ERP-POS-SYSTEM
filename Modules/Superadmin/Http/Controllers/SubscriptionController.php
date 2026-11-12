@@ -16,6 +16,7 @@ use Modules\Superadmin\Models\SaReferral;
 use Modules\Superadmin\Models\SaSetting;
 use Modules\Superadmin\Models\SaSubscription;
 use Modules\Superadmin\Services\SubscriptionService;
+use Modules\Superadmin\Support\SaAudit;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SubscriptionController extends Controller
@@ -77,8 +78,16 @@ class SubscriptionController extends Controller
 
             $this->service->approvePayment($locked, Auth::id(), $request->input('note'));
             $this->creditReferrer($locked->fresh());
+            $subscription = $locked->subscription()->with('package')->first();
 
-            return $locked->subscription()->with('package')->first();
+            SaAudit::write('payment_approved', 'SaPayment', $locked->id, $locked->reference,
+                "Approved offline payment of ".SaSetting::billingCurrency()." {$locked->amount} — {$subscription?->package?->name} activated for \"{$locked->company?->name}\""
+                .($request->input('note') ? " (note: {$request->input('note')})" : ''),
+                ['status' => SaPayment::STATUS_PENDING],
+                ['status' => SaPayment::STATUS_APPROVED, 'reviewed_by' => Auth::id()],
+                $locked->company_id);
+
+            return $subscription;
         });
 
         $this->notifyOwner($payment->company_id, "Subscription activated",
@@ -101,6 +110,12 @@ class SubscriptionController extends Controller
             }
 
             $this->service->rejectPayment($locked, Auth::id(), $validated['note']);
+
+            SaAudit::write('payment_rejected', 'SaPayment', $locked->id, $locked->reference,
+                "Rejected offline payment of ".SaSetting::billingCurrency()." {$locked->amount} from \"{$locked->company?->name}\" — {$validated['note']}",
+                ['status' => SaPayment::STATUS_PENDING],
+                ['status' => SaPayment::STATUS_REJECTED, 'reviewed_by' => Auth::id(), 'review_note' => $validated['note']],
+                $locked->company_id);
         });
 
         $packageName = $payment->subscription()->with('package:id,name')->first()?->package?->name ?? 'your package';
@@ -130,6 +145,19 @@ class SubscriptionController extends Controller
         $affiliate = $referral?->affiliate;
 
         if (! $affiliate?->is_active) {
+            return;
+        }
+
+        // Circular commissions are never credited — the affiliate's own
+        // account can't be a member of the paying tenant, nor the address
+        // the tenant was registered under. Backstop for self-referral
+        // rows that predate the creation-time guard or were written by
+        // another path: the payment approves normally, only the kickback
+        // is withheld.
+        $affiliateUser = $affiliate->user;
+        if ($affiliateUser
+            && ($affiliateUser->companies()->where('companies.id', $payment->company_id)->exists()
+                || strtolower((string) $affiliateUser->email) === strtolower((string) $payment->company?->email))) {
             return;
         }
 

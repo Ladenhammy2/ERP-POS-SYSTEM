@@ -9,7 +9,7 @@ use App\Models\Role;
 use Illuminate\Database\Seeder;
 use Modules\Assets\Models\AssetSetting;
 
-class AssetSeeder extends Seeder
+class AssetsSeeder extends Seeder
 {
     /**
      * Module permission codes — seeded by the module so a core-only install

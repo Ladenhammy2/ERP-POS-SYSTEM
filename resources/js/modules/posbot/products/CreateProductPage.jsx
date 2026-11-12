@@ -83,6 +83,9 @@ export default function CreateProductPage({ onCancel }) {
     const [form, setForm] = useState(emptyForm);
     const [saving, setSaving] = useState(false);
     const [loading, setLoading] = useState(true);
+    const [imageFile, setImageFile] = useState(null);
+    const [imagePreview, setImagePreview] = useState('');
+    const imageInputRef = useRef(null);
     const [attributes, setAttributes] = useState([]);
     const [selectedAttrIds, setSelectedAttrIds] = useState([]);
     const [variantRows, setVariantRows] = useState([]);
@@ -226,6 +229,32 @@ export default function CreateProductPage({ onCancel }) {
         })));
     }, [form.cost_price, form.retail_profit_percent, form.wholesale_profit_percent]);
 
+    const handleImagePick = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+            toast.error('Please choose an image file');
+            e.target.value = '';
+            return;
+        }
+        if (file.size > 4 * 1024 * 1024) {
+            toast.error('Image must be 4MB or smaller');
+            e.target.value = '';
+            return;
+        }
+        if (imagePreview.startsWith('blob:')) URL.revokeObjectURL(imagePreview);
+        setImageFile(file);
+        setImagePreview(URL.createObjectURL(file));
+    };
+
+    const clearImage = () => {
+        if (imagePreview.startsWith('blob:')) URL.revokeObjectURL(imagePreview);
+        setImageFile(null);
+        setImagePreview('');
+        set('image', '');
+        if (imageInputRef.current) imageInputRef.current.value = '';
+    };
+
     const handleSave = async (e) => {
         e.preventDefault();
         if (!form.name.trim()) {
@@ -239,6 +268,27 @@ export default function CreateProductPage({ onCancel }) {
                     if (payload[f] === '' || payload[f] === undefined) delete payload[f];
                 });
                 return payload;
+            };
+
+            // JSON normally; multipart only when a file rides along —
+            // nested arrays go as bracket keys (same shape PHP parses).
+            const toBody = (payload) => {
+                if (!imageFile) return payload;
+                const fd = new FormData();
+                const append = (key, val) => {
+                    if (val === undefined || val === null) return;
+                    if (val instanceof File) { fd.append(key, val); return; }
+                    if (Array.isArray(val) || typeof val === 'object') {
+                        Object.entries(val).forEach(([k, v]) => append(`${key}[${k}]`, v));
+                    } else if (typeof val === 'boolean') {
+                        fd.append(key, val ? '1' : '0');
+                    } else {
+                        fd.append(key, val);
+                    }
+                };
+                Object.entries(payload).forEach(([k, v]) => append(k, v));
+                fd.append('image_file', imageFile);
+                return fd;
             };
 
             const removableFields = ['category_id', 'brand_id', 'unit_id', 'supplier_id', 'warranty_policy_id', 'tax_rate_id',
@@ -263,12 +313,12 @@ export default function CreateProductPage({ onCancel }) {
                         selling_price: row.retail_price,
                         wholesale_price: row.wholesale_price,
                     }, removableFields);
-                    await axios.post('api/products', payload);
+                    await axios.post('api/products', toBody(payload));
                 }
                 toast.success(`${variantRows.length} variant product(s) created successfully`);
             } else {
                 const payload = cleanField({ ...form }, removableFields);
-                await axios.post('api/products', payload);
+                await axios.post('api/products', toBody(payload));
                 toast.success('Product created successfully');
             }
             onCancel?.();
@@ -360,9 +410,29 @@ export default function CreateProductPage({ onCancel }) {
                             className={inputCls} placeholder="Internal staff notes or customer-facing product specs..." />
                     </div>
                     <div className="sm:col-span-2">
-                        <FormLabel>Product Image URL</FormLabel>
-                        <input type="text" value={form.image} onChange={(e) => set('image', e.target.value)}
-                            className={inputCls} placeholder="https://example.com/product-image.jpg" />
+                        <FormLabel>Product Image</FormLabel>
+                        <div className="mt-2 flex items-center gap-3">
+                            {imagePreview ? (
+                                <img src={imagePreview} alt="Product preview"
+                                    className="w-16 h-16 rounded-lg object-cover border border-slate-200 dark:border-slate-700" />
+                            ) : (
+                                <div className="w-16 h-16 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 flex items-center justify-center text-slate-400">
+                                    <Package size={20} />
+                                </div>
+                            )}
+                            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+                                ref={imageInputRef} onChange={handleImagePick} className="hidden" />
+                            <Button type="button" variant="secondary" onClick={() => imageInputRef.current?.click()}>
+                                {imagePreview ? 'Change Image' : 'Choose File'}
+                            </Button>
+                            {imagePreview && (
+                                <button type="button" onClick={clearImage}
+                                    className="text-xs text-red-500 hover:text-red-600">
+                                    Remove
+                                </button>
+                            )}
+                        </div>
+                        <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">JPG, PNG, WEBP or GIF — max 4MB.</p>
                     </div>
                 </FormSection>
 

@@ -141,7 +141,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
     return (
         <div className="space-y-6">
             {/* Filter Bar */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-4 -mx-4 mb-4" />
                 <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 flex-wrap">
                     <DateRangePicker
                         startDate={dateRange.start}
@@ -242,7 +242,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
             {/* P&L Statement + Monthly Trend Chart */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* P&L Statement */}
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <div className="flex items-center gap-2 mb-4">
                         <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
                             <Scale className="w-4 h-4 text-slate-500 dark:text-slate-400" />
@@ -304,7 +304,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                 </div>
 
                 {/* Monthly P&L Trend Chart */}
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <div className="flex items-center gap-2 mb-4">
                         <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
                             <BarChart3 className="w-4 h-4 text-slate-500 dark:text-slate-400" />
@@ -322,7 +322,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
             </div>
 
             {/* Expense Breakdown by Category */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"><div aria-hidden="true" className="h-1 bg-blue-500" />
                 <div className="flex items-center justify-between p-4 border-b border-slate-100 dark:border-slate-800">
                     <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
@@ -337,6 +337,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                     )}
                 </div>
                 <DataTable
+                    card={false}
                     data={expenseBreakdown}
                     loading={loadingBreakdown}
                     searchable
@@ -409,7 +410,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
             </div>
 
             {/* Branch Comparison */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"><div aria-hidden="true" className="h-1 bg-blue-500" />
                 <div className="flex items-center justify-between p-4 border-b border-slate-100 dark:border-slate-800">
                     <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
@@ -419,6 +420,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                     </div>
                 </div>
                 <DataTable
+                    card={false}
                     data={branchComparison}
                     loading={loadingBranch}
                     searchable
@@ -498,7 +500,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
             </div>
 
             {/* Stock Valuation Detail Table */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"><div aria-hidden="true" className="h-1 bg-blue-500" />
                 <div className="flex items-center justify-between p-4 border-b border-slate-100 dark:border-slate-800">
                     <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
@@ -524,6 +526,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                     )}
                 </div>
                 <DataTable
+                    card={false}
                     {...stockTable.tableProps}
                     searchable
                     exportable

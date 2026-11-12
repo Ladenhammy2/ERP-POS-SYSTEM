@@ -179,6 +179,7 @@ class AttendanceCalculationEngine
             ],
             [
                 'company_id' => $employee->company_id,
+                'branch_id' => $employee->branch_id,
                 'shift_instance_id' => $shiftInstance?->id,
                 'first_in' => $firstIn,
                 'last_out' => $lastOut,
@@ -245,6 +246,7 @@ class AttendanceCalculationEngine
         if (!$instance) {
             return ShiftInstance::create([
                 'company_id' => $employee->company_id,
+                'branch_id' => $employee->branch_id,
                 'employee_id' => $employee->id,
                 'instance_date' => $dateStr,
                 'status' => 'SCHEDULED',

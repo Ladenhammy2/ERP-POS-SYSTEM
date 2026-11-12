@@ -21,6 +21,7 @@ class EmployeeDocument extends Model
 
     protected $fillable = [
         'company_id',
+        'branch_id',
         'employee_id',
         'document_type_id',
         'status',

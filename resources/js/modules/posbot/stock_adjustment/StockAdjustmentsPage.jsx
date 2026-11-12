@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
+import { printUrl } from '../../../lib/printDoc';
 import {
     useToast, DataTable, useCompanySettings, useDateFormatter, useCurrencyFormatter,
     DeleteConfirmation, Modal, Button, DateRangePicker, ADDED_BY_FILTER, BRANCH_FILTER, useServerTable,
@@ -86,28 +87,7 @@ export default function StockAdjustmentsPage({ onAdd, onEdit, onView, permission
     }, []);
 
     const printPdf = useCallback((url) => {
-        const existing = document.getElementById('print-pdf-iframe');
-        if (existing) existing.remove();
-
-        const iframe = document.createElement('iframe');
-        iframe.id = 'print-pdf-iframe';
-        iframe.style.position = 'fixed';
-        iframe.style.left = '-9999px';
-        iframe.style.top = '-9999px';
-        iframe.style.width = '1px';
-        iframe.style.height = '1px';
-        iframe.style.border = 'none';
-        iframe.src = url;
-        iframe.onload = () => {
-            try {
-                iframe.contentWindow?.focus();
-                iframe.contentWindow?.print();
-            } catch {
-                window.open(url, '_blank');
-                iframe.remove();
-            }
-        };
-        document.body.appendChild(iframe);
+        return printUrl(url, 'Stock Adjustment');
     }, []);
 
     const handlePost = async () => {
@@ -209,6 +189,20 @@ export default function StockAdjustmentsPage({ onAdd, onEdit, onView, permission
             },
         },
         {
+            key: 'total_value',
+            label: 'Adj. Value',
+            className: 'text-right',
+            exportValue: (row) => parseFloat(row.total_value || 0),
+            render: (row) => {
+                const net = parseFloat(row.net_value || 0);
+                return (
+                    <span className={`text-sm font-medium whitespace-nowrap ${net < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-700 dark:text-slate-200'}`}>
+                        {formatAmount(row.total_value || 0)}
+                    </span>
+                );
+            },
+        },
+        {
             key: 'created_by',
             label: 'Created By',
             sortable: true,
@@ -239,6 +233,10 @@ export default function StockAdjustmentsPage({ onAdd, onEdit, onView, permission
                     {net >= 0 ? '+' : ''}{formatAmount(net)}
                 </span>
             );
+        },
+        total_value: (rows) => {
+            const total = rows.reduce((s, r) => s + parseFloat(r.total_value || 0), 0);
+            return <span className="font-bold text-slate-700 dark:text-slate-200">{formatAmount(total)}</span>;
         },
     }), [formatAmount]);
 
@@ -287,6 +285,7 @@ export default function StockAdjustmentsPage({ onAdd, onEdit, onView, permission
 
     const viewItems = viewAdjustment?.items || [];
     const viewNet = parseFloat(viewAdjustment?.net_quantity || 0);
+    const viewNetValue = parseFloat(viewAdjustment?.net_value || 0);
 
     return (
         <div className="space-y-6">
@@ -324,6 +323,7 @@ export default function StockAdjustmentsPage({ onAdd, onEdit, onView, permission
 
             {itemToDelete && (
                 <DeleteConfirmation
+                    isOpen={!!itemToDelete}
                     title="Delete Stock Adjustment"
                     message={itemToDelete.status === 'posted'
                         ? `Are you sure you want to delete posted adjustment "${itemToDelete.reference_no}"? All stock changes will be reversed and stock movements removed. This action cannot be undone.`
@@ -389,6 +389,8 @@ export default function StockAdjustmentsPage({ onAdd, onEdit, onView, permission
                                     <th className="px-3 py-2 text-center font-medium text-slate-500 dark:text-slate-400">Direction</th>
                                     <th className="px-3 py-2 text-right font-medium text-slate-500 dark:text-slate-400">Adj Qty</th>
                                     <th className="px-3 py-2 text-right font-medium text-slate-500 dark:text-slate-400">New Qty</th>
+                                    <th className="px-3 py-2 text-right font-medium text-slate-500 dark:text-slate-400">Unit Cost</th>
+                                    <th className="px-3 py-2 text-right font-medium text-slate-500 dark:text-slate-400">Value</th>
                                     <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">Reason</th>
                                 </tr>
                             </thead>
@@ -414,6 +416,8 @@ export default function StockAdjustmentsPage({ onAdd, onEdit, onView, permission
                                             </td>
                                             <td className="px-3 py-2.5 text-right text-slate-600 dark:text-slate-300">{formatAmount(item.adjusted_quantity)}</td>
                                             <td className="px-3 py-2.5 text-right font-medium text-slate-700 dark:text-slate-200">{formatAmount(item.new_quantity)}</td>
+                                            <td className="px-3 py-2.5 text-right text-slate-600 dark:text-slate-300">{formatAmount(item.unit_cost || 0)}</td>
+                                            <td className="px-3 py-2.5 text-right font-medium text-slate-700 dark:text-slate-200">{formatAmount(item.line_value || 0)}</td>
                                             <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300">{REASON_LABELS[item.reason] || item.reason}</td>
                                         </tr>
                                     );
@@ -421,10 +425,18 @@ export default function StockAdjustmentsPage({ onAdd, onEdit, onView, permission
                             </tbody>
                             <tfoot>
                                 <tr className="border-t border-slate-200 dark:border-slate-700">
-                                    <td colSpan={3} className="px-3 py-2.5 text-right text-xs font-medium text-slate-500 dark:text-slate-400">Net Stock Adjustment</td>
-                                    <td colSpan={3} className="px-3 py-2.5 text-right">
+                                    <td colSpan={4} className="px-3 py-2.5 text-right text-xs font-medium text-slate-500 dark:text-slate-400">Net Stock Adjustment</td>
+                                    <td colSpan={4} className="px-3 py-2.5 text-right">
                                         <span className={`text-sm font-bold ${viewNet < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
                                             {viewNet >= 0 ? '+' : ''}{formatAmount(viewNet)} units
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td colSpan={4} className="px-3 py-2.5 text-right text-xs font-medium text-slate-500 dark:text-slate-400">Net Adjustment Value</td>
+                                    <td colSpan={4} className="px-3 py-2.5 text-right">
+                                        <span className={`text-sm font-bold ${viewNetValue < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
+                                            {viewNetValue >= 0 ? '+' : ''}{formatAmount(viewNetValue)}
                                         </span>
                                     </td>
                                 </tr>

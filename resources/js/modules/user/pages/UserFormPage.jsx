@@ -172,7 +172,7 @@ export default function UserFormPage({ user = null, onBack, onSaved }) {
                 </div>
                 <div>
                     <FormLabel required={!user}>Password {user && <span className="text-xs font-normal text-slate-400">(leave blank to keep unchanged)</span>}</FormLabel>
-                    <input name="password" type="password" value={form.password} onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))} required={!user} minLength={8} className={`${inputCls} mt-1`} autoComplete="new-password" />
+                    <input name="password" type="password" value={form.password} onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))} required={!user} minLength={6} className={`${inputCls} mt-1`} autoComplete="new-password" />
                 </div>
                 <div>
                     <FormLabel>Phone</FormLabel>

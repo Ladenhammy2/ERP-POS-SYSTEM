@@ -100,7 +100,7 @@ export default function ChangePasswordModal({ isOpen, onClose }) {
                                 value={form.new_password}
                                 onChange={(e) => handleChange('new_password', e.target.value)}
                                 className={`${inputClass} pr-10`}
-                                placeholder="New password (8+ chars, mixed case + number)"
+                                placeholder="New password (min 6 chars, upper/lowercase, number, symbol)"
                             />
                             <button
                                 type="button"

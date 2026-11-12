@@ -12,29 +12,38 @@ use Illuminate\Support\Facades\RateLimiter;
 use Modules\Notifications\Models\NtfLog;
 use Modules\Notifications\Models\NtfSetting;
 use Modules\Notifications\Support\NtfAudit;
+use Modules\Notifications\Support\SafeGatewayUrl;
+use Modules\Notifications\Support\SecretMasker;
 
 class SettingController extends Controller
 {
     /** Structural keys each gateway config may carry — nothing else lands. */
     private const ALLOWED_CONFIG_KEYS = [
-        'smtp_config' => ['host', 'port', 'encryption', 'username', 'password', 'timeout'],
-        'sms_config' => ['url', 'method', 'to_param', 'message_param', 'sender_id', 'sender_param', 'headers', 'extra_params', 'success_field', 'success_value'],
-        'whatsapp_config' => ['url', 'token', 'instance_id', 'instance_param', 'phone_param', 'body_param', 'extra_params'],
+        'smtp_config' => ['host', 'port', 'encryption', 'username', 'password', 'timeout', 'max:50'],
+        'sms_config' => ['url', 'method', 'to_param', 'message_param', 'sender_id', 'sender_param', 'headers', 'extra_params', 'success_field', 'success_value', 'max:50'],
+        'whatsapp_config' => ['url', 'token', 'instance_id', 'instance_param', 'phone_param', 'body_param', 'extra_params', 'max:50'],
     ];
 
-    public function show(): JsonResponse
+    public function show(Request $request): JsonResponse
     {
         $settings = NtfSetting::forCompany(BranchScope::companyId());
 
-        // Candidate internal recipients — company users for the picker.
-        $users = User::withoutGlobalScopes()
-            ->where(function ($q) {
-                $q->whereHas('companies', fn ($c) => $c->where('companies.id', BranchScope::companyId()))
-                    ->orWhereHas('branches', fn ($b) => $b->where('branches.company_id', BranchScope::companyId()));
-            })
-            ->select('id', 'name', 'email')
-            ->orderBy('name')
-            ->get();
+        // NTF-11 — the staff directory is picker material for editors,
+        // not read-tier data: only notifications.manage holders (and
+        // admins) get the user list; the viewer tier sees an empty one.
+        $canManage = $request->user()->isAdmin()
+            || $request->user()->hasPermission('notifications.manage');
+
+        $users = $canManage
+            ? User::withoutGlobalScopes()
+                ->where(function ($q) {
+                    $q->whereHas('companies', fn ($c) => $c->where('companies.id', BranchScope::companyId()))
+                        ->orWhereHas('branches', fn ($b) => $b->where('branches.company_id', BranchScope::companyId()));
+                })
+                ->select('id', 'name', 'email')
+                ->orderBy('name')
+                ->get()
+            : collect();
 
         return response()->json([
             'data' => $settings->masked(),
@@ -44,20 +53,24 @@ class SettingController extends Controller
 
     public function update(Request $request): JsonResponse
     {
+        // Gateway config, schedules and recipient lists are company-wide —
+        // a branch-restricted holder must not redirect every message.
+        BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'email_mode' => 'nullable|in:system,custom',
             'email_from_name' => 'nullable|string|max:120',
             'email_from_address' => 'nullable|email|max:255',
-            'smtp_config' => 'nullable|array',
+            'smtp_config' => 'nullable|array|max:50',
             'smtp_config.host' => 'nullable|string|max:255',
             'smtp_config.port' => 'nullable|integer|min:1|max:65535',
             'smtp_config.encryption' => 'nullable|in:ssl,tls,none',
             'smtp_config.username' => 'nullable|string|max:255',
             'smtp_config.password' => 'nullable|string|max:255',
-            'sms_config' => 'nullable|array',
+            'sms_config' => 'nullable|array|max:50',
             'sms_config.url' => 'nullable|string|max:500',
             'sms_config.method' => 'nullable|in:get,post',
-            'whatsapp_config' => 'nullable|array',
+            'whatsapp_config' => 'nullable|array|max:50',
             'whatsapp_config.url' => 'nullable|string|max:500',
             'internal_recipient_ids' => 'nullable|array|max:100',
             'internal_recipient_ids.*' => ['integer', \App\Support\TenantRule::companyUser()],
@@ -68,6 +81,27 @@ class SettingController extends Controller
         ]);
 
         $settings = NtfSetting::forCompany(BranchScope::companyId());
+
+        // NTF-06 — whatever lands on the PLATFORM mailer must carry the
+        // platform domain in From, or a tenant can phish with the app's
+        // own sender reputation. Effective mailer = custom SMTP only when
+        // the mode AND a host are set — a custom-mode row with no host
+        // silently falls back to the platform mailer too.
+        $effectiveMode = $validated['email_mode'] ?? $settings->email_mode;
+        $effectiveHost = array_key_exists('smtp_config', $validated)
+            ? ($validated['smtp_config']['host'] ?? null)
+            : ($settings->smtp_config['host'] ?? null);
+        $effectiveFrom = array_key_exists('email_from_address', $validated)
+            ? $validated['email_from_address']
+            : $settings->email_from_address;
+
+        if (! ($effectiveMode === 'custom' && $effectiveHost) && $effectiveFrom) {
+            $platformDomain = strtolower((string) substr((string) strrchr((string) config('mail.from.address'), '@'), 1));
+            $fromDomain = strtolower((string) substr((string) strrchr($effectiveFrom, '@'), 1));
+            abort_unless($platformDomain !== '' && $fromDomain === $platformDomain, 422,
+                "System-mail sender must use the platform domain ({$platformDomain}) — configure a custom SMTP host or clear the sender address.");
+        }
+
         $old = NtfAudit::maskSecrets(Arr::only($settings->toArray(), array_keys($validated)));
 
         foreach (['smtp_config', 'sms_config', 'whatsapp_config'] as $cfgKey) {
@@ -114,15 +148,16 @@ class SettingController extends Controller
      */
     public function testEmail(Request $request): JsonResponse
     {
-        $validated = $request->validate(['email' => 'required|email']);
+        BranchScope::assertCanViewCompanyLevel();
+        $validated = $request->validate(['email' => 'required|email|max:255']);
 
         $user = $request->user();
 
-        // admins may target any address; everyone else gets it at their own —
-        // arbitrary-address testing is a spam/spoofing vector. (notifications
-        // .manage expands to notifications.*, so a permission check here
-        // would be dead code.)
-        if (! $user->isAdmin() && $validated['email'] !== $user->email) {
+        // NTF-05 — only a superadmin may test against a foreign address.
+        // For tenant users the configured gateway + from-identity makes
+        // arbitrary-address testing a bounded phishing relay, even at
+        // 10/hour.
+        if (! $user->is_superadmin && $validated['email'] !== $user->email) {
             abort(403, 'Test emails can only go to your own address.');
         }
 
@@ -161,48 +196,31 @@ class SettingController extends Controller
     // ─── Internals ───────────────────────────────────────────────────
 
     /**
-     * Gateway URLs are server-side request targets — enforce a sane
-     * scheme and keep them off link-local/metadata hosts.
+     * Gateway URLs/hosts are server-side request targets — resolve-and-
+     * check them (SafeGatewayUrl) so DNS tricks, IP-literal encodings and
+     * metadata endpoints can't slide past a string-only inspection. The
+     * channels re-check at send time; this is the early-error layer.
      */
     private function assertSafeConfig(string $cfgKey, array $cfg): void
     {
         if (! empty($cfg['url'])) {
-            $this->assertSafeUrl($cfg['url'], "{$cfgKey}.url");
+            SafeGatewayUrl::assertSafe($cfg['url'], "{$cfgKey}.url");
         }
 
-        if ($cfgKey === 'smtp_config' && ($cfg['encryption'] ?? null) === 'none') {
-            $host = (string) ($cfg['host'] ?? '');
-            abort_unless($host === '' || $this->isPrivateHost($host), 422,
-                'Unencrypted SMTP is only allowed for local/private relays.');
+        if ($cfgKey === 'smtp_config' && ! empty($cfg['host'])) {
+            // SMTP has no URL to validate — the host itself is the SSRF
+            // target (Symfony Mailer connects to it at send time).
+            SafeGatewayUrl::assertSafeHost((string) $cfg['host'], 'smtp_config.host');
+
+            if (($cfg['encryption'] ?? null) === 'none') {
+                // Plaintext credentials can only flow to a PROVEN private
+                // relay — an unresolvable host can't prove anything.
+                $ips = SafeGatewayUrl::resolve((string) $cfg['host']);
+                abort_unless($ips !== []
+                    && count(array_filter($ips, fn ($ip) => ! SafeGatewayUrl::isPrivate($ip))) === 0,
+                    422, 'Unencrypted SMTP is only allowed for local/private relays.');
+            }
         }
-    }
-
-    private function assertSafeUrl(string $url, string $field): void
-    {
-        $host = parse_url($url, PHP_URL_HOST);
-        abort_unless($host !== false && $host !== null, 422, "{$field} is not a valid URL.");
-
-        // Link-local/cloud-metadata is never a legitimate gateway target.
-        abort_if(in_array(strtolower($host), ['169.254.169.254', 'metadata.google.internal'], true), 422,
-            "{$field} points at a forbidden host.");
-
-        // http is only acceptable to a private/LAN gateway — anything
-        // public must be TLS so message contents + tokens stay encrypted.
-        if (! str_starts_with(strtolower($url), 'https://')) {
-            abort_unless($this->isPrivateHost($host), 422,
-                "{$field} must use https:// for non-private hosts.");
-        }
-    }
-
-    private function isPrivateHost(string $host): bool
-    {
-        if (in_array(strtolower($host), ['localhost', '127.0.0.1', '::1'], true)) {
-            return true;
-        }
-
-        $ip = filter_var($host, FILTER_VALIDATE_IP);
-
-        return $ip !== false && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
     }
 
     /** Recursively restore bullet-masked secrets from the stored config. */
@@ -211,7 +229,10 @@ class SettingController extends Controller
         foreach ($new as $k => $v) {
             if (is_array($v) && isset($stored[$k]) && is_array($stored[$k])) {
                 $new[$k] = $this->restoreMasked($v, $stored[$k]);
-            } elseif (is_string($v) && preg_match('/^\x{2022}+$/u', $v)) {
+            } elseif ($v === SecretMasker::MASK) {
+                // NTF-10 — exact sentinel match: a credential literally
+                // set to bullets stores as itself instead of silently
+                // restoring the previous secret.
                 $new[$k] = $stored[$k] ?? null;
             }
         }

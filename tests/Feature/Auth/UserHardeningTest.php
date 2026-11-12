@@ -58,7 +58,7 @@ class UserHardeningTest extends TestCase
         unset($attrs['is_superadmin']);
 
         $user = User::factory()->create([
-            'password' => bcrypt('SecretPass1'),
+            'password' => bcrypt('S3cr3t!1'),
             'status' => 'active',
             ...$attrs,
         ]);
@@ -103,7 +103,7 @@ class UserHardeningTest extends TestCase
 
         $response = $this->postJson('/api/login', [
             'email' => 'gone@x.com',
-            'password' => 'SecretPass1',
+            'password' => 'S3cr3t!1',
         ]);
 
         $response->assertStatus(403);
@@ -122,7 +122,7 @@ class UserHardeningTest extends TestCase
 
         $this->postJson('/api/login', [
             'email' => 'live@x.com',
-            'password' => 'SecretPass1',
+            'password' => 'S3cr3t!1',
         ])->assertStatus(200)->assertJsonPath('user.email', 'live@x.com');
     }
 
@@ -315,12 +315,12 @@ class UserHardeningTest extends TestCase
         $admin = $this->makeAdmin();
 
         $this->actingAs($admin)->postJson('/api/auth/change-password', [
-            'current_password' => 'SecretPass1',
-            'new_password' => 'BrandNewPass9',
-            'new_password_confirmation' => 'BrandNewPass9',
+            'current_password' => 'S3cr3t!1',
+            'new_password' => 'Br@nd9',
+            'new_password_confirmation' => 'Br@nd9',
         ])->assertOk();
 
-        $this->assertTrue(Hash::check('BrandNewPass9', $admin->fresh()->password));
+        $this->assertTrue(Hash::check('Br@nd9', $admin->fresh()->password));
     }
 
     public function test_wrong_current_password_is_rejected(): void
@@ -329,11 +329,11 @@ class UserHardeningTest extends TestCase
 
         $this->actingAs($admin)->postJson('/api/auth/change-password', [
             'current_password' => 'wrong',
-            'new_password' => 'BrandNewPass9',
-            'new_password_confirmation' => 'BrandNewPass9',
+            'new_password' => 'Br@nd9',
+            'new_password_confirmation' => 'Br@nd9',
         ])->assertStatus(422);
 
-        $this->assertTrue(Hash::check('SecretPass1', $admin->fresh()->password));
+        $this->assertTrue(Hash::check('S3cr3t!1', $admin->fresh()->password));
     }
 
     public function test_admin_password_reset_kills_sessions(): void
@@ -346,12 +346,12 @@ class UserHardeningTest extends TestCase
         $this->actingAs($admin)->putJson("/api/users/{$target->id}", [
             'name' => $target->name,
             'email' => $target->email,
-            'password' => 'AdminSetPass1',
+            'password' => 'Adm!n12',
             'role' => $role->id,
             'status' => 'active',
         ])->assertOk();
 
-        $this->assertTrue(Hash::check('AdminSetPass1', $target->fresh()->password));
+        $this->assertTrue(Hash::check('Adm!n12', $target->fresh()->password));
         $this->assertDatabaseMissing('sessions', ['id' => 'victim-session']);
     }
 
@@ -379,7 +379,7 @@ class UserHardeningTest extends TestCase
 
         $this->postJson('/api/login', [
             'email' => 'soft@x.com',
-            'password' => 'SecretPass1',
+            'password' => 'S3cr3t!1',
         ])->assertStatus(401);
     }
 
@@ -393,9 +393,9 @@ class UserHardeningTest extends TestCase
         $this->fakeSessionFor($admin, 'other-device');
 
         $this->actingAs($admin)->postJson('/api/auth/change-password', [
-            'current_password' => 'SecretPass1',
-            'new_password' => 'BrandNewPass9',
-            'new_password_confirmation' => 'BrandNewPass9',
+            'current_password' => 'S3cr3t!1',
+            'new_password' => 'Br@nd9',
+            'new_password_confirmation' => 'Br@nd9',
         ])->assertOk();
 
         $this->assertDatabaseMissing('sessions', ['id' => 'other-device']);

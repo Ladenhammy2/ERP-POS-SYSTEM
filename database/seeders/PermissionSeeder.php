@@ -40,6 +40,7 @@ class PermissionSeeder extends Seeder
             ['name' => 'View Company Details', 'code' => 'company.details', 'description' => 'View and edit the current company profile.'],
             ['name' => 'View Companies', 'code' => 'companies.view', 'description' => 'View the list of tenant companies.'],
             ['name' => 'Manage Companies', 'code' => 'companies.manage', 'description' => 'Create, edit and delete tenant companies.'],
+            ['name' => 'View Currencies', 'code' => 'currencies.view', 'description' => 'View the currency list (read-only; writes are platform-owner only).'],
             ['name' => 'Manage Currencies', 'code' => 'currencies.manage', 'description' => 'Access the currency management page.'],
             ['name' => 'Create Departments', 'code' => 'departments.create', 'description' => 'Add new departments.'],
             ['name' => 'Edit Departments', 'code' => 'departments.edit', 'description' => 'Edit existing departments.'],
@@ -200,7 +201,8 @@ class PermissionSeeder extends Seeder
             ['name' => 'Print Sales Documents', 'code' => 'sales.print', 'description' => 'Print invoices, packing slips, and delivery notes.'],
             ['name' => 'Manage Sales Payments', 'code' => 'sales.payment', 'description' => 'Record and view payments for sales.'],
             ['name' => 'Cash Without Register', 'code' => 'sales.cash_without_register', 'description' => 'Record cash sales, payments, refunds, and payouts (supplier/expense) without an open POS register.'],
-            ['name' => 'Override Credit Limit', 'code' => 'sales.credit_override', 'description' => 'Complete sales that exceed a customer credit limit or carry a due without a customer.'],
+            // sales.credit_override was removed: credit limits are a hard
+            // ceiling for every account (see CreditPolicy).
             ['name' => 'Return Sales', 'code' => 'sales.return', 'description' => 'Create and view sales returns.'],
             ['name' => 'Manage Sales Returns', 'code' => 'sales_returns.manage', 'description' => 'Full access to manage all sales returns operations.'],
             ['name' => 'Manage Sales', 'code' => 'sales.manage', 'description' => 'Full access to manage all sales operations.'],
@@ -309,8 +311,12 @@ class PermissionSeeder extends Seeder
             ['name' => 'Delete Tax Rates', 'code' => 'tax_rates.delete', 'description' => 'Delete tax rates and tax groups.'],
             ['name' => 'Manage Tax Rates', 'code' => 'tax_rates.manage', 'description' => 'Full access to manage tax rates and tax groups.'],
             ['name' => 'Override Sale Tax', 'code' => 'sales.tax_override', 'description' => 'Apply a tax rate other than the product\'s configured rate on sales.'],
+            ['name' => 'Override Sale Price', 'code' => 'sales.price_override', 'description' => 'Sell below the catalog price or below cost on sales, quotations and proformas.'],
+            ['name' => 'Override Sale Discount', 'code' => 'sales.discount_override', 'description' => 'Apply a discount above the company\'s discount limit on sales, quotations and proformas.'],
             ['name' => 'Backdate Sales', 'code' => 'sales.backdate', 'description' => 'Record sales and sale payments with a past date.'],
             ['name' => 'Export Data', 'code' => 'export.view', 'description' => 'Export data from any page (CSV, PDF, JSON, Print).'],
+            ['name' => 'View System Updates', 'code' => 'system_updates.view', 'description' => 'Access the system updates page.'],
+            ['name' => 'View Documentation', 'code' => 'documentation.view', 'description' => 'Access the product documentation page.'],
         ];
 
         $permissionIds = [];

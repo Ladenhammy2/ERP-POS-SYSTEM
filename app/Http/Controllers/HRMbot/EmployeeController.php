@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use App\Support\BranchScope;
 use App\Support\TableParams;
 
@@ -153,6 +154,15 @@ class EmployeeController extends Controller
             });
         }
 
+        // F10 mirror of api/users/search — a session with zero effective
+        // permissions (e.g. the self-service employee portal) gets no staff
+        // directory at all. The pickers that legitimately consume this
+        // endpoint are all reached only through permissioned screens.
+        $actor = Auth::user();
+        if ($actor && ! $actor->isAdmin() && ! $actor->isSuperadmin() && $actor->permissionCodes() === []) {
+            return response()->json(['message' => 'You do not have permission to perform this action.'], 403);
+        }
+
         $employees = $query->orderBy('first_name')->limit($limit)->get();
 
         $result = $employees->map(function ($emp) {
@@ -163,7 +173,6 @@ class EmployeeController extends Controller
                 'last_name' => $emp->last_name,
                 'employee_code' => $emp->employee_number,
                 'employee_number' => $emp->employee_number,
-                'email' => $emp->email,
                 'department' => $emp->department ? ['id' => $emp->department->id, 'name' => $emp->department->name] : null,
             ];
         });
@@ -189,8 +198,9 @@ class EmployeeController extends Controller
         BranchScope::assertCanAccess($validated['branch_id'] ?? null);
 
         if ($request->hasFile('profile_picture')) {
-            $path = $request->file('profile_picture')->store('employees', 'public');
-            $validated['profile_picture'] = 'storage/' . $path;
+            // R3 — private storage; served via the scoped photo endpoint.
+            $validated['profile_picture'] = $request->file('profile_picture')
+                ->store('employee-photos', 'local');
         }
 
         $employee = \App\Support\Idempotent::run(
@@ -235,13 +245,20 @@ class EmployeeController extends Controller
         BranchScope::assertCanAccess($validated['branch_id'] ?? null);
 
         if ($request->hasFile('profile_picture')) {
-            $path = $request->file('profile_picture')->store('employees', 'public');
-            $validated['profile_picture'] = 'storage/' . $path;
+            $validated['profile_picture'] = $request->file('profile_picture')
+                ->store('employee-photos', 'local');
         }
 
         $oldValues = $employee->getAttributes();
+        $replacedPhoto = isset($validated['profile_picture']) ? $oldValues['profile_picture'] : null;
 
         $employee->update($validated);
+
+        // Replaced photo outlives the row — drop it (both legacy public and
+        // current local layouts).
+        if ($replacedPhoto) {
+            $this->deletePhotoFile($replacedPhoto);
+        }
 
         $this->logAudit('updated', $employee, $oldValues, $employee->fresh()->getAttributes());
 
@@ -255,14 +272,85 @@ class EmployeeController extends Controller
     {
         $oldValues = $employee->getAttributes();
         $employeeName = $employee->name;
+        $photo = $employee->profile_picture;
 
         $employee->delete();
 
         $this->logAudit('deleted', null, $oldValues, null, $employeeName);
 
+        if ($photo) {
+            $this->deletePhotoFile($photo);
+        }
+
         return response()->json([
             'message' => 'Employee deleted successfully',
         ]);
+    }
+
+    /**
+     * R3 — scoped photo serve. Route-model binding hides foreign-tenant
+     * employees entirely (404), and the bytes live on the private `local`
+     * disk. Rows pointing at the legacy public `storage/employees/…`
+     * layout are migrated to private storage on first serve, so the
+     * guessable public URL stops working as soon as the photo is viewed.
+     */
+    public function photo(Employee $employee)
+    {
+        $stored = $employee->profile_picture;
+        if (! $stored) {
+            abort(404, 'No photo.');
+        }
+
+        $key = $this->localPhotoKey($employee, $stored);
+        if (! $key || ! Storage::disk('local')->exists($key)) {
+            abort(404, 'File not found.');
+        }
+
+        return Storage::disk('local')->response($key, null, [
+            'Content-Type' => Storage::disk('local')->mimeType($key) ?: 'image/jpeg',
+            'Cache-Control' => 'private, max-age=300',
+        ]);
+    }
+
+    /**
+     * Resolve the local-disk key for a stored profile_picture value,
+     * transparently migrating legacy `storage/employees/…` public paths.
+     */
+    private function localPhotoKey(Employee $employee, string $stored): ?string
+    {
+        if (str_starts_with($stored, 'employee-photos/')) {
+            return $stored;
+        }
+
+        $publicKey = preg_replace('#^(/?storage/)#', '', $stored);
+        if ($publicKey === $stored || ! str_starts_with($publicKey, 'employees/')) {
+            return null; // unrecognized layout — never guess a path
+        }
+
+        if (! Storage::disk('public')->exists($publicKey)) {
+            return null;
+        }
+
+        $newKey = 'employee-photos/' . $employee->id . '-' . basename($publicKey);
+        Storage::disk('local')->put($newKey, Storage::disk('public')->get($publicKey));
+        Storage::disk('public')->delete($publicKey);
+
+        $employee->timestamps = false;
+        $employee->forceFill(['profile_picture' => $newKey])->saveQuietly();
+        $employee->timestamps = true;
+
+        return $newKey;
+    }
+
+    private function deletePhotoFile(string $stored): void
+    {
+        if (str_starts_with($stored, 'employee-photos/')) {
+            Storage::disk('local')->delete($stored);
+        } else {
+            Storage::disk('public')->delete(
+                preg_replace('#^(/?storage/)#', '', $stored)
+            );
+        }
     }
 
     private function logAudit(string $action, ?Employee $employee, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null): void
@@ -308,18 +396,18 @@ class EmployeeController extends Controller
             'middle_name' => ['nullable', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', \App\Support\TenantRule::unique('employees', 'email')->ignore($id)],
-            'phone' => ['nullable', 'string'],
+            'phone' => ['nullable', 'string', 'max:255'],
             'gender' => ['nullable', Rule::in(['male', 'female', 'other'])],
             'date_of_birth' => ['nullable', 'date'],
-            'national_id' => ['nullable', 'string'],
-            'address' => ['nullable', 'string'],
-            'emergency_contact_name' => ['nullable', 'string'],
-            'emergency_contact_phone' => ['nullable', 'string'],
-            'department_id' => ['nullable', \App\Support\TenantRule::exists('departments')],
+            'national_id' => ['nullable', 'string', 'max:255'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'emergency_contact_name' => ['nullable', 'string', 'max:255'],
+            'emergency_contact_phone' => ['nullable', 'string', 'max:255'],
+            'department_id' => ['nullable', \App\Support\TenantRule::existsForBranch('departments')],
             'branch_id' => $this->companyHasBranches()
                 ? ['required', 'integer', \App\Support\TenantRule::exists('branches')]
                 : ['nullable', 'integer', \App\Support\TenantRule::exists('branches')],
-            'job_title' => ['required', 'string'],
+            'job_title' => ['required', 'string', 'max:255'],
             'date_of_hire' => ['nullable', 'date'],
             'employment_type' => ['required', Rule::in(['full_time', 'part_time', 'contract', 'intern'])],
             'status' => ['required', Rule::in(['active', 'inactive'])],
@@ -329,9 +417,9 @@ class EmployeeController extends Controller
             // without the other leaves an unrenderable amount/code.
             'salary_2' => ['nullable', 'numeric', 'min:0', 'required_with:currency_2'],
             'currency_2' => ['nullable', 'string', 'max:5', 'required_with:salary_2', ...\App\Support\TenantRule::currencyCode($employee?->currency_2)],
-            'bank_name' => ['nullable', 'string'],
-            'bank_account' => ['nullable', 'string'],
-            'tax_id' => ['nullable', 'string'],
+            'bank_name' => ['nullable', 'string', 'max:255'],
+            'bank_account' => ['nullable', 'string', 'max:255'],
+            'tax_id' => ['nullable', 'string', 'max:255'],
             'user_id' => ['nullable', \App\Support\TenantRule::companyUser(),
                 \App\Support\TenantRule::unique('employees', 'user_id')->ignore($id)],
             'profile_picture' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],

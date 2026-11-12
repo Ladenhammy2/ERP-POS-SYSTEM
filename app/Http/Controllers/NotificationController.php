@@ -17,6 +17,17 @@ class NotificationController extends Controller
         $user = Auth::user();
         $query = $user->notifications();
 
+        // Company-scoped rows only surface while that company is active —
+        // a user in several tenants must not see company B's alerts while
+        // working in company A. The dedicated column is authoritative; the
+        // JSON key is kept as a read-fallback for rows written between the
+        // column landing and the NotificationSent listener taking over.
+        // Rows with neither are user-level (security/system) and always show.
+        $companyId = session('current_company_id');
+        if ($companyId) {
+            $query->where(fn ($q) => $this->scopeToCompany($q, $companyId));
+        }
+
         if ($request->filled('status')) {
             if ($request->status === 'read') {
                 $query->whereNotNull('notifications.read_at');
@@ -61,8 +72,13 @@ class NotificationController extends Controller
             ];
         });
 
+        $unread = $user->unreadNotifications();
+        if ($companyId) {
+            $unread->where(fn ($q) => $this->scopeToCompany($q, $companyId));
+        }
+
         return response()->json(array_merge($notifications->toArray(), [
-            'unread_count' => $user->unreadNotifications()->count(),
+            'unread_count' => $unread->count(),
         ]));
     }
 
@@ -85,7 +101,14 @@ class NotificationController extends Controller
     {
         $user = Auth::user();
 
-        $user->unreadNotifications->markAsRead();
+        // The bell only shows this company's rows (plus user-level ones) —
+        // "mark all" clears exactly that set. Foreign-company alerts stay
+        // unread until the user switches companies and sees them.
+        $unread = $user->unreadNotifications();
+        if ($companyId = session('current_company_id')) {
+            $unread->where(fn ($q) => $this->scopeToCompany($q, $companyId));
+        }
+        $unread->get()->markAsRead();
 
         return response()->json(['message' => 'All notifications marked as read.']);
     }
@@ -126,5 +149,24 @@ class NotificationController extends Controller
         $notification->delete();
 
         return response()->json(['message' => 'Notification deleted.']);
+    }
+
+    /**
+     * R1 — company visibility for a notification row: the dedicated
+     * `company_id` column is authoritative; rows stamped before it existed
+     * (or written in the listener gap) fall back to `data->company_id`.
+     * NULL in both = user-level alert, visible in every company context.
+     */
+    private function scopeToCompany($query, int $companyId): void
+    {
+        $query->where(function ($w) use ($companyId) {
+            $w->where('notifications.company_id', $companyId)
+                ->orWhere(fn ($x) => $x
+                    ->whereNull('notifications.company_id')
+                    ->where('notifications.data->company_id', $companyId))
+                ->orWhere(fn ($x) => $x
+                    ->whereNull('notifications.company_id')
+                    ->whereNull('notifications.data->company_id'));
+        });
     }
 }

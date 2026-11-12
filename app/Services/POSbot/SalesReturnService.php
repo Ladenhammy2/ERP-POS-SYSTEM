@@ -49,7 +49,9 @@ class SalesReturnService
         $refundMethod = $data['refund_method'] ?? null;
         $refundAccountId = $data['payment_account_id'] ?? null;
         $refundReferenceNo = $data['refund_reference_no'] ?? null;
-        $branchId = $sale->branch_id ?: session('current_branch_id');
+        // The restock/refund lands where the sale deducted — a company-level
+        // (NULL) sale restores to company stock, never the actor's pin.
+        $branchId = $sale->branch_id === null ? null : (int) $sale->branch_id;
         $customerId = $sale->customer_id;
         $customerName = $sale->customer?->name ?? 'Walk-in Customer';
 
@@ -414,7 +416,8 @@ class SalesReturnService
                         $refund,
                         'sale_refund',
                         $refundRow->id,
-                        "Store credit issued from {$salesReturn->return_number}"
+                        "Store credit issued from {$salesReturn->return_number}",
+                        $branchId
                     );
                 }
             }
@@ -535,7 +538,9 @@ class SalesReturnService
         }
 
         $sale = $salesReturn->originalSale;
-        $branchId = $sale->branch_id ?: session('current_branch_id');
+        // Cancellation reverses stock at the sale's branch verbatim —
+        // a NULL-branch sale restores company stock, not the session's.
+        $branchId = $sale->branch_id === null ? null : (int) $sale->branch_id;
         $customerName = $sale->customer?->name ?? 'Walk-in Customer';
         $returnTotal = (float) $salesReturn->return_total;
         $refundAmount = (float) $salesReturn->refund_amount;

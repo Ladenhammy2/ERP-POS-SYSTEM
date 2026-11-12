@@ -3,6 +3,7 @@ import axios from 'axios';
 import { X, Building2, User, FileText, Calendar, Hash, CreditCard, Receipt, Pencil, Trash2, Save, AlertTriangle, Printer } from 'lucide-react';
 import { useCurrencyFormatter, useDateFormatter, DateChooser } from './index';
 import { useEnabledModules } from '../../navigation/enabledModules';
+import { printUrl } from '../../lib/printDoc';
 
 const PAYMENT_METHOD_LABELS = {
     CASH: 'Cash',
@@ -168,23 +169,7 @@ export default function PaymentViewModal({
 
     const printReceipt = (payment) => {
         if (!paymentReceiptUrl) return;
-        const url = paymentReceiptUrl(payment);
-        const existing = document.getElementById('receipt-pdf-iframe');
-        if (existing) existing.remove();
-        const iframe = document.createElement('iframe');
-        iframe.id = 'receipt-pdf-iframe';
-        iframe.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;border:none;';
-        iframe.src = url;
-        iframe.onload = () => {
-            try {
-                iframe.contentWindow?.focus();
-                iframe.contentWindow?.print();
-            } catch {
-                window.open(url, '_blank');
-                iframe.remove();
-            }
-        };
-        document.body.appendChild(iframe);
+        return printUrl(paymentReceiptUrl(payment), 'Payment Receipt');
     };
 
     const showActions = canEdit || !!paymentReceiptUrl;

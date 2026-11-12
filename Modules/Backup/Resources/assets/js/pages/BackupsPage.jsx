@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { DatabaseBackup, Download, Trash2, Play, HardDrive, FileClock, CalendarClock, Binary, CloudOff, CloudUpload, Lock, BadgeCheck } from 'lucide-react';
-import { DataTable, Button, DeleteConfirmation, useToast, FormSection, FormLabel, useDateFormatter } from '@shared';
+import { DataTable, Button, DeleteConfirmation, useToast, FormSection, FormLabel, useDateFormatter, useLiveRefresh } from '@shared';
 
 const inputCls = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-sm text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
 
@@ -33,7 +33,7 @@ export default function BackupsPage() {
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(null);
 
-    const load = useCallback(async () => {
+    const load = useCallback(async ({ silent = false } = {}) => {
         try {
             const [backupsRes, statusRes, settingsRes] = await Promise.all([
                 axios.get('backup/api/backups'),
@@ -44,13 +44,14 @@ export default function BackupsPage() {
             setStatus(statusRes.data.data || null);
             setSettings(settingsRes.data.data || null);
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Failed to load backups');
+            if (!silent) toast.error(e.response?.data?.message || 'Failed to load backups');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     }, [toast]);
 
     useEffect(() => { load(); }, [load]);
+    useLiveRefresh(() => load({ silent: true }));
 
     const runNow = async () => {
         setRunning(true);

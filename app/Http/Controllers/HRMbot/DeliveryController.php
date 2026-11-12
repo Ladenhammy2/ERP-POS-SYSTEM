@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Models\HRMbot\Delivery;
 use App\Models\HRMbot\DeliveryTracking;
 use App\Models\HRMbot\AuditLog;
+use App\Models\HRMbot\Employee;
 use App\Support\BranchScope;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -117,9 +118,9 @@ class DeliveryController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
             'title' => ['nullable', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'pickup_location' => ['required', 'string', 'max:255'],
             'pickup_contact_name' => ['nullable', 'string', 'max:255'],
             'pickup_contact_phone' => ['nullable', 'string', 'max:50'],
@@ -133,13 +134,18 @@ class DeliveryController extends Controller
             'invoice_number' => ['nullable', 'string', 'max:255'],
             'invoice_total' => ['nullable', 'numeric', 'min:0'],
             'requested_by' => ['nullable', 'string', 'max:255'],
-            'signature' => ['nullable', 'string'],
-            'notes' => ['nullable', 'string'],
+            'signature' => ['nullable', 'string', 'max:200000'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $delivery = DB::transaction(function () use ($validated) {
+        // Employee-owned row — the delivery lives at the employee's
+        // branch, not the actor's session pin.
+        $employeeBranch = Employee::withoutGlobalScopes()->whereKey($validated['employee_id'])->value('branch_id');
+
+        $delivery = DB::transaction(function () use ($validated, $employeeBranch) {
             $delivery = Delivery::create([
                 'employee_id' => $validated['employee_id'],
+                'branch_id' => $employeeBranch,
                 'title' => $validated['title'] ?? null,
                 'description' => $validated['description'] ?? null,
                 'pickup_location' => $validated['pickup_location'],
@@ -162,6 +168,7 @@ class DeliveryController extends Controller
 
             DeliveryTracking::create([
                 'delivery_id' => $delivery->id,
+                'branch_id' => $delivery->branch_id,
                 'status' => 'draft',
                 'notes' => 'Delivery request created',
                 'changed_by' => Auth::id(),
@@ -199,9 +206,9 @@ class DeliveryController extends Controller
         }
 
         $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::exists('employees')],
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
             'title' => ['nullable', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'pickup_location' => ['required', 'string', 'max:255'],
             'pickup_contact_name' => ['nullable', 'string', 'max:255'],
             'pickup_contact_phone' => ['nullable', 'string', 'max:50'],
@@ -215,8 +222,8 @@ class DeliveryController extends Controller
             'invoice_number' => ['nullable', 'string', 'max:255'],
             'invoice_total' => ['nullable', 'numeric', 'min:0'],
             'requested_by' => ['nullable', 'string', 'max:255'],
-            'signature' => ['nullable', 'string'],
-            'notes' => ['nullable', 'string'],
+            'signature' => ['nullable', 'string', 'max:200000'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $oldValues = $delivery->getAttributes();
@@ -292,6 +299,7 @@ class DeliveryController extends Controller
 
             DeliveryTracking::create([
                 'delivery_id' => $delivery->id,
+                'branch_id' => $delivery->branch_id,
                 'status' => 'pending_approval',
                 'notes' => 'Submitted for approval',
                 'changed_by' => Auth::id(),
@@ -329,6 +337,7 @@ class DeliveryController extends Controller
 
             DeliveryTracking::create([
                 'delivery_id' => $delivery->id,
+                'branch_id' => $delivery->branch_id,
                 'status' => 'approved',
                 'notes' => 'Delivery approved',
                 'changed_by' => Auth::id(),
@@ -355,7 +364,7 @@ class DeliveryController extends Controller
         }
 
         $validated = $request->validate([
-            'rejection_reason' => ['nullable', 'string'],
+            'rejection_reason' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $oldValues = $delivery->getAttributes();
@@ -368,6 +377,7 @@ class DeliveryController extends Controller
 
             DeliveryTracking::create([
                 'delivery_id' => $delivery->id,
+                'branch_id' => $delivery->branch_id,
                 'status' => 'rejected',
                 'notes' => $validated['rejection_reason'] ?? 'Delivery rejected',
                 'changed_by' => Auth::id(),
@@ -394,7 +404,7 @@ class DeliveryController extends Controller
         }
 
         $validated = $request->validate([
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $oldValues = $delivery->getAttributes();
@@ -407,6 +417,7 @@ class DeliveryController extends Controller
 
             DeliveryTracking::create([
                 'delivery_id' => $delivery->id,
+                'branch_id' => $delivery->branch_id,
                 'status' => 'out_for_delivery',
                 'notes' => $validated['notes'] ?? 'Dispatched — out for delivery',
                 'changed_by' => Auth::id(),
@@ -433,7 +444,7 @@ class DeliveryController extends Controller
         }
 
         $validated = $request->validate([
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $oldValues = $delivery->getAttributes();
@@ -446,6 +457,7 @@ class DeliveryController extends Controller
 
             DeliveryTracking::create([
                 'delivery_id' => $delivery->id,
+                'branch_id' => $delivery->branch_id,
                 'status' => 'delivered',
                 'notes' => $validated['notes'] ?? 'Marked as delivered',
                 'changed_by' => Auth::id(),
@@ -472,7 +484,7 @@ class DeliveryController extends Controller
         }
 
         $validated = $request->validate([
-            'notes' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $oldValues = $delivery->getAttributes();
@@ -485,6 +497,7 @@ class DeliveryController extends Controller
 
             DeliveryTracking::create([
                 'delivery_id' => $delivery->id,
+                'branch_id' => $delivery->branch_id,
                 'status' => 'completed',
                 'notes' => $validated['notes'] ?? 'Delivery completed',
                 'changed_by' => Auth::id(),
@@ -511,7 +524,7 @@ class DeliveryController extends Controller
         }
 
         $validated = $request->validate([
-            'cancellation_reason' => ['nullable', 'string'],
+            'cancellation_reason' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $oldValues = $delivery->getAttributes();
@@ -524,6 +537,7 @@ class DeliveryController extends Controller
 
             DeliveryTracking::create([
                 'delivery_id' => $delivery->id,
+                'branch_id' => $delivery->branch_id,
                 'status' => 'cancelled',
                 'notes' => $validated['cancellation_reason'] ?? 'Delivery cancelled by admin',
                 'changed_by' => Auth::id(),

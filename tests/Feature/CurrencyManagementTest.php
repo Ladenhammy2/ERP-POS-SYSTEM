@@ -60,7 +60,7 @@ class CurrencyManagementTest extends TestCase
         unset($attrs['is_superadmin']);
 
         $user = User::factory()->create([
-            'password' => bcrypt('secret-pass-1'),
+            'password' => bcrypt('S3cr!t12'),
             'status' => 'active',
             ...$attrs,
         ]);
@@ -127,6 +127,63 @@ class CurrencyManagementTest extends TestCase
         $this->actingAs($super)->postJson('/api/currencies', [
             'code' => 'EUR', 'name' => 'Euro',
         ])->assertCreated();
+    }
+
+    public function test_tenant_admin_reads_but_cannot_write_currencies(): void
+    {
+        // Admins bypass the permission map (the page stays viewable), but
+        // writes are the platform owner's alone — enforced server-side.
+        $admin = $this->makeUser(['role' => 'admin']);
+        $this->currency('ZZZ');
+        $zzzId = Currency::where('code', 'ZZZ')->value('id');
+
+        // GET reads are tenant-visible (currencies.view — admin bypass
+        // covers the non-reserved code); writes stay superadmin-only.
+        $this->actingAs($admin)->getJson('/api/currencies')->assertOk();
+
+        $this->actingAs($admin)->postJson('/api/currencies', [
+            'code' => 'EUR', 'name' => 'Euro',
+        ])->assertForbidden();
+
+        $this->actingAs($admin)->putJson("/api/currencies/{$zzzId}", [
+            'name' => 'Renamed',
+        ])->assertForbidden();
+
+        $this->actingAs($admin)->deleteJson("/api/currencies/{$zzzId}")
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('currencies', ['code' => 'EUR']);
+        $this->assertSame('Test ZZZ', Currency::findOrFail($zzzId)->name);
+    }
+
+    public function test_view_grant_reads_but_cannot_write_currencies(): void
+    {
+        // A non-admin role holding currencies.view sees the list; writes
+        // still 403 — manage is platform-reserved AND the controller
+        // enforces superadmin directly.
+        $this->makeRole('cur-view', ['currencies.view'], $this->company->id);
+        $viewer = $this->makeUser(['role' => 'cur-view']);
+        $this->currency('ZZZ');
+        $zzzId = Currency::where('code', 'ZZZ')->value('id');
+
+        $this->actingAs($viewer)->getJson('/api/currencies')->assertOk();
+        $this->actingAs($viewer)->postJson('/api/currencies', [
+            'code' => 'EUR', 'name' => 'Euro',
+        ])->assertForbidden();
+        $this->actingAs($viewer)->deleteJson("/api/currencies/{$zzzId}")
+            ->assertForbidden();
+    }
+
+    public function test_picker_search_stays_open_to_all_users(): void
+    {
+        // The {x}-wildcard view rule must not swallow the open picker
+        // feed — same-depth method rules resolve last-in-map.
+        $actor = $this->makeUser();
+        $this->currency('USD');
+
+        $this->actingAs($actor)->getJson('/api/currencies/search?search=US')
+            ->assertOk()
+            ->assertJsonPath('data.0.code', 'USD');
     }
 
     // ---------------------------------------------------------------

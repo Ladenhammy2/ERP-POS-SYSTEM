@@ -2,17 +2,24 @@
 
 Target: `https://sehacore.com` at the domain document root.
 
-A ready-to-upload package is built with `pay-deploy.zip` (see "Building the
-package" below). It already contains `vendor/` (dev dependencies removed),
-`public/build/`, a production `.env`, and the Firebase service-account key.
+The upload must contain `vendor/` (dev dependencies removed via
+`composer install --no-dev --optimize-autoloader`), `public/build/` (from
+`npm run build`), a production `.env` (copied from `.env.production`), and
+the Firebase service-account key.
 
 ## 1. Upload Files
-Upload `pay-deploy.zip` to the Hostinger document root for `sehacore.com`
-(typically `public_html/`) via hPanel File Manager or SFTP, then extract it
-there and delete the zip.
+Zip the project locally, upload the archive to the Hostinger document root
+for `sehacore.com` (typically `public_html/`) via hPanel File Manager or
+SFTP, extract it there, and delete the zip. Prefer SSH `unzip` over the
+hPanel extractor — it can silently truncate large archives and drop files.
 
-The package already excludes `node_modules/`, `android/`, `.git/`, `tests/`,
-`storage/logs/*`, `public/hot`, and the local `.env`.
+Exclude from the upload: `node_modules/`, `android/`, `.git/`, `tests/`,
+`docs/`, `storage/logs/*`, `storage/app/backups/*`, `storage/framework/*`,
+`public/hot`, `public/storage` (a Windows symlink — `storage:link` recreates
+it on the server), `bootstrap/cache/*.php`, the local `.env`, and local
+database dumps (`*.sql`, `*.sqlite*`). Recreate the empty skeleton dirs
+`storage/framework/{cache,sessions,views}`, `storage/logs`, and
+`bootstrap/cache` — Laravel needs them writable.
 
 ## 2. .env File
 The package ships a `.env` (copied from `.env.production`) already configured:
@@ -44,6 +51,20 @@ php artisan db:seed --force   # first install on a fresh database only
 ```bash
 php artisan storage:link --force
 ```
+> The package deliberately ships **without** `public/storage` — the local
+> copy is a Windows symlink that cannot survive zipping/extraction (a real
+> directory in its place would make this command fail with "link already
+> exists"). `storage:link` recreates it on the server.
+>
+> `storage:link` fails on hosts where `symlink()` and `exec()` are both
+> disabled ("Call to undefined function Illuminate\Filesystem\exec()") —
+> PHP's `disable_functions` does not restrict the SSH shell, so create the
+> link manually instead:
+>
+> ```bash
+> cd ~/domains/sehacore.com/public_html/public
+> ln -s ../storage/app/public storage
+> ```
 
 ## 6. Firebase service-account key (push notifications)
 `storage/app/private/firebase-service-account.json` is included in the
@@ -87,13 +108,6 @@ The production APK is built by `npm run cap:build`
 Rebuild after server-side changes only when the URL or native config
 changes — the app loads the live site, so frontend deploys need no APK
 rebuild. Use `npm run cap:build:dev` to point a build at the LAN dev server.
-
-## Building the package
-1. `npm run build` (fresh `public/build`)
-2. Copy the tree to `pay-deploy/` excluding dev/local paths (see §1)
-3. Copy `.env.production` → `pay-deploy/.env`
-4. `composer install --no-dev --optimize-autoloader` inside `pay-deploy/`
-5. Zip `pay-deploy/*` → `pay-deploy.zip`
 
 ## Architecture Notes
 - Root `.htaccess` rewrites all traffic to `public/` and enforces HTTPS

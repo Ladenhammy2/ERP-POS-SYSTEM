@@ -23,3 +23,20 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Vite emits content-hashed filenames under /build/assets — a different hash
+# means a different file, so they're safe to cache for a year. The shell HTML
+# and /build/manifest.json intentionally carry no header (always revalidated).
+# Not anchored to ^ so it also matches when the app is mounted under a
+# subdirectory (REQUEST_URI is /pay/build/... on the dev box).
+<IfModule mod_headers.c>
+    <If "%{REQUEST_URI} =~ m#/build/assets/.+\.(js|css|woff2?|ttf|png|jpe?g|gif|svg|webp|avif|map)$#">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </If>
+    # The service worker script lives under /build/ but controls pages at
+    # the app root — registration requests that broader scope, which the
+    # spec only permits when the script response carries this header.
+    <If "%{REQUEST_URI} =~ m#/build/sw\.js$#">
+        Header set Service-Worker-Allowed "/"
+    </If>
+</IfModule>

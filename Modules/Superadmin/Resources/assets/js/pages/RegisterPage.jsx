@@ -41,8 +41,8 @@ const EMPTY = {
     package_id: '', referral_code: '',
 };
 
-const inputCls = 'w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 text-gray-900 text-sm focus:ring-2 focus:ring-yellow-400 focus:border-yellow-400 outline-none transition';
-const labelCls = 'block text-xs font-medium text-gray-600 mb-1';
+const inputCls = 'w-full px-4 py-3.5 rounded-xl border border-gray-200 bg-gray-50 text-gray-900 text-[15px] focus:ring-2 focus:ring-yellow-400 focus:border-yellow-400 outline-none transition';
+const labelCls = 'block text-[13px] font-medium text-gray-600 mb-1.5';
 
 function Field({ label, required, children }) {
     return (
@@ -65,6 +65,16 @@ export default function RegisterPage({ onSuccess, onBack }) {
     const [logoPreview, setLogoPreview] = useState(null);
     const [errors, setErrors] = useState({});
     const [busy, setBusy] = useState(false);
+    const [registered, setRegistered] = useState(false);
+    // Email proof-of-inbox: send a 6-digit code → verify → the token
+    // below is what register() requires before provisioning a tenant.
+    const [emailCode, setEmailCode] = useState('');
+    const [codeSent, setCodeSent] = useState(false);
+    const [codeBusy, setCodeBusy] = useState(false);
+    const [verifyBusy, setVerifyBusy] = useState(false);
+    const [emailVerified, setEmailVerified] = useState(false);
+    const [verificationToken, setVerificationToken] = useState('');
+    const [cooldown, setCooldown] = useState(0);
 
     const timezones = useMemo(() => {
         try { return Intl.supportedValuesOf('timeZone') || []; } catch { return ['UTC']; }
@@ -76,9 +86,65 @@ export default function RegisterPage({ onSuccess, onBack }) {
             .catch(() => {});
     }, []);
 
+    useEffect(() => {
+        if (cooldown <= 0) return;
+        const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+        return () => clearTimeout(t);
+    }, [cooldown]);
+
     const set = (key) => (e) => {
         setForm((f) => ({ ...f, [key]: e.target.value }));
         setErrors((err) => ({ ...err, [key]: undefined }));
+    };
+
+    // A different address needs its own proof — drop all prior state.
+    const onEmailChange = (e) => {
+        set('email')(e);
+        setEmailVerified(false);
+        setVerificationToken('');
+        setCodeSent(false);
+        setEmailCode('');
+    };
+
+    const emailLooksValid = /^\S+@\S+\.\S+$/.test(form.email.trim());
+
+    const sendCode = async () => {
+        if (!emailLooksValid) {
+            setErrors((err) => ({ ...err, email: 'Enter a valid email first' }));
+            return;
+        }
+        setCodeBusy(true);
+        try {
+            await axios.post('superadmin/api/register/send-code', { email: form.email.trim() });
+            setCodeSent(true);
+            setCooldown(30);
+            toast.success('Verification code sent — check your inbox.');
+        } catch (e) {
+            const data = e.response?.data;
+            if (data?.errors?.email) setErrors((err) => ({ ...err, email: data.errors.email[0] }));
+            else toast.error(data?.message || 'Could not send the code.');
+        } finally {
+            setCodeBusy(false);
+        }
+    };
+
+    const verifyCode = async () => {
+        setVerifyBusy(true);
+        try {
+            const res = await axios.post('superadmin/api/register/verify-code', {
+                email: form.email.trim(),
+                code: emailCode.trim(),
+            });
+            setVerificationToken(res.data.verification_token);
+            setEmailVerified(true);
+            setErrors((err) => ({ ...err, email: undefined, code: undefined }));
+            toast.success('Email verified.');
+        } catch (e) {
+            const data = e.response?.data;
+            toast.error(data?.message || 'Invalid code — try again.');
+        } finally {
+            setVerifyBusy(false);
+        }
     };
 
     const pickLogo = (e) => {
@@ -110,10 +176,12 @@ export default function RegisterPage({ onSuccess, onBack }) {
             if (!form.first_name.trim()) err.first_name = 'First name is required';
             if (form.username && form.username.length < 4) err.username = 'Username must be at least 4 characters';
             if (!/^\S+@\S+\.\S+$/.test(form.email)) err.email = 'Enter a valid email';
+            else if (!verificationToken) err.email = 'Verify your email — send the code and enter it below.';
             if (form.password.length < 8 || !/[a-z]/.test(form.password) || !/[A-Z]/.test(form.password) || !/[0-9]/.test(form.password)) {
                 err.password = 'Password needs 8+ characters with uppercase, lowercase and a number';
             }
             if (form.password !== form.password_confirmation) err.password_confirmation = 'Passwords do not match';
+            if (!form.package_id) err.package_id = 'Choose a plan — every business needs one';
         }
         return err;
     };
@@ -138,12 +206,11 @@ export default function RegisterPage({ onSuccess, onBack }) {
                 if (v === '' || v === null) return;
                 fd.append(k, v);
             });
+            fd.append('verification_token', verificationToken);
             if (logoFile) fd.append('logo', logoFile);
 
             await axios.post('superadmin/api/register', fd);
-            const res = await axios.get('api/user');
-            toast.success('Business registered — welcome aboard!');
-            onSuccess?.(res.data.user);
+            setRegistered(true);
         } catch (e) {
             const data = e.response?.data;
             if (data?.errors) {
@@ -167,24 +234,49 @@ export default function RegisterPage({ onSuccess, onBack }) {
     // company currency chosen in step 1.
     const price = (p) => `${options.billing_currency} ${Number(p.price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
 
+    if (registered) {
+        return (
+            <div className="mx-auto my-auto w-full max-w-lg">
+                <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
+                    <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-green-100">
+                        <Check className="h-7 w-7 text-green-600" />
+                    </div>
+                    <h1 className="mb-2 text-2xl font-bold text-gray-800">Check your inbox</h1>
+                    <p className="mb-2 text-[15px] text-gray-600">
+                        <span className="font-medium">{form.company_name}</span> was registered. We sent an
+                        activation link to <span className="font-medium">{form.email}</span>.
+                    </p>
+                    <p className="mb-6 text-[14px] text-gray-500">
+                        The link expires in <span className="font-semibold text-gray-700">10 minutes</span> —
+                        your account can't sign in until it's activated. If it lapses, request a new one
+                        from the sign-in page.
+                    </p>
+                    <button onClick={onBack} className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-[15px] font-medium text-gray-700 shadow-sm transition hover:border-gray-400 hover:bg-gray-50">
+                        <ArrowLeft className="h-4 w-4" /> Back to sign in
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
     return (
-        <div className="mx-auto w-full">
-            <button onClick={onBack} className="mb-4 inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-800">
+        <div className="mx-auto my-auto w-full">
+            <button onClick={onBack} className="mb-5 inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-[15px] font-medium text-gray-700 shadow-sm transition hover:border-gray-400 hover:bg-gray-50">
                 <ArrowLeft className="h-4 w-4" /> Back to sign in
             </button>
 
-            <div className="mb-5 flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-yellow-100">
-                    <Building2 className="h-5 w-5 text-yellow-600" />
+            <div className="mb-6 flex items-center gap-3">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-yellow-100">
+                    <Building2 className="h-6 w-6 text-yellow-600" />
                 </div>
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-800">Register your business</h1>
-                    <p className="text-sm text-gray-500">Start your trial — no card required.</p>
+                    <h1 className="text-3xl font-bold text-gray-800">Register your business</h1>
+                    <p className="text-[15px] text-gray-500">Start your trial — no card required.</p>
                 </div>
             </div>
 
             {/* Step indicator */}
-            <ol className="mb-6 flex items-center">
+            <ol className="mb-7 flex items-center">
                 {STEPS.map((s, i) => {
                     const Icon = s.icon;
                     const done = i < step;
@@ -192,14 +284,14 @@ export default function RegisterPage({ onSuccess, onBack }) {
                     return (
                         <React.Fragment key={s.key}>
                             <li className="flex items-center gap-2">
-                                <span className={`flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-semibold transition ${
+                                <span className={`flex h-9 w-9 items-center justify-center rounded-full border-2 text-sm font-semibold transition ${
                                     done ? 'border-yellow-400 bg-yellow-400 text-gray-900'
                                         : active ? 'border-yellow-400 bg-yellow-50 text-yellow-700'
                                         : 'border-gray-200 bg-white text-gray-400'
                                 }`}>
                                     {done ? <Check className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
                                 </span>
-                                <span className={`text-xs font-medium hidden sm:block ${active ? 'text-gray-900' : 'text-gray-400'}`}>
+                                <span className={`text-sm font-medium hidden sm:block ${active ? 'text-gray-900' : 'text-gray-400'}`}>
                                     {s.label}
                                 </span>
                             </li>
@@ -211,10 +303,10 @@ export default function RegisterPage({ onSuccess, onBack }) {
                 })}
             </ol>
 
-            <div className="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 shadow-sm">
+            <div className="rounded-2xl border border-gray-100 bg-white p-6 sm:p-8 shadow-sm">
                 {/* ---------- Step 1: Business Details ---------- */}
                 {step === 0 && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <Field label="Business Name" required>
                             <input className={inputCls} value={form.company_name} onChange={set('company_name')} />
                             {fieldError('company_name')}
@@ -283,7 +375,7 @@ export default function RegisterPage({ onSuccess, onBack }) {
 
                 {/* ---------- Step 2: Business Settings ---------- */}
                 {step === 1 && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <Field label="Tax 1 Name">
                             <input className={inputCls} placeholder="e.g. GST, VAT" value={form.tax_label_1} onChange={set('tax_label_1')} />
                         </Field>
@@ -322,8 +414,8 @@ export default function RegisterPage({ onSuccess, onBack }) {
 
                 {/* ---------- Step 3: Owner Info ---------- */}
                 {step === 2 && (
-                    <div className="space-y-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                    <div className="space-y-5">
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-5">
                             <Field label="Prefix">
                                 <select className={inputCls} value={form.prefix} onChange={set('prefix')}>
                                     <option value="">—</option>
@@ -340,14 +432,52 @@ export default function RegisterPage({ onSuccess, onBack }) {
                                 <input className={inputCls} value={form.last_name} onChange={set('last_name')} />
                             </Field>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                             <Field label="Username">
                                 <input className={inputCls} value={form.username} onChange={set('username')} />
                                 {fieldError('username')}
                             </Field>
                             <Field label="Email" required>
-                                <input type="email" className={inputCls} value={form.email} onChange={set('email')} />
+                                <div className="flex gap-2">
+                                    <input type="email" className={inputCls} value={form.email}
+                                        onChange={onEmailChange} readOnly={emailVerified} />
+                                    {emailVerified ? (
+                                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-green-200 bg-green-50 px-3 text-sm font-semibold text-green-700">
+                                            <Check className="h-4 w-4" /> Verified
+                                        </span>
+                                    ) : null}
+                                    {emailVerified ? (
+                                        <button type="button" onClick={() => onEmailChange({ target: { value: '' } })}
+                                            className="shrink-0 text-xs font-medium text-gray-400 underline hover:text-gray-600">
+                                            Change
+                                        </button>
+                                    ) : (
+                                        <button type="button" onClick={sendCode}
+                                            disabled={codeBusy || !emailLooksValid || cooldown > 0}
+                                            className="shrink-0 rounded-xl border border-yellow-400 bg-yellow-50 px-3 text-sm font-semibold text-yellow-700 transition hover:bg-yellow-100 disabled:cursor-not-allowed disabled:opacity-50">
+                                            {codeBusy ? 'Sending…' : cooldown > 0 ? `Resend (${cooldown}s)` : codeSent ? 'Resend code' : 'Send code'}
+                                        </button>
+                                    )}
+                                </div>
                                 {fieldError('email')}
+                                {codeSent && !emailVerified && (
+                                    <>
+                                        <div className="mt-2 flex gap-2">
+                                            <input inputMode="numeric" maxLength={6} placeholder="6-digit code"
+                                                className={`${inputCls} font-mono tracking-[0.3em]`}
+                                                value={emailCode}
+                                                onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, ''))} />
+                                            <button type="button" onClick={verifyCode}
+                                                disabled={verifyBusy || emailCode.length !== 6}
+                                                className="shrink-0 rounded-xl bg-yellow-400 px-4 text-sm font-semibold text-gray-900 transition hover:bg-yellow-500 disabled:opacity-50">
+                                                {verifyBusy ? 'Verifying…' : 'Verify'}
+                                            </button>
+                                        </div>
+                                        <p className="mt-1 text-xs text-gray-500">
+                                            We sent a 6-digit code to <span className="font-medium">{form.email}</span> — it expires in 10 minutes. Check spam if it doesn't arrive.
+                                        </p>
+                                    </>
+                                )}
                             </Field>
                             <Field label="Password" required>
                                 <input type="password" className={inputCls} value={form.password} onChange={set('password')} />
@@ -364,45 +494,49 @@ export default function RegisterPage({ onSuccess, onBack }) {
 
                         {options.packages.length > 0 && (
                             <div>
-                                <p className="mb-2 text-xs font-medium text-gray-600">Choose a plan</p>
-                                <div className="grid gap-2 sm:grid-cols-3">
+                                <p className="mb-2.5 text-[13px] font-medium text-gray-600">Choose a plan <span className="text-red-500">*</span></p>
+                                <div className="grid gap-3 sm:grid-cols-3">
                                     {options.packages.map((p) => (
                                         <button type="button" key={p.id}
-                                            onClick={() => setForm((f) => ({ ...f, package_id: p.id }))}
-                                            className={`rounded-xl border-2 p-3 text-left transition ${
+                                            onClick={() => {
+                                                setForm((f) => ({ ...f, package_id: p.id }));
+                                                setErrors((err) => ({ ...err, package_id: undefined }));
+                                            }}
+                                            className={`rounded-xl border-2 p-4 text-left transition ${
                                                 Number(form.package_id) === p.id
                                                     ? 'border-yellow-400 bg-yellow-50'
                                                     : 'border-gray-200 bg-white hover:border-gray-300'
                                             }`}>
-                                            <p className="text-sm font-semibold text-gray-800">{p.name}</p>
-                                            <p className="text-xs text-gray-500">{price(p)} / {p.interval}</p>
-                                            {p.trial_days > 0 && <p className="mt-1 text-xs font-medium text-green-600">{p.trial_days}-day free trial</p>}
+                                            <p className="text-[15px] font-semibold text-gray-800">{p.name}</p>
+                                            <p className="text-sm text-gray-500">{price(p)} / {p.interval}</p>
+                                            {p.trial_days > 0 && <p className="mt-1 text-sm font-medium text-green-600">{p.trial_days}-day free trial</p>}
                                         </button>
                                     ))}
                                 </div>
+                                {fieldError('package_id')}
                             </div>
                         )}
                     </div>
                 )}
 
                 {/* Navigation */}
-                <div className="mt-6 flex items-center justify-between">
+                <div className="mt-7 flex items-center justify-between">
                     <div>
                         {step > 0 && (
                             <button type="button" onClick={() => setStep((s) => s - 1)}
-                                className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-800">
+                                className="inline-flex items-center gap-1.5 text-[15px] font-medium text-gray-500 hover:text-gray-800">
                                 <ArrowLeft className="h-4 w-4" /> Back
                             </button>
                         )}
                     </div>
                     {step < STEPS.length - 1 ? (
                         <button type="button" onClick={next}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-yellow-400 px-6 py-3 text-sm font-semibold text-gray-900 transition hover:bg-yellow-500">
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-yellow-400 px-7 py-3.5 text-[15px] font-semibold text-gray-900 transition hover:bg-yellow-500">
                             Next <ArrowRight className="h-4 w-4" />
                         </button>
                     ) : (
                         <button type="button" onClick={submit} disabled={busy}
-                            className="rounded-xl bg-yellow-400 px-6 py-3 text-sm font-semibold text-gray-900 transition hover:bg-yellow-500 disabled:opacity-50">
+                            className="rounded-xl bg-yellow-400 px-7 py-3.5 text-[15px] font-semibold text-gray-900 transition hover:bg-yellow-500 disabled:opacity-50">
                             {busy ? 'Registering…' : 'Create my business'}
                         </button>
                     )}

@@ -107,4 +107,21 @@ class ProductBatch extends Model
 
         return true;
     }
+
+    /**
+     * Unguarded decrement — may take the balance negative. Used ONLY by the
+     * offline-sync path: a sale physically completed while offline must
+     * still post its stock truth on replay (goods left the shelf), and the
+     * negative remainder is surfaced as an oversell warning for review.
+     * Never call from normal sale paths — they must reject empty stock.
+     */
+    public function subtractQuantityUnchecked(float $qty): void
+    {
+        DB::table($this->getTable())->where('id', $this->id)->update([
+            'current_quantity' => DB::raw('current_quantity - '.(float) $qty),
+            'updated_at' => now(),
+        ]);
+
+        $this->refresh();
+    }
 }

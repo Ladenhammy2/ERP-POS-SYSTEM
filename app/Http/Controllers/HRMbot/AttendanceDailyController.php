@@ -189,7 +189,7 @@ class AttendanceDailyController extends Controller
     public function recalculate(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'employee_id' => ['nullable', \App\Support\TenantRule::exists('employees')],
+            'employee_id' => ['nullable', \App\Support\TenantRule::existsForBranch('employees')],
             'from_date' => ['required', 'date'],
             'to_date' => ['required', 'date', 'after_or_equal:from_date'],
         ]);

@@ -62,7 +62,7 @@ class BranchManagementTest extends TestCase
     private function makeUser(array $attrs = []): User
     {
         return User::factory()->create([
-            'password' => bcrypt('secret-pass-1'),
+            'password' => bcrypt('S3cr!t12'),
             'status' => 'active',
             ...$attrs,
         ]);

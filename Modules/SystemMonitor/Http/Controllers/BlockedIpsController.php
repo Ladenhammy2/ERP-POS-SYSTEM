@@ -14,13 +14,30 @@ use Modules\SystemMonitor\Services\IpBlockService;
  */
 class BlockedIpsController extends Controller
 {
-    public function index(IpBlockService $blocks)
+    public function index(Request $request, IpBlockService $blocks)
     {
-        return response()->json(['data' => $blocks->active()]);
+        $rows = $blocks->active();
+
+        // The list is deliberately box-wide (a shared threat signal), but
+        // tenant viewers never learn WHICH company/platform actor placed a
+        // block — attribution stays with the superadmin.
+        if (! $request->user()?->isSuperadmin()) {
+            $rows->transform(fn ($r) => tap($r, function ($r) {
+                unset($r->company_name, $r->created_by_name);
+            }));
+        }
+
+        return response()->json(['data' => $rows]);
     }
 
     public function store(Request $request, IpBlockService $blocks)
     {
+        // A `manual` ban is enforced globally by BlockBannedIp — pre-auth,
+        // on every web request — so minting one is a platform decision.
+        // Tenant holders of system_monitor.manage cannot place blocks that
+        // reach other tenants (or the superadmin's own login IP).
+        abort_unless($request->user()?->isSuperadmin(), 403, 'IP blocking is a platform-level control');
+
         $data = $request->validate([
             'ip_address' => ['required', 'string', 'max:45'],
             'reason' => ['nullable', 'string', 'max:255'],
@@ -49,6 +66,9 @@ class BlockedIpsController extends Controller
 
     public function destroy(BlockedIp $blockedIp, Request $request, IpBlockService $blocks)
     {
+        // Blocks apply globally — lifting one is likewise platform-only.
+        abort_unless($request->user()?->isSuperadmin(), 403, 'IP blocking is a platform-level control');
+
         $blocks->revoke($blockedIp, $request->user()?->id);
 
         return response()->json(['message' => 'Block removed']);

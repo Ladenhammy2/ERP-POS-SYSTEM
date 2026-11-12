@@ -58,6 +58,19 @@ function isGroupComplete(group) {
     return group.entries.length > 0 && group.entries.every(isEntryComplete);
 }
 
+// Best-effort GPS evidence — resolves null when denied/unavailable/slow so a
+// blocked permission never prevents saving execution details.
+function getCurrentPosition() {
+    return new Promise((resolve) => {
+        if (!navigator.geolocation) return resolve(null);
+        navigator.geolocation.getCurrentPosition(
+            (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+            () => resolve(null),
+            { timeout: 8000, maximumAge: 60000 }
+        );
+    });
+}
+
 export default function MyWeeklyPlanExecutePage({ planId, onBack }) {
     const { formatDateWithDay } = useDateFormatter();
     const [plan, setPlan] = useState(null);
@@ -122,6 +135,7 @@ export default function MyWeeklyPlanExecutePage({ planId, onBack }) {
         if (!group) return;
         setSavingDay(group.plan_date);
         try {
+            const position = await getCurrentPosition();
             const flatDays = group.entries.map((entry) => ({
                 id: entry.id,
                 actual_location: entry.actual_location,
@@ -130,6 +144,8 @@ export default function MyWeeklyPlanExecutePage({ planId, onBack }) {
                 actual_priority: entry.actual_priority,
                 actual_description: entry.actual_description,
                 execution_notes: entry.execution_notes,
+                execution_latitude: position?.lat ?? null,
+                execution_longitude: position?.lng ?? null,
             }));
             await axios.post(`api/self/weekly-plans/${planId}/save-day-execution`, { days: flatDays });
             toast.success(`${formatDateWithDay(group.plan_date)} execution saved`);

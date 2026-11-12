@@ -3,6 +3,7 @@
 namespace Tests\Feature\POSbot;
 
 use App\Models\Company;
+use App\Models\POSbot\Customer;
 use App\Models\POSbot\Product;
 use App\Models\POSbot\Sale;
 use App\Models\POSbot\SalePayment;
@@ -47,7 +48,12 @@ class SaleChangeReturnTest extends TestCase
     private function salePayload(Product $product, array $payment): array
     {
         return [
-            'customer_id' => null,
+            'customer_id' => Customer::create([
+                'company_id' => $product->company_id,
+                'name' => 'Customer ' . uniqid(),
+                'code' => 'CUST-' . uniqid(),
+                'is_active' => true,
+            ])->id,
             'sale_date' => '2026-09-15',
             'price_type' => 'retail',
             'status' => 'COMPLETED',

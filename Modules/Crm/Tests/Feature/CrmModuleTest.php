@@ -327,13 +327,20 @@ class CrmModuleTest extends TestCase
             'assigned_to' => $user->id,
         ]);
 
+        // Attachments must be real uploads — the path is minted by the
+        // upload endpoint under this company's prefix (C4).
+        $upload = $this->actingAs($user)->postJson('crm/api/proposal-templates/upload', [
+            'file' => \Illuminate\Http\UploadedFile::fake()->create('profile.pdf', 10, 'application/pdf'),
+        ])->assertCreated();
+        $attachmentPath = $upload->json('path');
+
         $tpl = $this->actingAs($user)->postJson('crm/api/proposal-templates', [
             'subject' => 'Proposal for {contact_company} from {business_name}',
             'body' => '<p>Dear {contact_name} ({contact_email}, {contact_mobile}), '
                 .'from {business_name} to {contact_company}, assigned: {assigned_user}, on {current_date}.</p>',
-            'attachments' => ['crm/proposal-attachments/company_profile.pdf'],
+            'attachments' => [$attachmentPath],
         ])->assertCreated()->json('data');
-        $this->assertEquals(['crm/proposal-attachments/company_profile.pdf'], $tpl['attachments']);
+        $this->assertEquals([$attachmentPath], $tpl['attachments']);
 
         $res = $this->actingAs($user)->postJson('crm/api/proposal-templates/render', [
             'template_id' => $tpl['id'],
@@ -371,11 +378,15 @@ class CrmModuleTest extends TestCase
         $contact = $this->makeContact($company);
         $stage = CrmLifeStage::withoutGlobalScopes()->where('company_id', $company->id)->first();
 
+        $extra = $this->actingAs($user)->postJson('crm/api/proposal-templates/upload', [
+            'file' => \Illuminate\Http\UploadedFile::fake()->create('extra.pdf', 10, 'application/pdf'),
+        ])->assertCreated()->json('path');
+
         $res = $this->actingAs($user)->postJson('crm/api/proposals/send', [
             'contact_id' => $contact->id,
             'subject' => 'Offer for Acme',
             'body' => '<p>Hello</p>',
-            'attachments' => ['crm/proposal-attachments/extra.pdf'],
+            'attachments' => [$extra],
             'update_life_stage' => true,
             'target_life_stage_id' => $stage->id,
         ])->assertCreated();
@@ -386,7 +397,7 @@ class CrmModuleTest extends TestCase
             'status' => 'sent',
             'contact_id' => $contact->id,
         ]);
-        $this->assertEquals(['crm/proposal-attachments/extra.pdf'],
+        $this->assertEquals([$extra],
             CrmProposal::withoutGlobalScopes()->find($proposalId)->attachments);
         $this->assertEquals($stage->id, $contact->fresh()->life_stage_id);
 
@@ -513,7 +524,7 @@ class CrmModuleTest extends TestCase
         CrmContactLogin::create([
             'contact_id' => $contact->id,
             'username' => 'portaluser',
-            'password' => Hash::make('secret-password'),
+            'password' => Hash::make('S3cr!pw1'),
             'is_active' => true,
         ]);
 
@@ -524,7 +535,7 @@ class CrmModuleTest extends TestCase
         // Unauthenticated portal API is closed.
         $this->getJson('crm/api/portal/invoices')->assertUnauthorized();
 
-        $this->postJson('crm/api/portal/login', ['username' => 'portaluser', 'password' => 'secret-password'])
+        $this->postJson('crm/api/portal/login', ['username' => 'portaluser', 'password' => 'S3cr!pw1'])
             ->assertOk();
 
         $this->getJson('crm/api/portal/me')->assertOk()
@@ -584,10 +595,10 @@ class CrmModuleTest extends TestCase
         CrmContactLogin::create([
             'contact_id' => $contact->id,
             'username' => 'foreignlink',
-            'password' => Hash::make('secret-password'),
+            'password' => Hash::make('S3cr!pw1'),
             'is_active' => true,
         ]);
-        $this->postJson('crm/api/portal/login', ['username' => 'foreignlink', 'password' => 'secret-password'])
+        $this->postJson('crm/api/portal/login', ['username' => 'foreignlink', 'password' => 'S3cr!pw1'])
             ->assertOk();
 
         $res = $this->getJson('crm/api/portal/ledger');
@@ -603,11 +614,11 @@ class CrmModuleTest extends TestCase
         CrmContactLogin::create([
             'contact_id' => $contact->id,
             'username' => 'disabled',
-            'password' => Hash::make('secret-password'),
+            'password' => Hash::make('S3cr!pw1'),
             'is_active' => false,
         ]);
 
-        $this->postJson('crm/api/portal/login', ['username' => 'disabled', 'password' => 'secret-password'])
+        $this->postJson('crm/api/portal/login', ['username' => 'disabled', 'password' => 'S3cr!pw1'])
             ->assertForbidden();
     }
 
@@ -755,7 +766,7 @@ class CrmModuleTest extends TestCase
         $login = CrmContactLogin::create([
             'contact_id' => $contact->id,
             'username' => 'lockme',
-            'password' => \Illuminate\Support\Facades\Hash::make('right-pass'),
+            'password' => \Illuminate\Support\Facades\Hash::make('R1ght!p'),
             'is_active' => true,
             'failed_attempts' => 9, // one more failure trips the lock
         ]);
@@ -768,7 +779,7 @@ class CrmModuleTest extends TestCase
         $this->assertTrue($login->locked_until->isFuture());
 
         // Even the correct password is refused while locked.
-        $this->postJson('crm/api/portal/login', ['username' => 'lockme', 'password' => 'right-pass'])
+        $this->postJson('crm/api/portal/login', ['username' => 'lockme', 'password' => 'R1ght!p'])
             ->assertStatus(429);
     }
 
@@ -779,18 +790,18 @@ class CrmModuleTest extends TestCase
         $login = CrmContactLogin::create([
             'contact_id' => $contact->id,
             'username' => 'sessuser',
-            'password' => \Illuminate\Support\Facades\Hash::make('old-pass'),
+            'password' => \Illuminate\Support\Facades\Hash::make('Old!p12'),
             'is_active' => true,
             'password_changed_at' => now()->subDay(),
         ]);
 
-        $this->postJson('crm/api/portal/login', ['username' => 'sessuser', 'password' => 'old-pass'])
+        $this->postJson('crm/api/portal/login', ['username' => 'sessuser', 'password' => 'Old!p12'])
             ->assertOk();
         $this->getJson('crm/api/portal/me')->assertOk();
 
         // An admin resetting the password kills the live portal session.
         $this->actingAs($admin)->putJson("crm/api/contact-logins/{$login->id}", [
-            'password' => 'NewSecretPass1',
+            'password' => 'N3w!Sec1',
         ])->assertOk();
 
         $this->getJson('crm/api/portal/me')->assertForbidden();
@@ -1229,7 +1240,7 @@ class CrmModuleTest extends TestCase
         CrmContactLogin::create([
             'contact_id' => $contact->id,
             'username' => 'audituser',
-            'password' => Hash::make('correct-pass'),
+            'password' => Hash::make('C0r!p12'),
             'is_active' => true,
         ]);
 
@@ -1240,7 +1251,7 @@ class CrmModuleTest extends TestCase
             'subject_name' => 'audituser',
         ]);
 
-        $this->postJson('crm/api/portal/login', ['username' => 'audituser', 'password' => 'correct-pass'])
+        $this->postJson('crm/api/portal/login', ['username' => 'audituser', 'password' => 'C0r!p12'])
             ->assertOk();
         $this->assertDatabaseHas('audit_logs', [
             'module' => 'crm_portal', 'action' => 'login_success',
@@ -1257,9 +1268,9 @@ class CrmModuleTest extends TestCase
         $contact = $this->makeContact($company);
         CrmContactLogin::create([
             'contact_id' => $contact->id, 'username' => 'ratelimited',
-            'password' => Hash::make('secret-password'), 'is_active' => true,
+            'password' => Hash::make('S3cr!pw1'), 'is_active' => true,
         ]);
-        $this->postJson('crm/api/portal/login', ['username' => 'ratelimited', 'password' => 'secret-password'])
+        $this->postJson('crm/api/portal/login', ['username' => 'ratelimited', 'password' => 'S3cr!pw1'])
             ->assertOk();
 
         $this->getJson('crm/api/portal/me')->assertOk()->assertHeader('X-RateLimit-Limit', '60');
@@ -1288,13 +1299,13 @@ class CrmModuleTest extends TestCase
         $contact->update(['customer_id' => $customer->id]);
         CrmContactLogin::create([
             'contact_id' => $contact->id, 'username' => 'invuser',
-            'password' => Hash::make('secret-password'), 'is_active' => true,
+            'password' => Hash::make('S3cr!pw1'), 'is_active' => true,
         ]);
 
         $posted = $this->makeSale($company, ['customer_id' => $customer->id]);
         $draft = $this->makeSale($company, ['customer_id' => $customer->id, 'status' => 'DRAFT']);
 
-        $this->postJson('crm/api/portal/login', ['username' => 'invuser', 'password' => 'secret-password'])->assertOk();
+        $this->postJson('crm/api/portal/login', ['username' => 'invuser', 'password' => 'S3cr!pw1'])->assertOk();
 
         $ids = collect($this->getJson('crm/api/portal/invoices')->json('data'))->pluck('id');
         $this->assertContains($posted->id, $ids);
@@ -1344,7 +1355,7 @@ class CrmModuleTest extends TestCase
 
         CrmContactLogin::create([
             'contact_id' => $old->id, 'username' => 'olduser',
-            'password' => Hash::make('x-password'), 'is_active' => true,
+            'password' => Hash::make('X!pass12'), 'is_active' => true,
         ]);
         $campaign = CrmCampaign::create([
             'company_id' => $company->id, 'name' => 'Old Blast', 'campaign_type' => 'email',
@@ -1378,7 +1389,7 @@ class CrmModuleTest extends TestCase
         $login = $old->portalLogin()->withoutGlobalScopes()->first();
         $this->assertFalse($login->is_active);
         $this->assertStringStartsWith('deleted_', $login->username);
-        $this->postJson('crm/api/portal/login', ['username' => $login->username, 'password' => 'x-password'])
+        $this->postJson('crm/api/portal/login', ['username' => $login->username, 'password' => 'X!pass12'])
             ->assertUnprocessable();
 
         // Delivery evidence survives; the recipient address does not.

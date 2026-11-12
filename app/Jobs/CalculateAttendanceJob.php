@@ -14,6 +14,8 @@ use Illuminate\Queue\SerializesModels;
 
 class CalculateAttendanceJob implements ShouldQueue
 {
+    // scope-exempt: per-employee keyed — the Employee row carries its own company_id; work is bounded to that row.
+
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public function __construct(

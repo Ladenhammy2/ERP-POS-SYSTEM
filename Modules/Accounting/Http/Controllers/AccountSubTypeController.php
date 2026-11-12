@@ -52,12 +52,16 @@ class AccountSubTypeController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // Sub-types are company-level config (no branch column) — same
+        // company-level gate as account mappings.
+        \App\Support\BranchScope::assertCanViewCompanyLevel();
+
         $companyId = (int) session('current_company_id');
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'account_type' => ['required', Rule::in(self::TYPES)],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $code = $this->uniqueCode($validated['name'], $validated['account_type'], $companyId);
@@ -83,10 +87,12 @@ class AccountSubTypeController extends Controller
 
     public function update(Request $request, AccountSubType $accountSubType): JsonResponse
     {
+        \App\Support\BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'account_type' => ['required', Rule::in(self::TYPES)],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'is_active' => ['nullable', 'boolean'],
         ]);
 
@@ -112,6 +118,8 @@ class AccountSubTypeController extends Controller
 
     public function destroy(AccountSubType $accountSubType): JsonResponse
     {
+        \App\Support\BranchScope::assertCanViewCompanyLevel();
+
         if ($accountSubType->is_system) {
             return response()->json(['message' => 'System sub-types cannot be deleted'], 422);
         }

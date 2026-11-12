@@ -1,6 +1,7 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import { useToast } from '../../components/shared/ToastProvider';
+import { useLiveRefresh } from '../../components/shared';
 import { CalendarClock } from 'lucide-react';
 import MyWeeklyPlanTable from './MyWeeklyPlanTable';
 
@@ -30,21 +31,20 @@ export default function MyWeeklyPlans({ onNew, onEdit, onExecute, onView }) {
     const [activeTab, setActiveTab] = useState('all');
     const toast = useToast();
 
-    const fetchPlans = async () => {
-        setLoading(true);
+    const fetchPlans = useCallback(async ({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         try {
             const res = await axios.get('api/self/weekly-plans');
             setPlans(res.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load your weekly plans');
+            if (!silent) toast.error(err.response?.data?.message || 'Failed to load your weekly plans');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
-    };
+    }, [toast]);
 
-    useEffect(() => {
-        fetchPlans();
-    }, []);
+    useEffect(() => { fetchPlans(); }, [fetchPlans]);
+    useLiveRefresh(() => fetchPlans({ silent: true }));
 
     const handleDelete = async (plan) => {
         try {

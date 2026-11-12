@@ -35,14 +35,15 @@ class AutoAssignService
     /**
      * Users holding crm.leads.manage (or crm.manage) in this company —
      * admins are eligible too since hasPermission() passes for them.
+     * Membership is the gate: users.role is global, so `role = admin`
+     * would pull every tenant's admin into this company's rotation.
      */
     private function eligibleRepIds(int $companyId): array
     {
         return User::query()
             ->where('status', 'active')
             ->where(function ($q) use ($companyId) {
-                $q->where('role', 'admin')
-                    ->orWhereHas('companies', fn ($c) => $c->where('companies.id', $companyId))
+                $q->whereHas('companies', fn ($c) => $c->where('companies.id', $companyId))
                     ->orWhereHas('branches', fn ($b) => $b->whereHas('company', fn ($c) => $c->where('companies.id', $companyId)));
             })
             ->get()

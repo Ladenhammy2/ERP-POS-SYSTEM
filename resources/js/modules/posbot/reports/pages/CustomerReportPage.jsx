@@ -255,11 +255,11 @@ export default function CustomerReportPage({ onViewCustomer, permissions = [] })
     const renderBreakdownTable = () => {
         switch (activeBreakdownTab) {
             case 'top':
-                return <DataTable title="Top Customers by Revenue" columns={topColumns} data={breakdowns.top || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="top-customers" emptyMessage="No customer data." totals={topTotals} showAddedOn={false} />;
+                return <DataTable card={false} title="Top Customers by Revenue" columns={topColumns} data={breakdowns.top || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="top-customers" emptyMessage="No customer data." totals={topTotals} showAddedOn={false} />;
             case 'branch':
-                return <DataTable title="Customers by Branch" columns={branchColumns} data={breakdowns.branch || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="customers-by-branch" emptyMessage="No branch data." totals={branchTotals} showAddedOn={false} />;
+                return <DataTable card={false} title="Customers by Branch" columns={branchColumns} data={breakdowns.branch || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="customers-by-branch" emptyMessage="No branch data." totals={branchTotals} showAddedOn={false} />;
             case 'type':
-                return <DataTable title="Customers by Type" columns={typeColumns} data={breakdowns.type || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="customers-by-type" emptyMessage="No type data." totals={typeTotals} showAddedOn={false} />;
+                return <DataTable card={false} title="Customers by Type" columns={typeColumns} data={breakdowns.type || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="customers-by-type" emptyMessage="No type data." totals={typeTotals} showAddedOn={false} />;
             default: return null;
         }
     };
@@ -305,13 +305,13 @@ export default function CustomerReportPage({ onViewCustomer, permissions = [] })
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Revenue Trend {currencyCode ? `(${currencyCode})` : ''}</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>Loading chart...</div>
                         : charts?.trend ? <LineChart data={charts.trend} height={350} />
                         : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>No data available.</div>}
                 </div>
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Customer Types</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>Loading chart...</div>
                         : charts?.type_distribution?.length > 0 ? <PieChart data={charts.type_distribution} height={350} />
@@ -320,19 +320,19 @@ export default function CustomerReportPage({ onViewCustomer, permissions = [] })
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Top 5 by Revenue</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
                         : charts?.top_by_revenue?.length > 0 ? <BarChart data={charts.top_by_revenue} color="#6366f1" height={300} currency={currencyCode} seriesName="Revenue" />
                         : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
                 </div>
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Top 5 by Outstanding</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
                         : charts?.top_by_outstanding?.length > 0 ? <BarChart data={charts.top_by_outstanding} color="#ef4444" height={300} currency={currencyCode} seriesName="Outstanding" />
                         : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
                 </div>
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6">
+                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
                     <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Active vs Inactive</h3>
                     {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
                         : charts?.status_distribution?.length > 0 ? <PieChart data={charts.status_distribution} height={300} />
@@ -340,7 +340,7 @@ export default function CustomerReportPage({ onViewCustomer, permissions = [] })
                 </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden"><div aria-hidden="true" className="h-1 bg-blue-500" />
                 <div className="border-b border-slate-200 dark:border-slate-700">
                     <nav className="flex gap-1 overflow-x-auto px-2">
                         {BREAKDOWN_TABS.map((tab) => {

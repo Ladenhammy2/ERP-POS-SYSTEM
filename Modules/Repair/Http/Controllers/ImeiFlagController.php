@@ -37,6 +37,9 @@ class ImeiFlagController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // The blocklist applies at every branch's intake — company-level.
+        \App\Support\BranchScope::assertCanViewCompanyLevel();
+
         $validated = $request->validate([
             'serial_imei' => ['required', 'string', 'min:4', 'max:50'],
             'reason' => ['required', 'string', 'min:5', 'max:500'],
@@ -67,6 +70,7 @@ class ImeiFlagController extends Controller
 
     public function destroy(RepImeiFlag $imeiFlag): JsonResponse
     {
+        \App\Support\BranchScope::assertCanViewCompanyLevel();
         \Illuminate\Support\Facades\DB::transaction(function () use ($imeiFlag) {
             RepairAudit::log('imei_unflagged', $imeiFlag,
                 'IMEI/serial …'.mb_substr($imeiFlag->serial_imei, -4).' removed from the flag list',

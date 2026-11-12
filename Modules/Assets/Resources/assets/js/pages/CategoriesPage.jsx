@@ -3,7 +3,7 @@ import axios from 'axios';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import {
     DataTable, Button, Modal, DeleteConfirmation, FormLabel,
-    ExpandableTextarea, ADDED_BY_FILTER, BRANCH_FILTER, useToast,
+    ExpandableTextarea, ADDED_BY_FILTER, BRANCH_FILTER, useToast, useLiveRefresh,
 } from '@shared';
 
 const inputCls = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-sm text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
@@ -21,19 +21,20 @@ export default function CategoriesPage({ permissions = [] }) {
     const [form, setForm] = useState({ name: '', description: '' });
     const [deleting, setDeleting] = useState(null);
 
-    const load = useCallback(async () => {
-        setLoading(true);
+    const load = useCallback(async ({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         try {
             const res = await axios.get('asset/api/categories');
             setRows(res.data.data || []);
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Failed to load categories');
+            if (!silent) toast.error(e.response?.data?.message || 'Failed to load categories');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     }, [toast]);
 
     useEffect(() => { load(); }, [load]);
+    useLiveRefresh(() => load({ silent: true }));
 
     const openForm = (row = null) => {
         setEditing(row);

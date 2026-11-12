@@ -157,8 +157,8 @@ class AccountingIntegrityController extends Controller
     public function repost(Request $request, PostingService $posting): JsonResponse
     {
         $validated = $request->validate([
-            'source_type' => ['required', 'string'],
-            'source_id' => ['required', 'integer'],
+            'source_type' => ['required', 'string', 'max:100'],
+            'source_id' => ['required', 'integer', 'min:1'],
         ]);
 
         $sourceType = $validated['source_type'];
@@ -328,9 +328,12 @@ class AccountingIntegrityController extends Controller
 
         $labels = collect($this->sources($companyId))->map(fn ($s) => $s['label']);
 
-        return Journal::withoutGlobalScopes()
+        $query = Journal::withoutGlobalScopes()
             ->whereIn('id', $journalIds)
-            ->with(['lines.account'])
+            ->with(['lines.account']);
+        \App\Support\BranchScope::constrain($query, 'acc_journals.branch_id');
+
+        return $query
             ->orderByDesc('entry_date')
             ->limit(self::ISSUE_LIMIT)
             ->get()
