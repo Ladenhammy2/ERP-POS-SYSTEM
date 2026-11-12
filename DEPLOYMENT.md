@@ -21,6 +21,20 @@ database dumps (`*.sql`, `*.sqlite*`). Recreate the empty skeleton dirs
 `storage/framework/{cache,sessions,views}`, `storage/logs`, and
 `bootstrap/cache` — Laravel needs them writable.
 
+The package ships `post-deploy.sh` at its root — after extracting, one SSH
+command performs §3–§7 in order (writable dirs, storage symlink, stale-cache
+clear, APP_KEY guard, migrate, cache rebuild, queue restart):
+
+```bash
+bash post-deploy.sh
+# `php` resolving to the wrong CLI version on the host:
+PHP=/opt/alt/php82/usr/bin/php bash post-deploy.sh
+```
+
+The manual steps below remain the reference for what the script does and
+for hosts without SSH; `db:seed --force` (fresh install) and the hPanel
+cron/SSL setup are still one-time manual steps.
+
 ## 2. .env File
 The package ships a `.env` (copied from `.env.production`) already configured:
 
