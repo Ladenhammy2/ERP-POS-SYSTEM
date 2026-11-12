@@ -119,6 +119,9 @@ HTTPS (WebViews reject self-signed certs).
 ## 10. Android app
 The production APK is built by `npm run cap:build`
 (`capacitor.config.ts` defaults `server.url` to `https://sehacore.com`).
+The shell renders the live site, so `scripts/cap-slim.js` deletes the synced
+`assets/public/assets` bundle after `cap sync` — the APK stays ~5 MB instead
+of carrying the whole web build twice.
 Rebuild after server-side changes only when the URL or native config
 changes — the app loads the live site, so frontend deploys need no APK
 rebuild. Use `npm run cap:build:dev` to point a build at the LAN dev server.

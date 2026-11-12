@@ -6,7 +6,7 @@
     "scripts": {
         "build": "vite build",
         "dev": "vite",
-        "cap:build": "npm run build && node scripts/cap-placeholder.js && cap sync",
+        "cap:build": "npm run build && node scripts/cap-placeholder.js && cap sync && node scripts/cap-slim.js",
         "cap:build:dev": "set CAP_SERVER_URL=http://192.168.77.66/pay&& npm run cap:build",
         "cap:android": "npm run cap:build && cap open android"
     },
