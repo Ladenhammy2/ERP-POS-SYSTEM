@@ -16,6 +16,10 @@ if ($LASTEXITCODE -ne 0) { Pop-Location; throw 'npm run build failed' }
 Pop-Location
 
 Write-Host '2/6 Syncing staging copy...' -ForegroundColor Cyan
+# Wipe the staging dir: /MIR's purge ignores files excluded by /XD//XF, so
+# anything excluded in a NEWER version of this script would otherwise keep
+# shipping forever from a stale staging copy.
+if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
 # Directory/file exclusions follow DEPLOYMENT.md section 1, plus local debris and
 # data dumps. Two subtleties:
 #  - public\storage MUST be excluded - it is a Windows symlink and robocopy
@@ -24,15 +28,23 @@ Write-Host '2/6 Syncing staging copy...' -ForegroundColor Cyan
 #    (DEPLOYMENT.md section 6) - do not add a *firebase* file exclusion.
 robocopy $src $dest /MIR /NFL /NDL /NJH /NP `
     /XD node_modules android .git .idea .vscode .devin .fleet .nova .zed `
-        .codeium .windsurf .phpunit.cache __pycache__ tests docs datacopies coverage `
+        .codeium .windsurf .phpunit.cache __pycache__ tests datacopies coverage `
+        "$src\scripts" "$src\docs" "$src\resources\js" "$src\resources\css" `
         "storage\logs" "storage\app\backups" "storage\debugbar" `
         "storage\framework\cache" "storage\framework\sessions" "storage\framework\views" "storage\framework\testing" `
         "$src\public\storage" `
+        "$src\Modules\Accounting\Resources\assets" "$src\Modules\Assets\Resources\assets" `
+        "$src\Modules\Backup\Resources\assets" "$src\Modules\Crm\Resources\assets" `
+        "$src\Modules\Labels\Resources\assets" "$src\Modules\Notifications\Resources\assets" `
+        "$src\Modules\Repair\Resources\assets" "$src\Modules\Superadmin\Resources\assets" `
+        "$src\Modules\SystemMonitor\Resources\assets" `
     /XF .env .env.local-backup .env.production hot "*.zip" "*.tar.gz" "*.rar" "*.7z" `
         "*.sql" "*.sqlite" "*.sqlite3" "*.db" "*.log" "*.bak" "*.orig" "*.tmp" "*.swp" `
         "*.keystore" "*.jks" "*.pem" "*.crt" "*.p12" auth.json `
         "*.pyc" "*.pyd" "*.tsbuildinfo" .phpactor.json .phpunit.result.cache `
         .DS_Store Thumbs.db desktop.ini ehthumbs.db phpunit.xml nul `
+        vite.config.js capacitor.config.ts package.json package-lock.json `
+        scheduler-run.vbs scheduler-task.xml `
         Customers.xlsx customers-phone-issues.txt product-import-template.csv `
         .docs-demo.json ".doc-*.png" ".probe-*.png" ".after-login.png" ".login-*.png"
 if ($LASTEXITCODE -gt 7) { throw "robocopy failed ($LASTEXITCODE)" }
