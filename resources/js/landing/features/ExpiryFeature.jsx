@@ -10,42 +10,42 @@ import LandingFooter from '../LandingFooter';
 
 const CAPABILITIES = [
     {
-        icon: CalendarClock, tint: 'bg-[#fff3e8] text-[#f08a3c]',
+        icon: CalendarClock,
         title: 'A 30-day expiry radar',
         body: 'Every batch with an expiry date shows up on the dashboard a month out — by product, by branch, with quantities and days remaining.',
     },
     {
-        icon: ShoppingCart, tint: 'bg-[#e6faf7] text-[#00b4a0]',
+        icon: ShoppingCart,
         title: 'Warnings at the till',
         body: 'If a sale will draw a short-dated batch, checkout flags it before posting — the cashier knows exactly which lot and how many days are left.',
     },
     {
-        icon: Ban, tint: 'bg-[#fdeef7] text-[#d15ba3]',
+        icon: Ban,
         title: 'Expired simply can\u2019t sell',
         body: 'Expired lots never appear in pickers, an explicit pick is refused with a clear error, and a sale coverable only by expired stock is blocked outright.',
     },
     {
-        icon: Layers, tint: 'bg-[#eef2ff] text-[#6366f1]',
+        icon: Layers,
         title: 'FEFO does the first pass',
         body: 'First-expiry-first-out drawdown means the risky lot sells before the fresh one — automatically, on every sale.',
     },
     {
-        icon: Bell, tint: 'bg-[#e6faf7] text-[#00b4a0]',
+        icon: Bell,
         title: 'Reorder levels per product',
         body: 'Set a reorder level and reorder quantity on any product — when on-hand dips to it, the product lands on the alert list.',
     },
     {
-        icon: Package, tint: 'bg-[#fff3e8] text-[#f08a3c]',
+        icon: Package,
         title: 'Suggested order quantities',
         body: 'The alert doesn\u2019t just say "low" — it proposes how many to buy: your reorder quantity, or the shortfall to the level, whichever is larger.',
     },
     {
-        icon: Store, tint: 'bg-[#fdeef7] text-[#d15ba3]',
+        icon: Store,
         title: 'Branch-aware, not blurry',
         body: 'Alerts name the shelves holding the stock — a shortage at Westside never masquerades as plenty because Main is full.',
     },
     {
-        icon: BarChart3, tint: 'bg-[#eef2ff] text-[#6366f1]',
+        icon: BarChart3,
         title: 'Reports when you need depth',
         body: 'Full batch-expiry reporting by product and branch, plus a low-stock report — the widgets flag it, the reports explain it.',
     },
@@ -119,7 +119,7 @@ const CANT = [
 
 function AlertsMock() {
     return (
-        <div className="rounded-3xl bg-[#faf7fd] border border-slate-100 shadow-xl p-5 space-y-4">
+        <div className="space-y-4">
             <div className="flex items-center gap-3 pb-1">
                 <span className="w-10 h-10 rounded-xl bg-white border border-slate-100 flex items-center justify-center text-[#f08a3c]">
                     <Bell size={20} />
@@ -178,7 +178,7 @@ function AlertsMock() {
 
 function RadarMock() {
     return (
-        <div className="rounded-3xl bg-white border border-slate-100 shadow-sm p-6 space-y-4">
+        <div className="space-y-4">
             <div className="flex items-center justify-between">
                 <p className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <CalendarClock size={16} className="text-[#0795ad]" /> Expiry radar
@@ -219,7 +219,7 @@ function RadarMock() {
 
 function CheckoutWarnMock() {
     return (
-        <div className="rounded-3xl bg-white border border-amber-100 shadow-sm p-6 space-y-4">
+        <div className="space-y-4">
             <div className="flex items-center gap-2.5">
                 <span className="w-9 h-9 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center">
                     <AlertTriangle size={17} />
@@ -245,7 +245,7 @@ function CheckoutWarnMock() {
 
 function ReorderMock() {
     return (
-        <div className="rounded-3xl bg-white border border-slate-100 shadow-sm p-6 space-y-4">
+        <div className="space-y-4">
             <div className="flex items-center justify-between">
                 <p className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <PackageX size={16} className="text-[#0795ad]" /> Reorder list
@@ -333,7 +333,7 @@ export default function ExpiryFeature({ onBack, onRegister, onLogin }) {
                 </div>
 
                 {/* hero copy */}
-                <div className="relative max-w-3xl mx-auto px-4 sm:px-6 text-center pt-14 pb-28 sm:pt-20 sm:pb-36">
+                <div className="relative max-w-3xl mx-auto px-4 sm:px-6 text-center pt-14 pb-16 sm:pt-20 sm:pb-20">
                     <span className="reveal text-[13px] font-bold tracking-[0.3em] uppercase text-[#4be0cb]">
                         Expiry &amp; Reorder Alerts
                     </span>
@@ -344,10 +344,10 @@ export default function ExpiryFeature({ onBack, onRegister, onLogin }) {
                         A 30-day radar on every batch, a warning the moment a short-dated lot
                         reaches the till, and a reorder list that already knows how much to buy.
                     </p>
-                    <div className="reveal mt-9 flex flex-wrap justify-center gap-4">
+                    <div className="reveal mt-9 flex flex-col sm:flex-row sm:flex-wrap justify-center gap-3.5 sm:gap-4">
                         <button
                             onClick={onRegister}
-                            className="inline-flex items-center gap-2.5 text-sm font-semibold text-white px-8 py-3.5 rounded-full shadow-xl hover:opacity-90 transition"
+                            className="inline-flex items-center justify-center gap-2.5 text-sm font-semibold text-white px-8 py-3.5 rounded-full shadow-xl hover:opacity-90 transition"
                             style={{ background: 'linear-gradient(90deg, #0795ad 0%, #14b8cf 100%)' }}
                         >
                             Start your free trial <ArrowRight size={16} />
@@ -366,12 +366,12 @@ export default function ExpiryFeature({ onBack, onRegister, onLogin }) {
             </section>
 
             {/* intro cards — alerts widget + core focus */}
-            <section className="relative -mt-12 sm:-mt-16 z-10 px-4 sm:px-6 lg:px-8">
-                <div className="max-w-6xl mx-auto grid lg:grid-cols-5 gap-6 items-start">
+            <section className="relative pt-14 sm:pt-16 px-4 sm:px-6 lg:px-8">
+                <div className="max-w-6xl mx-auto grid lg:grid-cols-5 gap-10 lg:gap-14 items-start">
                     <div className="reveal lg:col-span-3">
                         <AlertsMock />
                     </div>
-                    <div className="reveal lg:col-span-2 bg-white rounded-3xl border border-slate-100 shadow-xl p-8" style={{ '--reveal-delay': '120ms' }}>
+                    <div className="reveal lg:col-span-2 border-t border-slate-200/80 lg:border-0 pt-8 lg:pt-0" style={{ '--reveal-delay': '120ms' }}>
                         <span className="text-[12px] font-bold tracking-[0.2em] uppercase text-[#00b4a0]">Core focus</span>
                         <h2 className="mt-3 text-xl font-extrabold text-slate-900 tracking-tight">
                             Two leaks, both plugged
@@ -394,7 +394,7 @@ export default function ExpiryFeature({ onBack, onRegister, onLogin }) {
             </section>
 
             {/* capabilities */}
-            <section className="py-16 lg:py-24 bg-[#faf7fd]">
+            <section className="py-14 sm:py-16 lg:py-24 bg-[#faf7fd]">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="text-center max-w-2xl mx-auto reveal">
                         <span className="text-[13px] font-semibold tracking-wide text-[#00b4a0] uppercase">Always watching</span>
@@ -405,17 +405,17 @@ export default function ExpiryFeature({ onBack, onRegister, onLogin }) {
                             Every flag is computed from live stock — nothing cries wolf, everything points at a real row.
                         </p>
                     </div>
-                    <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div className="mt-12 sm:mt-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-x-10 gap-y-10">
                         {CAPABILITIES.map((d, i) => (
                             <div
                                 key={d.title}
-                                className="reveal group bg-white rounded-3xl p-6 border border-slate-100 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300"
+                                className="reveal"
                                 style={{ '--reveal-delay': `${(i % 4) * 80}ms` }}
                             >
-                                <span className={`inline-flex w-11 h-11 rounded-2xl items-center justify-center transition-transform duration-300 group-hover:scale-110 ${d.tint}`}>
-                                    <d.icon size={20} />
-                                </span>
-                                <h3 className="mt-4 font-bold text-slate-900">{d.title}</h3>
+                                <span className="inline-flex items-center gap-2.5 text-[#00b4a0]">
+                                        <d.icon size={18} />
+                                        <h3 className="text-[15px] font-bold text-slate-900">{d.title}</h3>
+                                    </span>
                                 <p className="mt-2 text-[13px] text-slate-500 leading-relaxed">{d.body}</p>
                             </div>
                         ))}
@@ -424,7 +424,7 @@ export default function ExpiryFeature({ onBack, onRegister, onLogin }) {
             </section>
 
             {/* how it works */}
-            <section id="expiry-flow" className="py-16 lg:py-24">
+            <section id="expiry-flow" className="py-14 sm:py-16 lg:py-24">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="reveal lg:flex lg:items-end lg:justify-between lg:gap-12">
                         <div className="max-w-xl">
@@ -440,16 +440,16 @@ export default function ExpiryFeature({ onBack, onRegister, onLogin }) {
                             Reorder level and order quantity on the product, an expiry date on the batch — the alerts take it from there.
                         </p>
                     </div>
-                    <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div className="mt-12 sm:mt-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-x-10 gap-y-10">
                         {HOW_STEPS.map((s, i) => (
                             <div
                                 key={s.n}
-                                className="reveal relative bg-white border border-slate-100 rounded-3xl p-7 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden"
+                                className="reveal"
                                 style={{ '--reveal-delay': `${i * 90}ms` }}
                             >
-                                <span className="absolute -top-2 right-4 text-[4.5rem] font-extrabold text-slate-100 select-none leading-none">{s.n}</span>
-                                <h3 className="relative mt-2 text-lg font-bold text-slate-900">{s.title}</h3>
-                                <p className="relative mt-3 text-sm text-slate-500 leading-relaxed">{s.body}</p>
+                                <span className="text-[11px] font-bold tracking-[0.2em] text-slate-300">STEP {s.n}</span>
+                                <h3 className="mt-3 text-base font-bold text-slate-900">{s.title}</h3>
+                                <p className="mt-2.5 text-sm text-slate-500 leading-relaxed">{s.body}</p>
                             </div>
                         ))}
                     </div>
@@ -457,7 +457,7 @@ export default function ExpiryFeature({ onBack, onRegister, onLogin }) {
             </section>
 
             {/* trust strip */}
-            <section className="py-16 lg:py-24 relative overflow-hidden">
+            <section className="py-14 sm:py-16 lg:py-24 relative overflow-hidden">
                 <div
                     className="absolute inset-0"
                     style={{ background: 'linear-gradient(130deg, #0f172a 0%, #155e6b 62%, #0795ad 130%)' }}
@@ -473,18 +473,18 @@ export default function ExpiryFeature({ onBack, onRegister, onLogin }) {
                             Short-dated stock warns, expired stock refuses, and the math is identical at the counter and on the server.
                         </p>
                     </div>
-                    <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div className="mt-12 sm:mt-14 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-10">
                         {TRUST.map((t, i) => (
                             <div
                                 key={t.title}
-                                className="reveal rounded-3xl bg-white/[0.07] ring-1 ring-white/10 backdrop-blur-sm p-7 hover:bg-white/[0.11] transition-colors duration-300"
+                                className="reveal"
                                 style={{ '--reveal-delay': `${(i % 3) * 90}ms` }}
                             >
-                                <span className="inline-flex w-11 h-11 rounded-2xl bg-white/10 ring-1 ring-white/15 items-center justify-center text-[#8ef0e2]">
-                                    <t.icon size={20} />
+                                <span className="inline-flex items-center gap-2.5 text-[#8ef0e2]">
+                                    <t.icon size={18} />
+                                    <h3 className="text-[15px] font-bold text-white">{t.title}</h3>
                                 </span>
-                                <h3 className="mt-4 font-bold text-white">{t.title}</h3>
-                                <p className="mt-2 text-sm text-slate-300 leading-relaxed">{t.body}</p>
+                                <p className="mt-2.5 text-sm text-slate-300 leading-relaxed">{t.body}</p>
                             </div>
                         ))}
                     </div>
@@ -492,7 +492,7 @@ export default function ExpiryFeature({ onBack, onRegister, onLogin }) {
             </section>
 
             {/* scenarios */}
-            <section className="py-16 lg:py-24 bg-[#faf7fd]">
+            <section className="py-14 sm:py-16 lg:py-24 bg-[#faf7fd]">
                 <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="text-center max-w-2xl mx-auto reveal">
                         <span className="text-[13px] font-semibold tracking-wide text-[#00b4a0] uppercase">In practice</span>
@@ -500,7 +500,7 @@ export default function ExpiryFeature({ onBack, onRegister, onLogin }) {
                             What the alerts look like
                         </h2>
                     </div>
-                    <div className="mt-14 space-y-10">
+                    <div className="mt-10 sm:mt-14 space-y-12 sm:space-y-16">
                         {SCENARIOS.map((sc, i) => (
                             <div
                                 key={sc.tag}
@@ -520,7 +520,7 @@ export default function ExpiryFeature({ onBack, onRegister, onLogin }) {
             </section>
 
             {/* can / can't */}
-            <section className="py-16 lg:py-24">
+            <section className="py-14 sm:py-16 lg:py-24">
                 <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="text-center max-w-2xl mx-auto reveal">
                         <span className="text-[13px] font-semibold tracking-wide text-[#00b4a0] uppercase">Straight talk</span>
@@ -528,8 +528,8 @@ export default function ExpiryFeature({ onBack, onRegister, onLogin }) {
                             What it does — and what it never will
                         </h2>
                     </div>
-                    <div className="mt-14 grid md:grid-cols-2 gap-6">
-                        <div className="reveal rounded-3xl bg-[#e6faf7]/60 border border-[#00b4a0]/15 p-8">
+                    <div className="mt-12 sm:mt-14 grid md:grid-cols-2 gap-x-10 gap-y-10">
+                        <div className="reveal">
                             <h3 className="flex items-center gap-2.5 font-bold text-slate-900">
                                 <CheckCircle2 size={20} className="text-[#00b4a0]" /> It can
                             </h3>
@@ -542,7 +542,7 @@ export default function ExpiryFeature({ onBack, onRegister, onLogin }) {
                                 ))}
                             </ul>
                         </div>
-                        <div className="reveal rounded-3xl bg-white border border-slate-100 shadow-sm p-8" style={{ '--reveal-delay': '90ms' }}>
+                        <div className="reveal border-t border-slate-200/80 pt-8 md:border-0 md:pt-0" style={{ '--reveal-delay': '90ms' }}>
                             <h3 className="flex items-center gap-2.5 font-bold text-slate-900">
                                 <MinusCircle size={20} className="text-slate-400" /> It never will
                             </h3>
@@ -559,38 +559,31 @@ export default function ExpiryFeature({ onBack, onRegister, onLogin }) {
                 </div>
             </section>
 
-            {/* CTA band */}
-            <section className="py-16 lg:py-20">
-                <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div
-                        className="reveal relative rounded-3xl p-10 lg:p-14 text-center text-white shadow-2xl overflow-hidden"
-                        style={{ background: 'linear-gradient(135deg, #0795ad 0%, #00b4a0 100%)' }}
-                    >
-                        <div className="pointer-events-none absolute -top-20 -right-20 w-72 h-72 rounded-full bg-white/10 blur-3xl" />
-                        <span className="relative inline-flex w-14 h-14 rounded-2xl bg-white/15 ring-1 ring-white/20 items-center justify-center">
-                            <Zap size={24} />
-                        </span>
-                        <h2 className="relative mt-6 text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-                            Stop discovering waste after the fact
-                        </h2>
-                        <p className="relative mt-4 max-w-xl mx-auto text-white/85">
-                            Expiry &amp; reorder alerts ship with every plan — alongside inventory,
-                            purchases, POS, loyalty and the rest of the platform.
-                        </p>
-                        <div className="relative mt-8 flex flex-wrap justify-center gap-4">
-                            <button
-                                onClick={onRegister}
-                                className="inline-flex items-center gap-2.5 text-sm font-semibold bg-white text-[#0795ad] px-8 py-3.5 rounded-full shadow-lg hover:opacity-95 transition"
-                            >
-                                Start your free trial <ArrowRight size={16} />
-                            </button>
-                            <button
-                                onClick={onBack}
-                                className="text-sm font-semibold text-white border-2 border-white/40 px-8 py-3.5 rounded-full hover:bg-white/10 transition"
-                            >
-                                Explore all features
-                            </button>
-                        </div>
+            {/* CTA */}
+            <section className="py-14 sm:py-16 lg:py-20 bg-[#faf7fd]">
+                <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center reveal">
+                    <Zap size={26} className="mx-auto text-[#00b4a0]" />
+                    <h2 className="mt-5 text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
+                        Stop discovering waste after the fact
+                    </h2>
+                    <p className="mt-4 max-w-xl mx-auto text-slate-500">
+                        Expiry &amp; reorder alerts ship with every plan — alongside inventory,
+                        purchases, POS, loyalty and the rest of the platform.
+                    </p>
+                    <div className="mt-8 flex flex-col sm:flex-row sm:flex-wrap justify-center gap-3.5 sm:gap-4">
+                        <button
+                            onClick={onRegister}
+                            className="inline-flex items-center justify-center gap-2.5 text-sm font-semibold text-white px-8 py-3.5 rounded-full shadow-lg hover:opacity-90 transition"
+                            style={{ background: 'linear-gradient(90deg, #0795ad 0%, #14b8cf 100%)' }}
+                        >
+                            Start your free trial <ArrowRight size={16} />
+                        </button>
+                        <button
+                            onClick={onBack}
+                            className="text-sm font-semibold text-slate-600 border-2 border-slate-200 px-8 py-3.5 rounded-full hover:bg-white transition"
+                        >
+                            Explore all features
+                        </button>
                     </div>
                 </div>
             </section>

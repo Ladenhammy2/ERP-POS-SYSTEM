@@ -10,42 +10,42 @@ import LandingFooter from '../LandingFooter';
 
 const CAPABILITIES = [
     {
-        icon: Trash2, tint: 'bg-[#e6faf7] text-[#00b4a0]',
+        icon: Trash2,
         title: 'Deletes never mean "gone"',
         body: 'Sales, products, customers, suppliers, quotes, proformas, POs, expenses, returns, transfers, adjustments, GRNs and opening stock — a delete lands in the bin first, always.',
     },
     {
-        icon: Undo2, tint: 'bg-[#eef2ff] text-[#6366f1]',
+        icon: Undo2,
         title: 'One click, fully restored',
         body: 'Restoring isn\u2019t unchecking a box — the record comes back with its stock movements and accounting journals rebuilt, in one transaction.',
     },
     {
-        icon: Search, tint: 'bg-[#fdeef7] text-[#d15ba3]',
+        icon: Search,
         title: 'Find the mistake fast',
         body: 'A tab per record type with live counts, search by document number or name, sortable and paginated — the bin is a tool, not a graveyard.',
     },
     {
-        icon: RotateCcw, tint: 'bg-[#fff3e8] text-[#f08a3c]',
+        icon: RotateCcw,
         title: 'Stock comes back with it',
         body: 'A restored sale re-deducts its stock; a restored PO re-adds it — and its GRNs come back too. The shelf agrees with the document again.',
     },
     {
-        icon: Receipt, tint: 'bg-[#e6faf7] text-[#00b4a0]',
+        icon: Receipt,
         title: 'The ledger follows',
         body: 'Restored documents repost their voided journals — sales, goods-received and payment entries all return to the books where they belong.',
     },
     {
-        icon: Ban, tint: 'bg-[#eef2ff] text-[#6366f1]',
+        icon: Ban,
         title: 'Protected history stays protected',
         body: 'A product with transaction history can\u2019t be hard-deleted; a sale with recorded returns can\u2019t either. The bin refuses to erase what other records depend on.',
     },
     {
-        icon: AlertTriangle, tint: 'bg-[#fdeef7] text-[#d15ba3]',
+        icon: AlertTriangle,
         title: 'Force-delete is deliberate',
         body: 'Permanent deletion is a separate action — journals voided first, children cascaded, and a full snapshot written to the audit log before the record dies.',
     },
     {
-        icon: Store, tint: 'bg-[#fff3e8] text-[#f08a3c]',
+        icon: Store,
         title: 'Your bin, your branch only',
         body: 'The bin scopes to your company and your accessible branches — another site\u2019s deletions simply don\u2019t exist here.',
     },
@@ -89,7 +89,7 @@ const CANT = [
 
 function BinMock() {
     return (
-        <div className="rounded-3xl bg-[#faf7fd] border border-slate-100 shadow-xl p-5 space-y-4">
+        <div className="space-y-4">
             <div className="flex items-center justify-between pb-1">
                 <div>
                     <p className="text-sm font-bold text-slate-900">Recycle bin</p>
@@ -131,7 +131,7 @@ function BinMock() {
 
 function RestoreMock() {
     return (
-        <div className="rounded-3xl bg-white border border-slate-100 shadow-sm p-6 space-y-4">
+        <div className="space-y-4">
             <p className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Undo2 size={16} className="text-[#0795ad]" /> Restoring INV-2026-0314
             </p>
@@ -160,7 +160,7 @@ function RestoreMock() {
 
 function RefuseMock() {
     return (
-        <div className="rounded-3xl bg-white border border-slate-100 shadow-sm p-6 space-y-4">
+        <div className="space-y-4">
             <p className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Ban size={16} className="text-rose-400" /> Delete forever — refused
             </p>
@@ -183,7 +183,7 @@ function RefuseMock() {
 
 function AuditMock() {
     return (
-        <div className="rounded-3xl bg-white border border-slate-100 shadow-sm p-6 space-y-4">
+        <div className="space-y-4">
             <p className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <History size={16} className="text-[#0795ad]" /> The audit row outlives it
             </p>
@@ -255,7 +255,7 @@ export default function RecycleBinFeature({ onBack, onRegister, onLogin }) {
                         Start Free
                     </button>
                 </div>
-                <div className="relative max-w-3xl mx-auto px-4 sm:px-6 text-center pt-14 pb-28 sm:pt-20 sm:pb-36">
+                <div className="relative max-w-3xl mx-auto px-4 sm:px-6 text-center pt-14 pb-16 sm:pt-20 sm:pb-20">
                     <span className="reveal text-[13px] font-bold tracking-[0.3em] uppercase text-[#4be0cb]">
                         Recycle Bin
                     </span>
@@ -267,8 +267,8 @@ export default function RecycleBinFeature({ onBack, onRegister, onLogin }) {
                         stock, journals and links in one transaction — and even a
                         permanent delete leaves its story in the audit log.
                     </p>
-                    <div className="reveal mt-9 flex flex-wrap justify-center gap-4">
-                        <button onClick={onRegister} className="inline-flex items-center gap-2.5 text-sm font-semibold text-white px-8 py-3.5 rounded-full shadow-xl hover:opacity-90 transition" style={{ background: 'linear-gradient(90deg, #0795ad 0%, #14b8cf 100%)' }}>
+                    <div className="reveal mt-9 flex flex-col sm:flex-row sm:flex-wrap justify-center gap-3.5 sm:gap-4">
+                        <button onClick={onRegister} className="inline-flex items-center justify-center gap-2.5 text-sm font-semibold text-white px-8 py-3.5 rounded-full shadow-xl hover:opacity-90 transition" style={{ background: 'linear-gradient(90deg, #0795ad 0%, #14b8cf 100%)' }}>
                             Start your free trial <ArrowRight size={16} />
                         </button>
                         <button onClick={() => scrollTo('bin-flow')} className="text-sm font-semibold text-white/90 border-2 border-white/25 px-8 py-3.5 rounded-full hover:bg-white/10 transition">
@@ -282,10 +282,10 @@ export default function RecycleBinFeature({ onBack, onRegister, onLogin }) {
             </section>
 
             {/* intro cards */}
-            <section className="relative -mt-12 sm:-mt-16 z-10 px-4 sm:px-6 lg:px-8">
-                <div className="max-w-6xl mx-auto grid lg:grid-cols-5 gap-6 items-start">
+            <section className="relative pt-14 sm:pt-16 px-4 sm:px-6 lg:px-8">
+                <div className="max-w-6xl mx-auto grid lg:grid-cols-5 gap-10 lg:gap-14 items-start">
                     <div className="reveal lg:col-span-3"><BinMock /></div>
-                    <div className="reveal lg:col-span-2 bg-white rounded-3xl border border-slate-100 shadow-xl p-8" style={{ '--reveal-delay': '120ms' }}>
+                    <div className="reveal lg:col-span-2 border-t border-slate-200/80 lg:border-0 pt-8 lg:pt-0" style={{ '--reveal-delay': '120ms' }}>
                         <span className="text-[12px] font-bold tracking-[0.2em] uppercase text-[#00b4a0]">Core focus</span>
                         <h2 className="mt-3 text-xl font-extrabold text-slate-900 tracking-tight">Mistakes are reversible</h2>
                         <ul className="mt-6 space-y-4">
@@ -305,20 +305,20 @@ export default function RecycleBinFeature({ onBack, onRegister, onLogin }) {
             </section>
 
             {/* capabilities */}
-            <section className="py-16 lg:py-24 bg-[#faf7fd]">
+            <section className="py-14 sm:py-16 lg:py-24 bg-[#faf7fd]">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="text-center max-w-2xl mx-auto reveal">
                         <span className="text-[13px] font-semibold tracking-wide text-[#00b4a0] uppercase">Not a trash can — a time machine</span>
                         <h2 className="mt-4 text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">Deletion, engineered</h2>
                         <p className="mt-5 text-slate-500">Most systems pretend deletes are simple. Yours holds inventory, accounting and documents together — so the bin does the real work.</p>
                     </div>
-                    <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div className="mt-12 sm:mt-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-x-10 gap-y-10">
                         {CAPABILITIES.map((d, i) => (
-                            <div key={d.title} className="reveal group bg-white rounded-3xl p-6 border border-slate-100 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300" style={{ '--reveal-delay': `${(i % 4) * 80}ms` }}>
-                                <span className={`inline-flex w-11 h-11 rounded-2xl items-center justify-center transition-transform duration-300 group-hover:scale-110 ${d.tint}`}>
-                                    <d.icon size={20} />
-                                </span>
-                                <h3 className="mt-4 font-bold text-slate-900">{d.title}</h3>
+                            <div key={d.title} className="reveal" style={{ '--reveal-delay': `${(i % 4) * 80}ms` }}>
+                                <span className="inline-flex items-center gap-2.5 text-[#00b4a0]">
+                                        <d.icon size={18} />
+                                        <h3 className="text-[15px] font-bold text-slate-900">{d.title}</h3>
+                                    </span>
                                 <p className="mt-2 text-[13px] text-slate-500 leading-relaxed">{d.body}</p>
                             </div>
                         ))}
@@ -327,7 +327,7 @@ export default function RecycleBinFeature({ onBack, onRegister, onLogin }) {
             </section>
 
             {/* how it works */}
-            <section id="bin-flow" className="py-16 lg:py-24">
+            <section id="bin-flow" className="py-14 sm:py-16 lg:py-24">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="reveal lg:flex lg:items-end lg:justify-between lg:gap-12">
                         <div className="max-w-xl">
@@ -338,12 +338,12 @@ export default function RecycleBinFeature({ onBack, onRegister, onLogin }) {
                         </div>
                         <p className="mt-4 lg:mt-0 max-w-sm text-slate-500 lg:pb-1.5">Nothing in the system dies quietly — each stage is deliberate, reversible until it deliberately isn't.</p>
                     </div>
-                    <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div className="mt-12 sm:mt-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-x-10 gap-y-10">
                         {HOW_STEPS.map((s, i) => (
-                            <div key={s.n} className="reveal relative bg-white border border-slate-100 rounded-3xl p-7 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden" style={{ '--reveal-delay': `${i * 90}ms` }}>
-                                <span className="absolute -top-2 right-4 text-[4.5rem] font-extrabold text-slate-100 select-none leading-none">{s.n}</span>
-                                <h3 className="relative mt-2 text-lg font-bold text-slate-900">{s.title}</h3>
-                                <p className="relative mt-3 text-sm text-slate-500 leading-relaxed">{s.body}</p>
+                            <div key={s.n} className="reveal" style={{ '--reveal-delay': `${i * 90}ms` }}>
+                                <span className="text-[11px] font-bold tracking-[0.2em] text-slate-300">STEP {s.n}</span>
+                                <h3 className="mt-3 text-base font-bold text-slate-900">{s.title}</h3>
+                                <p className="mt-2.5 text-sm text-slate-500 leading-relaxed">{s.body}</p>
                             </div>
                         ))}
                     </div>
@@ -351,7 +351,7 @@ export default function RecycleBinFeature({ onBack, onRegister, onLogin }) {
             </section>
 
             {/* trust strip */}
-            <section className="py-16 lg:py-24 relative overflow-hidden">
+            <section className="py-14 sm:py-16 lg:py-24 relative overflow-hidden">
                 <div className="absolute inset-0" style={{ background: 'linear-gradient(130deg, #0f172a 0%, #155e6b 62%, #0795ad 130%)' }} />
                 <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-[#00b4a0]/20 blur-3xl" />
                 <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -360,12 +360,14 @@ export default function RecycleBinFeature({ onBack, onRegister, onLogin }) {
                         <h2 className="mt-4 text-3xl sm:text-4xl font-extrabold text-white tracking-tight">The bin is where data integrity gets tested</h2>
                         <p className="mt-5 text-slate-300">Restores touch stock. Deletes touch the ledger. This is the module that proves the system holds together under the worst action there is.</p>
                     </div>
-                    <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div className="mt-12 sm:mt-14 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-10">
                         {TRUST.map((t, i) => (
-                            <div key={t.title} className="reveal rounded-3xl bg-white/[0.07] ring-1 ring-white/10 backdrop-blur-sm p-7 hover:bg-white/[0.11] transition-colors duration-300" style={{ '--reveal-delay': `${(i % 3) * 90}ms` }}>
-                                <span className="inline-flex w-11 h-11 rounded-2xl bg-white/10 ring-1 ring-white/15 items-center justify-center text-[#8ef0e2]"><t.icon size={20} /></span>
-                                <h3 className="mt-4 font-bold text-white">{t.title}</h3>
-                                <p className="mt-2 text-sm text-slate-300 leading-relaxed">{t.body}</p>
+                            <div key={t.title} className="reveal" style={{ '--reveal-delay': `${(i % 3) * 90}ms` }}>
+                                <span className="inline-flex items-center gap-2.5 text-[#8ef0e2]">
+                                    <t.icon size={18} />
+                                    <h3 className="text-[15px] font-bold text-white">{t.title}</h3>
+                                </span>
+                                <p className="mt-2.5 text-sm text-slate-300 leading-relaxed">{t.body}</p>
                             </div>
                         ))}
                     </div>
@@ -373,13 +375,13 @@ export default function RecycleBinFeature({ onBack, onRegister, onLogin }) {
             </section>
 
             {/* scenarios */}
-            <section className="py-16 lg:py-24 bg-[#faf7fd]">
+            <section className="py-14 sm:py-16 lg:py-24 bg-[#faf7fd]">
                 <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="text-center max-w-2xl mx-auto reveal">
                         <span className="text-[13px] font-semibold tracking-wide text-[#00b4a0] uppercase">In practice</span>
                         <h2 className="mt-4 text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">The day someone deletes the wrong thing</h2>
                     </div>
-                    <div className="mt-14 space-y-10">
+                    <div className="mt-10 sm:mt-14 space-y-12 sm:space-y-16">
                         {SCENARIOS.map((sc, i) => (
                             <div key={sc.tag} className="reveal grid md:grid-cols-2 gap-6 items-center" style={{ '--reveal-delay': `${(i % 2) * 90}ms` }}>
                                 <div className={i % 2 ? 'md:order-2' : ''}>{sc.mock}</div>
@@ -395,14 +397,14 @@ export default function RecycleBinFeature({ onBack, onRegister, onLogin }) {
             </section>
 
             {/* can / can't */}
-            <section className="py-16 lg:py-24">
+            <section className="py-14 sm:py-16 lg:py-24">
                 <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="text-center max-w-2xl mx-auto reveal">
                         <span className="text-[13px] font-semibold tracking-wide text-[#00b4a0] uppercase">Straight talk</span>
                         <h2 className="mt-4 text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">What it does — and what it never will</h2>
                     </div>
-                    <div className="mt-14 grid md:grid-cols-2 gap-6">
-                        <div className="reveal rounded-3xl bg-[#e6faf7]/60 border border-[#00b4a0]/15 p-8">
+                    <div className="mt-12 sm:mt-14 grid md:grid-cols-2 gap-x-10 gap-y-10">
+                        <div className="reveal">
                             <h3 className="flex items-center gap-2.5 font-bold text-slate-900"><CheckCircle2 size={20} className="text-[#00b4a0]" /> It can</h3>
                             <ul className="mt-5 space-y-3">
                                 {CAN.map((c) => (
@@ -410,7 +412,7 @@ export default function RecycleBinFeature({ onBack, onRegister, onLogin }) {
                                 ))}
                             </ul>
                         </div>
-                        <div className="reveal rounded-3xl bg-white border border-slate-100 shadow-sm p-8" style={{ '--reveal-delay': '90ms' }}>
+                        <div className="reveal border-t border-slate-200/80 pt-8 md:border-0 md:pt-0" style={{ '--reveal-delay': '90ms' }}>
                             <h3 className="flex items-center gap-2.5 font-bold text-slate-900"><MinusCircle size={20} className="text-slate-400" /> It never will</h3>
                             <ul className="mt-5 space-y-3">
                                 {CANT.map((c) => (
@@ -422,18 +424,15 @@ export default function RecycleBinFeature({ onBack, onRegister, onLogin }) {
                 </div>
             </section>
 
-            {/* CTA band */}
-            <section className="py-16 lg:py-20">
-                <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="reveal relative rounded-3xl p-10 lg:p-14 text-center text-white shadow-2xl overflow-hidden" style={{ background: 'linear-gradient(135deg, #0795ad 0%, #00b4a0 100%)' }}>
-                        <div className="pointer-events-none absolute -top-20 -right-20 w-72 h-72 rounded-full bg-white/10 blur-3xl" />
-                        <span className="relative inline-flex w-14 h-14 rounded-2xl bg-white/15 ring-1 ring-white/20 items-center justify-center"><Zap size={24} /></span>
-                        <h2 className="relative mt-6 text-3xl sm:text-4xl font-extrabold text-white tracking-tight">Delete with a safety net</h2>
-                        <p className="relative mt-4 max-w-xl mx-auto text-white/85">The recycle bin watches every module — so a wrong click costs a search, not your records.</p>
-                        <div className="relative mt-8 flex flex-wrap justify-center gap-4">
-                            <button onClick={onRegister} className="inline-flex items-center gap-2.5 text-sm font-semibold bg-white text-[#0795ad] px-8 py-3.5 rounded-full shadow-lg hover:opacity-95 transition">Start your free trial <ArrowRight size={16} /></button>
-                            <button onClick={onBack} className="text-sm font-semibold text-white border-2 border-white/40 px-8 py-3.5 rounded-full hover:bg-white/10 transition">Explore all features</button>
-                        </div>
+            {/* CTA */}
+            <section className="py-14 sm:py-16 lg:py-20 bg-[#faf7fd]">
+                <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center reveal">
+                    <Zap size={26} className="mx-auto text-[#00b4a0]" />
+                    <h2 className="mt-5 text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">Delete with a safety net</h2>
+                    <p className="mt-4 max-w-xl mx-auto text-slate-500">The recycle bin watches every module — so a wrong click costs a search, not your records.</p>
+                    <div className="mt-8 flex flex-col sm:flex-row sm:flex-wrap justify-center gap-3.5 sm:gap-4">
+                        <button onClick={onRegister} className="inline-flex items-center justify-center gap-2.5 text-sm font-semibold text-white px-8 py-3.5 rounded-full shadow-lg hover:opacity-90 transition" style={{ background: 'linear-gradient(90deg, #0795ad 0%, #14b8cf 100%)' }}>Start your free trial <ArrowRight size={16} /></button>
+                        <button onClick={onBack} className="text-sm font-semibold text-slate-600 border-2 border-slate-200 px-8 py-3.5 rounded-full hover:bg-white transition">Explore all features</button>
                     </div>
                 </div>
             </section>
