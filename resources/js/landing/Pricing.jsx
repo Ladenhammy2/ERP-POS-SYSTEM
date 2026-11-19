@@ -30,7 +30,7 @@ export default function Pricing({ onRegister }) {
     };
 
     return (
-        <section id="pricing" className="relative py-20 lg:py-28 bg-[#faf7fd]">
+        <section id="pricing" className="relative py-14 sm:py-20 lg:py-28 bg-[#faf7fd]">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="text-center max-w-2xl mx-auto reveal">
                     <span className="text-[13px] font-semibold tracking-wide text-[#00b4a0] uppercase">
@@ -45,9 +45,15 @@ export default function Pricing({ onRegister }) {
                 </div>
 
                 {state.loading && (
-                    <div className="mt-14 grid md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
+                    <div className="mt-14 grid md:grid-cols-2 lg:grid-cols-3 gap-10 max-w-5xl mx-auto">
                         {[0, 1, 2].map((i) => (
-                            <div key={i} className="h-80 rounded-3xl bg-white border border-slate-100 animate-pulse" />
+                            <div key={i} className="space-y-3 animate-pulse">
+                                <div className="h-5 w-28 rounded bg-slate-100" />
+                                <div className="h-10 w-40 rounded bg-slate-100" />
+                                <div className="h-3 w-full rounded bg-slate-100" />
+                                <div className="h-3 w-full rounded bg-slate-100" />
+                                <div className="h-3 w-2/3 rounded bg-slate-100" />
+                            </div>
                         ))}
                     </div>
                 )}
@@ -65,7 +71,7 @@ export default function Pricing({ onRegister }) {
                 )}
 
                 {!state.loading && !state.error && state.packages.length > 0 && (
-                    <div className={`mt-14 grid gap-6 max-w-5xl mx-auto ${
+                    <div className={`mt-10 sm:mt-14 grid gap-x-10 gap-y-10 max-w-5xl mx-auto ${
                         state.packages.length === 1 ? 'md:grid-cols-1 max-w-md'
                             : state.packages.length === 2 ? 'md:grid-cols-2'
                             : 'md:grid-cols-2 lg:grid-cols-3'
@@ -81,16 +87,14 @@ export default function Pricing({ onRegister }) {
                             return (
                                 <div
                                     key={pkg.id}
-                                    className={`reveal relative rounded-3xl p-8 flex flex-col bg-white border transition-all duration-300 hover:-translate-y-1 ${
-                                        featured
-                                            ? 'border-[#14b8cf] shadow-2xl lg:scale-[1.03]'
-                                            : 'border-slate-100 shadow-sm hover:shadow-xl'
+                                    className={`reveal flex flex-col pt-8 ${
+                                        featured ? 'border-t-2 border-[#14b8cf]' : 'border-t border-slate-200/80 sm:border-0'
                                     }`}
                                     style={{ '--reveal-delay': `${i * 90}ms` }}
                                 >
                                     {featured && (
                                         <span
-                                            className="absolute -top-3.5 left-1/2 -translate-x-1/2 text-[11px] font-bold text-white px-4 py-1.5 rounded-full"
+                                            className="-mt-8 mb-4 inline-flex w-fit text-[11px] font-bold text-white px-3.5 py-1 rounded-full"
                                             style={{ background: 'linear-gradient(90deg, #0795ad 0%, #14b8cf 100%)' }}
                                         >
                                             Most popular
@@ -105,7 +109,7 @@ export default function Pricing({ onRegister }) {
                                         <span className="text-sm text-slate-400">/ {pkg.interval}</span>
                                     </div>
                                     {pkg.trial_days > 0 && (
-                                        <span className="mt-3 inline-flex w-fit text-[11px] font-bold text-[#00b4a0] bg-[#e6faf7] px-3 py-1 rounded-full">
+                                        <span className="mt-3 inline-flex w-fit text-[11px] font-bold text-[#00b4a0]">
                                             {pkg.trial_days}-day free trial
                                         </span>
                                     )}
@@ -127,24 +131,20 @@ export default function Pricing({ onRegister }) {
                                                 ? `${moduleTitles.length} modules included`
                                                 : `All ${moduleTitles.length} modules included`}
                                         </p>
-                                        <div className="mt-2.5 flex flex-wrap gap-1.5">
-                                            {moduleTitles.map((t) => (
-                                                <span key={t} className="text-[11px] font-medium text-[#0795ad] bg-[#e6faf7] px-2.5 py-1 rounded-full">
-                                                    {t}
-                                                </span>
-                                            ))}
-                                        </div>
+                                        <p className="mt-2.5 text-[12px] text-slate-500 leading-relaxed">
+                                            {moduleTitles.join(' · ')}
+                                        </p>
                                     </div>
                                     <button
                                         onClick={onRegister}
-                                        className={`mt-8 w-full font-semibold py-3 rounded-full transition ${
+                                        className={`mt-8 font-semibold rounded-full transition ${
                                             featured
-                                                ? 'text-white shadow-lg hover:opacity-90'
-                                                : 'text-[#0795ad] border-2 border-[#14b8cf]/40 hover:bg-[#e6faf7]'
+                                                ? 'w-full text-white py-3 shadow-lg hover:opacity-90'
+                                                : 'w-full sm:w-auto sm:self-start py-3 sm:py-0 border-2 border-[#14b8cf]/40 sm:border-0 text-[#0795ad] text-center sm:text-left hover:underline'
                                         }`}
                                         style={featured ? { background: 'linear-gradient(90deg, #0795ad 0%, #14b8cf 100%)' } : undefined}
                                     >
-                                        Start Free Trial
+                                        Start Free Trial →
                                     </button>
                                 </div>
                             );

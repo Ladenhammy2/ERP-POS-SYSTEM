@@ -10,7 +10,7 @@ const STATS = [
 export default function StatsBand() {
     return (
         <section
-            className="reveal py-14 lg:py-16"
+            className="reveal py-12 lg:py-16"
             style={{ background: 'linear-gradient(120deg, #0795ad 0%, #00b4a0 100%)' }}
         >
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-2 lg:grid-cols-4 gap-8">

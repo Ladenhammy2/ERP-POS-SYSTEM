@@ -1,7 +1,7 @@
 import React from 'react';
 import {
     Barcode, Bell, Truck, Users, Calculator, Smartphone,
-    Boxes, UserCheck, Wrench, Landmark, Trash2, Sparkles,
+    Boxes, UserCheck, Wrench, Landmark, Trash2,
     Bot, Gift, WifiOff, Send, DatabaseBackup, Activity, ArrowRight,
 } from 'lucide-react';
 
@@ -129,7 +129,7 @@ const FEATURES = [
 
 export default function FeatureGrid({ onFeature }) {
     return (
-        <section id="features" className="relative py-20 lg:py-28 bg-[#faf7fd]">
+        <section id="features" className="relative py-14 sm:py-20 lg:py-28 bg-[#faf7fd]">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="text-center max-w-2xl mx-auto reveal">
                     <span className="text-[13px] font-semibold tracking-wide text-[#00b4a0] uppercase">
@@ -143,47 +143,45 @@ export default function FeatureGrid({ onFeature }) {
                     </p>
                 </div>
 
-                <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {/* mobile: full-width tappable rows · sm+: quiet text grid */}
+                <div className="mt-10 sm:mt-14 grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-x-10 sm:gap-y-10 border-t border-slate-200/80 sm:border-0">
                     {FEATURES.map((f, i) => (
                         <div
                             key={f.title}
-                            className="reveal group bg-white rounded-3xl p-7 border border-slate-100 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300"
+                            className="reveal border-b border-slate-200/80 last:border-0 sm:border-0"
                             style={{ '--reveal-delay': `${(i % 3) * 90}ms` }}
                         >
-                            <span className="inline-flex w-12 h-12 rounded-2xl bg-[#e6faf7] text-[#00b4a0] items-center justify-center transition-transform duration-300 group-hover:scale-110">
-                                <f.icon size={22} />
-                            </span>
-                            <h3 className="mt-5 text-lg font-bold text-slate-900">{f.title}</h3>
-                            <p className="mt-3 text-sm text-slate-500 leading-relaxed">{f.body}</p>
-                            {f.feature && (
-                                <button
-                                    onClick={() => onFeature?.(f.feature)}
-                                    className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#0795ad] hover:gap-2.5 transition-all"
-                                >
-                                    {f.featureLabel || 'Explore'} <ArrowRight size={14} />
-                                </button>
-                            )}
+                            <button
+                                type="button"
+                                onClick={() => f.feature && onFeature?.(f.feature)}
+                                disabled={!f.feature}
+                                className="w-full flex items-start gap-3.5 py-5 text-left sm:py-0 active:bg-slate-100/60 -mx-2 px-2 sm:mx-0 sm:px-0 rounded-xl sm:rounded-none transition-colors"
+                            >
+                                <f.icon size={19} className="mt-0.5 shrink-0 text-[#00b4a0] sm:hidden" />
+                                <span className="flex-1 min-w-0 sm:block">
+                                    <span className="flex items-center gap-2.5">
+                                        <f.icon size={18} className="hidden sm:block shrink-0 text-[#00b4a0]" />
+                                        <h3 className="flex-1 text-[15px] sm:text-base font-bold text-slate-900">{f.title}</h3>
+                                        <ArrowRight size={15} className="sm:hidden shrink-0 text-slate-300" />
+                                    </span>
+                                    <span className="mt-1.5 block text-[13px] sm:text-sm text-slate-500 leading-relaxed">
+                                        {f.body}
+                                    </span>
+                                    {f.feature && (
+                                        <span className="hidden sm:inline-flex mt-3 items-center gap-1.5 text-[13px] font-semibold text-[#0795ad] hover:gap-2.5 transition-all">
+                                            {f.featureLabel || 'Explore'} <ArrowRight size={14} />
+                                        </span>
+                                    )}
+                                </span>
+                            </button>
                         </div>
                     ))}
-
-                    {/* filler card — keeps the grid even, doubles as a summary */}
-                    <div
-                        className="reveal rounded-3xl p-7 text-white shadow-xl hover:shadow-2xl hover:-translate-y-1 transition-all duration-300"
-                        style={{
-                            '--reveal-delay': '90ms',
-                            background: 'linear-gradient(135deg, #0795ad 0%, #00b4a0 100%)',
-                        }}
-                    >
-                        <span className="inline-flex w-12 h-12 rounded-2xl bg-white/15 ring-1 ring-white/20 items-center justify-center">
-                            <Sparkles size={22} />
-                        </span>
-                        <h3 className="mt-5 text-lg font-bold">…and more inside</h3>
-                        <p className="mt-3 text-sm text-white/80 leading-relaxed">
-                            Roles &amp; permissions, multi-currency, quotations, proformas,
-                            deliveries and the employee portal — one login covers it all.
-                        </p>
-                    </div>
                 </div>
+
+                <p className="reveal mt-10 sm:mt-12 text-center text-[13px] sm:text-sm text-slate-400">
+                    …and more inside — roles &amp; permissions, multi-currency, quotations,
+                    proformas, deliveries and the employee portal. One login covers it all.
+                </p>
             </div>
         </section>
     );

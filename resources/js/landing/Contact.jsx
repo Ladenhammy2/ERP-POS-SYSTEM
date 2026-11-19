@@ -30,9 +30,9 @@ export default function Contact({ contact }) {
     };
 
     return (
-        <section id="contact" className="relative py-20 lg:py-28 overflow-hidden">
+        <section id="contact" className="relative py-14 sm:py-20 lg:py-28 overflow-hidden">
             <div className="pointer-events-none absolute -top-24 -left-40 w-[30rem] h-[30rem] rounded-full bg-[#eef3ff] blur-3xl opacity-70" />
-            <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-2 gap-14">
+            <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-2 gap-10 lg:gap-14">
                 <div className="reveal">
                     <span className="text-[13px] font-semibold tracking-wide text-[#00b4a0] uppercase">
                         Contact us
@@ -46,10 +46,8 @@ export default function Contact({ contact }) {
                     </p>
                     <ul className="mt-9 space-y-5">
                         {contact?.support_email && (
-                            <li className="flex items-center gap-4">
-                                <span className="w-11 h-11 rounded-2xl bg-[#e6faf7] text-[#00b4a0] flex items-center justify-center shrink-0">
-                                    <Mail size={19} />
-                                </span>
+                            <li className="flex items-center gap-3.5">
+                                <Mail size={18} className="shrink-0 text-[#00b4a0]" />
                                 <div>
                                     <p className="text-xs text-slate-400 font-medium">Email us</p>
                                     <a href={`mailto:${contact.support_email}`} className="font-semibold text-slate-800 hover:text-[#0795ad]">
@@ -59,10 +57,8 @@ export default function Contact({ contact }) {
                             </li>
                         )}
                         {contact?.support_phone && (
-                            <li className="flex items-center gap-4">
-                                <span className="w-11 h-11 rounded-2xl bg-[#eef0ff] text-[#6a5cff] flex items-center justify-center shrink-0">
-                                    <Phone size={19} />
-                                </span>
+                            <li className="flex items-center gap-3.5">
+                                <Phone size={18} className="shrink-0 text-[#00b4a0]" />
                                 <div>
                                     <p className="text-xs text-slate-400 font-medium">Call us</p>
                                     <a href={`tel:${contact.support_phone}`} className="font-semibold text-slate-800 hover:text-[#0795ad]">
@@ -75,7 +71,7 @@ export default function Contact({ contact }) {
                 </div>
 
                 <div className="reveal" style={{ '--reveal-delay': '120ms' }}>
-                    <form onSubmit={submit} className="bg-white rounded-3xl border border-slate-100 shadow-xl p-7 sm:p-9">
+                    <form onSubmit={submit}>
                         <p className="font-bold text-slate-900 text-lg">Please fill up the form</p>
 
                         {state.sent && (
@@ -123,7 +119,7 @@ export default function Contact({ contact }) {
                         <button
                             type="submit"
                             disabled={state.sending}
-                            className="mt-6 inline-flex items-center gap-2 text-white font-semibold px-8 py-3 rounded-full shadow-lg hover:opacity-90 transition disabled:opacity-50"
+                            className="mt-6 w-full sm:w-auto inline-flex items-center justify-center gap-2 text-white font-semibold px-8 py-3 rounded-full shadow-lg hover:opacity-90 transition disabled:opacity-50"
                             style={{ background: 'linear-gradient(90deg, #0795ad 0%, #14b8cf 100%)' }}
                         >
                             <Send size={16} />

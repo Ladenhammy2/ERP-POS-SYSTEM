@@ -25,14 +25,12 @@ const CARDS = [
     {
         n: '02',
         icon: PackageCheck,
-        tint: 'bg-[#e6faf7] text-[#00b4a0]',
         title: 'Stock, batches & expiry',
         body: 'FEFO batch picking, expiry alerts, transfers and adjustments — accurate stock across every branch.',
     },
     {
         n: '03',
         icon: HandCoins,
-        tint: 'bg-[#fff3e8] text-[#f08a3c]',
         title: 'Sales & credit ledgers',
         body: 'Cash, credit and held sales with customer limits, running ledgers, returns and exchange handling.',
     },
@@ -40,7 +38,7 @@ const CARDS = [
 
 export default function Pillars() {
     return (
-        <section className="relative py-20 lg:py-28 overflow-hidden">
+        <section className="relative py-14 sm:py-20 lg:py-28 overflow-hidden">
             {/* pastel washes */}
             <div className="pointer-events-none absolute -top-32 -right-40 w-[34rem] h-[34rem] rounded-full bg-[#e6faf7] blur-3xl opacity-70" />
             <div className="pointer-events-none absolute bottom-0 -left-48 w-[30rem] h-[30rem] rounded-full bg-[#fdeef7] blur-3xl opacity-60" />
@@ -62,63 +60,54 @@ export default function Pillars() {
                     </p>
                 </div>
 
-                <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-12">
                     {/* 01 — flagship: offline POS */}
-                    <div
-                        className="reveal relative sm:col-span-2 rounded-3xl p-8 lg:p-10 overflow-hidden text-white shadow-xl hover:shadow-2xl hover:-translate-y-1 transition-all duration-300"
-                        style={{ background: 'linear-gradient(130deg, #0f172a 0%, #155e6b 62%, #0795ad 130%)' }}
-                    >
-                        <div className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-[#00b4a0]/20 blur-3xl" />
-                        <span className="absolute -top-2 right-4 text-[4.5rem] font-extrabold text-white/5 select-none leading-none">01</span>
-
-                        <div className="relative grid md:grid-cols-2 gap-8 items-center">
+                    <div className="reveal sm:col-span-2">
+                        <div className="grid md:grid-cols-2 gap-10">
                             <div>
-                                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 ring-1 ring-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#8ef0e2]">
+                                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#00b4a0]">
                                     <WifiOff size={12} /> Flagship
                                 </span>
-                                <span className="mt-5 inline-flex w-14 h-14 rounded-2xl bg-white/10 ring-1 ring-white/15 items-center justify-center text-[#8ef0e2]">
-                                    <Monitor size={26} />
-                                </span>
-                                <h3 className="mt-5 text-2xl font-extrabold tracking-tight">Offline POS terminal</h3>
-                                <p className="mt-3 text-sm text-slate-300 leading-relaxed">
+                                <h3 className="mt-4 flex items-center gap-2.5 text-2xl font-extrabold tracking-tight text-slate-900">
+                                    <Monitor size={24} className="text-[#00b4a0]" /> Offline POS terminal
+                                </h3>
+                                <p className="mt-3 text-sm text-slate-500 leading-relaxed">
                                     Sell with zero internet — every sale queues on the device and
                                     syncs to the server when you reconnect.
                                 </p>
                                 <ul className="mt-5 space-y-2">
                                     {OFFLINE_POINTS.map((pt) => (
-                                        <li key={pt} className="flex items-center gap-2.5 text-[13px] text-slate-200">
-                                            <CheckCircle2 size={15} className="shrink-0 text-[#4be0cb]" />
+                                        <li key={pt} className="flex items-center gap-2.5 text-[13px] text-slate-600">
+                                            <CheckCircle2 size={15} className="shrink-0 text-[#00b4a0]" />
                                             {pt}
                                         </li>
                                     ))}
                                 </ul>
                             </div>
 
-                            {/* outbox mini-visual */}
-                            <div className="rounded-2xl bg-white/[0.07] ring-1 ring-white/10 p-5 backdrop-blur-sm">
-                                <div className="flex items-center justify-between">
-                                    <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-white/60">
-                                        <WifiOff size={13} /> Offline outbox
-                                    </p>
-                                    <span className="text-[11px] font-medium text-white/40">3 sales</span>
-                                </div>
-                                <div className="mt-4 space-y-2.5">
+                            {/* outbox mini-list */}
+                            <div>
+                                <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                    <WifiOff size={13} /> Offline outbox
+                                    <span className="font-medium text-slate-300 normal-case">· 3 sales</span>
+                                </p>
+                                <ul className="mt-4 divide-y divide-slate-100">
                                     {OUTBOX.map((q) => (
-                                        <div key={q.ref} className="flex items-center justify-between rounded-xl bg-white/[0.08] ring-1 ring-white/10 px-4 py-3">
-                                            <span className="text-sm font-bold tracking-wide">{q.ref}</span>
+                                        <li key={q.ref} className="flex items-center justify-between py-2.5">
+                                            <span className="text-sm font-bold tracking-wide text-slate-800">{q.ref}</span>
                                             {q.synced ? (
-                                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4be0cb]">
+                                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00b4a0]">
                                                     <CheckCircle2 size={14} /> Synced
                                                 </span>
                                             ) : (
-                                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-500">
                                                     <RefreshCw size={13} /> Queued
                                                 </span>
                                             )}
-                                        </div>
+                                        </li>
                                     ))}
-                                </div>
-                                <p className="mt-4 text-[11px] text-white/45">
+                                </ul>
+                                <p className="mt-3 text-[11px] text-slate-400">
                                     Posts automatically the moment you're back online
                                 </p>
                             </div>
@@ -129,38 +118,31 @@ export default function Pillars() {
                     {CARDS.map((p, i) => (
                         <div
                             key={p.n}
-                            className="reveal group relative bg-white border border-slate-100 rounded-3xl p-7 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden"
+                            className="reveal"
                             style={{ '--reveal-delay': `${(i + 1) * 90}ms` }}
                         >
-                            <span className="absolute -top-2 right-4 text-[4.5rem] font-extrabold text-slate-100 select-none leading-none">
-                                {p.n}
+                            <span className="inline-flex items-center gap-2.5 text-[#00b4a0]">
+                                <p.icon size={18} />
+                                <h3 className="text-base font-bold text-slate-900">{p.title}</h3>
                             </span>
-                            <span className={`relative inline-flex w-14 h-14 rounded-2xl items-center justify-center transition-transform duration-300 group-hover:scale-110 ${p.tint}`}>
-                                <p.icon size={26} />
-                            </span>
-                            <h3 className="relative mt-6 text-lg font-bold text-slate-900">{p.title}</h3>
-                            <p className="relative mt-3 text-sm text-slate-500 leading-relaxed">{p.body}</p>
+                            <p className="mt-2.5 text-sm text-slate-500 leading-relaxed">{p.body}</p>
                         </div>
                     ))}
 
                     {/* 04 — reports, wide with mini chart */}
-                    <div
-                        className="reveal group relative sm:col-span-2 bg-white border border-slate-100 rounded-3xl p-8 lg:p-10 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden"
-                        style={{ '--reveal-delay': '180ms' }}
-                    >
-                        <span className="absolute -top-2 right-4 text-[4.5rem] font-extrabold text-slate-100 select-none leading-none">04</span>
-                        <div className="relative grid md:grid-cols-2 gap-8 items-center">
+                    <div className="reveal sm:col-span-2" style={{ '--reveal-delay': '180ms' }}>
+                        <div className="grid md:grid-cols-2 gap-10 items-center">
                             <div>
-                                <span className="inline-flex w-14 h-14 rounded-2xl bg-[#fdeef7] text-[#d15ba3] items-center justify-center transition-transform duration-300 group-hover:scale-110">
-                                    <BarChart3 size={26} />
+                                <span className="inline-flex items-center gap-2.5 text-[#00b4a0]">
+                                    <BarChart3 size={18} />
+                                    <h3 className="text-base font-bold text-slate-900">Reports & analytics</h3>
                                 </span>
-                                <h3 className="mt-6 text-xl font-extrabold text-slate-900 tracking-tight">Reports & analytics</h3>
-                                <p className="mt-3 text-sm text-slate-500 leading-relaxed">
+                                <p className="mt-2.5 text-sm text-slate-500 leading-relaxed">
                                     P&amp;L, stock, dead stock, trends and tax — 24+ live reports
                                     scoped to company and branch.
                                 </p>
                             </div>
-                            <div className="rounded-2xl border border-slate-100 bg-[#faf7fd] p-5">
+                            <div>
                                 <div className="flex items-center justify-between">
                                     <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                                         Sales this week

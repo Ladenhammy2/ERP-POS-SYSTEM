@@ -59,8 +59,8 @@ export default function Hero({ onRegister }) {
             <span className="float-slow pointer-events-none absolute bottom-24 right-[46%] w-4 h-4 rotate-45 border-[3px] border-[#00b4a0] hidden lg:block" style={{ animationDelay: '0.6s' }} />
 
             <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex items-center lg:min-h-[88vh] py-16 lg:py-24">
-                    <div className="reveal max-w-2xl">
+                <div className="flex items-center lg:min-h-[88vh] py-12 sm:py-16 lg:py-24">
+                    <div className="reveal max-w-2xl w-full">
                         <span className="inline-flex items-center gap-2 text-[13px] font-semibold tracking-wide text-[#00b4a0] uppercase">
                             <span className="w-8 h-[2px] bg-[#00b4a0] inline-block" />
                             All-in-one business suite
@@ -76,17 +76,17 @@ export default function Hero({ onRegister }) {
                             batch &amp; expiry-aware inventory, credit ledgers, purchases, HR and 24+ live reports —
                             across every branch you own.
                         </p>
-                        <div className="mt-9 flex flex-wrap items-center gap-4">
+                        <div className="mt-9 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3.5 sm:gap-4">
                             <button
                                 onClick={onRegister}
-                                className="text-white font-semibold px-8 py-3.5 rounded-full shadow-xl hover:opacity-90 transition"
+                                className="text-white font-semibold px-8 py-3.5 rounded-full shadow-xl hover:opacity-90 transition text-center"
                                 style={{ background: 'linear-gradient(90deg, #0795ad 0%, #14b8cf 100%)' }}
                             >
                                 Start Free Trial
                             </button>
                             <a
                                 href="downloads/sehacore.apk"
-                                className="inline-flex items-center gap-2 font-semibold px-8 py-3.5 rounded-full border-2 border-slate-200 bg-white/70 backdrop-blur-sm text-slate-700 hover:border-[#14b8cf] hover:text-[#0795ad] transition"
+                                className="inline-flex items-center justify-center gap-2 font-semibold px-8 py-3.5 rounded-full border-2 border-slate-200 bg-white/70 backdrop-blur-sm text-slate-700 hover:border-[#14b8cf] hover:text-[#0795ad] transition"
                             >
                                 <Download size={17} />
                                 Get the App
@@ -99,9 +99,7 @@ export default function Hero({ onRegister }) {
                         <div className="mt-12 pt-8 border-t border-slate-200/70 flex flex-wrap gap-x-8 gap-y-4">
                             {MINI_POINTS.map((m) => (
                                 <span key={m.label} className="inline-flex items-center gap-2.5 text-sm font-semibold text-slate-700">
-                                    <span className="w-8 h-8 rounded-xl bg-white shadow-sm ring-1 ring-slate-900/5 text-[#00b4a0] flex items-center justify-center">
-                                        <m.icon size={15} />
-                                    </span>
+                                    <m.icon size={15} className="text-[#00b4a0]" />
                                     {m.label}
                                 </span>
                             ))}
