@@ -76,9 +76,11 @@ class EmployeeDeliveryController extends Controller
             'pickup_location' => ['required', 'string', 'max:255'],
             'pickup_contact_name' => ['nullable', 'string', 'max:255'],
             'pickup_contact_phone' => ['nullable', 'string', 'max:50'],
+            'pickup_landmark' => ['nullable', 'string', 'max:255'],
             'delivery_location' => ['required', 'string', 'max:255'],
             'delivery_contact_name' => ['nullable', 'string', 'max:255'],
             'delivery_contact_phone' => ['nullable', 'string', 'max:50'],
+            'delivery_landmark' => ['nullable', 'string', 'max:255'],
             'priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
             // Backfill a few days is legitimate; distant-past dates are not.
             'requested_date' => ['required', 'date', 'after_or_equal:' . now()->subDays(7)->toDateString()],
@@ -90,7 +92,41 @@ class EmployeeDeliveryController extends Controller
             // Signature is a canvas data-URL — nothing else belongs here.
             'signature' => ['nullable', 'string', 'max:200000', 'starts_with:data:image/'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'client_request_id' => ['nullable', 'string', 'max:64'],
         ]);
+
+        // Retried save? Replay the row the first attempt already created.
+        if (! empty($validated['client_request_id'])) {
+            $existing = Delivery::withoutGlobalScope('branch')
+                ->where('employee_id', $employee->id)
+                ->where('client_request_id', $validated['client_request_id'])
+                ->first();
+            if ($existing) {
+                return response()->json([
+                    'message' => 'Delivery already created',
+                    'data' => $existing,
+                    'idempotent_replay' => true,
+                ]);
+            }
+        }
+
+        // User text is data, not markup — sanitise before it ever renders.
+        $validated['description'] = \App\Services\HtmlSanitizer::clean($validated['description'] ?? null);
+        $validated['notes'] = \App\Services\HtmlSanitizer::clean($validated['notes'] ?? null);
+        $validated['pickup_landmark'] = \App\Services\HtmlSanitizer::clean($validated['pickup_landmark'] ?? null);
+        $validated['delivery_landmark'] = \App\Services\HtmlSanitizer::clean($validated['delivery_landmark'] ?? null);
+
+        $policy = \App\Services\HRMbot\DeliveryPolicy::for(\App\Models\Company::find((int) session('current_company_id')));
+        // No-go areas refuse outright — security zones are not a warning.
+        $noGo = \App\Services\HRMbot\DeliveryPolicy::noGoArea($policy, $validated['pickup_location'])
+            ?? \App\Services\HRMbot\DeliveryPolicy::noGoArea($policy, $validated['delivery_location']);
+        if ($noGo) {
+            return response()->json([
+                'message' => "Delivery refused — '{$noGo['area']}' is a no-go area" . ($noGo['reason'] ? " ({$noGo['reason']})" : '') . '.',
+            ], 422);
+        }
+        $blocked = \App\Services\HRMbot\DeliveryPolicy::blockedArea($policy, $validated['pickup_location'])
+            ?? \App\Services\HRMbot\DeliveryPolicy::blockedArea($policy, $validated['delivery_location']);
 
         $delivery = DB::transaction(function () use ($validated, $employee) {
             $delivery = Delivery::create([
@@ -101,9 +137,11 @@ class EmployeeDeliveryController extends Controller
                 'pickup_location' => $validated['pickup_location'],
                 'pickup_contact_name' => $validated['pickup_contact_name'] ?? null,
                 'pickup_contact_phone' => $validated['pickup_contact_phone'] ?? null,
+                'pickup_landmark' => $validated['pickup_landmark'] ?? null,
                 'delivery_location' => $validated['delivery_location'],
                 'delivery_contact_name' => $validated['delivery_contact_name'] ?? null,
                 'delivery_contact_phone' => $validated['delivery_contact_phone'] ?? null,
+                'delivery_landmark' => $validated['delivery_landmark'] ?? null,
                 'priority' => $validated['priority'] ?? 'medium',
                 'requested_date' => $validated['requested_date'],
                 'cost' => $validated['cost'] ?? null,
@@ -113,6 +151,7 @@ class EmployeeDeliveryController extends Controller
                 'requested_by' => $validated['requested_by'] ?? Auth::user()?->name,
                 'signature' => $validated['signature'] ?? null,
                 'notes' => $validated['notes'] ?? null,
+                'client_request_id' => $validated['client_request_id'] ?? null,
                 'status' => 'draft',
             ]);
 
@@ -133,8 +172,10 @@ class EmployeeDeliveryController extends Controller
         $delivery->load(['approver', 'trackings.changer']);
 
         return response()->json([
-            'message' => 'Delivery request created successfully',
+            'message' => 'Delivery request created successfully' . ($blocked ? " — WARNING: area '{$blocked['area']}' is flagged as disrupted by dispatch" . ($blocked['reason'] ? " ({$blocked['reason']})" : '') : ''),
             'data' => $delivery,
+            'blocked_area' => $blocked['area'] ?? null,
+            'blocked_reason' => $blocked['reason'] ?? null,
         ], 201);
     }
 
@@ -162,9 +203,11 @@ class EmployeeDeliveryController extends Controller
             'pickup_location' => ['required', 'string', 'max:255'],
             'pickup_contact_name' => ['nullable', 'string', 'max:255'],
             'pickup_contact_phone' => ['nullable', 'string', 'max:50'],
+            'pickup_landmark' => ['nullable', 'string', 'max:255'],
             'delivery_location' => ['required', 'string', 'max:255'],
             'delivery_contact_name' => ['nullable', 'string', 'max:255'],
             'delivery_contact_phone' => ['nullable', 'string', 'max:50'],
+            'delivery_landmark' => ['nullable', 'string', 'max:255'],
             'priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
             'requested_date' => ['required', 'date', 'after_or_equal:' . now()->subDays(7)->toDateString()],
             'cost' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
@@ -176,6 +219,12 @@ class EmployeeDeliveryController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
+        // User text is data, not markup.
+        $validated['description'] = \App\Services\HtmlSanitizer::clean($validated['description'] ?? null);
+        $validated['notes'] = \App\Services\HtmlSanitizer::clean($validated['notes'] ?? null);
+        $validated['pickup_landmark'] = \App\Services\HtmlSanitizer::clean($validated['pickup_landmark'] ?? null);
+        $validated['delivery_landmark'] = \App\Services\HtmlSanitizer::clean($validated['delivery_landmark'] ?? null);
+
         $oldValues = $delivery->getAttributes();
 
         DB::transaction(function () use ($delivery, $validated, $oldValues) {
@@ -185,9 +234,11 @@ class EmployeeDeliveryController extends Controller
                 'pickup_location' => $validated['pickup_location'],
                 'pickup_contact_name' => $validated['pickup_contact_name'] ?? null,
                 'pickup_contact_phone' => $validated['pickup_contact_phone'] ?? null,
+                'pickup_landmark' => $validated['pickup_landmark'] ?? null,
                 'delivery_location' => $validated['delivery_location'],
                 'delivery_contact_name' => $validated['delivery_contact_name'] ?? null,
                 'delivery_contact_phone' => $validated['delivery_contact_phone'] ?? null,
+                'delivery_landmark' => $validated['delivery_landmark'] ?? null,
                 'priority' => $validated['priority'] ?? 'medium',
                 'requested_date' => $validated['requested_date'],
                 'cost' => $validated['cost'] ?? null,
@@ -244,6 +295,21 @@ class EmployeeDeliveryController extends Controller
                 'changed_by' => Auth::id(),
                 'changed_at' => now(),
             ]);
+
+            // Approvers are told a request arrived.
+            $roleCodes = \App\Models\Role::where('status', 'active')
+                ->where(fn ($q) => $q->where('code', 'admin')
+                    ->orWhereHas('permissions', fn ($p) => $p->where('code', 'delivery.approve')->where('permissions.status', 'active')))
+                ->pluck('code');
+            if ($roleCodes->isNotEmpty()) {
+                \App\Models\User::whereIn('role', $roleCodes)
+                    ->whereHas('companies', fn ($q) => $q->where('companies.id', $delivery->company_id))
+                    ->where('id', '!=', Auth::id())
+                    ->each(fn ($u) => $u->notify(new \App\Notifications\DeliveryStatusNotification(
+                        $delivery->id, $delivery->delivery_number ?? (string) $delivery->id,
+                        $delivery->employee?->name ?? 'Employee', 'submitted', null, $delivery->company_id,
+                    )));
+            }
 
             $this->logAudit('updated', $delivery, $oldValues, $delivery->fresh()->getAttributes(), null, 'Submitted delivery for approval');
         });

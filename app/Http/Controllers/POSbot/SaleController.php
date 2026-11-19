@@ -417,6 +417,9 @@ class SaleController extends Controller
             'items.*.tax_rate_id' => ['nullable', \App\Support\TenantRule::exists('tax_rates')->where('is_active', 1)],
             'invoice_discount_type' => ['nullable', 'in:NONE,FIXED,PERCENTAGE'],
             'invoice_discount_value' => ['nullable', 'numeric', 'min:0'],
+            'promo_codes' => ['nullable', 'array'],
+            'promo_codes.*' => ['string', 'max:64'],
+            'points_to_redeem' => ['nullable', 'integer', 'min:0'],
             'order_tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'order_tax_rate_id' => ['nullable', \App\Support\TenantRule::exists('tax_rates')->where('is_active', 1)],
             'shipping_address' => ['nullable', 'string', 'max:500'],
@@ -630,7 +633,79 @@ class SaleController extends Controller
             }
         }
 
-        $sale = Idempotent::run($request, Sale::class, fn () => DB::transaction(function () use ($request, $validated, $branchId, $isCompleted, $invoiceDiscountType, $invoiceDiscountValue, $orderTaxRateModel, $itemTaxRates, $shippingCharges, $registerId, $registerPaymentAccountId, $offlineSync, $offlineRef, $occurredAt, $offlineWarn) {
+        $pricingResult = null;
+        if (app()->bound('loyalty.pricing')) {
+            try {
+                $promoService = app(\Modules\LoyaltyPromotions\Services\PromotionService::class);
+                $companyId = \App\Support\BranchScope::companyId();
+                $activePromos = $promoService->getActivePromotions($companyId, $branchId, 'pos');
+                $loyaltyProgram = \Modules\LoyaltyPromotions\Models\LpLoyaltyProgram::withoutGlobalScopes()
+                    ->where('company_id', $companyId)->first()?->toArray() ?? [];
+
+                $customerAccount = null;
+                if (! empty($validated['customer_id'])) {
+                    $acct = \Modules\LoyaltyPromotions\Models\LpLoyaltyAccount::withoutGlobalScopes()
+                        ->where('company_id', $companyId)
+                        ->where('customer_id', $validated['customer_id'])
+                        ->first();
+                    if ($acct) {
+                        $customerAccount = [
+                            'id' => (int) $validated['customer_id'],
+                            'tier_id' => $acct->tier_id,
+                            'tier_multiplier' => (float) ($acct->tier?->earn_multiplier ?? 1.0),
+                            'current_balance' => (int) $acct->current_balance,
+                        ];
+                    }
+                }
+
+                $cartInput = array_map(function ($it, $idx) use ($itemTaxRates) {
+                    $prod = Product::find($it['product_id']);
+                    $tax = $itemTaxRates[$idx] ?? TaxResolver::forItem($prod);
+                    return [
+                        'id' => $idx + 1,
+                        'product_id' => (int) $it['product_id'],
+                        'category_id' => $prod?->category_id ? (int) $prod->category_id : null,
+                        'sku' => (string) ($prod?->sku ?? ''),
+                        'quantity' => (float) $it['quantity'],
+                        'unit_price' => (float) $it['unit_price'],
+                        'cost_price' => $prod?->cost_price !== null ? (float) $prod->cost_price : null,
+                        'tax_rate' => (float) ($tax['rate'] ?? 0),
+                        'tax_type' => $tax['tax_type'] ?? 'exclusive',
+                        'manual_discount_type' => $it['discount_type'] ?? 'NONE',
+                        'manual_discount_value' => (float) ($it['discount_value'] ?? 0),
+                    ];
+                }, $validated['items'], array_keys($validated['items']));
+
+                $companyPrecision = (int) (\App\Models\Company::withoutGlobalScopes()->where('id', $companyId)->value('default_currency_precision') ?? 2);
+
+                // Offline replays get a stricter redemption ceiling — the
+                // till couldn't verify the live balance while disconnected,
+                // so the program's offline cap bounds what's honoured at
+                // sync. Excess is flagged via lp_offline_audits downstream.
+                $pointsToRedeem = (int) ($validated['points_to_redeem'] ?? 0);
+                $offlineCap = isset($loyaltyProgram['offline_max_points']) ? (int) $loyaltyProgram['offline_max_points'] : null;
+                if ($offlineSync && $offlineCap !== null && $offlineCap > 0) {
+                    $pointsToRedeem = min($pointsToRedeem, $offlineCap);
+                }
+
+                $pricingResult = app('loyalty.pricing')->price(
+                    cart: $cartInput,
+                    customer: $customerAccount,
+                    now: $validated['sale_date'] ?? now(),
+                    activePromotions: $activePromos,
+                    enteredCodes: (array) ($validated['promo_codes'] ?? []),
+                    pointsToRedeem: $pointsToRedeem,
+                    loyaltyProgram: $loyaltyProgram,
+                    precision: $companyPrecision,
+                    branchId: $branchId,
+                    channel: 'pos'
+                );
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Loyalty pricing failed: ' . $e->getMessage());
+            }
+        }
+
+        $sale = Idempotent::run($request, Sale::class, fn () => DB::transaction(function () use ($request, $validated, $branchId, $isCompleted, $invoiceDiscountType, $invoiceDiscountValue, $orderTaxRateModel, $itemTaxRates, $shippingCharges, $registerId, $registerPaymentAccountId, $offlineSync, $offlineRef, $occurredAt, $offlineWarn, $pricingResult) {
             // Mint inside the transaction — a failed sale never burns a
             // sequence slot (the counter rolls back with the txn).
             $invoiceNo = $isCompleted ? Sale::generateInvoiceNo() : Sale::generateDraftNo();
@@ -734,6 +809,17 @@ class SaleController extends Controller
                     }
                 }
 
+                $itemPromoDisc = (float) ($pricingResult['lines'][$i]['line_promo_discount'] ?? 0);
+                $itemAllocatedOrderDisc = (float) (($pricingResult['lines'][$i]['allocated_order_discount'] ?? 0)
+                    + ($pricingResult['lines'][$i]['allocated_loyalty_discount'] ?? 0));
+
+                if ($pricingResult) {
+                    $discountAmount = (float) (($pricingResult['lines'][$i]['manual_discount_amount'] ?? 0) + $itemPromoDisc);
+                    $netBase = (float) ($pricingResult['lines'][$i]['net_base'] ?? $netBase);
+                    $taxAmount = (float) ($pricingResult['lines'][$i]['tax_amount'] ?? $taxAmount);
+                    $lineTotal = (float) ($pricingResult['lines'][$i]['line_total'] ?? $lineTotal);
+                }
+
                 $saleItem = SaleItem::create([
                     'sale_id' => $sale->id,
                     'product_id' => $item['product_id'],
@@ -744,6 +830,8 @@ class SaleController extends Controller
                     'discount_type' => $item['discount_type'],
                     'discount_value' => $item['discount_value'],
                     'discount_amount' => $discountAmount,
+                    'promotion_discount_amount' => $itemPromoDisc,
+                    'allocated_order_discount' => $itemAllocatedOrderDisc,
                     'tax_rate' => $tax['rate'],
                     'tax_rate_id' => $tax['tax_rate_id'],
                     'tax_amount' => $taxAmount,
@@ -853,9 +941,12 @@ class SaleController extends Controller
                 }
             }
 
-            // Apply invoice-level discount on the line-item grand total
+            // Apply invoice-level discount on the line-item grand total.
+            // Engine promos/points are already inside $grandTotal via the
+            // per-line totals — invoice_discount_amount stays the MANUAL
+            // discount only (promo/loyalty have their own sale columns).
             $invoiceDiscountAmount = $this->calculateDiscountAmount($grandTotal, $invoiceDiscountType, $invoiceDiscountValue);
-            $afterInvoiceDiscount = $grandTotal - $invoiceDiscountAmount;
+            $afterInvoiceDiscount = max(0.0, $grandTotal - $invoiceDiscountAmount);
 
             // Order tax resolved from the chosen rate object (additive only).
             $orderTax = TaxResolver::computeOrderTax($afterInvoiceDiscount, $orderTaxRateModel);
@@ -929,6 +1020,10 @@ class SaleController extends Controller
                 'gross_subtotal' => $grossSubtotal,
                 'discount_total' => $discountTotal,
                 'invoice_discount_amount' => $invoiceDiscountAmount,
+                'loyalty_points_earned' => $pricingResult ? (int) ($pricingResult['loyalty']['points_to_earn'] ?? 0) : 0,
+                'loyalty_points_redeemed' => $pricingResult ? (int) ($pricingResult['loyalty']['points_redeemed'] ?? 0) : 0,
+                'loyalty_discount_amount' => $pricingResult ? (float) ($pricingResult['loyalty']['redemption_discount'] ?? 0) : 0,
+                'promotions_discount_amount' => $pricingResult ? (float) ($pricingResult['totals']['promo_discount_total'] ?? 0) : 0,
                 'net_subtotal' => $netSubtotal,
                 'tax_total' => $taxTotal,
                 'order_tax_amount' => $orderTaxAmount,
@@ -939,6 +1034,18 @@ class SaleController extends Controller
             ]);
 
             if ($isCompleted) {
+                if ($pricingResult && ! empty($pricingResult['applied_promotions']) && class_exists(\Modules\LoyaltyPromotions\Services\PromotionService::class)) {
+                    app(\Modules\LoyaltyPromotions\Services\PromotionService::class)
+                        ->recordPromotionRedemptions($sale, $pricingResult['applied_promotions']);
+                }
+                if ($pricingResult && app()->bound('loyalty.service')) {
+                    app('loyalty.service')->commitSale(
+                        $sale,
+                        $pricingResult,
+                        $request->input('device_id'),
+                        $request->header('X-Client-Request-Id')
+                    );
+                }
                 app(AccountingPoster::class)->postSale($sale->fresh());
                 app(\App\Support\NotificationDispatcher::class)->trigger('new_sale', $sale->fresh());
             }
@@ -2575,6 +2682,22 @@ class SaleController extends Controller
             }
         }
 
+        // Loyalty & promotions breakdown — empty when the module is off.
+        $promoRows = collect();
+        $loyaltyBalance = null;
+        if (app()->bound('loyalty.pricing')) {
+            $promoRows = \Modules\LoyaltyPromotions\Models\LpSalePromotion::withoutGlobalScopes()
+                ->where('company_id', $sale->company_id)
+                ->where('sale_id', $sale->id)
+                ->get(['label', 'code', 'amount']);
+            if ($sale->customer_id) {
+                $loyaltyBalance = \Modules\LoyaltyPromotions\Models\LpLoyaltyAccount::withoutGlobalScopes()
+                    ->where('company_id', $sale->company_id)
+                    ->where('customer_id', $sale->customer_id)
+                    ->value('current_balance');
+            }
+        }
+
         return response()->view('sales.receipt', [
             'sale' => $sale,
             'company' => $company,
@@ -2592,6 +2715,8 @@ class SaleController extends Controller
             'barcodeDataUri' => $barcodeDataUri,
             'headerNote' => trim((string) ($rs['header_note'] ?? '')),
             'footerText' => trim((string) ($rs['footer_text'] ?? '')),
+            'promoRows' => $promoRows,
+            'loyaltyBalance' => $loyaltyBalance,
         ]);
     }
 

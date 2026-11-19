@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\ExportsTable;
 use App\Http\Controllers\Concerns\SortsTable;
 
 use App\Models\HRMbot\Deduction;
+use App\Models\HRMbot\PayslipItem;
 use App\Models\HRMbot\EmployeeDeduction;
 use App\Models\HRMbot\AuditLog;
 use Illuminate\Http\Request;
@@ -137,17 +138,7 @@ class DeductionController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'code' => ['required', 'string', 'max:50', \App\Support\TenantRule::unique('deductions', 'code')],
-            'description' => ['nullable', 'string', 'max:2000'],
-            'type' => ['required', Rule::in(['fixed', 'percentage'])],
-            'amount' => ['nullable', 'numeric', 'min:0'],
-            'percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'currency_code' => ['required', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode()],
-            'calculation_base' => ['required', Rule::in(['basic_salary', 'gross_salary'])],
-            'status' => ['required', Rule::in(['active', 'inactive'])],
-        ]);
+        $validated = $request->validate($this->validationRules());
 
         $deduction = Deduction::create($validated);
 
@@ -170,17 +161,7 @@ class DeductionController extends Controller
 
     public function update(Request $request, Deduction $deduction): JsonResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'code' => ['required', 'string', 'max:50', \App\Support\TenantRule::unique('deductions', 'code')->ignore($deduction->id)],
-            'description' => ['nullable', 'string', 'max:2000'],
-            'type' => ['required', Rule::in(['fixed', 'percentage'])],
-            'amount' => ['nullable', 'numeric', 'min:0'],
-            'percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'currency_code' => ['required', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode($deduction->currency_code)],
-            'calculation_base' => ['required', Rule::in(['basic_salary', 'gross_salary'])],
-            'status' => ['required', Rule::in(['active', 'inactive'])],
-        ]);
+        $validated = $request->validate($this->validationRules($deduction));
 
         $oldValues = $deduction->getAttributes();
 
@@ -196,6 +177,20 @@ class DeductionController extends Controller
 
     public function destroy(Deduction $deduction): JsonResponse
     {
+        // Never hard-delete a deduction that already reached processed
+        // payslips — items link by type+name only, so match this type's
+        // name on payslips of employees who hold an assignment.
+        $used = PayslipItem::where('type', 'deduction')
+            ->where('name', $deduction->name)
+            ->whereHas('payslip', fn ($q) => $q
+                ->where('company_id', $deduction->company_id)
+                ->whereIn('employee_id', $deduction->employeeDeductions()->select('employee_id'))
+                ->where('status', '!=', 'draft'))
+            ->exists();
+        if ($used) {
+            abort(422, "\"{$deduction->name}\" already appears on processed payslips — deactivate it (set status to inactive) instead of deleting, so history stays intact.");
+        }
+
         $oldValues = $deduction->getAttributes();
         $deductionName = $deduction->name;
 
@@ -214,6 +209,31 @@ class DeductionController extends Controller
         }
 
         return response()->json(['message' => 'Deduction deleted successfully']);
+    }
+
+    /**
+     * Single source of truth for the deduction type form's rules — the
+     * assistant's get_form_schema tool reads this same method, so the two
+     * never diverge.
+     */
+    public function validationRules(?Deduction $deduction = null): array
+    {
+        $code = \App\Support\TenantRule::unique('deductions', 'code');
+        if ($deduction) {
+            $code->ignore($deduction->id);
+        }
+
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            'code' => ['required', 'string', 'max:50', $code],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'type' => ['required', Rule::in(['fixed', 'percentage'])],
+            'amount' => ['nullable', 'numeric', 'min:0'],
+            'percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'currency_code' => ['required', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode($deduction?->currency_code)],
+            'calculation_base' => ['required', Rule::in(['basic_salary', 'gross_salary'])],
+            'status' => ['required', Rule::in(['active', 'inactive'])],
+        ];
     }
 
     private function logAudit(string $action, ?Deduction $deduction, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null): void

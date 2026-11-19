@@ -1,0 +1,10 @@
+{
+    "name": "LoyaltyPromotions",
+    "alias": "loyalty_promotions",
+    "title": "Loyalty & Promotions",
+    "version": "1.0.0",
+    "description": "Customer loyalty program, points ledger, tiers, promotions, BOGO, bundles and promo codes — plug-and-play module.",
+    "providers": [
+        "Modules\\LoyaltyPromotions\\Providers\\LoyaltyPromotionsServiceProvider"
+    ]
+}

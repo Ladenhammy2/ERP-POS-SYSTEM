@@ -66,7 +66,7 @@ class EmployeeAttendanceCorrectionController extends Controller
             // Flood guard — a run of pending corrections is approver spam,
             // not legitimate usage.
             $pending = AttendanceCorrection::withoutGlobalScope('branch')->where('employee_id', $employee->id)
-                ->where('status', 'pending')
+                ->where('status', 'PENDING')
                 ->count();
             if ($pending >= 5) {
                 abort(422, 'You have too many pending correction requests — wait for review before submitting more.');

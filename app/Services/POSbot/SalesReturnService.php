@@ -119,12 +119,24 @@ class SalesReturnService
                     (float) $originalItem->discount_value
                 );
 
+                // Loyalty & Promotions engine discounts stored on the
+                // original line: promotion_discount_amount (line/basket
+                // promos) and allocated_order_discount (order-level promos
+                // + loyalty points redemption). Prorate by returned qty so
+                // the refund mirrors what was actually collected — skipping
+                // these over-refunds every engine-priced sale.
+                $qtyRatio = $originalQty > 0.0001 ? ($returnQty / $originalQty) : 0.0;
+                $promoDiscShare = round((float) $originalItem->promotion_discount_amount * $qtyRatio, 4);
+                $engineDiscShare = round((float) $originalItem->allocated_order_discount * $qtyRatio, 4);
+
                 // The original line's stored snapshot reveals whether its tax
                 // was inclusive (net_base below the taxable base) — prorate
                 // with the same treatment so returned tax matches what was
                 // actually collected.
-                $taxableBase = $grossBase - $discountAmount;
-                $originalTaxableBase = ($originalQty * $unitPrice) - (float) $originalItem->discount_amount;
+                $taxableBase = $grossBase - $discountAmount - $promoDiscShare - $engineDiscShare;
+                $originalTaxableBase = ($originalQty * $unitPrice)
+                    - (float) $originalItem->discount_amount
+                    - (float) $originalItem->allocated_order_discount;
                 $wasInclusive = (float) $originalItem->net_base < $originalTaxableBase - 0.0001;
                 $taxRate = (float) $originalItem->tax_rate;
                 $line = \App\Support\TaxResolver::computeLine(
@@ -143,7 +155,8 @@ class SalesReturnService
                     'unit_cost' => $unitCost,
                     'discount_type' => $originalItem->discount_type,
                     'discount_value' => (float) $originalItem->discount_value,
-                    'discount_amount' => $discountAmount,
+                    'discount_amount' => round($discountAmount + $promoDiscShare, 4),
+                    'engine_discount_share' => $engineDiscShare,
                     'tax_rate' => $taxRate,
                     'tax_rate_id' => $originalItem->tax_rate_id,
                     'tax_amount' => $taxAmount,
@@ -153,7 +166,7 @@ class SalesReturnService
                 ];
 
                 $grossSubtotal += $grossBase;
-                $discountTotal += $discountAmount;
+                $discountTotal += $discountAmount + $promoDiscShare;
                 $netSubtotal += $netBase;
                 $taxTotal += $taxAmount;
                 $returnTotal += $lineTotal;
@@ -176,7 +189,9 @@ class SalesReturnService
             $invoiceDiscountTotal = 0;
             $orderTaxTotal = 0;
 
-            if ($invoiceDiscount > 0 || $orderTax > 0) {
+            $engineDiscTotal = round(array_sum(array_column($returnItems, 'engine_discount_share')), 4);
+
+            if ($invoiceDiscount > 0 || $orderTax > 0 || $engineDiscTotal > 0) {
                 $returnedWeight = array_sum(array_column($returnItems, 'line_total'));
                 $discountTarget = round($invoiceDiscount * $returnedWeight / $invoiceLineTotal, 4);
                 $orderTaxTarget = round($orderTax * $returnedWeight / $invoiceLineTotal, 4);
@@ -186,22 +201,27 @@ class SalesReturnService
 
                 foreach ($returnItems as $idx => &$ri) {
                     $weight = $ri['line_total'] / $invoiceLineTotal;
-                    $ri['invoice_discount_share'] = $idx === $lastIdx
+                    $manualInvoiceShare = $idx === $lastIdx
                         ? round($discountTarget - $discountAllocated, 4)
                         : round($invoiceDiscount * $weight, 4);
+                    // Order-level bucket reports manual invoice share plus
+                    // the engine's allocated order/loyalty share — the
+                    // engine share already left net_base via the taxable
+                    // base, so only the manual share subtracts here.
+                    $ri['invoice_discount_share'] = round($manualInvoiceShare + ($ri['engine_discount_share'] ?? 0), 4);
                     $ri['order_tax_share'] = $idx === $lastIdx
                         ? round($orderTaxTarget - $orderTaxAllocated, 4)
                         : round($orderTax * $weight, 4);
-                    $discountAllocated += $ri['invoice_discount_share'];
+                    $discountAllocated += $manualInvoiceShare;
                     $orderTaxAllocated += $ri['order_tax_share'];
 
-                    $ri['net_base'] = round($ri['net_base'] - $ri['invoice_discount_share'], 4);
+                    $ri['net_base'] = round($ri['net_base'] - $manualInvoiceShare, 4);
                     $ri['tax_amount'] = round($ri['tax_amount'] + $ri['order_tax_share'], 4);
                     $ri['line_total'] = round($ri['net_base'] + $ri['tax_amount'], 4);
                 }
                 unset($ri);
 
-                $invoiceDiscountTotal = round($discountAllocated, 4);
+                $invoiceDiscountTotal = round($discountAllocated + $engineDiscTotal, 4);
                 $orderTaxTotal = round($orderTaxAllocated, 4);
                 $netSubtotal = round(array_sum(array_column($returnItems, 'net_base')), 4);
                 $taxTotal = round(array_sum(array_column($returnItems, 'tax_amount')), 4);
@@ -456,6 +476,17 @@ class SalesReturnService
                 'payment_status' => $newPaymentStatus,
                 'status' => $newSaleStatus,
             ]);
+
+            // Loyalty points reversal & restoral (plug-and-play)
+            if (app()->bound('loyalty.service') && $lockedSale->customer_id) {
+                $origNet = (float) $lockedSale->net_subtotal;
+                $returnedNetRatio = $origNet > 0.0001 ? ((float) $salesReturn->net_subtotal / $origNet) : 0.0;
+                $origDisc = (float) $lockedSale->discount_total + (float) $lockedSale->invoice_discount_amount;
+                $returnedDisc = (float) $salesReturn->discount_total + (float) $salesReturn->invoice_discount_total;
+                $returnedDiscRatio = $origDisc > 0.0001 ? ($returnedDisc / $origDisc) : 0.0;
+
+                app('loyalty.service')->reverseReturn($lockedSale, $salesReturn, $returnedNetRatio, $returnedDiscRatio);
+            }
 
             // --- 8. Audit log ---
             AuditLog::create([

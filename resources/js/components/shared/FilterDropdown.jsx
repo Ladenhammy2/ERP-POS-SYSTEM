@@ -319,15 +319,21 @@ const BRANCH_CONTEXT_OPTIONS = {
  *   dateRange = { start, end }, onDateRangeChange(start, end) — optional
  *   storageKey — persists the collapsed state like the `section` variant
  */
-export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRangeChange, storageKey = 'context' }) {
+// `hero` — frosted-glass theme for strips rendered inside a colored banner
+// (e.g. the POS dashboard mobile hero). Applies below lg only; at lg the
+// card reverts to the default white styling so desktop is untouched.
+export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRangeChange, storageKey = 'context', hero = false }) {
     const [companyResult, setCompanyResult] = useState(null); // { options, meta } | null = loading
     const [branchResult, setBranchResult] = useState(null);
 
     // Collapsible card — same persistence convention as the `section`
-    // variant (open by default unless the user saved it closed).
-    const sectionKey = `filters-section:${storageKey}`;
+    // variant (collapsed by default unless the user saved it open). The
+    // `filters-open:` key is v2 — the old `filters-section:` namespace
+    // auto-wrote '1' on every mount, so every client already has "open"
+    // saved there and the new default could never take effect.
+    const sectionKey = `filters-open:${storageKey}`;
     const [sectionOpen, setSectionOpen] = useState(() => {
-        try { return localStorage.getItem(sectionKey) !== '0'; } catch { return true; }
+        try { return localStorage.getItem(sectionKey) === '1'; } catch { return false; }
     });
     useEffect(() => {
         try { localStorage.setItem(sectionKey, sectionOpen ? '1' : '0'); } catch { /* ignore */ }
@@ -384,8 +390,10 @@ export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRan
     const emit = (patch) => onChange?.({ ...values, ...patch });
 
     const hasDateRange = !!(dateRange?.start && dateRange?.end);
+    // 'all' is the unfiltered union — it must NOT count as an active filter,
+    // or the auto-open below would re-expand the collapsed card on mount.
     const activeCount = (values.company_id ? 1 : 0)
-        + (values.branch_id ? 1 : 0)
+        + (values.branch_id && values.branch_id !== 'all' ? 1 : 0)
         + (hasDateRange ? 1 : 0);
 
     // Auto-open when a filter becomes active so the selection stays visible.
@@ -399,11 +407,30 @@ export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRan
     };
 
     const loadingBox = (
-        <div className="flex items-center gap-2 px-3 py-2 text-xs sm:px-3.5 sm:py-2.5 sm:text-sm text-gray-400 dark:text-slate-500 border border-gray-300 dark:border-slate-700 rounded-lg">
+        <div className={`flex items-center gap-2 px-3 py-2 text-xs sm:px-3.5 sm:py-2.5 sm:text-sm border rounded-lg ${
+            hero
+                ? 'text-sky-100 border-white/30 lg:text-gray-400 lg:border-gray-300 lg:dark:text-slate-500 lg:dark:border-slate-700'
+                : 'text-gray-400 dark:text-slate-500 border-gray-300 dark:border-slate-700'
+        }`}>
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
             Loading…
         </div>
     );
+
+    const fieldLabelCls = hero
+        ? 'text-[10px] sm:text-xs font-medium text-sky-100 lg:text-gray-500 lg:dark:text-slate-400 uppercase tracking-wide mb-1 sm:mb-1.5'
+        : 'text-[10px] sm:text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wide mb-1 sm:mb-1.5';
+
+    // Inner controls (AsyncSelect inputClassName / DateRangePicker
+    // buttonClassName) — frosted field on the banner below lg, plain
+    // white input at lg. !-utilities beat the components' base styling;
+    // the lg resets mirror each component's own default colors exactly.
+    const heroSelectCls = hero
+        ? ' !bg-white/10 !border-white/20 !text-white placeholder:!text-sky-200/80 hover:!bg-white/15 lg:!bg-white lg:!border-gray-300 lg:!text-gray-900 lg:placeholder:!text-gray-400 lg:dark:!bg-slate-800 lg:dark:!border-slate-700 lg:dark:!text-slate-100'
+        : '';
+    const heroButtonCls = hero
+        ? ' !bg-white/10 !border-white/20 !text-white placeholder:!text-sky-200/80 hover:!bg-white/15 lg:!bg-white lg:!border-gray-300 lg:!text-gray-700 lg:hover:!bg-gray-50 lg:dark:!bg-slate-800 lg:dark:!border-slate-600 lg:dark:!text-slate-300 lg:dark:hover:!bg-slate-700'
+        : '';
 
     // Below all hooks — an early return here would crash on the next render
     // (React error #300: fewer hooks than expected) when company options
@@ -411,14 +438,21 @@ export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRan
     if (companyResult !== null && companyOptions.length === 0 && !sessionCompanyId) return null;
 
     return (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl" />
+        <div className={`rounded-xl border ${hero
+            ? 'border-white/20 bg-white/10 lg:border-slate-200 lg:bg-white lg:dark:border-slate-800 lg:dark:bg-slate-900'
+            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+        }`}><div aria-hidden="true" className={`h-1 bg-blue-500 rounded-t-xl ${hero ? 'hidden lg:block' : ''}`} />
             <button
                 type="button"
                 onClick={() => setSectionOpen((prev) => !prev)}
-                className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs sm:py-2 sm:text-sm font-medium text-gray-600 dark:text-slate-300 hover:text-gray-800 dark:hover:text-slate-100 transition"
+                className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs sm:py-2 sm:text-sm font-medium transition ${
+                    hero
+                        ? 'text-sky-50 hover:text-white lg:text-gray-600 lg:hover:text-gray-800 lg:dark:text-slate-300 lg:dark:hover:text-slate-100'
+                        : 'text-gray-600 dark:text-slate-300 hover:text-gray-800 dark:hover:text-slate-100'
+                }`}
             >
                 <span className="inline-flex items-center gap-2">
-                    <Funnel className="w-4 h-4 text-[#00b4a0]" />
+                    <Funnel className={`w-4 h-4 ${hero ? 'text-white lg:text-[#00b4a0]' : 'text-[#00b4a0]'}`} />
                     Filters
                     {activeCount > 0 && (
                         <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-[#00b4a0] rounded-full">
@@ -429,14 +463,18 @@ export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRan
                 <ChevronDown className={`w-4 h-4 transition-transform ${sectionOpen ? 'rotate-180' : ''}`} />
             </button>
             {sectionOpen && (
-                <div className="border-t border-gray-100 dark:border-slate-800 px-3 py-3">
+                <div className={`border-t px-3 py-3 ${hero ? 'border-white/15 lg:border-gray-100 lg:dark:border-slate-800' : 'border-gray-100 dark:border-slate-800'}`}>
                     <div className="flex flex-wrap items-end justify-center gap-x-4 gap-y-3">
                         <div className="w-80">
-                            <p className="text-[10px] sm:text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wide mb-1 sm:mb-1.5">
+                            <p className={fieldLabelCls}>
                                 Company
                             </p>
                             {companyResult === null ? loadingBox : !canSwitch ? (
-                                <div className="px-3 py-2 text-xs sm:px-3.5 sm:py-2.5 sm:text-sm text-gray-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg truncate">
+                                <div className={`px-3 py-2 text-xs sm:px-3.5 sm:py-2.5 sm:text-sm border rounded-lg truncate ${
+                                    hero
+                                        ? 'text-white bg-white/10 border-white/20 lg:text-gray-600 lg:bg-white lg:border-gray-300 lg:dark:text-slate-300 lg:dark:bg-slate-800 lg:dark:border-slate-700'
+                                        : 'text-gray-600 dark:text-slate-300 bg-white dark:bg-slate-800 border-gray-300 dark:border-slate-700'
+                                }`}>
                                     {companyName || '—'}
                                 </div>
                             ) : (
@@ -452,14 +490,14 @@ export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRan
                                     placeholder="Select Company"
                                     options={companyOptions.map((o) => ({ id: o.value, name: o.label }))}
                                     itemLabel={(it) => it.name}
-                                    inputClassName="!px-3 !py-2 sm:!px-3.5 sm:!py-2.5 text-xs sm:text-sm"
+                                    inputClassName={`!px-3 !py-2 sm:!px-3.5 sm:!py-2.5 text-xs sm:text-sm${heroSelectCls}`}
                                     showSearchIcon={false}
                                     dropdownFixed
                                 />
                             )}
                         </div>
                         <div className="w-80">
-                            <p className="text-[10px] sm:text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wide mb-1 sm:mb-1.5">
+                            <p className={fieldLabelCls}>
                                 Branch
                             </p>
                             {branchResult === null ? loadingBox : (
@@ -472,7 +510,7 @@ export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRan
                                         ...branchOptions.map((o) => ({ id: o.value, name: o.label })),
                                     ]}
                                     itemLabel={(it) => it.name}
-                                    inputClassName="!px-3 !py-2 sm:!px-3.5 sm:!py-2.5 text-xs sm:text-sm"
+                                    inputClassName={`!px-3 !py-2 sm:!px-3.5 sm:!py-2.5 text-xs sm:text-sm${heroSelectCls}`}
                                     showSearchIcon={false}
                                     dropdownFixed
                                 />
@@ -480,21 +518,25 @@ export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRan
                         </div>
                         {onDateRangeChange && (
                             <div className="w-80">
-                                <p className="text-[10px] sm:text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wide mb-1 sm:mb-1.5">
+                                <p className={fieldLabelCls}>
                                     Date Range
                                 </p>
                                 <DateRangePicker
                                     startDate={dateRange?.start || ''}
                                     endDate={dateRange?.end || ''}
                                     onChange={onDateRangeChange}
-                                    buttonClassName="w-full justify-between !px-3 !py-2 sm:!px-3.5 sm:!py-2.5 text-xs sm:text-sm"
+                                    buttonClassName={`w-full justify-between !px-3 !py-2 sm:!px-3.5 sm:!py-2.5 text-xs sm:text-sm${heroButtonCls}`}
                                 />
                             </div>
                         )}
                         {activeCount > 0 && (
                             <button
                                 onClick={handleClear}
-                                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:py-2.5 sm:text-sm font-medium text-red-500 hover:text-red-600 transition"
+                                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:py-2.5 sm:text-sm font-medium transition ${
+                                    hero
+                                        ? 'text-red-200 hover:text-white lg:text-red-500 lg:hover:text-red-600'
+                                        : 'text-red-500 hover:text-red-600'
+                                }`}
                             >
                                 <X className="w-3.5 h-3.5" />
                                 Clear all
@@ -576,10 +618,13 @@ export default function FilterDropdown({ filters = [], values = {}, onChange, on
     const ref = useRef(null);
 
     // Collapsible state for the `section` variant — persisted per storageKey,
-    // open by default unless the user explicitly saved it closed.
-    const sectionKey = `filters-section:${storageKey || 'default'}`;
+    // collapsed by default unless the user explicitly saved it open. The
+    // `filters-open:` key replaces `filters-section:` — the old key held an
+    // auto-written '1' on every client, so the new default needed a fresh
+    // namespace.
+    const sectionKey = `filters-open:${storageKey || 'default'}`;
     const [sectionOpen, setSectionOpen] = useState(() => {
-        try { return localStorage.getItem(sectionKey) !== '0'; } catch { return true; }
+        try { return localStorage.getItem(sectionKey) === '1'; } catch { return false; }
     });
     useEffect(() => {
         if (variant !== 'section') return;
@@ -829,7 +874,7 @@ export default function FilterDropdown({ filters = [], values = {}, onChange, on
     }
 
     // Section variant — collapsible card wrapping the inline strip (used on
-    // page headers outside of DataTable). Open by default; a saved closed
+    // page headers outside of DataTable). Collapsed by default; a saved open
     // preference persists via storageKey.
     if (variant === 'section') {
         return (

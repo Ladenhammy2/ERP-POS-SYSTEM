@@ -159,6 +159,18 @@ class CurrencyController extends Controller
         abort_unless(Auth::user()?->isSuperadmin(), 403, 'Only the platform owner can manage currencies.');
     }
 
+    /** Per-source reference counts for one code — shared with assistant tooling. */
+    public function referenceBreakdownFor(string $code): array
+    {
+        return $this->referenceBreakdown($code);
+    }
+
+    /** code => total references — shared with assistant tooling (single REFERENCE_COLUMNS source). */
+    public function referenceCounts(): array
+    {
+        return $this->referenceCountsByCode();
+    }
+
     /** code => total references, for the index decoration (one pass). */
     private function referenceCountsByCode(): array
     {

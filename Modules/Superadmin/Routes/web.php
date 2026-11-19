@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Superadmin\Http\Controllers\AffiliateController;
 use Modules\Superadmin\Http\Controllers\BusinessController;
 use Modules\Superadmin\Http\Controllers\CommunicatorController;
+use Modules\Superadmin\Http\Controllers\ContactController;
 use Modules\Superadmin\Http\Controllers\CouponController;
 use Modules\Superadmin\Http\Controllers\DashboardController;
 use Modules\Superadmin\Http\Controllers\ImpersonationController;
@@ -51,6 +52,13 @@ Route::prefix('superadmin/api')->middleware(['web'])->group(function () {
         ->middleware('throttle:5,1,resend-verify.');
     Route::get('packages/public', [PackageController::class, 'publicIndex'])
         ->middleware('throttle:60,1,public-catalog.');
+    // Public landing-page contact — support details are a cheap read,
+    // the send endpoint gets a tight per-IP limit since it fans out
+    // to real mail.
+    Route::get('contact-info', [ContactController::class, 'info'])
+        ->middleware('throttle:60,1,public-catalog.');
+    Route::post('contact', [ContactController::class, 'send'])
+        ->middleware('throttle:5,1,contact.');
 
     Route::middleware('auth')->group(function () {
 

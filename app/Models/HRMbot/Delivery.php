@@ -33,9 +33,11 @@ class Delivery extends Model
         'pickup_location',
         'pickup_contact_name',
         'pickup_contact_phone',
+        'pickup_landmark',
         'delivery_location',
         'delivery_contact_name',
         'delivery_contact_phone',
+        'delivery_landmark',
         'priority',
         'status',
         'requested_date',
@@ -50,9 +52,14 @@ class Delivery extends Model
         'invoice_total',
         'requested_by',
         'signature',
+        'received_by',
+        'seal_number',
+        'contact_confirmed_at',
+        'contact_confirmed_by',
         'cost',
         'cost_currency',
         'notes',
+        'client_request_id',
     ];
 
     protected $casts = [
@@ -61,6 +68,7 @@ class Delivery extends Model
         'delivered_at' => 'datetime',
         'completed_at' => 'datetime',
         'approved_at' => 'datetime',
+        'contact_confirmed_at' => 'datetime',
         'cost' => 'decimal:4',
         'invoice_total' => 'decimal:4',
     ];

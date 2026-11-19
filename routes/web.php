@@ -764,6 +764,7 @@ Route::apiResource('/api/deliveries', DeliveryController::class)->middleware(['w
 Route::post('/api/deliveries/{delivery}/submit-approval', [DeliveryController::class, 'submitForApproval'])->middleware(['web', 'auth']);
 Route::post('/api/deliveries/{delivery}/approve', [DeliveryController::class, 'approve'])->middleware(['web', 'auth']);
 Route::post('/api/deliveries/{delivery}/reject', [DeliveryController::class, 'reject'])->middleware(['web', 'auth']);
+Route::post('/api/deliveries/{delivery}/confirm-contact', [DeliveryController::class, 'confirmContact'])->middleware(['web', 'auth']);
 Route::post('/api/deliveries/{delivery}/dispatch', [DeliveryController::class, 'dispatch'])->middleware(['web', 'auth']);
 Route::post('/api/deliveries/{delivery}/mark-delivered', [DeliveryController::class, 'markDelivered'])->middleware(['web', 'auth']);
 Route::post('/api/deliveries/{delivery}/complete', [DeliveryController::class, 'complete'])->middleware(['web', 'auth']);
@@ -799,6 +800,8 @@ Route::post('/api/self/weekly-plans/{id}/save-day-plan', [EmployeeWeeklyPlanCont
 Route::post('/api/self/weekly-plans/{id}/save-day-execution', [EmployeeWeeklyPlanController::class, 'saveDayExecution'])->middleware(['web', 'auth']);
 Route::post('/api/self/weekly-plans/{id}/submit-review', [EmployeeWeeklyPlanController::class, 'submitForReview'])->middleware(['web', 'auth']);
 Route::post('/api/self/weekly-plans/{id}/withdraw-submission', [EmployeeWeeklyPlanController::class, 'withdrawSubmission'])->middleware(['web', 'auth']);
+Route::post('/api/self/weekly-plans/{id}/save-review', [EmployeeWeeklyPlanController::class, 'saveReview'])->middleware(['web', 'auth']);
+Route::post('/api/self/weekly-plans/{id}/carry-over', [EmployeeWeeklyPlanController::class, 'carryOver'])->middleware(['web', 'auth']);
 Route::post('/api/self/weekly-plans/{id}/submit-execution', [EmployeeWeeklyPlanController::class, 'submitExecution'])->middleware(['web', 'auth']);
 Route::post('/api/self/weekly-plans/{id}/withdraw-execution', [EmployeeWeeklyPlanController::class, 'withdrawExecution'])->middleware(['web', 'auth']);
 Route::delete('/api/self/weekly-plans/{id}', [EmployeeWeeklyPlanController::class, 'destroy'])->middleware(['web', 'auth']);
@@ -838,6 +841,9 @@ Route::post('/api/documents/{id}/archive', [DocumentController::class, 'archive'
 Route::delete('/api/documents/{id}', [DocumentController::class, 'destroy'])->middleware(['web', 'auth']);
 Route::get('/api/documents/versions/{versionId}/download', [DocumentController::class, 'download'])->middleware(['web', 'auth']);
 Route::get('/api/documents/versions/{versionId}/stream', [DocumentController::class, 'stream'])->middleware(['web', 'auth']);
+// Short-lived signed download URL (assistant links) — same audited action,
+// additionally gated by the signature expiry.
+Route::get('/api/documents/versions/{versionId}/signed-download', [DocumentController::class, 'download'])->middleware(['web', 'auth', 'signed'])->name('documents.signedDownload');
 
 // Document Audit Logs (admin)
 Route::get('/api/document-audit-logs', [DocumentAuditLogController::class, 'index'])->middleware(['web', 'auth']);
@@ -853,6 +859,7 @@ Route::post('/api/self/documents', [EmployeeDocumentController::class, 'store'])
 Route::post('/api/self/documents/{id}/replace', [EmployeeDocumentController::class, 'replace'])->middleware(['web', 'auth']);
 Route::post('/api/self/documents/{id}/withdraw', [EmployeeDocumentController::class, 'withdraw'])->middleware(['web', 'auth']);
 Route::get('/api/self/documents/versions/{versionId}/download', [EmployeeDocumentController::class, 'download'])->middleware(['web', 'auth']);
+Route::get('/api/self/documents/versions/{versionId}/signed-download', [EmployeeDocumentController::class, 'download'])->middleware(['web', 'auth', 'signed'])->name('self.documents.signedDownload');
 
 // Admin Attendance
 Route::post('/api/attendance/clock-in', [AttendanceEventController::class, 'clockIn'])->middleware(['web', 'auth']);
@@ -885,6 +892,11 @@ Route::apiResource('/api/shift-assignments', EmployeeShiftAssignmentController::
 
 // Holidays
 Route::apiResource('/api/holidays', HolidayController::class)->middleware(['web', 'auth']);
+Route::post('/api/holidays/{holiday}/withdraw', [HolidayController::class, 'withdraw'])->middleware(['web', 'auth']);
+
+// Personal ICS feed — the token IS the credential (unguessable, per-user,
+// revocable by rotating); read-only and own-scoped.
+Route::get('/calendar/feed/{token}.ics', [\App\Http\Controllers\HRMbot\CalendarFeedController::class, 'ics']);
 
 // Attendance Exceptions
 Route::get('/api/attendance/exceptions', [AttendanceExceptionController::class, 'index'])->middleware(['web', 'auth']);

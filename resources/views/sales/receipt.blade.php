@@ -114,7 +114,12 @@
         $invoiceDate = $sale->sale_date ?: $sale->created_at;
         $saleTime = $sale->created_at ? $sale->created_at->copy()->timezone($timezone) : null;
         $taxAmount = (float) ($sale->tax_total ?? 0) + (float) ($sale->order_tax_amount ?? 0);
-        $discountAmount = (float) ($sale->discount_total ?? 0) + (float) ($sale->invoice_discount_amount ?? 0);
+        // discount_total folds manual + line-level promo discounts into one
+        // number — strip the promo slice back out so the named promo rows
+        // below report it exactly once.
+        $linePromoTotal = (float) $sale->items->sum('promotion_discount_amount');
+        $discountAmount = max(0.0, ((float) ($sale->discount_total ?? 0) - $linePromoTotal))
+            + (float) ($sale->invoice_discount_amount ?? 0);
         $shippingAmount = (float) ($sale->shipping_charges ?? 0);
         $amountPaid = (float) ($sale->amount_paid ?? 0);
         $amountDue = (float) ($sale->balance_due ?? 0);
@@ -222,6 +227,18 @@
                 <td class="value">-{{ $fmt($discountAmount) }}</td>
             </tr>
             @endif
+            @foreach($promoRows ?? [] as $promo)
+            <tr>
+                <td class="label">Promo: {{ $promo->label }}{{ $promo->code ? ' (' . $promo->code . ')' : '' }}</td>
+                <td class="value">-{{ $fmt($promo->amount) }}</td>
+            </tr>
+            @endforeach
+            @if((float) ($sale->loyalty_discount_amount ?? 0) > 0)
+            <tr>
+                <td class="label">Points Redeemed</td>
+                <td class="value">-{{ $fmt($sale->loyalty_discount_amount) }}</td>
+            </tr>
+            @endif
             @if($shippingAmount > 0)
             <tr>
                 <td class="label">Shipping</td>
@@ -296,6 +313,30 @@
                     <td class="value">#{{ $p->reference_no }}</td>
                 </tr>
                 @endforeach
+            </table>
+            <div class="stars">{{ $stars }}</div>
+        @endif
+
+        @if((int) ($sale->loyalty_points_earned ?? 0) > 0 || (int) ($sale->loyalty_points_redeemed ?? 0) > 0 || $loyaltyBalance !== null)
+            <table class="totals">
+                @if((int) ($sale->loyalty_points_earned ?? 0) > 0)
+                <tr>
+                    <td class="label">Points Earned</td>
+                    <td class="value">+{{ number_format((int) $sale->loyalty_points_earned) }}</td>
+                </tr>
+                @endif
+                @if((int) ($sale->loyalty_points_redeemed ?? 0) > 0)
+                <tr>
+                    <td class="label">Points Used</td>
+                    <td class="value">-{{ number_format((int) $sale->loyalty_points_redeemed) }}</td>
+                </tr>
+                @endif
+                @if($loyaltyBalance !== null)
+                <tr>
+                    <td class="label">Points Balance</td>
+                    <td class="value">{{ number_format((int) $loyaltyBalance) }}</td>
+                </tr>
+                @endif
             </table>
             <div class="stars">{{ $stars }}</div>
         @endif

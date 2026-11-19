@@ -386,7 +386,7 @@ class EmployeeController extends Controller
         };
     }
 
-    private function rules(?Employee $employee = null): array
+    public function rules(?Employee $employee = null): array
     {
         $id = $employee?->id;
 

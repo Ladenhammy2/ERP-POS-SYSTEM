@@ -139,6 +139,7 @@ class WorkingDayService
     private function holidayIndex(Employee $employee, Carbon $start, Carbon $end): array
     {
         $holidays = Holiday::where('company_id', $employee->company_id)
+            ->active()
             ->where(function ($q) use ($start, $end) {
                 $q->whereBetween('holiday_date', [$start->toDateString(), $end->toDateString()])
                     ->orWhere('is_recurring', true);

@@ -4,7 +4,6 @@ import {
     KpiCard, LineChart, PieChart, DataTable, useCurrencyFormatter, useCompanySettings, useDateFormatter, BRANCH_FILTER, ContextFilterStrip, useLiveRefresh,
 } from '../../../components/shared';
 import {
-    ShoppingCart,
     CreditCard,
     Banknote,
     Undo2,
@@ -220,31 +219,73 @@ export default function PosHomePage() {
 
     return (
         <div className="space-y-6">
-            <div className="flex items-start justify-between flex-wrap gap-4">
-                <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">POS Dashboard</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">
-                        Sales, purchases, and expense overview
-                        {stats?.today && !hasRange && (
-                            <span className="ml-2 text-gray-400 dark:text-slate-500">· {formatDate(stats.today)}</span>
-                        )}
-                    </p>
+            {/* Mobile hero — on small screens the whole top block (heading,
+                filters and summary figures) sits inside one light-blue
+                banner that bleeds to the screen edges, app-style. At lg it
+                collapses back to a transparent wrapper and the desktop
+                layout is unchanged. */}
+            <div className="-mx-4 -mt-4 space-y-4 rounded-b-3xl bg-gradient-to-br from-sky-400 via-sky-500 to-blue-600 px-4 pb-5 pt-5 shadow-lg shadow-sky-500/25 dark:from-sky-600 dark:via-blue-600 dark:to-blue-800 dark:shadow-sky-900/40 lg:mx-0 lg:mt-0 lg:space-y-6 lg:rounded-none lg:bg-none lg:p-0 lg:shadow-none">
+                <div className="flex items-start justify-between flex-wrap gap-4">
+                    <div>
+                        <h2 className="text-xl font-bold text-white lg:text-gray-800 lg:dark:text-white">POS Dashboard</h2>
+                        <p className="text-sky-100 lg:text-gray-500 lg:dark:text-slate-400 text-sm mt-1">
+                            Sales, purchases, and expense overview
+                            {stats?.today && !hasRange && (
+                                <span className="ml-2 text-sky-200 lg:text-gray-400 lg:dark:text-slate-500">· {formatDate(stats.today)}</span>
+                            )}
+                        </p>
+                    </div>
+                </div>
+
+                {/* Company + Branch + Date Range filters — passed as request
+                    params to every dashboard endpoint (validated server-side
+                    by BranchScope). Same collapsible card as the shared filter. */}
+                <ContextFilterStrip
+                    values={contextFilters}
+                    onChange={setContextFilters}
+                    dateRange={dateRange}
+                    onDateRangeChange={(start, end) => setDateRange({ start, end })}
+                    storageKey="pos-dashboard"
+                    hero
+                />
+
+                {/* Summary tiles — mobile only; the "Today's Overview" grid
+                    below carries the same figures on desktop. */}
+                <div className="lg:hidden text-white">
+                    <div className="flex items-baseline justify-between gap-3">
+                        <h3 className="text-sm font-bold uppercase tracking-wider">
+                            {hasRange ? 'Summary' : "Today's Summary"}
+                        </h3>
+                        <span className="text-[11px] font-medium text-sky-100">
+                            {hasRange
+                                ? `${formatDate(dateRange.start)} — ${formatDate(dateRange.end)}`
+                                : (stats?.today ? formatDate(stats.today) : '')}
+                        </span>
+                    </div>
+                    <div className="mt-4 grid grid-cols-2 gap-3">
+                        {[
+                            { label: 'Sales', value: stats?.net_today_sales },
+                            { label: 'Paid Sales', value: stats?.today_paid_sales },
+                            { label: 'Credit Sales', value: stats?.today_credit_sales },
+                            { label: 'Sale Return', value: stats?.today_sale_return },
+                        ].map((item) => (
+                            <div key={item.label} className="rounded-xl bg-white/10 px-3.5 py-2.5">
+                                <p className="text-[11px] font-medium uppercase tracking-wider text-sky-100">{item.label}</p>
+                                {loading ? (
+                                    <div className="mt-1.5 h-5 w-20 animate-pulse rounded bg-white/30" />
+                                ) : (
+                                    <p className="mt-0.5 text-base font-bold leading-tight">{renderMoney(item.value)}</p>
+                                )}
+                            </div>
+                        ))}
+                    </div>
                 </div>
             </div>
 
-            {/* Company + Branch + Date Range filters — passed as request
-                params to every dashboard endpoint (validated server-side
-                by BranchScope). Same collapsible card as the shared filter. */}
-            <ContextFilterStrip
-                values={contextFilters}
-                onChange={setContextFilters}
-                dateRange={dateRange}
-                onDateRangeChange={(start, end) => setDateRange({ start, end })}
-                storageKey="pos-dashboard"
-            />
-
-            {/* Today's overview (or range overview when filtered) */}
-            <div>
+            {/* Today's overview (or range overview when filtered) —
+                desktop only; the summary banner above renders the same
+                four figures on mobile. */}
+            <div className="hidden lg:block">
                 <h3 className="text-sm font-semibold text-gray-600 dark:text-slate-300 uppercase tracking-wide mb-3 flex items-center gap-2">
                     <CalendarDays className="w-4 h-4" />
                     {overviewLabel}
@@ -274,49 +315,8 @@ export default function PosHomePage() {
                         loading={loading}
                     />
                     <KpiCard
-                        title={hasRange ? "Purchases" : "Today's Purchases"}
-                        value={renderMoney(stats?.today_purchases)}
-                        subtitle={`${renderCount(stats?.today_purchases_count)} orders`}
-                        icon={Package}
-                        color="purple"
-                        loading={loading}
-                    />
-                </div>
-            </div>
-
-            {/* Sales overview */}
-            <div>
-                <h3 className="text-sm font-semibold text-gray-600 dark:text-slate-300 uppercase tracking-wide mb-3 flex items-center gap-2">
-                    <ShoppingCart className="w-4 h-4" />
-                    Sales
-                </h3>
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                    <KpiCard
-                        title="Net Sales"
-                        value={renderMoney(stats?.net_sales)}
-                        subtitle={`${renderCount(stats?.total_sales_count)} transactions`}
-                        tooltip={`Net of returns — Gross ${renderMoney(stats?.total_sales)}, Returns ${renderMoney(stats?.total_sale_return)}`}
-                        icon={ShoppingCart}
-                        color="indigo"
-                        loading={loading}
-                    />
-                    <KpiCard
-                        title="Credit Sales"
-                        value={renderMoney(stats?.credit_sales)}
-                        icon={CreditCard}
-                        color="blue"
-                        loading={loading}
-                    />
-                    <KpiCard
-                        title="Paid Sales"
-                        value={renderMoney(stats?.paid_sales)}
-                        icon={Banknote}
-                        color="green"
-                        loading={loading}
-                    />
-                    <KpiCard
-                        title="Total Sale Return"
-                        value={renderMoney(stats?.total_sale_return)}
+                        title={hasRange ? "Sale Return" : "Today's Sale Return"}
+                        value={renderMoney(stats?.today_sale_return)}
                         icon={Undo2}
                         color="red"
                         loading={loading}
@@ -324,38 +324,34 @@ export default function PosHomePage() {
                 </div>
             </div>
 
-            {/* Purchases overview */}
+            {/* Today's purchases */}
             <div>
-                <h3 className="text-sm font-semibold text-gray-600 dark:text-slate-300 uppercase tracking-wide mb-3 flex items-center gap-2">
-                    <Package className="w-4 h-4" />
-                    Purchases
-                </h3>
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                     <KpiCard
-                        title="Total Purchases"
-                        value={renderMoney(stats?.total_purchases)}
-                        subtitle={`${renderCount(stats?.total_purchases_count)} orders`}
+                        title={hasRange ? "Purchases" : "Today's Purchases"}
+                        value={renderMoney(stats?.today_purchases)}
+                        subtitle={`${renderCount(stats?.today_purchases_count)} orders`}
                         icon={Package}
                         color="purple"
                         loading={loading}
                     />
                     <KpiCard
-                        title="Credit Purchases"
-                        value={renderMoney(stats?.credit_purchases)}
-                        icon={CreditPurchase}
-                        color="amber"
-                        loading={loading}
-                    />
-                    <KpiCard
-                        title="Paid Purchases"
-                        value={renderMoney(stats?.paid_purchases)}
+                        title={hasRange ? "Paid Purchases" : "Today's Paid Purchases"}
+                        value={renderMoney(stats?.today_paid_purchases)}
                         icon={Banknote}
                         color="green"
                         loading={loading}
                     />
                     <KpiCard
-                        title="Total Purchase Return"
-                        value={renderMoney(stats?.total_purchase_return)}
+                        title={hasRange ? "Credit Purchases" : "Today's Credit Purchases"}
+                        value={renderMoney(stats?.today_credit_purchases)}
+                        icon={CreditPurchase}
+                        color="amber"
+                        loading={loading}
+                    />
+                    <KpiCard
+                        title={hasRange ? "Purchase Return" : "Today's Purchase Return"}
+                        value={renderMoney(stats?.today_purchase_return)}
                         icon={PurchaseReturn}
                         color="red"
                         loading={loading}

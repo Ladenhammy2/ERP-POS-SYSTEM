@@ -34,6 +34,7 @@ class SendMeetingRemindersCommand extends Command
             $sent = 0;
             $sent += $this->sendRemindersForWindow($company->id, $now, 60, '1h', 'reminder_1h_sent_at');
             $sent += $this->sendRemindersForWindow($company->id, $now, 30, '30m', 'reminder_30m_sent_at');
+            $sent += $this->sendCustomReminders($company->id, $now);
             $sent += $this->sendStartedNotifications($company->id, $now);
             $sent += $this->sendCompletedNotifications($company->id, $now);
 
@@ -73,6 +74,11 @@ class SendMeetingRemindersCommand extends Command
                 if ($attendee->pivot->$pivotColumn) {
                     continue;
                 }
+                // Attendees who chose custom offsets are handled by
+                // sendCustomReminders — the fixed sends don't apply.
+                if ($attendee->pivot->custom_reminders !== null) {
+                    continue;
+                }
 
                 $attendee->notify(new MeetingScheduledNotification($meeting, isReminder: true, reminderType: $reminderType));
 
@@ -84,6 +90,69 @@ class SendMeetingRemindersCommand extends Command
             }
         }
 
+        return $sent;
+    }
+
+    /**
+     * Per-user reminder offsets (custom_reminders on the pivot). A set
+     * custom list REPLACES the fixed 60m/30m sends for that attendee —
+     * including an empty list meaning "no reminders". Sends are tracked
+     * in the reminders_sent JSON map {offsetMinutes: iso time}.
+     */
+    private function sendCustomReminders(int $companyId, Carbon $now): int
+    {
+        $maxOffset = 1440; // longest allowed lead
+        $windowEnd = $now->copy()->addMinutes($maxOffset);
+
+        $meetings = Meeting::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->where('status', 'scheduled')
+            ->whereDate('meeting_date', '>=', $now->toDateString())
+            ->whereDate('meeting_date', '<=', $windowEnd->toDateString())
+            ->with('attendees')
+            ->get()
+            ->filter(function (Meeting $meeting) use ($now, $windowEnd) {
+                $dateStr = $meeting->getRawOriginal('meeting_date');
+                $start = Carbon::parse("{$dateStr} {$meeting->start_time}", $now->getTimezone());
+                return $start->greaterThan($now) && $start->lessThanOrEqualTo($windowEnd);
+            });
+
+        $sent = 0;
+        foreach ($meetings as $meeting) {
+            $dateStr = $meeting->getRawOriginal('meeting_date');
+            $start = Carbon::parse("{$dateStr} {$meeting->start_time}", $now->getTimezone());
+            foreach ($meeting->attendees as $attendee) {
+                $custom = $attendee->pivot->custom_reminders;
+                if ($custom === null) {
+                    continue;
+                }
+                $offsets = array_filter(array_map('intval', (array) json_decode($custom, true)));
+                if (empty($offsets)) {
+                    continue; // opted out of all reminders
+                }
+                $sentMap = (array) json_decode($attendee->pivot->reminders_sent ?? 'null', true) ?: [];
+                $changed = false;
+                foreach ($offsets as $off) {
+                    if ($off <= 0 || isset($sentMap[$off])) {
+                        continue;
+                    }
+                    // Send once the meeting start enters this offset window.
+                    if ($start->diffInMinutes($now, false) > $off) {
+                        continue;
+                    }
+                    $attendee->notify(new MeetingScheduledNotification(
+                        $meeting, isReminder: true, reminderType: $off . 'm'));
+                    $sentMap[$off] = now()->toIso8601String();
+                    $changed = true;
+                    $sent++;
+                }
+                if ($changed) {
+                    $meeting->attendees()->updateExistingPivot($attendee->id, [
+                        'reminders_sent' => json_encode($sentMap),
+                    ]);
+                }
+            }
+        }
         return $sent;
     }
 

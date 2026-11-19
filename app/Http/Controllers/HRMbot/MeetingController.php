@@ -99,8 +99,18 @@ class MeetingController extends Controller
             return $response;
         }
 
+        // Private meetings exist only for their participants — everyone
+        // else (including meetings.view staff) sees at most "Busy" via
+        // availability. Applied to rows AND the count strip.
+        $visibleTo = function ($q) {
+            $q->where('is_private', false)
+                ->orWhere('organizer_user_id', Auth::id())
+                ->orWhereHas('attendees', fn ($a) => $a->where('users.id', Auth::id()));
+        };
+        $query->where($visibleTo);
+
         $meetings = $query->paginate(TableParams::perPage($request, 25));
-        $countsBase = Meeting::query();
+        $countsBase = Meeting::where($visibleTo);
 
         return response()->json($meetings->toArray() + [
             'counts' => [
@@ -133,9 +143,37 @@ class MeetingController extends Controller
 
         $attendeeIds = $this->resolveAttendees($request);
 
+        if ($attendeeIds && ($capError = $this->invitationCapError(count($attendeeIds), count($attendeeIds)))) {
+            return $capError;
+        }
+
+        // Retried save? Return the meeting the first attempt already
+        // created — no second row, no second batch of invitations.
+        if (!empty($validated['client_request_id'])) {
+            $existing = Meeting::where('client_request_id', $validated['client_request_id'])->first();
+            if ($existing) {
+                return response()->json([
+                    'message' => 'Meeting already created',
+                    'data' => $existing->load(['organizer', 'creator', 'updater', 'attendees']),
+                    'idempotent_replay' => true,
+                ]);
+            }
+        }
+
+        // Shared warning surface — the page and the assistant must flag the
+        // same conflicts. Warnings never block a save.
+        $conflicts = app(\App\Services\HRMbot\MeetingConflictService::class)->conflictsFor(
+            (int) $validated['organizer_user_id'], $attendeeIds ?? [],
+            $validated['meeting_date'], $validated['start_time'], $validated['end_time'],
+        );
+
         $meeting = DB::transaction(function () use ($validated, $attendeeIds) {
             $meeting = Meeting::create(array_merge([
                 'status' => 'scheduled',
+                // An explicit request value wins; otherwise the company's
+                // visibility default applies (policy store, not hardcode).
+                'is_private' => (bool) ($validated['is_private']
+                    ?? ((\App\Services\HRMbot\CalendarPolicy::for()['default_visibility'] ?? '') === 'private')),
                 'type' => $validated['type'] ?? 'physical',
                 'created_by' => Auth::id(),
                 'updated_by' => Auth::id(),
@@ -147,7 +185,12 @@ class MeetingController extends Controller
 
             if ($attendeeIds) {
                 $meeting->attendees()->sync($attendeeIds);
-                $meeting->attendees()->whereIn('user_id', $attendeeIds)->update(['notified_at' => now()]);
+                // update() on the relation writes to USERS — the pivot needs
+                // its own query.
+                $meeting->attendees()->newPivotQuery()
+                    ->where('meeting_id', $meeting->id)
+                    ->whereIn('user_id', $attendeeIds)
+                    ->update(['notified_at' => now()]);
             }
 
             $this->logAudit('created', $meeting, null, $meeting->getAttributes());
@@ -164,11 +207,29 @@ class MeetingController extends Controller
         return response()->json([
             'message' => 'Meeting created successfully',
             'data' => $meeting,
+            'conflicts' => $conflicts,
         ], 201);
+    }
+
+    // A private meeting is not merely detail-hidden — it does not exist
+    // for anyone outside its participant list. 404, not 403, so probing
+    // for ids cannot even confirm existence.
+    private function guardPrivateMeeting(Meeting $meeting): void
+    {
+        if (!$meeting->is_private) {
+            return;
+        }
+        $uid = Auth::id();
+        if ($meeting->organizer_user_id === $uid
+            || $meeting->attendees()->where('users.id', $uid)->exists()) {
+            return;
+        }
+        abort(404);
     }
 
     public function show(Meeting $meeting): JsonResponse
     {
+        $this->guardPrivateMeeting($meeting);
         $meeting->load(['organizer', 'creator', 'updater', 'attendees']);
 
         $this->logAudit('viewed', $meeting);
@@ -178,6 +239,7 @@ class MeetingController extends Controller
 
     public function update(Request $request, Meeting $meeting): JsonResponse
     {
+        $this->guardPrivateMeeting($meeting);
         $validated = $this->validateMeeting($request, $meeting);
 
         // The future-time rule applies only when the schedule actually moves —
@@ -208,6 +270,16 @@ class MeetingController extends Controller
         $newIds = $attendeeIds !== null ? array_values(array_diff($attendeeIds, $existingIds)) : [];
         $fieldsChanged = false;
 
+        if ($attendeeIds !== null && ($capError = $this->invitationCapError(count($attendeeIds), count($newIds)))) {
+            return $capError;
+        }
+
+        $conflicts = app(\App\Services\HRMbot\MeetingConflictService::class)->conflictsFor(
+            (int) $validated['organizer_user_id'], $attendeeIds ?? $existingIds,
+            $validated['meeting_date'], $validated['start_time'], $validated['end_time'],
+            $meeting->id,
+        );
+
         DB::transaction(function () use ($meeting, $validated, $attendeeIds, $newIds, &$fieldsChanged) {
             $oldValues = $meeting->getAttributes();
 
@@ -225,7 +297,10 @@ class MeetingController extends Controller
             if ($attendeeIds !== null) {
                 $meeting->attendees()->sync($attendeeIds);
                 if (!empty($newIds)) {
-                    $meeting->attendees()->whereIn('user_id', $newIds)->update(['notified_at' => now()]);
+                    $meeting->attendees()->newPivotQuery()
+                        ->where('meeting_id', $meeting->id)
+                        ->whereIn('user_id', $newIds)
+                        ->update(['notified_at' => now()]);
                 }
             }
 
@@ -246,11 +321,13 @@ class MeetingController extends Controller
         return response()->json([
             'message' => 'Meeting updated successfully',
             'data' => $meeting->fresh(['organizer', 'creator', 'updater', 'attendees']),
+            'conflicts' => $conflicts,
         ]);
     }
 
     public function postpone(Meeting $meeting): JsonResponse
     {
+        $this->guardPrivateMeeting($meeting);
         if ($meeting->status !== 'scheduled') {
             return response()->json(['message' => 'Only a scheduled meeting can be postponed.'], 422);
         }
@@ -268,11 +345,12 @@ class MeetingController extends Controller
 
     public function resume(Meeting $meeting): JsonResponse
     {
+        $this->guardPrivateMeeting($meeting);
         if ($meeting->status !== 'postponed') {
             return response()->json(['message' => 'Only a postponed meeting can be resumed.'], 422);
         }
 
-        $startDateTime = Carbon::parse("{$meeting->getRawOriginal('meeting_date')} {$meeting->start_time}");
+        $startDateTime = Carbon::parse("{$meeting->getRawOriginal('meeting_date')} {$meeting->start_time}", $this->companyTz());
         if ($startDateTime->isPast()) {
             return response()->json([
                 'message' => 'This meeting\'s scheduled time has passed. Edit the date and time to a future slot before resuming.',
@@ -290,15 +368,24 @@ class MeetingController extends Controller
         return response()->json(['message' => 'Meeting resumed — it is scheduled again', 'data' => $meeting->fresh(['organizer', 'creator', 'updater', 'attendees'])]);
     }
 
-    public function cancel(Meeting $meeting): JsonResponse
+    public function cancel(Request $request, Meeting $meeting): JsonResponse
     {
+        $this->guardPrivateMeeting($meeting);
         if (in_array($meeting->status, ['completed', 'cancelled'], true)) {
             return response()->json(['message' => "A {$meeting->status} meeting cannot be cancelled."], 422);
         }
 
-        DB::transaction(function () use ($meeting) {
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        DB::transaction(function () use ($meeting, $validated) {
             $oldValues = $meeting->getAttributes();
-            $meeting->update(['status' => 'cancelled', 'cancelled_at' => now(), 'updated_by' => Auth::id()]);
+            $meeting->update([
+                'status' => 'cancelled', 'cancelled_at' => now(), 'updated_by' => Auth::id(),
+                'cancellation_reason' => isset($validated['reason'])
+                    ? \App\Services\HtmlSanitizer::clean($validated['reason']) : null,
+            ]);
             $this->logAudit('cancelled', $meeting, $oldValues, $meeting->fresh()->getAttributes());
         });
 
@@ -309,6 +396,7 @@ class MeetingController extends Controller
 
     public function complete(Meeting $meeting): JsonResponse
     {
+        $this->guardPrivateMeeting($meeting);
         if (in_array($meeting->status, ['completed', 'cancelled'], true)) {
             return response()->json(['message' => "A {$meeting->status} meeting cannot be marked completed."], 422);
         }
@@ -326,6 +414,7 @@ class MeetingController extends Controller
 
     public function destroy(Meeting $meeting): JsonResponse
     {
+        $this->guardPrivateMeeting($meeting);
         $oldValues = $meeting->getAttributes();
         $meetingTitle = $meeting->title;
 
@@ -371,15 +460,17 @@ class MeetingController extends Controller
         };
     }
 
-    private function validateMeeting(Request $request, ?Meeting $meeting = null): array
+    /** Validation rules for event create/update — the assistant form
+     *  schema reads these so tool output and the page always agree. */
+    public function rules(): array
     {
-        return $request->validate([
+        return [
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
             'agenda' => ['nullable', 'string', 'max:2000'],
             'meeting_date' => ['required', 'date'],
-            'start_time' => ['required', 'date_format:H:i'],
-            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
+            'start_time' => ['required_unless:is_all_day,1,true', 'nullable', 'date_format:H:i'],
+            'end_time' => ['required_unless:is_all_day,1,true', 'nullable', 'date_format:H:i', 'after:start_time'],
             'type' => ['nullable', Rule::in(self::TYPES)],
             'location' => ['nullable', 'string', 'max:255'],
             'meeting_link' => ['nullable', 'url', 'max:1000'],
@@ -387,7 +478,64 @@ class MeetingController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
             'attendee_ids' => ['nullable', 'array', 'max:500'],
             'attendee_ids.*' => ['integer', \App\Support\TenantRule::companyUser()],
-        ]);
+            // Private = organiser + attendees ONLY; invisible to everyone
+            // else (staff, admins) — enforced here, not by prompts.
+            'is_private' => ['nullable', 'boolean'],
+            // All-day = day-scoped event; times default to the full day.
+            'is_all_day' => ['nullable', 'boolean'],
+            // Idempotency key — a retried save replays the same row instead
+            // of creating a second meeting with duplicated invitations.
+            'client_request_id' => ['nullable', 'string', 'max:64'],
+        ];
+    }
+
+    private function validateMeeting(Request $request, ?Meeting $meeting = null): array
+    {
+        $validated = $request->validate($this->rules());
+        if (! empty($validated['is_all_day'])) {
+            $validated['start_time'] = $validated['start_time'] ?? '00:00';
+            $validated['end_time'] = $validated['end_time'] ?? '23:59';
+        }
+        return $validated;
+    }
+
+    // Invitation abuse caps — one event can't mail-bomb the company and the
+    // AI path can't trickle unlimited invitations through repeated calls.
+    private const MAX_ATTENDEES_PER_EVENT = 20;
+    private const MAX_INVITATIONS_PER_DAY = 60;
+
+    private function invitationCapError(int $eventAttendees, int $newInvites): ?JsonResponse
+    {
+        // Caps live in the company's policy row; constants are only the
+        // fallback for an unset row.
+        $policy = \App\Services\HRMbot\CalendarPolicy::for();
+        $maxEvent = (int) ($policy['max_attendees_per_event'] ?? self::MAX_ATTENDEES_PER_EVENT);
+        $maxDay = (int) ($policy['max_invitations_per_day'] ?? self::MAX_INVITATIONS_PER_DAY);
+        if ($eventAttendees > $maxEvent) {
+            return response()->json([
+                'message' => "A meeting can have at most {$maxEvent} attendees.",
+                'errors' => ['attendee_ids' => ['Too many attendees.']],
+            ], 422);
+        }
+        $sentToday = DB::table('meeting_user')
+            ->join('meetings', 'meetings.id', '=', 'meeting_user.meeting_id')
+            ->where('meetings.organizer_user_id', Auth::id())
+            ->whereDate('meeting_user.created_at', now($this->companyTz())->toDateString())
+            ->count();
+        if ($sentToday + $newInvites > $maxDay) {
+            return response()->json([
+                'message' => "Daily invitation limit reached ({$maxDay}). Try again tomorrow.",
+            ], 422);
+        }
+        return null;
+    }
+
+    private function companyTz(): string
+    {
+        $companyId = Session::get('current_company_id');
+        return $companyId
+            ? (\App\Models\Company::withoutGlobalScopes()->find($companyId)?->timezone ?? config('app.timezone', 'UTC'))
+            : config('app.timezone', 'UTC');
     }
 
     private function validateNotInPast(array $validated, ?Meeting $meeting = null): ?JsonResponse
@@ -399,7 +547,9 @@ class MeetingController extends Controller
             return null;
         }
 
-        $startDateTime = Carbon::parse("{$dateStr} {$startTime}");
+        // Meeting times are company-local — "past" is judged on the
+        // company's clock, not the server's app timezone.
+        $startDateTime = Carbon::parse("{$dateStr} {$startTime}", $this->companyTz());
 
         if ($startDateTime->isPast()) {
             return response()->json([

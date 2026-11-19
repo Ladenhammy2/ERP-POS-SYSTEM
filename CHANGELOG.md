@@ -7,6 +7,80 @@ versions follow the Android `versionName` / `versionCode` in
 
 ## [Unreleased]
 
+## [1.6.0] — versionCode 11
+
+### Added
+- **Mobile dashboard summary hero.** On screens below `lg` the POS
+  dashboard opens with an edge-to-edge light-blue hero
+  (`sky-400 → sky-500 → blue-600`, deeper blues in dark mode) that wraps
+  the page title, the filter card and a "Today's Summary" 2×2 tile grid —
+  Sales, Paid Sales, Credit Sales and Sale Return. Values come from the
+  already-fetched `stats` payload (company currency + precision via the
+  shared formatter, company date format) and follow the branch/date
+  filters; the title flips to "Summary" with the range when a date range
+  is applied. Desktop is pixel-identical to before — the wrapper resets
+  at `lg` and the overview keeps the same four metrics on the shared
+  `KpiCard` grid.
+- **Dashboard-themed filter card.** `ContextFilterStrip` gains a `hero`
+  prop: below `lg` the collapsible card becomes a frosted
+  `bg-white/10` panel on the hero (white labels/dividers, themed
+  AsyncSelect inputs and DateRangePicker button via their class-override
+  props), and every element reverts to the stock classes at `lg`. Only
+  the dashboard passes it — every other caller keeps the standard card.
+- **Public landing page.** Web guests now land on a single-page
+  marketing site (`resources/js/landing/`) — hero with real product
+  screenshots, pillar cards, stats band, feature grid, store types,
+  live pricing from `sa_packages` (`GET superadmin/api/packages/public`),
+  a real contact form and a dark footer. Login/register/forgot all open
+  the existing `Login` component in a full-screen overlay (new
+  `initialMode` prop); reset/verification deep links auto-open it.
+  The native shell skips the page and goes straight to Login.
+- **Contact endpoint.** `POST superadmin/api/contact` validates the
+  landing form (honeypot `website` field gets a fake success), is
+  throttled per-IP (`contact.` limiter, 5/min), resolves the recipient
+  from `SaSetting support_email` (fallback `mail.from.address`) and
+  dispatches the queued `SendEmail` job. `GET superadmin/api/contact-info`
+  exposes the public support email/phone beside the form.
+- **In-app update prompt.** On sign-in (and session restore), native
+  builds compare the installed `versionCode` (`App.getInfo().build`)
+  against `public/app-version.json` — regenerated on every deploy by
+  `build-deploy.ps1` from `package.json` + `build.gradle`, so the
+  manifest can never disagree with the release being packaged. An
+  outdated shell gets `AppUpdatePrompt`: "Update now" opens
+  `downloads/sehacore.apk` in the system browser (same-keystore APK →
+  in-place update), "Update later" dismisses until the next login.
+  `minVersionCode` above the installed build makes the prompt
+  mandatory — no Later, no overlay/back dismiss. Web and offline
+  sessions are unaffected; the check fails closed.
+- **Today-scoped purchase metrics.** `PosDashboardController::stats`
+  returns `today_credit_purchases` (received value of orders with
+  `balance_due > 0`), `today_paid_purchases` (`total_paid`) and
+  `today_purchase_return` — scoped to the selected `date_from`/`date_to`
+  or the company-timezone "today" like the existing `today_*` sales
+  fields, with the same company + `BranchScope` filtering.
+
+### Changed
+- **Filter cards now collapse by default, system-wide.** Both
+  `ContextFilterStrip` and `FilterDropdown variant="section"` initialize
+  closed on every page — dashboard, all 24 POS report pages and ledger
+  views — and still persist the user's choice per `storageKey`. The
+  localStorage namespace moved `filters-section:` → `filters-open:`:
+  the old key auto-wrote `'1'` on every mount, so every existing client
+  had "open" saved and a flipped default under the same key could never
+  take effect.
+- **Dashboard KPI consolidation.** The all-time Net Sales / Credit
+  Sales / Paid Sales cards and the standalone Purchases section were
+  removed. The former purchases row now shows the today-scoped purchase
+  metrics — Today's Purchases (with order count), Today's Paid
+  Purchases, Today's Credit Purchases, Today's Purchase Return — with
+  titles that drop the "Today's" prefix when a date range is active, and
+  no section heading.
+- **`activeCount` union fix in `ContextFilterStrip`.** `branch_id: 'all'`
+  (the unfiltered union the strip emits on mount) no longer counts as an
+  active filter — the badge only appears for real selections, and the
+  `activeCount > 0` auto-open can no longer re-expand the collapsed card
+  on mount. The `section` variant already excluded union values.
+
 ## [1.5.0] — versionCode 10
 
 ### Added

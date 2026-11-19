@@ -18,10 +18,18 @@ class Holiday extends Model
         'name',
         'holiday_date',
         'is_recurring',
+        'status',
+        'withdrawn_reason',
     ];
 
     protected $casts = [
         'holiday_date' => 'date:Y-m-d',
         'is_recurring' => 'boolean',
     ];
+
+    /** Withdrawn rows stay for audit but are not holidays any more. */
+    public function scopeActive($q)
+    {
+        return $q->where('status', '!=', 'withdrawn');
+    }
 }

@@ -39,6 +39,14 @@ class WeeklyPlan extends Model
         'execution_approved_at',
         'execution_rejection_reason',
         'notes',
+        'client_request_id',
+        'is_late',
+        'late_reason',
+        'review_summary',
+        'review_achievements',
+        'review_challenges',
+        'review_next_focus',
+        'review_support_needed',
     ];
 
     protected $casts = [
@@ -48,6 +56,7 @@ class WeeklyPlan extends Model
         'plan_approved_at' => 'datetime',
         'execution_submitted_at' => 'datetime',
         'execution_approved_at' => 'datetime',
+        'is_late' => 'boolean',
     ];
 
     protected $appends = ['is_assigned'];

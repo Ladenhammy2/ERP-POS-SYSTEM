@@ -91,7 +91,17 @@ class PostingService
             // AR covers what the sale journal itself leaves unpaid; external
             // payment journals draw AR down separately.
             $this->push($lines, 'sale.receivable', round($grandTotal - $inlinePaid, 4), 'debit');
-            $this->push($lines, 'sale.discounts', $discounts, 'debit');
+
+            $loyaltyDiscount = round((float) ($sale->loyalty_discount_amount ?? 0), 4);
+            if ($loyaltyDiscount > 0.0001 && class_exists(\Modules\LoyaltyPromotions\Services\LoyaltyAccountingBridge::class)) {
+                $loyaltyKey = \Modules\LoyaltyPromotions\Services\LoyaltyAccountingBridge::resolveLoyaltyAccountKey($sale->company_id);
+                $ordinaryDiscounts = max(0.0, round($discounts - $loyaltyDiscount, 4));
+                $this->push($lines, $loyaltyKey, $loyaltyDiscount, 'debit');
+                $this->push($lines, 'sale.discounts', $ordinaryDiscounts, 'debit');
+            } else {
+                $this->push($lines, 'sale.discounts', $discounts, 'debit');
+            }
+
             $this->push($lines, 'sale.revenue', $revenue, 'credit');
             $this->push($lines, 'sale.tax_payable', $tax, 'credit');
 

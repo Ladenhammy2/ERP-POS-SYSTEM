@@ -470,6 +470,12 @@ class CompanyController extends Controller
         };
     }
 
+    /** The update validation contract — shared with assistant tooling. */
+    public function rulesFor(?Company $company = null): array
+    {
+        return $this->rules($company);
+    }
+
     private function rules(?Company $company = null): array
     {
         return [

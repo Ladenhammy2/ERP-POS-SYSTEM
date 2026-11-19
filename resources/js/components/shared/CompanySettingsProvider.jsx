@@ -62,7 +62,7 @@ export function CompanySettingsProvider({ children }) {
         defaultPagination: company?.default_pagination ? Number(company.default_pagination) : 10,
         posIdleLockMinutes: company?.pos_idle_lock_minutes ? Number(company.pos_idle_lock_minutes) : 5,
         liveRefreshSeconds: company?.page_live_refresh_seconds ? Number(company.page_live_refresh_seconds) : 0,
-        defaultCurrencyPrecision: company?.default_currency_precision ? Number(company.default_currency_precision) : 2,
+        defaultCurrencyPrecision: company?.default_currency_precision != null ? Number(company.default_currency_precision) : 2,
         currencySymbolPosition: company?.currency_symbol_position || 'after',
         receiptSettings: company?.receipt_settings || {},
         // Display uses the ISO 4217 code ("KES", "USD") — stored symbols are

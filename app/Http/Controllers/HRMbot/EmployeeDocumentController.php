@@ -63,8 +63,11 @@ class EmployeeDocumentController extends Controller
         $requiredTypes = DocumentType::where('is_required', true)
             ->where('is_active', true)
             ->where(function ($q) use ($employee) {
+                // LIKE on the JSON text is the portable equivalent of
+                // JSON_CONTAINS for a flat string array (sqlite has no
+                // JSON_CONTAINS; production runs MySQL).
                 $q->whereNull('applicable_employment_types')
-                  ->orWhereRaw('JSON_CONTAINS(applicable_employment_types, ?)', ['"' . $employee->employment_type . '"']);
+                  ->orWhere('applicable_employment_types', 'like', '%"' . $employee->employment_type . '"%');
             })
             ->get();
 
@@ -112,7 +115,7 @@ class EmployeeDocumentController extends Controller
         $types = DocumentType::where('is_active', true)
             ->where(function ($q) use ($employee) {
                 $q->whereNull('applicable_employment_types')
-                  ->orWhereRaw('JSON_CONTAINS(applicable_employment_types, ?)', ['"' . $employee->employment_type . '"']);
+                  ->orWhere('applicable_employment_types', 'like', '%"' . $employee->employment_type . '"%');
             })
             ->orderBy('is_required', 'desc')
             ->orderBy('name')
@@ -160,6 +163,15 @@ class EmployeeDocumentController extends Controller
             $doc->days_until_expiry = now()->startOfDay()->diffInDays($version->expiry_date, false);
         }
 
+        DocumentAuditLog::create([
+            'company_id' => $doc->company_id,
+            'employee_document_id' => $doc->id,
+            'document_version_id' => $version?->id,
+            'user_id' => Auth::id(),
+            'action' => 'viewed',
+            'ip_address' => $request->ip(),
+        ]);
+
         return response()->json(['data' => $doc]);
     }
 
@@ -180,6 +192,9 @@ class EmployeeDocumentController extends Controller
             // never a bare scalar.
             'metadata' => ['nullable', 'json', 'max:65535'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            // Why the file is being replaced — required when the record is
+            // already approved (amendment trail).
+            'reason' => ['nullable', 'string', 'max:2000'],
         ]);
 
         if (isset($validated['metadata']) && !is_array(json_decode($validated['metadata'], true))) {
@@ -263,6 +278,14 @@ class EmployeeDocumentController extends Controller
             ->first();
 
         if ($existingDoc && ($replaceTarget !== null || !$type->allow_multiple)) {
+            // Replacing an approved (verified) record needs an amendment
+            // reason — it lands on the 'replaced' audit row.
+            if ($existingDoc->status === 'approved' && empty($validated['reason'])) {
+                return response()->json([
+                    'message' => 'A reason is required to replace a verified document.',
+                ], 422);
+            }
+
             // This is a replacement — create new version
             $versionNumber = ($existingDoc->versions()->max('version_number') ?? 0) + 1;
             $storageKey = 'documents/' . $employee->company_id . '/' . $employee->id . '/' . Str::uuid() . '.' . $extension;
@@ -283,7 +306,7 @@ class EmployeeDocumentController extends Controller
                         'document_number' => $validated['document_number'] ?? null,
                         'issue_date' => $validated['issue_date'] ?? null,
                         'expiry_date' => $validated['expiry_date'] ?? null,
-                        'metadata' => $validated['metadata'] ? json_decode($validated['metadata'], true) : null,
+                        'metadata' => isset($validated['metadata']) ? json_decode($validated['metadata'], true) : null,
                         'uploaded_by' => Auth::id(),
                         'status' => 'pending_review',
                         'notes' => $validated['notes'] ?? null,
@@ -307,6 +330,7 @@ class EmployeeDocumentController extends Controller
                         'action' => 'replaced',
                         'old_status' => $oldStatus,
                         'new_status' => 'pending_review',
+                        'reason' => $validated['reason'] ?? null,
                         'ip_address' => $request->ip(),
                     ]);
                 });

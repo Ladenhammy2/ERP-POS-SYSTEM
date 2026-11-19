@@ -105,19 +105,12 @@ class DepartmentController extends Controller
             ], 200);
         }
 
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'code' => ['required', 'string', 'max:50', \App\Support\TenantRule::unique('departments', 'code')],
-            'description' => ['nullable', 'string', 'max:1000'],
-            'head_of_department_id' => ['nullable', \App\Support\TenantRule::existsForBranch('employees')],
-            'status' => ['required', Rule::in(['active', 'inactive'])],
-            'branch_id' => $this->companyHasBranches()
-                ? ['required', 'integer', \App\Support\TenantRule::exists('branches')]
-                : ['nullable', 'integer', \App\Support\TenantRule::exists('branches')],
+        $validated = $request->validate($this->validationRules() + [
             \App\Support\Idempotent::FIELD => \App\Support\Idempotent::rule(),
         ]);
 
         BranchScope::assertCanAccess($validated['branch_id'] ?? null);
+        $this->assertActiveHead($validated['head_of_department_id'] ?? null);
 
         $department = \App\Support\Idempotent::run(
             $request, Department::class, fn () => Department::create($validated)
@@ -149,18 +142,10 @@ class DepartmentController extends Controller
 
     public function update(Request $request, Department $department): JsonResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'code' => ['required', 'string', 'max:50', \App\Support\TenantRule::unique('departments', 'code')->ignore($department->id)],
-            'description' => ['nullable', 'string', 'max:1000'],
-            'head_of_department_id' => ['nullable', \App\Support\TenantRule::existsForBranch('employees')],
-            'status' => ['required', Rule::in(['active', 'inactive'])],
-            'branch_id' => $this->companyHasBranches()
-                ? ['required', 'integer', \App\Support\TenantRule::exists('branches')]
-                : ['nullable', 'integer', \App\Support\TenantRule::exists('branches')],
-        ]);
+        $validated = $request->validate($this->validationRules($department));
 
         BranchScope::assertCanAccess($validated['branch_id'] ?? null);
+        $this->assertActiveHead($validated['head_of_department_id'] ?? null);
 
         $oldValues = $department->getAttributes();
 
@@ -209,6 +194,44 @@ class DepartmentController extends Controller
         return response()->json([
             'message' => 'Department deleted successfully',
         ]);
+    }
+
+    /**
+     * Single source of truth for the department form's rules — the assistant's
+     * get_form_schema tool reads this same method, so the two never diverge.
+     */
+    public function validationRules(?Department $department = null): array
+    {
+        $code = \App\Support\TenantRule::unique('departments', 'code');
+        if ($department) {
+            $code->ignore($department->id);
+        }
+
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            'code' => ['required', 'string', 'max:50', $code],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'head_of_department_id' => ['nullable', \App\Support\TenantRule::existsForBranch('employees')],
+            'status' => ['required', Rule::in(['active', 'inactive'])],
+            'branch_id' => $this->companyHasBranches()
+                ? ['required', 'integer', \App\Support\TenantRule::exists('branches')]
+                : ['nullable', 'integer', \App\Support\TenantRule::exists('branches')],
+        ];
+    }
+
+    /**
+     * The head must be an active employee — existsForBranch only proves the
+     * person exists in scope, not that they're still employable. Branch
+     * scope is bypassed to match how head labels resolve on the list.
+     */
+    private function assertActiveHead(?int $headId): void
+    {
+        if ($headId
+            && ! Employee::withoutGlobalScope('branch')->whereKey($headId)->where('status', 'active')->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'head_of_department_id' => 'The department head must be an active employee.',
+            ]);
+        }
     }
 
     private function logAudit(string $action, ?Department $department, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null): void

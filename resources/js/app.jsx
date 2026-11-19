@@ -1,17 +1,23 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import axios from 'axios';
+import { Capacitor } from '@capacitor/core';
 import Login from './components/Login';
 import SplashScreen from './components/SplashScreen';
 import SubscriptionGate from './components/SubscriptionGate';
 import PasswordConfirmGate from './components/shared/PasswordConfirmGate';
 import WhatsNewModal from './components/shared/WhatsNewModal';
+import AppUpdatePrompt from './components/shared/AppUpdatePrompt';
 import { CompanySettingsProvider, LiveRefreshProvider } from './components/shared';
 import { modulePages } from './moduleRegistry';
 import { SYSTEM_UPDATES } from './modules/admin/systemUpdates';
 import { registerPush, unregisterPush } from './native/pushNotifications';
+import { checkAppUpdate } from './native/appUpdate';
 
 const Dashboard = lazy(() => import('./components/Dashboard'));
 const EmployeePortal = lazy(() => import('./modules/portal').then((m) => ({ default: m.EmployeePortal })));
+// Marketing page — web guests only; the native shell goes straight to
+// Login since installed users don't need the pitch.
+const LandingPage = lazy(() => import('./landing/LandingPage'));
 
 // Public self-registration comes from the Superadmin module — absent or
 // disabled, the login page simply doesn't offer a sign-up link.
@@ -161,6 +167,7 @@ function ForcePasswordChangeScreen({ user, onChanged, onLogout }) {
 
 export default function App() {
     const [user, setUser] = useState(null);
+    const [appUpdate, setAppUpdate] = useState(null);
     const [loading, setLoading] = useState(true);
     const [splashMinElapsed, setSplashMinElapsed] = useState(false);
     const [splashGone, setSplashGone] = useState(false);
@@ -281,6 +288,14 @@ export default function App() {
         return () => window.removeEventListener('app:session-expired', onExpired);
     }, [user?.id]);
 
+    // App-update check — fires once per sign-in (and once per session for
+    // already-authenticated reloads). Native-only; returns null on web.
+    // "Update later" clears it until the next login remounts the app.
+    useEffect(() => {
+        if (!user) return;
+        checkAppUpdate().then(setAppUpdate);
+    }, [user?.id]);
+
     // Mid-session revocation: a non-admin, non-employee account whose role has
     // been stripped of all permissions has nothing to do here. New logins are
     // denied by the login gate; this catches sessions that were already open.
@@ -353,7 +368,11 @@ export default function App() {
         )
     ) : (
         <Suspense fallback={<PageLoader />}>
-            <Login onLogin={handleLogin} registerComponent={SaRegisterPage} />
+            {Capacitor.isNativePlatform() ? (
+                <Login onLogin={handleLogin} registerComponent={SaRegisterPage} />
+            ) : (
+                <LandingPage onLogin={handleLogin} registerComponent={SaRegisterPage} />
+            )}
         </Suspense>
     );
 
@@ -364,6 +383,10 @@ export default function App() {
             {/* SA-05 — 423 → re-auth modal → replay; active for any
                 signed-in screen, inert when no 423 arrives */}
             <PasswordConfirmGate />
+            {/* APK update prompt — native only, sits above everything
+                (incl. the what's-new modal) since an outdated shell is the
+                more urgent notice */}
+            <AppUpdatePrompt update={appUpdate} onClose={() => setAppUpdate(null)} />
         </>
     );
 }

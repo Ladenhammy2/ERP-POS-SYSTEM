@@ -38,8 +38,12 @@ class Meeting extends Model
         'organizer_user_id',
         'created_by',
         'updated_by',
+        'is_private',
+        'is_all_day',
+        'client_request_id',
         'completed_at',
         'cancelled_at',
+        'cancellation_reason',
         'notes',
     ];
 
@@ -47,6 +51,8 @@ class Meeting extends Model
     {
         return [
             'meeting_date' => 'date:Y-m-d',
+            'is_private' => 'boolean',
+            'is_all_day' => 'boolean',
             'completed_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
@@ -70,7 +76,7 @@ class Meeting extends Model
     public function attendees(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'meeting_user')
-            ->withPivot(['rsvp_status', 'notified_at', 'reminder_1h_sent_at', 'reminder_30m_sent_at', 'started_notification_sent_at', 'completed_notification_sent_at'])
+            ->withPivot(['rsvp_status', 'rsvp_comment', 'notified_at', 'reminder_1h_sent_at', 'reminder_30m_sent_at', 'started_notification_sent_at', 'completed_notification_sent_at', 'custom_reminders', 'reminders_sent'])
             ->withTimestamps();
     }
 }

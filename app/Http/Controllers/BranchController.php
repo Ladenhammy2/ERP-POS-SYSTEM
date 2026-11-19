@@ -115,7 +115,7 @@ class BranchController extends Controller
         'grants' => 'branch_user',
     ];
 
-    private function decorate($branches): void
+    public function decorate($branches): void
     {
         $ids = $branches->pluck('id');
         $sessionBranchId = (int) session('current_branch_id');

@@ -9,6 +9,7 @@ use App\Http\Controllers\Concerns\SortsTable;
 use App\Models\HRMbot\Allowance;
 use App\Models\HRMbot\EmployeeAllowance;
 use App\Models\HRMbot\AuditLog;
+use App\Models\HRMbot\PayslipItem;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\Rule;
@@ -142,17 +143,7 @@ class AllowanceController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'code' => ['required', 'string', 'max:50', \App\Support\TenantRule::unique('allowances', 'code')],
-            'description' => ['nullable', 'string', 'max:2000'],
-            'type' => ['required', Rule::in(['fixed', 'percentage'])],
-            'amount' => ['nullable', 'numeric', 'min:0'],
-            'percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'currency_code' => ['required', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode()],
-            'calculation_base' => ['required', Rule::in(['basic_salary', 'gross_salary'])],
-            'status' => ['required', Rule::in(['active', 'inactive'])],
-        ]);
+        $validated = $request->validate($this->validationRules());
 
         $allowance = Allowance::create($validated);
 
@@ -175,17 +166,7 @@ class AllowanceController extends Controller
 
     public function update(Request $request, Allowance $allowance): JsonResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'code' => ['required', 'string', 'max:50', \App\Support\TenantRule::unique('allowances', 'code')->ignore($allowance->id)],
-            'description' => ['nullable', 'string', 'max:2000'],
-            'type' => ['required', Rule::in(['fixed', 'percentage'])],
-            'amount' => ['nullable', 'numeric', 'min:0'],
-            'percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'currency_code' => ['required', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode($allowance->currency_code)],
-            'calculation_base' => ['required', Rule::in(['basic_salary', 'gross_salary'])],
-            'status' => ['required', Rule::in(['active', 'inactive'])],
-        ]);
+        $validated = $request->validate($this->validationRules($allowance));
 
         $oldValues = $allowance->getAttributes();
 
@@ -201,6 +182,21 @@ class AllowanceController extends Controller
 
     public function destroy(Allowance $allowance): JsonResponse
     {
+        // Never hard-delete an allowance that already reached processed
+        // payslips — its history must survive. Payslip items link back
+        // by type+name only (no FK), so match this type's name on items
+        // belonging to payslips of employees who hold an assignment.
+        $used = PayslipItem::where('type', 'allowance')
+            ->where('name', $allowance->name)
+            ->whereHas('payslip', fn ($q) => $q
+                ->where('company_id', $allowance->company_id)
+                ->whereIn('employee_id', $allowance->employeeAllowances()->select('employee_id'))
+                ->where('status', '!=', 'draft'))
+            ->exists();
+        if ($used) {
+            abort(422, "\"{$allowance->name}\" already appears on processed payslips — deactivate it (set status to inactive) instead of deleting, so history stays intact.");
+        }
+
         $oldValues = $allowance->getAttributes();
         $allowanceName = $allowance->name;
 
@@ -219,6 +215,31 @@ class AllowanceController extends Controller
         }
 
         return response()->json(['message' => 'Allowance deleted successfully']);
+    }
+
+    /**
+     * Single source of truth for the allowance type form's rules — the
+     * assistant's get_form_schema tool reads this same method, so the two
+     * never diverge.
+     */
+    public function validationRules(?Allowance $allowance = null): array
+    {
+        $code = \App\Support\TenantRule::unique('allowances', 'code');
+        if ($allowance) {
+            $code->ignore($allowance->id);
+        }
+
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            'code' => ['required', 'string', 'max:50', $code],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'type' => ['required', Rule::in(['fixed', 'percentage'])],
+            'amount' => ['nullable', 'numeric', 'min:0'],
+            'percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'currency_code' => ['required', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode($allowance?->currency_code)],
+            'calculation_base' => ['required', Rule::in(['basic_salary', 'gross_salary'])],
+            'status' => ['required', Rule::in(['active', 'inactive'])],
+        ];
     }
 
     private function logAudit(string $action, ?Allowance $allowance, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null): void

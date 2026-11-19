@@ -2,9 +2,9 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { getAppVersion } from '../native/appVersion';
 
-export default function Login({ onLogin, registerComponent: RegisterComponent = null }) {
+export default function Login({ onLogin, registerComponent: RegisterComponent = null, initialMode = 'login' }) {
     const params = new URLSearchParams(window.location.search);
-    const [mode, setMode] = useState(params.get('reset_token') ? 'reset' : 'login'); // 'login' | 'register' | 'forgot' | 'reset'
+    const [mode, setMode] = useState(params.get('reset_token') ? 'reset' : initialMode); // 'login' | 'register' | 'forgot' | 'reset'
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [passwordConfirm, setPasswordConfirm] = useState('');

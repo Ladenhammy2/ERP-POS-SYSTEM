@@ -3,6 +3,7 @@
 namespace App\Models\HRMbot;
 
 use App\Models\BelongsToCompany;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

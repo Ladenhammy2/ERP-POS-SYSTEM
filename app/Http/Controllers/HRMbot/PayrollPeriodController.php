@@ -87,15 +87,7 @@ class PayrollPeriodController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'start_date' => ['required', 'date'],
-            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
-            'status' => ['required', Rule::in(['active', 'inactive'])],
-            // 0 = company-level period (covers every branch) — unrestricted
-            // users only; a filled id is assertCanAccess-gated.
-            'branch_id' => ['nullable', 'integer', 'min:0'],
-        ]);
+        $validated = $request->validate($this->validationRules(true));
 
         $branchId = BranchScope::writableBranchId($request, session('current_branch_id') ? (int) session('current_branch_id') : null);
 
@@ -153,12 +145,7 @@ class PayrollPeriodController extends Controller
     {
         $this->assertWritable($payrollPeriod);
 
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'start_date' => ['required', 'date'],
-            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
-            'status' => ['required', Rule::in(['active', 'inactive'])],
-        ]);
+        $validated = $request->validate($this->validationRules(false));
 
         if ($this->nameExists($validated['name'], $payrollPeriod->id, $payrollPeriod->branch_id)) {
             return response()->json([
@@ -207,6 +194,27 @@ class PayrollPeriodController extends Controller
      * Whether another payroll period already has the same name in the
      * same company/branch scope.
      */
+    /**
+     * Single source of truth for the period form's rules — the assistant's
+     * get_form_schema tool reads this same method, so the two never diverge.
+     */
+    public function validationRules(bool $creating = true): array
+    {
+        $rules = [
+            'name' => ['required', 'string', 'max:255'],
+            'start_date' => ['required', 'date'],
+            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
+            'status' => ['required', Rule::in(['active', 'inactive'])],
+        ];
+        if ($creating) {
+            // 0 = company-level period (covers every branch) — unrestricted
+            // users only; a filled id is assertCanAccess-gated.
+            $rules['branch_id'] = ['nullable', 'integer', 'min:0'];
+        }
+
+        return $rules;
+    }
+
     private function nameExists(string $name, ?int $excludeId, ?int $branchId): bool
     {
         return PayrollPeriod::withoutGlobalScope('branch')

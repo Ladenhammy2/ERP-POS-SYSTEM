@@ -76,6 +76,13 @@ export default defineConfig({
             output: {
                 manualChunks(id) {
                     if (id.includes('node_modules')) {
+                        // mermaid + its heavy dep tree — only fetched on demand
+                        // when the assistant renders a diagram (dynamic import).
+                        if (id.includes('mermaid') || id.includes('/d3') || id.includes('dagre')
+                            || id.includes('cytoscape') || id.includes('elkjs') || id.includes('katex')
+                            || id.includes('roughjs') || id.includes('khroma')) {
+                            return 'vendor-mermaid';
+                        }
                         if (id.includes('apexcharts')) return 'vendor-apexcharts';
                         if (id.includes('@fullcalendar')) return 'vendor-fullcalendar';
                         if (id.includes('react-pdf') || id.includes('pdfjs')) return 'vendor-pdf';

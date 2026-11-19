@@ -21,8 +21,11 @@ function emit() {
     window.dispatchEvent(new CustomEvent(OUTBOX_EVENT));
 }
 
-/** Append a mutation. `payload` is the exact body the real endpoint takes. */
-export async function enqueue(type, payload, { registerId = null, branchId = null, offlineRef = null, display = null } = {}) {
+/** Append a mutation. `payload` is the exact body the real endpoint takes.
+ *  `clientSnapshot` is what the device itself computed (grand total, points
+ *  redeemed/earned, applied promo versions) — the server diffs it against
+ *  the committed sale to write lp_offline_audits discrepancy rows. */
+export async function enqueue(type, payload, { registerId = null, branchId = null, offlineRef = null, display = null, clientSnapshot = null } = {}) {
     const row = {
         scope: currentScope(),
         type,
@@ -30,6 +33,7 @@ export async function enqueue(type, payload, { registerId = null, branchId = nul
         register_id: registerId,
         branch_id: branchId,
         offline_ref: offlineRef,
+        client_snapshot: clientSnapshot,
         client_request_id: payload?.client_request_id || crypto.randomUUID(),
         // Two clocks, two uses: the instant for occurred_at auditing, and
         // the cashier's local calendar date for sale_date — UTC substring
@@ -85,12 +89,22 @@ export async function getItem(seq) {
     return offlineDb.outbox.get(seq);
 }
 
-/** Cashier voids an un-synced sale — restore its local stock drawdown. */
+/** Cashier voids an un-synced sale — restore its local stock drawdown,
+ *  points drawdown, and single-use code marks. */
 export async function voidItem(seq) {
     const row = await offlineDb.outbox.get(seq);
     if (!row || row.status === 'SYNCED') return false;
     if (row.type === 'sale' && row.payload?.items) {
         await restoreDrawdown(row.payload.items);
+    }
+    if (row.type === 'sale' && row.client_snapshot) {
+        const { restorePointsDelta, unmarkCodesUsed } = await import('./offlineStore');
+        if (row.client_snapshot.customer_id && row.client_snapshot.points_delta) {
+            await restorePointsDelta(row.client_snapshot.customer_id, row.client_snapshot.points_delta);
+        }
+        if (row.client_snapshot.codes?.length) {
+            await unmarkCodesUsed(row.client_snapshot.codes);
+        }
     }
     await offlineDb.outbox.update(seq, { status: 'VOIDED', error: null });
     emit();
@@ -126,6 +140,7 @@ export async function drainOutbox() {
             offline_ref: r.offline_ref,
             register_id: r.register_id,
             branch_id: r.branch_id,
+            client_snapshot: r.client_snapshot || undefined,
             payload: r.payload,
         }));
 
@@ -161,7 +176,7 @@ export async function drainOutbox() {
  * The local receipt/hold snapshot attached to a sale outbox row — kept for
  * the review screen and offline reprints.
  */
-export function saleDisplaySnapshot({ cart, totals, payment, customer, offlineRef, register }) {
+export function saleDisplaySnapshot({ cart, totals, payment, customer, offlineRef, register, appliedPromos = [], loyalty = null }) {
     return {
         offline_ref: offlineRef,
         register_no: register?.register_no || null,
@@ -175,11 +190,23 @@ export function saleDisplaySnapshot({ cart, totals, payment, customer, offlineRe
             discount_type: r.discount_type,
             tax_rate: parseFloat(r.tax_rate) || 0,
             total: (parseFloat(r.quantity) || 0) * (parseFloat(r.unit_price) || 0),
+            promos: (r.applied_promotions || []).map((p) => ({ name: p.name, amount: p.amount })),
         })),
+        applied_promotions: (appliedPromos || []).map((p) => ({
+            name: p.name, code: p.code || null, amount: parseFloat(p.amount) || 0,
+        })),
+        loyalty: loyalty ? {
+            points_redeemed: parseInt(loyalty.points_redeemed, 10) || 0,
+            points_earned: parseInt(loyalty.points_earned, 10) || 0,
+            redemption_discount: parseFloat(loyalty.redemption_discount) || 0,
+            new_balance: loyalty.new_balance ?? null,
+        } : null,
         totals: {
             subtotal: totals?.subTotal ?? totals?.subtotal ?? 0,
             tax: totals?.taxTotal ?? totals?.tax ?? 0,
             discount: totals?.discountTotal ?? totals?.discount ?? 0,
+            promo: totals?.promoTotal ?? totals?.promo ?? 0,
+            points: totals?.pointsDiscount ?? totals?.points ?? 0,
             grand: totals?.grandTotal ?? totals?.grand ?? 0,
         },
         payment: payment ? { method: payment.method, amount: payment.amount } : null,

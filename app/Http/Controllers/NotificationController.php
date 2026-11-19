@@ -15,7 +15,7 @@ class NotificationController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = Auth::user();
-        $query = $user->notifications();
+        $query = $this->inboxQuery($user);
 
         // Company-scoped rows only surface while that company is active —
         // a user in several tenants must not see company B's alerts while
@@ -23,10 +23,6 @@ class NotificationController extends Controller
         // JSON key is kept as a read-fallback for rows written between the
         // column landing and the NotificationSent listener taking over.
         // Rows with neither are user-level (security/system) and always show.
-        $companyId = session('current_company_id');
-        if ($companyId) {
-            $query->where(fn ($q) => $this->scopeToCompany($q, $companyId));
-        }
 
         if ($request->filled('status')) {
             if ($request->status === 'read') {
@@ -72,10 +68,7 @@ class NotificationController extends Controller
             ];
         });
 
-        $unread = $user->unreadNotifications();
-        if ($companyId) {
-            $unread->where(fn ($q) => $this->scopeToCompany($q, $companyId));
-        }
+        $unread = $this->inboxQuery($user)->whereNull('notifications.read_at');
 
         return response()->json(array_merge($notifications->toArray(), [
             'unread_count' => $unread->count(),
@@ -86,7 +79,7 @@ class NotificationController extends Controller
     {
         $user = Auth::user();
 
-        $notification = $user->notifications()->where('id', $id)->first();
+        $notification = $this->inboxQuery($user)->where('id', $id)->first();
 
         if (!$notification) {
             return response()->json(['message' => 'Notification not found.'], 404);
@@ -97,27 +90,31 @@ class NotificationController extends Controller
         return response()->json(['message' => 'Notification marked as read.']);
     }
 
-    public function markAllAsRead(): JsonResponse
+    public function markAllAsRead(?array $ids = null): JsonResponse
     {
         $user = Auth::user();
 
         // The bell only shows this company's rows (plus user-level ones) —
         // "mark all" clears exactly that set. Foreign-company alerts stay
         // unread until the user switches companies and sees them.
-        $unread = $user->unreadNotifications();
-        if ($companyId = session('current_company_id')) {
-            $unread->where(fn ($q) => $this->scopeToCompany($q, $companyId));
-        }
-        $unread->get()->markAsRead();
+        $updated = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $ids) {
+            $query = $this->inboxQuery($user)->whereNull('notifications.read_at');
+            if ($ids === null) return $query->update(['read_at' => now()]);
+            $count = 0;
+            foreach (array_chunk($ids, 500) as $chunk) {
+                $count += (clone $query)->whereIn('notifications.id', $chunk)->update(['read_at' => now()]);
+            }
+            return $count;
+        });
 
-        return response()->json(['message' => 'All notifications marked as read.']);
+        return response()->json(['message' => 'All notifications marked as read.', 'updated_count' => $updated]);
     }
 
     public function markAsUnread(string $id): JsonResponse
     {
         $user = Auth::user();
 
-        $notification = $user->notifications()->where('id', $id)->first();
+        $notification = $this->inboxQuery($user)->where('id', $id)->first();
 
         if (!$notification) {
             return response()->json(['message' => 'Notification not found.'], 404);
@@ -132,7 +129,7 @@ class NotificationController extends Controller
     {
         $user = Auth::user();
 
-        $notification = $user->notifications()->where('id', $id)->first();
+        $notification = $this->inboxQuery($user)->where('id', $id)->first();
 
         if (!$notification) {
             return response()->json(['message' => 'Notification not found.'], 404);
@@ -157,6 +154,26 @@ class NotificationController extends Controller
      * (or written in the listener gap) fall back to `data->company_id`.
      * NULL in both = user-level alert, visible in every company context.
      */
+    public function inboxQuery($user)
+    {
+        $query = $user->notifications()->reorder();
+        $companyId = (int) session('current_company_id');
+        if (! $companyId) {
+            return $query->whereNull('notifications.company_id')->whereNull('notifications.data->company_id');
+        }
+        abort_unless($user->accessibleCompanies()->contains('id', $companyId), 403, 'Company not accessible.');
+        $query->where(fn ($q) => $this->scopeToCompany($q, $companyId));
+        $ids = $user->accessibleBranchIds($companyId);
+        $pin = session('current_branch_id');
+        if ($pin) {
+            \App\Support\BranchScope::assertCanAccess((int) $pin);
+            $ids = [(int) $pin];
+        }
+        $ids ??= \App\Models\Branch::where('company_id', $companyId)->pluck('id')->all();
+        $query->where(fn ($q) => $q->whereNull('notifications.data->branch_id')->orWhereIn('notifications.data->branch_id', $ids));
+        return $query;
+    }
+
     private function scopeToCompany($query, int $companyId): void
     {
         $query->where(function ($w) use ($companyId) {

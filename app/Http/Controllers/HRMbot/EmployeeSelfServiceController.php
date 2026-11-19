@@ -447,7 +447,8 @@ class EmployeeSelfServiceController extends Controller
         $this->assertEmployeeActiveIfExists();
 
         $validated = $request->validate([
-            'rsvp_status' => ['required', 'in:accepted,declined'],
+            'rsvp_status' => ['required', 'in:accepted,declined,tentative'],
+            'rsvp_comment' => ['nullable', 'string', 'max:1000'],
         ]);
 
         $userId = Auth::id();
@@ -471,6 +472,8 @@ class EmployeeSelfServiceController extends Controller
         \Illuminate\Support\Facades\DB::transaction(function () use ($meeting, $userId, $validated, $oldStatus) {
             $meeting->attendees()->updateExistingPivot($userId, [
                 'rsvp_status' => $validated['rsvp_status'],
+                'rsvp_comment' => isset($validated['rsvp_comment'])
+                    ? \App\Services\HtmlSanitizer::clean($validated['rsvp_comment']) : null,
             ]);
 
             AuditLog::create([
@@ -521,13 +524,13 @@ class EmployeeSelfServiceController extends Controller
             'currency_code' => ['required', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode()],
             'reason' => ['required', 'string', 'max:2000'],
             'requested_month' => ['required', 'string', 'regex:/^\d{4}-\d{2}$/'],
-            'installments' => ['nullable', 'integer', 'min:1', 'max:12'],
+            'installments' => ['nullable', 'integer', 'min:1', 'max:' . AdvanceSalaryService::MAX_INSTALLMENTS],
         ]);
 
         // A deduction schedule is booked against a real payroll month —
         // reject months outside the current + next-3 window.
         $requestedMonth = Carbon::createFromFormat('Y-m', $validated['requested_month'])->startOfMonth();
-        if ($requestedMonth->lt(now()->startOfMonth()) || $requestedMonth->gt(now()->addMonths(3)->startOfMonth())) {
+        if ($requestedMonth->lt(now()->startOfMonth()) || $requestedMonth->gt(now()->addMonths(AdvanceSalaryService::REQUEST_MONTH_WINDOW)->startOfMonth())) {
             return response()->json([
                 'message' => 'requested_month must be the current month or one of the next three.',
             ], 422);

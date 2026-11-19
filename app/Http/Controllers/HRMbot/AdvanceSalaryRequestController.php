@@ -123,6 +123,14 @@ class AdvanceSalaryRequestController extends Controller
             ], 422);
         }
 
+        // Maker-checker: the requester can never approve their own
+        // advance — approval posts the disbursement journal.
+        if ($advanceSalaryRequest->employee?->user_id && (int) $advanceSalaryRequest->employee->user_id === (int) Auth::id()) {
+            return response()->json([
+                'message' => 'You cannot approve your own advance salary request.',
+            ], 422);
+        }
+
         $validated = $request->validate([
             'admin_remarks' => ['nullable', 'string', 'max:2000'],
             'payment_account_id' => ['nullable', \App\Support\AccountingPoster::paymentAccountRule(), \App\Support\AccountingPoster::paymentAccountBranchRule($advanceSalaryRequest->branch_id)],
@@ -199,6 +207,13 @@ class AdvanceSalaryRequestController extends Controller
             ], 422);
         }
 
+        // Maker-checker: decision steps belong to a different user.
+        if ($advanceSalaryRequest->employee?->user_id && (int) $advanceSalaryRequest->employee->user_id === (int) Auth::id()) {
+            return response()->json([
+                'message' => 'You cannot reject your own advance salary request.',
+            ], 422);
+        }
+
         $validated = $request->validate([
             'admin_remarks' => ['required', 'string', 'max:2000'],
         ]);
@@ -225,6 +240,13 @@ class AdvanceSalaryRequestController extends Controller
         if (!in_array($advanceSalaryRequest->status, ['pending', 'stalled'])) {
             return response()->json([
                 'message' => 'Only pending or stalled requests can be stalled.',
+            ], 422);
+        }
+
+        // Maker-checker: decision steps belong to a different user.
+        if ($advanceSalaryRequest->employee?->user_id && (int) $advanceSalaryRequest->employee->user_id === (int) Auth::id()) {
+            return response()->json([
+                'message' => 'You cannot stall your own advance salary request.',
             ], 422);
         }
 

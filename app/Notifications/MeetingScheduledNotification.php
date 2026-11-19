@@ -100,6 +100,7 @@ class MeetingScheduledNotification extends Notification
         return [
             'meeting_id' => $this->meeting->id,
             'company_id' => $this->meeting->company_id,
+            'branch_id' => $this->meeting->branch_id,
             'title' => $this->meeting->title,
             'meeting_date' => $this->meeting->meeting_date->format('Y-m-d'),
             'start_time' => $this->meeting->start_time,

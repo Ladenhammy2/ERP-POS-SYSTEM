@@ -69,27 +69,7 @@ class DocumentTypeController extends Controller
         // restricted holders read but never mutate them.
         BranchScope::assertCanViewCompanyLevel();
 
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'category' => ['required', Rule::in([
-                'identity', 'employment', 'education', 'tax', 'payroll',
-                'compliance', 'medical', 'performance', 'disciplinary', 'training', 'other',
-            ])],
-            'description' => ['nullable', 'string', 'max:2000'],
-            'is_required' => ['nullable', 'boolean'],
-            'applicable_employment_types' => ['nullable', 'array', 'max:20'],
-            'applicable_employment_types.*' => ['string', Rule::in(['full_time', 'part_time', 'contract', 'intern'])],
-            'allowed_extensions' => ['nullable', 'array', 'max:20'],
-            'allowed_extensions.*' => ['string', 'max:10'],
-            'max_file_size_kb' => ['nullable', 'integer', 'min:1'],
-            'requires_expiry' => ['nullable', 'boolean'],
-            'expiry_warning_days' => ['nullable', 'integer', 'min:1'],
-            'requires_approval' => ['nullable', 'boolean'],
-            'allow_replacement' => ['nullable', 'boolean'],
-            'allow_multiple' => ['nullable', 'boolean'],
-            'retention_years' => ['nullable', 'integer', 'min:1'],
-            'is_active' => ['nullable', 'boolean'],
-        ]);
+        $validated = $request->validate($this->validationRules());
 
         $type = DB::transaction(function () use ($validated) {
             $type = DocumentType::create(array_merge($validated, ['branch_id' => null]));
@@ -105,18 +85,10 @@ class DocumentTypeController extends Controller
         ], 201);
     }
 
-    public function show(DocumentType $documentType): JsonResponse
+    /** The live field dictionary — also consumed by the assistant's form-schema tool. */
+    public function validationRules(): array
     {
-        $this->logAudit('viewed', $documentType);
-
-        return response()->json(['data' => $documentType]);
-    }
-
-    public function update(Request $request, DocumentType $documentType): JsonResponse
-    {
-        BranchScope::assertCanViewCompanyLevel();
-
-        $validated = $request->validate([
+        return [
             'name' => ['required', 'string', 'max:255'],
             'category' => ['required', Rule::in([
                 'identity', 'employment', 'education', 'tax', 'payroll',
@@ -136,7 +108,21 @@ class DocumentTypeController extends Controller
             'allow_multiple' => ['nullable', 'boolean'],
             'retention_years' => ['nullable', 'integer', 'min:1'],
             'is_active' => ['nullable', 'boolean'],
-        ]);
+        ];
+    }
+
+    public function show(DocumentType $documentType): JsonResponse
+    {
+        $this->logAudit('viewed', $documentType);
+
+        return response()->json(['data' => $documentType]);
+    }
+
+    public function update(Request $request, DocumentType $documentType): JsonResponse
+    {
+        BranchScope::assertCanViewCompanyLevel();
+
+        $validated = $request->validate($this->validationRules());
 
         DB::transaction(function () use ($documentType, $validated) {
             $oldValues = $documentType->getAttributes();

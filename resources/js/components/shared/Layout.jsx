@@ -6,7 +6,7 @@ import MobileTabBar from './MobileTabBar';
 import ImpersonationBanner from './ImpersonationBanner';
 import { navIconFor } from '../../navigation/adminNavigation';
 
-export default function Layout({ children, activeKey, onNavigate, onLogout, user, title = 'Dashboard', companies = [], currentCompanyId = null, onSwitchCompany, branches = [], hasCompanyAccess = true, currentBranchId = null, onSwitchBranch, menuSections = null, onNotificationClick = null, posButtonKey = null, hideSidebar = false, onBack = null }) {
+export default function Layout({ children, activeKey, onNavigate, onLogout, user, title = 'Dashboard', companies = [], currentCompanyId = null, onSwitchCompany, branches = [], hasCompanyAccess = true, currentBranchId = null, onSwitchBranch, menuSections = null, onNotificationClick = null, posButtonKey = null, hideSidebar = false, hideHeader = false, onBack = null }) {
     const [collapsed, setCollapsed] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
     const titleIcon = navIconFor(activeKey, menuSections);
@@ -37,6 +37,7 @@ export default function Layout({ children, activeKey, onNavigate, onLogout, user
                 />
             )}
             <div className="flex-1 flex flex-col overflow-hidden">
+                {!hideHeader && (
                 <Header
                     title={title}
                     titleIcon={titleIcon}
@@ -49,6 +50,7 @@ export default function Layout({ children, activeKey, onNavigate, onLogout, user
                     posButtonKey={posButtonKey}
                     onBack={onBack}
                 />
+                )}
                 <ImpersonationBanner user={user} />
                 <main className={`flex-1 overflow-y-auto ${hideSidebar ? 'p-0' : 'p-4 pb-24 lg:p-6'}`}>
                     {children}

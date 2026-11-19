@@ -247,6 +247,18 @@ class CollectMetricsCommand extends Command
     }
 
     /**
+     * Alert labels for the security_alert template's {event} tag.
+     */
+    private const ALERT_LABELS = [
+        'cpu_high' => 'Server CPU load high',
+        'disk_full' => 'Disk nearly full',
+        'queue_backlog' => 'Queue backlog',
+        'failed_logins' => 'Repeated failed logins',
+        'register_idle' => 'Register idle',
+        'register_unclosed' => 'Register left open',
+    ];
+
+    /**
      * Raise the alert row AND notify — the Notifications module's
      * security_alert trigger carries it; absent the module the shim
      * no-ops and the Alerts tab still shows it.
@@ -254,6 +266,13 @@ class CollectMetricsCommand extends Command
     private function fireAlert(string $rule, ?int $companyId, string $severity, string $message, array $context): void
     {
         $alert = SystemAlert::raise($rule, $companyId, $severity, $message, $context);
+
+        // raise() refreshes an open row every collection cycle — notify
+        // only when the breach first opens (or escalates severity), or
+        // staff get a new bell alert every minute while it persists.
+        if (! $alert->wasRecentlyCreated && ! $alert->wasChanged('severity')) {
+            return;
+        }
 
         // Company-scoped alerts notify that company; server-level alerts
         // fan out to every company (each one's template enablement and
@@ -265,6 +284,18 @@ class CollectMetricsCommand extends Command
                     'alert_rule' => $rule,
                     'alert_severity' => $severity,
                     'alert_message' => $message,
+                    // The seeded security_alert template renders {event}/
+                    // {actor}/{subject_name}/{detail}/{ip_address}/
+                    // {occurred_at} — without them the bell shows literal
+                    // placeholders.
+                    'event' => (self::ALERT_LABELS[$rule] ?? ucwords(str_replace('_', ' ', $rule))) . " ({$severity})",
+                    'actor' => 'system monitor',
+                    'subject_name' => $context['subject_name'] ?? ($companyId
+                        ? (DB::table('companies')->where('id', $companyId)->value('name') ?? "company #{$companyId}")
+                        : 'server-wide'),
+                    'detail' => $message,
+                    'ip_address' => '—',
+                    'occurred_at' => now()->toDateTimeString(),
                 ], $context));
             } catch (\Throwable $e) {
                 // Never let notification delivery kill metrics collection.

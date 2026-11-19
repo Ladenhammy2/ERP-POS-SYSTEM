@@ -29,6 +29,7 @@ class WeeklyPlanDay extends Model
         'planned_area',
         'planned_priority',
         'planned_description',
+        'planned_effort_minutes',
         'actual_location',
         'actual_customer_id',
         'actual_area',
@@ -37,6 +38,11 @@ class WeeklyPlanDay extends Model
         'execution_notes',
         'execution_latitude',
         'execution_longitude',
+        'progress_percent',
+        'blocker',
+        'carry_count',
+        'carried_from_day_id',
+        'disposition',
         'day_status',
         'day_submitted_at',
         'day_approved_by',
@@ -52,6 +58,9 @@ class WeeklyPlanDay extends Model
         'day_approved_at' => 'datetime',
         'execution_latitude' => 'decimal:7',
         'execution_longitude' => 'decimal:7',
+        'planned_effort_minutes' => 'integer',
+        'progress_percent' => 'integer',
+        'carry_count' => 'integer',
     ];
 
     public function weeklyPlan(): BelongsTo

@@ -47,6 +47,9 @@ class PosDashboardController extends Controller
             'total_purchases_count' => 0,
             'today_purchases' => 0,
             'today_purchases_count' => 0,
+            'today_credit_purchases' => 0,
+            'today_paid_purchases' => 0,
+            'today_purchase_return' => 0,
             'credit_purchases' => 0,
             'paid_purchases' => 0,
             'total_paid_to_suppliers' => 0,
@@ -137,6 +140,8 @@ class PosDashboardController extends Controller
             }
             $data['today_purchases'] = PurchaseOrder::sumReceivedValue($todayQuery);
             $data['today_purchases_count'] = (int) $todayQuery->count();
+            $data['today_credit_purchases'] = PurchaseOrder::sumReceivedValue((clone $todayQuery)->where('balance_due', '>', 0));
+            $data['today_paid_purchases'] = (float) $todayQuery->sum('total_paid');
         }
 
         // Purchase returns
@@ -147,6 +152,18 @@ class PosDashboardController extends Controller
                 $query->whereBetween('return_date', [$dateFrom, $dateTo]);
             }
             $data['total_purchase_return'] = (float) $query->sum('grand_total');
+
+            // Same-day counterpart — mirrors the sales_returns block so the
+            // dashboard's today-cards can show today's purchase returns too.
+            $todayReturnQuery = DB::table('purchase_returns')
+                ->where('company_id', $companyId);
+            BranchScope::constrain($todayReturnQuery, 'branch_id', $request);
+            if ($this->columnExists('purchase_returns', 'return_date')) {
+                $hasRange
+                    ? $todayReturnQuery->whereBetween('return_date', [$dateFrom, $dateTo])
+                    : $todayReturnQuery->whereDate('return_date', $today);
+            }
+            $data['today_purchase_return'] = (float) $todayReturnQuery->sum('grand_total');
         }
 
         // Expenses — paid portion only, consistent with the P&L's cash

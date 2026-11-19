@@ -74,6 +74,11 @@ class OfflineSyncController extends Controller
             : session('current_branch_id');
         $canSeeCost = (bool) $request->user()?->hasPermission('products.view');
 
+        // Loyalty & promotions slice — NULL when the module is absent so the
+        // payload (and the terminal) degrades exactly as before.
+        $loyalty = $this->loyaltyExtras((int) session('current_company_id'), $branchId);
+        $loyaltyAccounts = $loyalty['accounts'];
+
         $products = Product::query()
             ->with('taxRate.subTaxes:id,rate,is_active')
             ->orderBy('name')
@@ -153,7 +158,21 @@ class OfflineSyncController extends Controller
             'customers' => Customer::query()
                 ->where('is_active', true)
                 ->orderBy('name')
-                ->get(['id', 'name', 'code', 'phone', 'email', 'credit_balance', 'credit_limit']),
+                ->get(['id', 'name', 'code', 'phone', 'email', 'credit_balance', 'credit_limit'])
+                ->map(function ($c) use ($loyaltyAccounts) {
+                    $row = $c->toArray();
+                    // Points/tier ride the customer row so the terminal can
+                    // badge and bound redemptions without a second lookup.
+                    $acct = $loyaltyAccounts[$c->id] ?? null;
+                    if ($acct) {
+                        $row['loyalty_points'] = (int) $acct->current_balance;
+                        $row['tier_id'] = $acct->tier_id;
+                        $row['tier_name'] = $acct->tier?->name;
+                        $row['tier_multiplier'] = (float) ($acct->tier?->earn_multiplier ?? 1.0);
+                        $row['tier_color'] = $acct->tier?->color;
+                    }
+                    return $row;
+                }),
             'tax_rates' => TaxRate::where('is_active', true)->orderBy('name')->get()
                 ->map(fn ($r) => [
                     'id' => $r->id,
@@ -169,7 +188,77 @@ class OfflineSyncController extends Controller
             'payment_method_defaults' => app(\Modules\Accounting\Http\Controllers\PaymentAccountController::class)
                 ->methodDefaults()->getData(true)['data'] ?? [],
             'register' => PosRegister::getActiveForUser($branchId),
+            'loyalty' => $loyalty['public'],
         ]]);
+    }
+
+    /**
+     * Active promotions, codes, tiers, program settings and per-customer
+     * point balances for the offline snapshot — everything the client-side
+     * pricingEngine.js needs to reproduce server pricing offline.
+     */
+    private function loyaltyExtras(int $companyId, ?int $branchId): array
+    {
+        if (! app()->bound('loyalty.pricing')) {
+            return ['public' => null, 'accounts' => collect()];
+        }
+
+        $program = \Modules\LoyaltyPromotions\Models\LpLoyaltyProgram::withoutGlobalScopes()
+            ->where('company_id', $companyId)->first();
+        $tiers = \Modules\LoyaltyPromotions\Models\LpLoyaltyTier::withoutGlobalScopes()
+            ->where('company_id', $companyId)->orderBy('priority')->get();
+
+        $accounts = \Modules\LoyaltyPromotions\Models\LpLoyaltyAccount::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->with('tier:id,name,earn_multiplier,color')
+            ->get(['id', 'customer_id', 'tier_id', 'current_balance'])
+            ->keyBy('customer_id');
+
+        $promotions = app(\Modules\LoyaltyPromotions\Services\PromotionService::class)
+            ->getActivePromotions($companyId, $branchId, 'pos');
+
+        // Flat code list for offline validation — the terminal can only
+        // check what was known at snapshot time; single-use reuse is
+        // audited server-side at sync (lp_offline_audits).
+        $promoCodes = \Modules\LoyaltyPromotions\Models\LpPromoCode::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->where('is_active', true)
+            ->get(['id', 'promotion_id', 'code', 'single_use', 'customer_id', 'redemptions_count', 'max_redemptions', 'expires_at']);
+
+        return [
+            'public' => [
+                'program' => $program ? [
+                    'is_active' => (bool) $program->is_active,
+                    'program_name' => $program->program_name,
+                    'earn_rate' => (float) $program->earn_rate,
+                    'point_value' => (float) $program->point_value,
+                    'min_points_to_redeem' => (int) $program->min_points_to_redeem,
+                    'max_points_per_order' => $program->max_points_per_order !== null ? (int) $program->max_points_per_order : null,
+                    'max_discount_percentage' => (float) $program->max_discount_percentage,
+                    'offline_max_points' => $program->offline_max_points !== null ? (int) $program->offline_max_points : null,
+                    'rounding_rule' => $program->rounding_rule,
+                ] : null,
+                'tiers' => $tiers->map(fn ($t) => [
+                    'id' => $t->id,
+                    'name' => $t->name,
+                    'threshold' => (float) $t->threshold,
+                    'earn_multiplier' => (float) $t->earn_multiplier,
+                    'color' => $t->color,
+                ])->values()->all(),
+                'promotions' => $promotions,
+                'promo_codes' => $promoCodes->map(fn ($c) => [
+                    'id' => $c->id,
+                    'promotion_id' => $c->promotion_id,
+                    'code' => $c->code,
+                    'single_use' => (bool) $c->single_use,
+                    'customer_id' => $c->customer_id,
+                    'redemptions_count' => (int) $c->redemptions_count,
+                    'max_redemptions' => $c->max_redemptions !== null ? (int) $c->max_redemptions : null,
+                    'expires_at' => $c->expires_at?->toIso8601String(),
+                ])->values()->all(),
+            ],
+            'accounts' => $accounts,
+        ];
     }
 
     /**
@@ -191,6 +280,10 @@ class OfflineSyncController extends Controller
             'items.*.offline_ref' => ['nullable', 'string', 'max:64'],
             'items.*.register_id' => ['nullable', 'integer', 'min:1'],
             'items.*.branch_id' => ['nullable', 'integer', 'min:0'],
+            // What the device itself computed (totals, points, promo
+            // versions) — compared against the committed sale for the
+            // lp_offline_audits discrepancy trail. Never trusted for writes.
+            'items.*.client_snapshot' => ['nullable', 'array'],
             'items.*.payload' => ['required', 'array'],
         ]);
 
@@ -238,6 +331,11 @@ class OfflineSyncController extends Controller
                 // A synced sale consumed one invoice slot.
                 if ($type === 'sale' && $invoiceHeadroom !== null) {
                     $invoiceHeadroom--;
+                }
+                // Loyalty sync audit — the sale is final (payment was taken
+                // on the device); only the discrepancy is flagged for review.
+                if ($type === 'sale') {
+                    $this->auditOfflineSale($item, $data['data'] ?? []);
                 }
                 $results[] = $this->result($index, $item, 'SYNCED', null, [
                     'sale_id' => $data['data']['id'] ?? null,
@@ -339,6 +437,119 @@ class OfflineSyncController extends Controller
         return $item['type'] === 'register_close'
             ? $controller->close($this->offlineRequest("/api/pos-registers/{$register->id}/close", $payload), $register)
             : $controller->addMovement($this->offlineRequest("/api/pos-registers/{$register->id}/movements", $payload), $register);
+    }
+
+    /**
+     * Post-commit audit for an offline sale — flags (never blocks) what the
+     * device accepted that the server now sees differently: single-use codes
+     * redeemed on a second till, point balances pushed negative, promo rules
+     * edited between snapshot and sync, client/server total drift.
+     */
+    private function auditOfflineSale(array $item, array $saleData): void
+    {
+        if (! app()->bound('loyalty.pricing')) {
+            return;
+        }
+        $saleId = (int) ($saleData['id'] ?? 0);
+        if (! $saleId) {
+            return;
+        }
+
+        try {
+            $companyId = (int) session('current_company_id');
+            $snapshot = is_array($item['client_snapshot'] ?? null) ? $item['client_snapshot'] : [];
+            $deviceId = $item['payload']['device_id'] ?? null;
+            $offlineRef = $item['offline_ref'] ?? null;
+
+            $flag = function (string $type, array $details) use ($companyId, $saleId, $deviceId, $offlineRef) {
+                \Modules\LoyaltyPromotions\Models\LpOfflineAudit::withoutGlobalScopes()->create([
+                    'company_id' => $companyId,
+                    'sale_id' => $saleId,
+                    'device_id' => $deviceId,
+                    'offline_ref' => $offlineRef,
+                    'type' => $type,
+                    'details_json' => $details,
+                    'status' => 'FLAGGED',
+                ]);
+            };
+
+            // Client-computed grand total vs what the server committed.
+            $clientTotal = isset($snapshot['grand_total']) ? (float) $snapshot['grand_total'] : null;
+            $serverTotal = (float) ($saleData['grand_total'] ?? 0);
+            if ($clientTotal !== null && abs($clientTotal - $serverTotal) > 0.01) {
+                $flag('TOTAL_DISCREPANCY', [
+                    'client_total' => $clientTotal,
+                    'server_total' => $serverTotal,
+                ]);
+            }
+
+            // Promo rules the device priced against were stale at sync time.
+            foreach ((array) ($snapshot['applied_promotions'] ?? []) as $applied) {
+                $pid = (int) ($applied['promotion_id'] ?? 0);
+                $clientVersion = isset($applied['version']) ? (int) $applied['version'] : null;
+                if (! $pid || $clientVersion === null) {
+                    continue;
+                }
+                $serverVersion = \Modules\LoyaltyPromotions\Models\LpPromotion::withoutGlobalScopes()
+                    ->where('company_id', $companyId)->where('id', $pid)->value('version');
+                if ($serverVersion !== null && (int) $serverVersion !== $clientVersion) {
+                    $flag('PROMO_VERSION_MISMATCH', [
+                        'promotion_id' => $pid,
+                        'client_version' => $clientVersion,
+                        'server_version' => (int) $serverVersion,
+                    ]);
+                }
+            }
+
+            // Single-use code already consumed elsewhere — the offline sale
+            // stands (cash was taken), the duplicate is flagged for review.
+            $saleCodes = \Modules\LoyaltyPromotions\Models\LpSalePromotion::withoutGlobalScopes()
+                ->where('company_id', $companyId)
+                ->where('sale_id', $saleId)
+                ->whereNotNull('promo_code_id')
+                ->get(['promo_code_id', 'code']);
+            foreach ($saleCodes as $sp) {
+                $code = \Modules\LoyaltyPromotions\Models\LpPromoCode::withoutGlobalScopes()
+                    ->where('company_id', $companyId)->find($sp->promo_code_id);
+                if ($code && $code->single_use && (int) $code->redemptions_count > 1) {
+                    $flag('SINGLE_USE_REUSED', [
+                        'code' => $sp->code,
+                        'redemptions_count' => (int) $code->redemptions_count,
+                    ]);
+                }
+            }
+
+            // Points the device claims it redeemed vs what the server
+            // actually honoured (offline cap, stale balance, edited rules).
+            $clientRedeemed = isset($snapshot['points_redeemed']) ? (int) $snapshot['points_redeemed'] : null;
+            $serverRedeemed = (int) ($saleData['loyalty_points_redeemed'] ?? 0);
+            if ($clientRedeemed !== null && $clientRedeemed !== $serverRedeemed) {
+                $flag('POINTS_REDEMPTION_MISMATCH', [
+                    'client_redeemed' => $clientRedeemed,
+                    'server_redeemed' => $serverRedeemed,
+                ]);
+            }
+
+            // Redemption pushed the customer's balance negative (points were
+            // spent on another till while this device was disconnected).
+            $customerId = (int) ($saleData['customer_id'] ?? 0);
+            if ($customerId) {
+                $balance = \Modules\LoyaltyPromotions\Models\LpLoyaltyAccount::withoutGlobalScopes()
+                    ->where('company_id', $companyId)
+                    ->where('customer_id', $customerId)
+                    ->value('current_balance');
+                if ($balance !== null && (int) $balance < 0) {
+                    $flag('POINTS_OVERDRAFT', [
+                        'customer_id' => $customerId,
+                        'balance' => (int) $balance,
+                        'points_redeemed' => $serverRedeemed,
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {
+            // Audit failures must never break the outbox drain.
+            report($e);
+        }
     }
 
     /**

@@ -9,6 +9,8 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('attendance:recalculate --days=1')->dailyAt('01:00');
+Schedule::command('documents:sweep')->dailyAt('02:00');
+Schedule::command('weekly-plans:remind')->dailyAt('07:30');
 Schedule::command('meetings:send-reminders')->everyFiveMinutes();
 Schedule::command('activities:send-reminders')->everyFiveMinutes();
 

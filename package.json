@@ -1,7 +1,7 @@
 {
     "$schema": "https://www.schemastore.org/package.json",
     "private": true,
-    "version": "1.5.0",
+    "version": "1.6.0",
     "type": "module",
     "scripts": {
         "build": "vite build",
@@ -58,6 +58,7 @@
         "jspdf": "^4.2.1",
         "jspdf-autotable": "^5.0.8",
         "lucide-react": "^1.30.0",
+        "mermaid": "^11.17.2",
         "qrcode.react": "^4.2.0",
         "react": "^19.2.8",
         "react-apexcharts": "^2.1.1",

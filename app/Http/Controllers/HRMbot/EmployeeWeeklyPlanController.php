@@ -118,7 +118,33 @@ class EmployeeWeeklyPlanController extends Controller
             'days.*.planned_area' => ['nullable', 'string', 'max:255'],
             'days.*.planned_priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
             'days.*.planned_description' => ['nullable', 'string', 'max:60000'],
+            'days.*.planned_effort_minutes' => ['nullable', 'integer', 'min:0', 'max:60000'],
+            'client_request_id' => ['nullable', 'string', 'max:64'],
         ]);
+
+        // Day dates must fall inside the plan week.
+        foreach ($validated['days'] as $day) {
+            if ($day['plan_date'] < $validated['week_start_date'] || $day['plan_date'] > $validated['week_end_date']) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'days' => "Entry date {$day['plan_date']} is outside the plan week ({$validated['week_start_date']} → {$validated['week_end_date']}).",
+                ]);
+            }
+        }
+
+        // Retried save? Replay the row the first attempt already created.
+        if (! empty($validated['client_request_id'])) {
+            $existing = WeeklyPlan::withoutGlobalScope('branch')
+                ->where('employee_id', $employee->id)
+                ->where('client_request_id', $validated['client_request_id'])
+                ->first();
+            if ($existing) {
+                return response()->json([
+                    'message' => 'Weekly plan already created',
+                    'data' => $existing,
+                    'idempotent_replay' => true,
+                ]);
+            }
+        }
 
         $plan = \DB::transaction(function () use ($validated, $employee) {
             // Lock the employee row first — concurrent creates for the same
@@ -144,6 +170,7 @@ class EmployeeWeeklyPlanController extends Controller
                 'week_end_date' => $validated['week_end_date'],
                 'title' => $validated['title'] ?? null,
                 'notes' => $validated['notes'] ?? null,
+                'client_request_id' => $validated['client_request_id'] ?? null,
                 'status' => 'draft',
             ]);
 
@@ -165,6 +192,7 @@ class EmployeeWeeklyPlanController extends Controller
                     'planned_area' => $day['planned_area'] ?? null,
                     'planned_priority' => $day['planned_priority'] ?? 'medium',
                     'planned_description' => $day['planned_description'] ?? null,
+                    'planned_effort_minutes' => $day['planned_effort_minutes'] ?? null,
                 ]);
                 $sortCounters[$dateKey]++;
             }
@@ -221,7 +249,17 @@ class EmployeeWeeklyPlanController extends Controller
                 'days.*.planned_area' => ['nullable', 'string', 'max:255'],
                 'days.*.planned_priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
                 'days.*.planned_description' => ['nullable', 'string', 'max:60000'],
+                'days.*.planned_effort_minutes' => ['nullable', 'integer', 'min:0', 'max:60000'],
             ]);
+
+            // Day dates must fall inside the plan week.
+            foreach (($validated['days'] ?? []) as $day) {
+                if (isset($day['plan_date']) && ($day['plan_date'] < $plan->week_start_date->toDateString() || $day['plan_date'] > $plan->week_end_date->toDateString())) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'days' => "Entry date {$day['plan_date']} is outside the plan week.",
+                    ]);
+                }
+            }
 
             \DB::transaction(function () use ($validated, $plan, $oldValues) {
                 $plan->update([
@@ -254,6 +292,7 @@ class EmployeeWeeklyPlanController extends Controller
                                     'planned_area' => $day['planned_area'] ?? null,
                                     'planned_priority' => $day['planned_priority'] ?? 'medium',
                                     'planned_description' => $day['planned_description'] ?? null,
+                                    'planned_effort_minutes' => $day['planned_effort_minutes'] ?? null,
                                 ]);
                             }
                         } else {
@@ -267,6 +306,7 @@ class EmployeeWeeklyPlanController extends Controller
                                 'planned_area' => $day['planned_area'] ?? null,
                                 'planned_priority' => $day['planned_priority'] ?? 'medium',
                                 'planned_description' => $day['planned_description'] ?? null,
+                                'planned_effort_minutes' => $day['planned_effort_minutes'] ?? null,
                             ]);
                         }
                         if ($dateKey) {
@@ -384,6 +424,8 @@ class EmployeeWeeklyPlanController extends Controller
             'days.*.actual_priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
             'days.*.actual_description' => ['nullable', 'string', 'max:60000'],
             'days.*.execution_notes' => ['nullable', 'string', 'max:60000'],
+            'days.*.progress_percent' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'days.*.blocker' => ['nullable', 'string', 'max:2000'],
             'days.*.execution_latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'days.*.execution_longitude' => ['nullable', 'numeric', 'between:-180,180'],
         ]);
@@ -393,6 +435,10 @@ class EmployeeWeeklyPlanController extends Controller
             'actual_area' => 'area',
             'actual_priority' => 'priority',
             'actual_description' => 'description',
+            // User-stated progress markers — no planned_* baseline exists,
+            // the log shows old→new on the actual column only.
+            'progress_percent' => 'progress',
+            'blocker' => 'blocker',
         ];
 
         $oldValues = $plan->getAttributes();
@@ -401,6 +447,7 @@ class EmployeeWeeklyPlanController extends Controller
             foreach ($validated['days'] as $day) {
                 $day['actual_description'] = HtmlSanitizer::clean($day['actual_description'] ?? null);
                 $day['execution_notes'] = HtmlSanitizer::clean($day['execution_notes'] ?? null);
+                $day['blocker'] = HtmlSanitizer::clean($day['blocker'] ?? null);
                 $existing = $plan->days()->withoutGlobalScope('branch')->find($day['id']);
                 if (!$existing) {
                     continue;
@@ -437,6 +484,8 @@ class EmployeeWeeklyPlanController extends Controller
                     'actual_priority' => $day['actual_priority'] ?? $existing->actual_priority,
                     'actual_description' => $day['actual_description'] ?? $existing->actual_description,
                     'execution_notes' => $day['execution_notes'] ?? $existing->execution_notes,
+                    'progress_percent' => $day['progress_percent'] ?? $existing->progress_percent,
+                    'blocker' => array_key_exists('blocker', $day) ? $day['blocker'] : $existing->blocker,
                     'execution_latitude' => $day['execution_latitude'] ?? $existing->execution_latitude,
                     'execution_longitude' => $day['execution_longitude'] ?? $existing->execution_longitude,
                 ]);
@@ -500,6 +549,7 @@ class EmployeeWeeklyPlanController extends Controller
             'days.*.planned_area' => ['nullable', 'string', 'max:255'],
             'days.*.planned_priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
             'days.*.planned_description' => ['nullable', 'string', 'max:60000'],
+            'days.*.planned_effort_minutes' => ['nullable', 'integer', 'min:0', 'max:60000'],
         ]);
 
         $oldValues = $plan->getAttributes();
@@ -525,6 +575,7 @@ class EmployeeWeeklyPlanController extends Controller
                             'planned_area' => $day['planned_area'] ?? null,
                             'planned_priority' => $day['planned_priority'] ?? 'medium',
                             'planned_description' => $day['planned_description'] ?? null,
+                            'planned_effort_minutes' => $day['planned_effort_minutes'] ?? null,
                         ]);
                     }
                 } else {
@@ -554,7 +605,7 @@ class EmployeeWeeklyPlanController extends Controller
         ]);
     }
 
-    public function submitForReview($id): JsonResponse
+    public function submitForReview(Request $request, $id): JsonResponse
     {
         $employee = $this->getEmployee();
         if (!$employee) {
@@ -572,17 +623,35 @@ class EmployeeWeeklyPlanController extends Controller
             ], 403);
         }
 
+        $validated = $request->validate([
+            'late_reason' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        // Late flag is computed by the server against the company policy
+        // deadline — the caller can explain, never self-declare.
+        $policy = \App\Services\HRMbot\WeeklyPlanPolicy::for(
+            \App\Models\Company::find((int) session('current_company_id'))
+        );
+        $deadline = \App\Services\HRMbot\WeeklyPlanPolicy::deadlineFor($plan->week_start_date, $policy);
+        $isLate = $deadline !== null && now()->gt($deadline);
+
         $oldValues = $plan->getAttributes();
 
-        \DB::transaction(function () use ($plan, $oldValues) {
+        \DB::transaction(function () use ($plan, $oldValues, $validated, $isLate) {
             $plan->update([
                 'status' => 'plan_pending',
                 'plan_submitted_at' => now(),
                 'plan_rejection_reason' => null,
+                'is_late' => $isLate,
+                'late_reason' => $isLate
+                    ? \App\Services\HtmlSanitizer::clean($validated['late_reason'] ?? null)
+                    : null,
             ]);
 
             $this->logAudit('submitted', $plan, $oldValues, $plan->fresh()->getAttributes(), null, 'Submitted weekly plan for review');
         });
+
+        $this->notifyReviewers($plan->fresh('employee'), 'submitted');
 
         $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days']);
 
@@ -721,12 +790,185 @@ class EmployeeWeeklyPlanController extends Controller
             $this->logAudit('submitted', $plan, $oldValues, $plan->fresh()->getAttributes(), null, 'Submitted weekly plan execution for final review');
         });
 
+        $this->notifyReviewers($plan->fresh('employee'), 'execution_submitted');
+
         $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days']);
 
         return response()->json([
             'message' => 'Execution submitted for final review',
             'data' => $plan->fresh(),
         ]);
+    }
+
+    /**
+     * End-of-week review fields — stored exactly as the user wrote them
+     * (sanitized for display, never rewritten). Optionally submits the
+     * execution in the same call.
+     */
+    public function saveReview(Request $request, $id): JsonResponse
+    {
+        $employee = $this->getEmployee();
+        if (!$employee) {
+            return response()->json(['message' => 'Employee record not found.'], 404);
+        }
+
+        $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
+        if (!$plan) {
+            return response()->json(['message' => 'Weekly plan not found.'], 404);
+        }
+
+        if (!in_array($plan->status, ['plan_approved', 'executing', 'execution_pending'])) {
+            return response()->json([
+                'message' => 'A weekly review can only be saved once the plan is approved or executing.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'summary' => ['required', 'string', 'max:60000'],
+            'achievements' => ['nullable', 'string', 'max:60000'],
+            'challenges' => ['nullable', 'string', 'max:60000'],
+            'next_week_focus' => ['nullable', 'string', 'max:60000'],
+            'support_needed' => ['nullable', 'string', 'max:60000'],
+            'submit' => ['nullable', 'boolean'],
+        ]);
+
+        $oldValues = $plan->getAttributes();
+
+        \DB::transaction(function () use ($validated, $plan, $oldValues) {
+            $plan->update([
+                'review_summary' => \App\Services\HtmlSanitizer::clean($validated['summary']),
+                'review_achievements' => \App\Services\HtmlSanitizer::clean($validated['achievements'] ?? null),
+                'review_challenges' => \App\Services\HtmlSanitizer::clean($validated['challenges'] ?? null),
+                'review_next_focus' => \App\Services\HtmlSanitizer::clean($validated['next_week_focus'] ?? null),
+                'review_support_needed' => \App\Services\HtmlSanitizer::clean($validated['support_needed'] ?? null),
+            ]);
+
+            $this->logAudit('updated', $plan, $oldValues, $plan->fresh()->getAttributes(), null, 'Saved end-of-week review');
+        });
+
+        if (!empty($validated['submit'])) {
+            return $this->submitExecution($id);
+        }
+
+        return response()->json([
+            'message' => 'Weekly review saved',
+            'data' => $plan->fresh(),
+        ]);
+    }
+
+    /**
+     * Carry unfinished day entries into another week's plan, or mark
+     * them deferred/cancelled on this plan. Only entries with no actual
+     * work recorded can move; the server maintains carry counts and the
+     * source disposition.
+     */
+    public function carryOver(Request $request, $id): JsonResponse
+    {
+        $employee = $this->getEmployee();
+        if (!$employee) {
+            return response()->json(['message' => 'Employee record not found.'], 404);
+        }
+
+        $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
+        if (!$plan) {
+            return response()->json(['message' => 'Weekly plan not found.'], 404);
+        }
+
+        $policy = \App\Services\HRMbot\WeeklyPlanPolicy::for(
+            \App\Models\Company::find((int) session('current_company_id'))
+        );
+        if (($policy['carry_over'] ?? 'allowed') === 'disallowed') {
+            return response()->json([
+                'message' => 'Carrying tasks over to another week is disabled by company policy.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'task_ids' => ['required', 'array', 'min:1', 'max:31'],
+            'task_ids.*' => ['integer'],
+            'action' => ['required', Rule::in(['carry', 'defer', 'cancel'])],
+            'to_week_start' => ['required_if:action,carry', 'nullable', 'date'],
+        ]);
+
+        $days = $plan->days()->withoutGlobalScope('branch')
+            ->whereIn('id', $validated['task_ids'])->get();
+
+        if ($days->count() !== count(array_unique($validated['task_ids']))) {
+            return response()->json(['message' => 'One or more tasks do not belong to this plan.'], 422);
+        }
+
+        $finished = $days->filter(function (WeeklyPlanDay $day) {
+            return $day->disposition !== null
+                || trim(strip_tags((string) $day->actual_description)) !== '';
+        });
+        if ($finished->isNotEmpty()) {
+            return response()->json([
+                'message' => 'Only tasks with no recorded outcome and no previous carry decision can be carried, deferred or cancelled.',
+            ], 422);
+        }
+
+        $result = \DB::transaction(function () use ($validated, $days, $plan, $employee) {
+            if ($validated['action'] === 'carry') {
+                // Resolve the target week: the Monday–Sunday week
+                // containing to_week_start, matching resolve_week.
+                $start = Carbon::parse($validated['to_week_start'])->startOfWeek(Carbon::MONDAY);
+                $end = $start->copy()->endOfWeek(Carbon::SUNDAY);
+
+                $target = WeeklyPlan::where('employee_id', $employee->id)
+                    ->where('week_start_date', '<=', $end->toDateString())
+                    ->where('week_end_date', '>=', $start->toDateString())
+                    ->first();
+
+                if ($target && !in_array($target->status, ['draft', 'rejected'])) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'to_week_start' => 'The target week already has a plan that is no longer editable.',
+                    ]);
+                }
+
+                if (!$target) {
+                    $target = WeeklyPlan::create([
+                        'employee_id' => $employee->id,
+                        'branch_id' => $plan->branch_id,
+                        'week_start_date' => $start->toDateString(),
+                        'week_end_date' => $end->toDateString(),
+                        'title' => 'Week of ' . $start->format('j M Y'),
+                        'status' => 'draft',
+                    ]);
+                }
+
+                foreach ($days as $day) {
+                    // Keep the same weekday in the target week.
+                    $targetDate = $start->copy()->addDays(Carbon::parse($day->plan_date)->dayOfWeekIso - 1);
+                    $target->days()->create([
+                        'plan_date' => $targetDate->toDateString(),
+                        'branch_id' => $target->branch_id,
+                        'day_of_week' => $targetDate->dayOfWeekIso - 1,
+                        'sort_order' => (int) $target->days()->where('plan_date', $targetDate->toDateString())->max('sort_order') + 1,
+                        'planned_location' => $day->planned_location,
+                        'planned_customer_id' => $day->planned_customer_id,
+                        'planned_area' => $day->planned_area,
+                        'planned_priority' => $day->planned_priority,
+                        'planned_description' => $day->planned_description,
+                        'planned_effort_minutes' => $day->planned_effort_minutes,
+                        'carry_count' => (int) $day->carry_count + 1,
+                        'carried_from_day_id' => $day->id,
+                    ]);
+                    $day->update(['disposition' => 'carried']);
+                }
+
+                $this->logAudit('updated', $plan, null, null, null, "Carried {$days->count()} task(s) to the week of {$start->toDateString()}");
+
+                return ['message' => 'Tasks carried over', 'target_plan' => $target->id, 'week' => $start->toDateString()];
+            }
+
+            $disposition = $validated['action'] === 'defer' ? 'deferred' : 'cancelled';
+            $days->each->update(['disposition' => $disposition]);
+            $this->logAudit('updated', $plan, null, null, null, "Marked {$days->count()} task(s) as {$disposition}");
+
+            return ['message' => "Tasks marked {$disposition}", 'disposition' => $disposition];
+        });
+
+        return response()->json($result + ['data' => $plan->fresh('days')]);
     }
 
     public function destroy($id): JsonResponse
@@ -885,6 +1127,31 @@ class EmployeeWeeklyPlanController extends Controller
             'message' => 'Day submission withdrawn. You can edit and resubmit.',
             'data' => $plan->fresh(),
         ]);
+    }
+
+    /** Every company user whose role carries weekly_plan.approve, minus the actor. */
+    private function notifyReviewers(WeeklyPlan $plan, string $kind, ?string $detail = null): void
+    {
+        // Admins hold every tenant code via the bypass (no pivot row), so
+        // the code is included alongside real pivot grants.
+        $roleCodes = \App\Models\Role::where('status', 'active')
+            ->where(fn ($q) => $q->where('code', 'admin')
+                ->orWhereHas('permissions', fn ($p) => $p->where('code', 'weekly_plan.approve')->where('permissions.status', 'active')))
+            ->pluck('code');
+        if ($roleCodes->isEmpty()) {
+            return;
+        }
+        \App\Models\User::whereIn('role', $roleCodes)
+            ->whereHas('companies', fn ($q) => $q->where('companies.id', $plan->company_id))
+            ->where('id', '!=', Auth::id())
+            ->each(fn ($u) => $u->notify(new \App\Notifications\WeeklyPlanStatusNotification(
+                $plan->id,
+                $plan->week_start_date?->format('j M') . ' → ' . $plan->week_end_date?->format('j M Y'),
+                $plan->employee?->name ?? 'Employee',
+                $kind,
+                $detail,
+                $plan->company_id,
+            )));
     }
 
     private function logAudit(string $action, ?WeeklyPlan $plan, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null, ?string $customDescription = null): void

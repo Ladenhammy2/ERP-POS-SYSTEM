@@ -75,7 +75,7 @@ class DocumentController extends Controller
                 $query->where('employee_documents.status', 'approved')
                     ->whereNotNull('current_versions.expiry_date')
                     ->whereDate('current_versions.expiry_date', '>=', now()->toDateString())
-                    ->whereRaw('DATEDIFF(current_versions.expiry_date, CURDATE()) <= COALESCE(document_types.expiry_warning_days, 30)');
+                    ->whereRaw(self::dayDiffExpr('current_versions.expiry_date') . ' <= COALESCE(document_types.expiry_warning_days, 30)');
             } elseif ($expiry === 'expired') {
                 $query->where(function ($q) {
                     $q->where('employee_documents.status', 'expired')
@@ -149,6 +149,14 @@ class DocumentController extends Controller
         ];
     }
 
+    /** Portable "days from today to <column>" — DATEDIFF has no sqlite equivalent. */
+    private static function dayDiffExpr(string $column): string
+    {
+        return \Illuminate\Support\Facades\DB::getDriverName() === 'sqlite'
+            ? "CAST(julianday({$column}) - julianday('now', 'localtime') AS INTEGER)"
+            : "DATEDIFF({$column}, CURDATE())";
+    }
+
     public function dashboard(): JsonResponse
     {
         $baseQuery = EmployeeDocument::query();
@@ -168,14 +176,14 @@ class DocumentController extends Controller
             ->join('document_types', 'document_types.id', '=', 'employee_documents.document_type_id')
             ->join('document_versions as cv', 'cv.id', '=', 'employee_documents.current_version_id')
             ->whereNotNull('cv.expiry_date')
-            ->whereRaw('DATEDIFF(cv.expiry_date, CURDATE()) BETWEEN 0 AND COALESCE(document_types.expiry_warning_days, 30)')
+            ->whereRaw(self::dayDiffExpr('cv.expiry_date') . ' BETWEEN 0 AND COALESCE(document_types.expiry_warning_days, 30)')
             ->count();
 
         $expiring60 = EmployeeDocument::where('employee_documents.status', 'approved')
             ->join('document_types', 'document_types.id', '=', 'employee_documents.document_type_id')
             ->join('document_versions as cv', 'cv.id', '=', 'employee_documents.current_version_id')
             ->whereNotNull('cv.expiry_date')
-            ->whereRaw('DATEDIFF(cv.expiry_date, CURDATE()) BETWEEN COALESCE(document_types.expiry_warning_days, 30) + 1 AND COALESCE(document_types.expiry_warning_days, 30) + 30')
+            ->whereRaw(self::dayDiffExpr('cv.expiry_date') . ' BETWEEN COALESCE(document_types.expiry_warning_days, 30) + 1 AND COALESCE(document_types.expiry_warning_days, 30) + 30')
             ->count();
 
         // Missing required documents — per applicable (employee, type) pair.
@@ -241,6 +249,15 @@ class DocumentController extends Controller
             $doc->days_until_expiry = now()->startOfDay()->diffInDays($version->expiry_date, false);
         }
 
+        DocumentAuditLog::create([
+            'company_id' => $doc->company_id,
+            'employee_document_id' => $doc->id,
+            'document_version_id' => $version?->id,
+            'user_id' => Auth::id(),
+            'action' => 'viewed',
+            'ip_address' => request()->ip(),
+        ]);
+
         return response()->json(['data' => $doc]);
     }
 
@@ -257,6 +274,13 @@ class DocumentController extends Controller
         $pendingVersion = $doc->versions()->where('status', 'pending_review')->latest()->first();
         if (!$pendingVersion) {
             return response()->json(['message' => 'No pending version to approve.'], 404);
+        }
+
+        // Maker-checker: the reviewer must not be the uploader.
+        if ($pendingVersion->uploaded_by && (int) $pendingVersion->uploaded_by === (int) Auth::id()) {
+            return response()->json([
+                'message' => 'You cannot approve a document you uploaded yourself.',
+            ], 422);
         }
 
         DB::transaction(function () use ($doc, $request, $pendingVersion) {
@@ -308,6 +332,9 @@ class DocumentController extends Controller
             $this->logAudit('approved', $doc, ['status' => $oldStatus], ['status' => 'approved']);
         });
 
+        $doc->load('documentType');
+        $doc->employee?->user?->notify(new \App\Notifications\DocumentReviewedNotification($doc, 'approved'));
+
         $doc->load(['employee.department', 'documentType', 'currentVersion', 'reviewer', 'versions', 'auditLogs.user']);
 
         return response()->json([
@@ -324,6 +351,13 @@ class DocumentController extends Controller
             return response()->json([
                 'message' => 'Only pending or changes-requested documents can be rejected.',
             ], 403);
+        }
+
+        $uploader = $doc->versions()->where('status', 'pending_review')->latest()->value('uploaded_by');
+        if ($uploader && (int) $uploader === (int) Auth::id()) {
+            return response()->json([
+                'message' => 'You cannot reject a document you uploaded yourself.',
+            ], 422);
         }
 
         $validated = $request->validate([
@@ -362,6 +396,9 @@ class DocumentController extends Controller
             $this->logAudit('rejected', $doc, ['status' => $oldStatus], ['status' => 'rejected'], null, "Rejected document: {$validated['reason']}");
         });
 
+        $doc->load('documentType');
+        $doc->employee?->user?->notify(new \App\Notifications\DocumentReviewedNotification($doc, 'rejected', $validated['reason']));
+
         $doc->load(['employee.department', 'documentType', 'currentVersion', 'reviewer', 'versions', 'auditLogs.user']);
 
         return response()->json([
@@ -378,6 +415,14 @@ class DocumentController extends Controller
             return response()->json([
                 'message' => 'Only pending or rejected documents can have changes requested.',
             ], 403);
+        }
+
+        // Maker-checker: the reviewer must not be the uploader.
+        $uploader = $doc->versions()->where('status', 'pending_review')->latest()->value('uploaded_by');
+        if ($uploader && (int) $uploader === (int) Auth::id()) {
+            return response()->json([
+                'message' => 'You cannot request changes on a document you uploaded yourself.',
+            ], 422);
         }
 
         $validated = $request->validate([
@@ -407,6 +452,9 @@ class DocumentController extends Controller
 
             $this->logAudit('updated', $doc, ['status' => $oldStatus], ['status' => 'changes_requested'], null, "Requested changes on document: {$validated['reason']}");
         });
+
+        $doc->load('documentType');
+        $doc->employee?->user?->notify(new \App\Notifications\DocumentReviewedNotification($doc, 'changes_requested', $validated['reason']));
 
         $doc->load(['employee.department', 'documentType', 'currentVersion', 'reviewer', 'versions', 'auditLogs.user']);
 

@@ -22,6 +22,8 @@ class SaleItem extends Model
         'discount_type',
         'discount_value',
         'discount_amount',
+        'promotion_discount_amount',
+        'allocated_order_discount',
         'tax_rate',
         'tax_rate_id',
         'tax_amount',

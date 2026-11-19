@@ -2,6 +2,7 @@
 
 namespace App\Services\HRMbot;
 
+use App\Models\HRMbot\AdvanceSalaryRequest;
 use App\Models\HRMbot\Employee;
 use App\Models\HRMbot\EmployeeAllowance;
 use App\Models\HRMbot\EmployeeDeduction;
@@ -10,6 +11,19 @@ use Carbon\Carbon;
 
 class AdvanceSalaryService
 {
+    /**
+     * Single source for the request policy enforced by the self-service
+     * store — the assistant's get_advance_policy tool quotes these
+     * constants, never a paraphrased number.
+     */
+    public const MAX_INSTALLMENTS = 12;
+
+    public const REQUEST_MONTH_WINDOW = 3; // current month + next N months
+
+    public const RECENT_ADVANCE_MONTHS = 6;
+
+    public const NEAR_LIMIT_RATIO = 0.8;
+
     /**
      * Available net salary for the month in the given currency: the payslip's
      * net pay when a period covering the month has a payslip, otherwise an
@@ -78,6 +92,42 @@ class AdvanceSalaryService
         $parts[$installments - 1] = round($amount - $split * ($installments - 1), 2);
 
         return $parts;
+    }
+
+    /**
+     * Human-review flags for a request — signals for an approver to look
+     * twice, never an automatic decision.
+     *
+     * @return string[]
+     */
+    public function reviewFlags(AdvanceSalaryRequest $request): array
+    {
+        $flags = [];
+
+        $recent = AdvanceSalaryRequest::where('employee_id', $request->employee_id)
+            ->where('id', '!=', $request->id)
+            ->where('created_at', '>=', now()->subMonths(self::RECENT_ADVANCE_MONTHS))
+            ->count();
+        if ($recent >= 2) {
+            $flags[] = 'frequent_requests';
+        } elseif ($recent === 1) {
+            $flags[] = 'recent_prior_advance';
+        }
+
+        $employee = $request->employee;
+        if ($employee) {
+            $available = $this->availableNetSalary($employee, $request->requested_month, $request->currency_code);
+            if ($available <= 0) {
+                $flags[] = 'no_available_net';
+            } else {
+                $first = $this->splitInstallments((float) $request->amount, max(1, (int) $request->installments))[0];
+                if ($first >= self::NEAR_LIMIT_RATIO * $available) {
+                    $flags[] = 'near_available_net_limit';
+                }
+            }
+        }
+
+        return $flags;
     }
 
     private function sumAllowanceWindow(Employee $employee, $monthStart, $monthEnd, string $currencyCode): float

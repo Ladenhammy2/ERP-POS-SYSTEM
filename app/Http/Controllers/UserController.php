@@ -59,10 +59,34 @@ class UserController extends Controller
         return response()->json($payload);
     }
 
+    public function managementQuery()
+    {
+        $actor = Auth::user();
+        $companyId = (int) Session::get('current_company_id');
+        $query = User::query();
+        if (! $actor || ! $companyId || ! $actor->accessibleCompanies()->contains('id', $companyId)) return $query->whereRaw('1 = 0');
+        $query->where(fn ($q) => $q->whereHas('companies', fn ($c) => $c->where('companies.id', $companyId))
+            ->orWhereHas('branches', fn ($b) => $b->where('branches.company_id', $companyId)));
+        $ids = $actor->accessibleBranchIds($companyId);
+        $pin = Session::get('current_branch_id');
+        if ($pin) \App\Support\BranchScope::assertCanAccess((int) $pin);
+        if ($ids !== null || $pin) {
+            $query->where(function ($q) use ($ids, $pin, $companyId) {
+                $q->whereHas('branches', fn ($b) => $b->whereIn('branches.id', $pin ? [(int) $pin] : $ids));
+                if ($ids === null) {
+                    $q->orWhere(fn ($w) => $w->whereHas('companies', fn ($c) => $c->where('companies.id', $companyId))
+                        ->whereDoesntHave('branches', fn ($b) => $b->where('branches.company_id', $companyId)));
+                }
+            });
+        }
+        return $query;
+    }
+
     private function indexQuery(Request $request)
     {
         $companyId = Session::get('current_company_id');
-        $query = User::with($this->scopedUserLoads())->select('users.*');
+        $query = User::with($this->scopedUserLoads())->select('users.*')
+            ->whereIn('users.id', $this->managementQuery()->select('users.id'));
 
         if ($companyId) {
             $query->where(function ($q) use ($companyId) {

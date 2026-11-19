@@ -3,6 +3,7 @@
 namespace Modules\Superadmin\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Support\Modules;
 use App\Support\TableParams;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,8 +21,20 @@ class PackageController extends Controller
             ->orderBy('price')
             ->get(['id', 'name', 'description', 'price', 'interval', 'trial_days', 'branch_limit', 'user_limit', 'product_limit', 'invoice_limit', 'enabled_modules']);
 
+        // Public name→title catalog so the pricing grid can spell out each
+        // plan's enabled_modules allowlist. Superadmin is the platform
+        // console — never a tenant-facing line item.
+        $modules = collect(Modules::enabled())
+            ->merge(Modules::coreManifests())
+            ->filter(fn ($m) => ($m['name'] ?? null) !== 'Superadmin')
+            ->map(fn ($m) => ['name' => $m['name'], 'title' => $m['title'] ?? $m['name']])
+            ->unique('name')
+            ->sortBy('title', SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
+
         return response()->json([
             'data' => $packages,
+            'modules' => $modules,
             'billing_currency' => SaSetting::billingCurrency(),
         ]);
     }

@@ -62,23 +62,28 @@ class SecurityHeaders
     protected function applyCsp(Response $response): void
     {
         $hot = app(\Illuminate\Foundation\Vite::class)->isRunningHot();
+        $hotOrigin = $hot ? rtrim(trim((string) @file_get_contents(public_path('hot'))), '/') : null;
+        $hotWs = $hotOrigin ? preg_replace('#^http#', 'ws', $hotOrigin) : null;
 
-        $scriptSrc = "'self'" . ($hot ? " 'unsafe-inline'" : '');
-        $connectSrc = "'self'" . ($hot ? ' ws: http://localhost:5173' : '');
+        $scriptSrc = "'self'" . ($hot ? " 'unsafe-inline' {$hotOrigin}" : '');
+        $styleSrc = "'self' 'unsafe-inline' https://fonts.googleapis.com" . ($hot ? " {$hotOrigin}" : '');
+        $fontSrc = "'self' data: https://fonts.gstatic.com" . ($hot ? " {$hotOrigin}" : '');
+        $imgSrc = "'self' data: blob:" . ($hot ? " {$hotOrigin}" : '');
+        $connectSrc = "'self'" . ($hot ? " {$hotOrigin} {$hotWs}" : '');
 
         $policy = implode('; ', [
             "default-src 'self'",
             "script-src {$scriptSrc}",
-            "style-src 'self' 'unsafe-inline'",
-            "img-src 'self' data: blob:",
-            "font-src 'self' data:",
+            "style-src {$styleSrc}",
+            "img-src {$imgSrc}",
+            "font-src {$fontSrc}",
             "connect-src {$connectSrc}",
             "worker-src 'self' blob:",
             "object-src 'none'",
             "base-uri 'self'",
             "form-action 'self'",
             "frame-ancestors 'self'",
-            'report-uri /api/csp-report',
+            'report-uri ' . url('/api/csp-report'),
         ]);
 
         $header = config('security.csp_enforce')

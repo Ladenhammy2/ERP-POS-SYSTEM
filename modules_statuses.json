@@ -1,4 +1,5 @@
 {
+    "Assistant": true,
     "Accounting": true,
     "Crm": true,
     "Backup": true,
@@ -7,5 +8,6 @@
     "Notifications": true,
     "Repair": true,
     "Superadmin": true,
-    "SystemMonitor": true
+    "SystemMonitor": true,
+    "LoyaltyPromotions": true
 }

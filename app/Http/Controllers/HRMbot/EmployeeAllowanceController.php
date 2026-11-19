@@ -10,6 +10,7 @@ use App\Support\BranchScope;
 use App\Models\HRMbot\EmployeeAllowance;
 use App\Models\HRMbot\Employee;
 use App\Models\HRMbot\Allowance;
+use App\Models\HRMbot\PayslipItem;
 use App\Services\HRMbot\PayslipSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -117,17 +118,7 @@ class EmployeeAllowanceController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
-            'allowance_id' => ['required', \App\Support\TenantRule::existsForBranch('allowances')],
-            'amount' => ['nullable', 'numeric', 'min:0'],
-            'currency_code' => ['nullable', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode()],
-            'start_date' => ['nullable', 'date'],
-            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
-            'recurrence_type' => ['nullable', Rule::in(['forever', 'fixed_period'])],
-            'recurrence_months' => ['nullable', 'integer', 'min:1'],
-            'notes' => ['nullable', 'string', 'max:2000'],
-        ]);
+        $validated = $request->validate($this->validationRules());
 
         $validated = $this->applyRecurrenceDefaults($validated);
 
@@ -156,17 +147,7 @@ class EmployeeAllowanceController extends Controller
 
     public function update(Request $request, EmployeeAllowance $employeeAllowance): JsonResponse
     {
-        $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
-            'allowance_id' => ['required', \App\Support\TenantRule::existsForBranch('allowances')],
-            'amount' => ['nullable', 'numeric', 'min:0'],
-            'currency_code' => ['nullable', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode($employeeAllowance->currency_code)],
-            'start_date' => ['nullable', 'date'],
-            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
-            'recurrence_type' => ['nullable', Rule::in(['forever', 'fixed_period'])],
-            'recurrence_months' => ['nullable', 'integer', 'min:1'],
-            'notes' => ['nullable', 'string', 'max:2000'],
-        ]);
+        $validated = $request->validate($this->validationRules($employeeAllowance));
 
         $validated = $this->applyRecurrenceDefaults($validated);
         $this->assertNoOverlappingAssignment($validated, $employeeAllowance->id);
@@ -193,6 +174,21 @@ class EmployeeAllowanceController extends Controller
     public function destroy(EmployeeAllowance $employeeAllowance): JsonResponse
     {
         $employeeAllowance->load(['employee', 'allowance']);
+
+        // Never hard-delete an assignment that already reached processed
+        // payslips — history must survive. Items link by type+name only,
+        // so match on the employee's own payslips. Draft-only usage is
+        // fine to delete: the re-sync rebuilds drafts anyway.
+        $used = PayslipItem::where('type', 'allowance')
+            ->where('name', $employeeAllowance->allowance?->name)
+            ->whereHas('payslip', fn ($q) => $q
+                ->where('employee_id', $employeeAllowance->employee_id)
+                ->where('status', '!=', 'draft'))
+            ->exists();
+        if ($used) {
+            abort(422, 'This allowance already appears on processed payslips for the employee — set an end date instead of deleting, so history stays intact.');
+        }
+
         $employeeId = $employeeAllowance->employee_id;
         $oldValues = $employeeAllowance->getAttributes();
 
@@ -205,6 +201,26 @@ class EmployeeAllowanceController extends Controller
         $this->payslipSyncService->syncForEmployee($employeeId);
 
         return response()->json(['message' => 'Employee allowance removed successfully']);
+    }
+
+    /**
+     * Single source of truth for the assignment form's rules — the
+     * assistant's get_form_schema tool reads this same method, so the two
+     * never diverge.
+     */
+    public function validationRules(?EmployeeAllowance $assignment = null): array
+    {
+        return [
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
+            'allowance_id' => ['required', \App\Support\TenantRule::existsForBranch('allowances')],
+            'amount' => ['nullable', 'numeric', 'min:0'],
+            'currency_code' => ['nullable', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode($assignment?->currency_code)],
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'recurrence_type' => ['nullable', Rule::in(['forever', 'fixed_period'])],
+            'recurrence_months' => ['nullable', 'integer', 'min:1'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ];
     }
 
     private function logAudit(string $action, ?EmployeeAllowance $assignment, ?array $oldValues = null, ?array $newValues = null): void

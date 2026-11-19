@@ -1,0 +1,10 @@
+{
+    "name": "Assistant",
+    "alias": "assistant",
+    "title": "AI Assistant",
+    "version": "1.0.0",
+    "description": "AI assistant — ask questions about sales, stock, credit, purchases, expenses, POS, HR and settings in plain language. Answers come only from company/branch-scoped data the user already has permission to see. Powered by Google Gemini.",
+    "providers": [
+        "Modules\\Assistant\\Providers\\AssistantServiceProvider"
+    ]
+}

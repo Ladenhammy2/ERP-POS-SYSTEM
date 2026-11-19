@@ -102,6 +102,10 @@ const AccountingTabbedPage = modulePages.accounting
 const CrmTabbedPage = modulePages.crm
     ? namedLazy(modulePages.crm, 'CrmTabbedPage')
     : null;
+// Loyalty & Promotions module — same registry mount pattern.
+const LoyaltyPromotionsTabbedPage = modulePages['loyalty.promotions']
+    ? namedLazy(modulePages['loyalty.promotions'], 'LoyaltyPromotionsTabbedPage')
+    : null;
 // Backup is a plug-and-play module — same registry mount as Accounting/CRM.
 const BackupPage = modulePages.backup
     ? namedLazy(modulePages.backup, 'BackupPage')
@@ -133,6 +137,10 @@ const SuperadminTabbedPage = modulePages.superadmin
     : null;
 const MySubscriptionPage = modulePages['my.subscription']
     ? namedLazy(modulePages['my.subscription'], 'MySubscriptionPage')
+    : null;
+// Assistant module — same registry mount pattern.
+const AssistantPage = modulePages.assistant
+    ? namedLazy(modulePages.assistant, 'AssistantPage')
     : null;
 const CustomerDetailPage = namedLazy(() => import('../modules/posbot/reports'), 'CustomerDetailPage');
 const SupplierDetailPage = namedLazy(() => import('../modules/posbot/reports'), 'SupplierDetailPage');
@@ -610,6 +618,8 @@ export default function Dashboard({ user, onLogout }) {
             ? 'My Subscription'
             : activeKey === 'system.monitor'
             ? 'System Monitor'
+            : activeKey === 'assistant'
+            ? 'AI Assistant'
             : activeKey === 'system.updates'
             ? 'System Updates'
             : activeKey === 'documentation'
@@ -1334,6 +1344,13 @@ export default function Dashboard({ user, onLogout }) {
             return <CrmTabbedPage permissions={user?.permissions || []} />;
         }
 
+        if (activeKey === 'loyalty.promotions') {
+            if (!LoyaltyPromotionsTabbedPage || !(enabledModules?.includes('LoyaltyPromotions'))) {
+                return <ModuleUnavailable />;
+            }
+            return <LoyaltyPromotionsTabbedPage permissions={user?.permissions || []} />;
+        }
+
         if (activeKey === 'backup') {
             if (!BackupPage || !(enabledModules?.includes('Backup'))) {
                 return <ModuleUnavailable />;
@@ -1390,6 +1407,13 @@ export default function Dashboard({ user, onLogout }) {
                 return <ModuleUnavailable />;
             }
             return <MySubscriptionPage permissions={user?.permissions || []} user={user} />;
+        }
+
+        if (activeKey === 'assistant') {
+            if (!AssistantPage || !(enabledModules?.includes('Assistant'))) {
+                return <ModuleUnavailable />;
+            }
+            return <AssistantPage permissions={user?.permissions || []} user={user} onNavigate={setActiveKey} />;
         }
 
         if (activeKey === 'system.updates') {
@@ -2106,6 +2130,7 @@ export default function Dashboard({ user, onLogout }) {
             hasCompanyAccess={hasCompanyAccess}
             posButtonKey="pos.terminal"
             hideSidebar={activeKey === 'pos.terminal'}
+            hideHeader={activeKey === 'pos.terminal'}
             onBack={activeKey === 'home' || activeKey === 'pos.home' || activeKey === 'pos.terminal' ? null : () => window.history.back()}
             onNotificationClick={(n) => {
                 if (n.data?.meeting_id) {

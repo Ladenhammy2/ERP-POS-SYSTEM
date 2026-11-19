@@ -51,6 +51,19 @@ if ($LASTEXITCODE -gt 7) { throw "robocopy failed ($LASTEXITCODE)" }
 
 Copy-Item "$src\.env.production" "$dest\.env" -Force
 Copy-Item "$src\scripts\post-deploy.sh" "$dest\post-deploy.sh" -Force
+
+# Regenerate public/app-version.json from the real version sources — the
+# in-app update check compares the installed versionCode against this file,
+# so it must always reflect the release being packaged, never a stale copy.
+$pkgVersion = (Get-Content "$src\package.json" -Raw | ConvertFrom-Json).version
+$gradle = Get-Content "$src\android\app\build.gradle" -Raw
+$versionCode = [int]([regex]::Match($gradle, 'versionCode\s+(\d+)')).Groups[1].Value
+@{
+    version = $pkgVersion
+    versionCode = $versionCode
+    apkUrl = 'downloads/sehacore.apk'
+    minVersionCode = 0
+} | ConvertTo-Json | Set-Content "$dest\public\app-version.json" -Encoding UTF8
 Remove-Item "$dest\bootstrap\cache\*.php" -Force -ErrorAction SilentlyContinue
 # Local dev backups are excluded from the sync but stale files can linger in
 # the staging dir - never ship database dumps to production.
@@ -80,6 +93,7 @@ $required = @(
     "$dest\artisan",
     "$dest\vendor\autoload.php",
     "$dest\public\build\manifest.json",
+    "$dest\public\app-version.json",
     "$dest\public\downloads\sehacore.apk",
     "$dest\storage\app\private\firebase-service-account.json",
     "$dest\post-deploy.sh"

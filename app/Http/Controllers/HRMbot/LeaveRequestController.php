@@ -222,9 +222,13 @@ class LeaveRequestController extends Controller
         ]);
     }
 
-    public function store(Request $request): JsonResponse
+    /**
+     * The store/update field rules — shared by the form, the assistant's
+     * get_form_schema tool and both mutating endpoints.
+     */
+    public function validationRules(): array
     {
-        $validated = $request->validate([
+        return [
             'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
             'leave_type_id' => ['required', \App\Support\TenantRule::existsForBranch('leave_types')],
             'start_date' => ['required', 'date'],
@@ -232,7 +236,12 @@ class LeaveRequestController extends Controller
             'day_part' => ['nullable', \Illuminate\Validation\Rule::in(['full', 'first_half', 'second_half'])],
             'reason' => ['nullable', 'string', 'max:2000'],
             'notes' => ['nullable', 'string', 'max:2000'],
-        ]);
+        ];
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate($this->validationRules());
 
         $dayPart = $validated['day_part'] ?? 'full';
 
@@ -353,15 +362,7 @@ class LeaveRequestController extends Controller
             ], 403);
         }
 
-        $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
-            'leave_type_id' => ['required', \App\Support\TenantRule::existsForBranch('leave_types')],
-            'start_date' => ['required', 'date'],
-            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
-            'day_part' => ['nullable', \Illuminate\Validation\Rule::in(['full', 'first_half', 'second_half'])],
-            'reason' => ['nullable', 'string', 'max:2000'],
-            'notes' => ['nullable', 'string', 'max:2000'],
-        ]);
+        $validated = $request->validate($this->validationRules());
 
         $dayPart = $validated['day_part'] ?? 'full';
 
@@ -483,7 +484,9 @@ class LeaveRequestController extends Controller
         DB::transaction(function () use ($leaveRequest, $oldValues, $employeeName) {
             $leaveRequest->delete();
 
-            $this->logAudit('deleted', null, $oldValues, null, $employeeName);
+            // Pass the model so the audit row keeps subject_id — a soft-deleted
+            // row still identifies what was removed.
+            $this->logAudit('deleted', $leaveRequest, $oldValues, null, $employeeName);
         });
 
         return response()->json(['message' => 'Leave request deleted successfully']);
@@ -495,6 +498,13 @@ class LeaveRequestController extends Controller
             return response()->json([
                 'message' => 'Only pending leave requests can be approved.',
             ], 403);
+        }
+
+        // Maker-checker: a requester can never decide their own leave.
+        if ($leaveRequest->employee?->user_id && (int) $leaveRequest->employee->user_id === (int) Auth::id()) {
+            return response()->json([
+                'message' => 'You cannot approve your own leave request.',
+            ], 422);
         }
 
         // The year's balance must exist — submission required one, and
@@ -579,6 +589,13 @@ class LeaveRequestController extends Controller
             ], 403);
         }
 
+        // Maker-checker: reversing an approval is a decision step too.
+        if ($leaveRequest->employee?->user_id && (int) $leaveRequest->employee->user_id === (int) Auth::id()) {
+            return response()->json([
+                'message' => 'You cannot cancel your own approved leave through this action — ask a different approver.',
+            ], 422);
+        }
+
         $oldValues = $leaveRequest->getAttributes();
 
         DB::transaction(function () use ($leaveRequest, $oldValues) {
@@ -615,6 +632,13 @@ class LeaveRequestController extends Controller
             return response()->json([
                 'message' => 'Only pending leave requests can be rejected.',
             ], 403);
+        }
+
+        // Maker-checker: a requester can never decide their own leave.
+        if ($leaveRequest->employee?->user_id && (int) $leaveRequest->employee->user_id === (int) Auth::id()) {
+            return response()->json([
+                'message' => 'You cannot reject your own leave request.',
+            ], 422);
         }
 
         $validated = $request->validate([

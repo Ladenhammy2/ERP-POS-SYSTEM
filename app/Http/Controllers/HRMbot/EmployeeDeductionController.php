@@ -9,6 +9,7 @@ use App\Support\BranchScope;
 
 use App\Models\HRMbot\EmployeeDeduction;
 use App\Models\HRMbot\Employee;
+use App\Models\HRMbot\PayslipItem;
 use App\Services\HRMbot\PayslipSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -113,15 +114,7 @@ class EmployeeDeductionController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
-            'deduction_id' => ['required', \App\Support\TenantRule::existsForBranch('deductions')],
-            'amount' => ['nullable', 'numeric', 'min:0'],
-            'currency_code' => ['nullable', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode()],
-            'start_date' => ['nullable', 'date'],
-            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
-            'notes' => ['nullable', 'string', 'max:2000'],
-        ]);
+        $validated = $request->validate($this->validationRules());
 
         $validated['company_id'] = Session::get('current_company_id');
         // Employee-owned row — the assignment belongs at the employee's
@@ -148,15 +141,7 @@ class EmployeeDeductionController extends Controller
 
     public function update(Request $request, EmployeeDeduction $employeeDeduction): JsonResponse
     {
-        $validated = $request->validate([
-            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
-            'deduction_id' => ['required', \App\Support\TenantRule::existsForBranch('deductions')],
-            'amount' => ['nullable', 'numeric', 'min:0'],
-            'currency_code' => ['nullable', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode($employeeDeduction->currency_code)],
-            'start_date' => ['nullable', 'date'],
-            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
-            'notes' => ['nullable', 'string', 'max:2000'],
-        ]);
+        $validated = $request->validate($this->validationRules($employeeDeduction));
 
         $this->assertNoOverlappingAssignment($validated, $employeeDeduction->id);
         // Employee may have been re-pointed — re-stamp its branch.
@@ -182,6 +167,19 @@ class EmployeeDeductionController extends Controller
     public function destroy(EmployeeDeduction $employeeDeduction): JsonResponse
     {
         $employeeDeduction->load(['employee', 'deduction']);
+
+        // Never hard-delete an assignment that already reached processed
+        // payslips — draft-only usage is fine (re-sync rebuilds drafts).
+        $used = PayslipItem::where('type', 'deduction')
+            ->where('name', $employeeDeduction->deduction?->name)
+            ->whereHas('payslip', fn ($q) => $q
+                ->where('employee_id', $employeeDeduction->employee_id)
+                ->where('status', '!=', 'draft'))
+            ->exists();
+        if ($used) {
+            abort(422, 'This deduction already appears on processed payslips for the employee — set an end date instead of deleting, so history stays intact.');
+        }
+
         $employeeId = $employeeDeduction->employee_id;
         $oldValues = $employeeDeduction->getAttributes();
 
@@ -194,6 +192,24 @@ class EmployeeDeductionController extends Controller
         $this->payslipSyncService->syncForEmployee($employeeId);
 
         return response()->json(['message' => 'Employee deduction removed successfully']);
+    }
+
+    /**
+     * Single source of truth for the assignment form's rules — the
+     * assistant's get_form_schema tool reads this same method, so the two
+     * never diverge.
+     */
+    public function validationRules(?EmployeeDeduction $assignment = null): array
+    {
+        return [
+            'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
+            'deduction_id' => ['required', \App\Support\TenantRule::existsForBranch('deductions')],
+            'amount' => ['nullable', 'numeric', 'min:0'],
+            'currency_code' => ['nullable', 'string', 'size:3', ...\App\Support\TenantRule::currencyCode($assignment?->currency_code)],
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ];
     }
 
     private function logAudit(string $action, ?EmployeeDeduction $assignment, ?array $oldValues = null, ?array $newValues = null): void

@@ -108,9 +108,11 @@ class WeeklyPlanController extends Controller
         ];
     }
 
-    public function store(Request $request): JsonResponse
+    /** Validation rules for plan creation — the assistant form schema
+     *  reads these so tool output and the page always agree. */
+    public function rules(): array
     {
-        $validated = $request->validate([
+        return [
             'employee_id' => ['required', \App\Support\TenantRule::existsForBranch('employees')],
             'week_start_date' => ['required', 'date'],
             'week_end_date' => ['required', 'date', 'after_or_equal:week_start_date'],
@@ -124,7 +126,35 @@ class WeeklyPlanController extends Controller
             'days.*.planned_area' => ['nullable', 'string', 'max:255'],
             'days.*.planned_priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
             'days.*.planned_description' => ['nullable', 'string', 'max:60000'],
-        ]);
+            'days.*.planned_effort_minutes' => ['nullable', 'integer', 'min:0', 'max:60000'],
+            'client_request_id' => ['nullable', 'string', 'max:64'],
+        ];
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate($this->rules());
+
+        // Day dates must fall inside the plan week.
+        foreach ($validated['days'] as $day) {
+            if ($day['plan_date'] < $validated['week_start_date'] || $day['plan_date'] > $validated['week_end_date']) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'days' => "Entry date {$day['plan_date']} is outside the plan week ({$validated['week_start_date']} → {$validated['week_end_date']}).",
+                ]);
+            }
+        }
+
+        // Retried save? Replay the row the first attempt already created.
+        if (! empty($validated['client_request_id'])) {
+            $existing = WeeklyPlan::where('client_request_id', $validated['client_request_id'])->first();
+            if ($existing) {
+                return response()->json([
+                    'message' => 'Weekly plan already created',
+                    'data' => $existing->load(['employee.department', 'planApprover', 'executionApprover', 'days']),
+                    'idempotent_replay' => true,
+                ]);
+            }
+        }
 
         $plan = \DB::transaction(function () use ($validated) {
             // Lock the employee row first — concurrent creates for the same
@@ -154,6 +184,7 @@ class WeeklyPlanController extends Controller
                 'week_end_date' => $validated['week_end_date'],
                 'title' => $validated['title'] ?? null,
                 'notes' => $validated['notes'] ?? null,
+                'client_request_id' => $validated['client_request_id'] ?? null,
                 'status' => 'draft',
             ]);
 
@@ -176,6 +207,7 @@ class WeeklyPlanController extends Controller
                     'planned_area' => $day['planned_area'] ?? null,
                     'planned_priority' => $day['planned_priority'] ?? 'medium',
                     'planned_description' => $day['planned_description'] ?? null,
+                    'planned_effort_minutes' => $day['planned_effort_minutes'] ?? null,
                 ]);
                 $sortCounters[$dateKey]++;
             }
@@ -186,6 +218,12 @@ class WeeklyPlanController extends Controller
         });
 
         $plan->load(['employee.department', 'planApprover', 'executionApprover', 'days']);
+
+        // Staff-created plans are assigned — tell the employee (unless the
+        // planner entered their own week, where a notice is just noise).
+        if ((int) ($plan->employee?->user_id ?? 0) !== (int) Auth::id()) {
+            $this->notifyEmployee($plan->fresh('employee.user'), 'assigned');
+        }
 
         return response()->json([
             'message' => 'Weekly plan created as draft — submit it for review to enter the approval queue.',
@@ -223,6 +261,15 @@ class WeeklyPlanController extends Controller
             'days.*.planned_priority' => ['nullable', Rule::in(['low', 'medium', 'high'])],
             'days.*.planned_description' => ['nullable', 'string', 'max:60000'],
         ]);
+
+        // Day dates must fall inside the plan week.
+        foreach (($validated['days'] ?? []) as $day) {
+            if (isset($day['plan_date']) && ($day['plan_date'] < $weeklyPlan->week_start_date->toDateString() || $day['plan_date'] > $weeklyPlan->week_end_date->toDateString())) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'days' => "Entry date {$day['plan_date']} is outside the plan week.",
+                ]);
+            }
+        }
 
         $oldValues = $weeklyPlan->getAttributes();
 
@@ -299,17 +346,34 @@ class WeeklyPlanController extends Controller
             ], 403);
         }
 
+        // Late flag is computed server-side against the company policy
+        // deadline — same rule as the self-service submit.
+        $policy = \App\Services\HRMbot\WeeklyPlanPolicy::for(
+            \App\Models\Company::find((int) session('current_company_id'))
+        );
+        $deadline = \App\Services\HRMbot\WeeklyPlanPolicy::deadlineFor($weeklyPlan->week_start_date, $policy);
+        $isLate = $deadline !== null && now()->gt($deadline);
+
         $oldValues = $weeklyPlan->getAttributes();
 
-        \DB::transaction(function () use ($weeklyPlan, $oldValues) {
+        \DB::transaction(function () use ($weeklyPlan, $oldValues, $isLate) {
             $weeklyPlan->update([
                 'status' => 'plan_pending',
                 'plan_submitted_at' => now(),
                 'plan_rejection_reason' => null,
+                'is_late' => $isLate,
             ]);
 
             $this->logAudit('submitted', $weeklyPlan, $oldValues, $weeklyPlan->fresh()->getAttributes(), null, 'Submitted weekly plan for review');
         });
+
+        // Reviewers are told a plan arrived; when staff submit FOR an
+        // employee, the employee is told their week entered the queue.
+        $fresh = $weeklyPlan->fresh('employee.user');
+        $this->notifyReviewers($fresh, 'submitted');
+        if ((int) ($fresh->employee?->user_id ?? 0) !== (int) Auth::id()) {
+            $this->notifyEmployee($fresh, 'submitted');
+        }
 
         $weeklyPlan->load(['employee.department', 'planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days']);
 
@@ -347,17 +411,19 @@ class WeeklyPlanController extends Controller
             ], 403);
         }
 
-        // SoD — the creator can never approve their own plan; a second
-        // weekly_plan.approve holder must make the decision.
-        if ($weeklyPlan->created_by !== null && $weeklyPlan->created_by === Auth::id()) {
-            return response()->json([
-                'message' => 'You cannot approve a plan you created — another approver must review it.',
-            ], 403);
+        // SoD — the creator can never approve their own plan, and the
+        // employee can never approve their own week either: the decision
+        // routes to a different weekly_plan.approve holder.
+        if ($error = $this->selfDecisionError($weeklyPlan, 'approve')) {
+            return $error;
         }
 
         $oldValues = $weeklyPlan->getAttributes();
+        // "Acknowledge" = lightweight approval for routine plans (manager
+        // workload) — same transition, recorded as an acknowledgement.
+        $acknowledged = $request->boolean('acknowledge');
 
-        \DB::transaction(function () use ($weeklyPlan, $oldValues) {
+        \DB::transaction(function () use ($weeklyPlan, $oldValues, $acknowledged) {
             $weeklyPlan->update([
                 'status' => 'plan_approved',
                 'plan_approved_by' => Auth::id(),
@@ -365,8 +431,12 @@ class WeeklyPlanController extends Controller
                 'plan_rejection_reason' => null,
             ]);
 
-            $this->logAudit('approved', $weeklyPlan, $oldValues, $weeklyPlan->fresh()->getAttributes(), null, 'Approved weekly plan');
+            $this->logAudit('approved', $weeklyPlan, $oldValues, $weeklyPlan->fresh()->getAttributes(), null,
+                $acknowledged ? 'Acknowledged weekly plan (no full review)' : 'Approved weekly plan');
         });
+
+        $this->notifyEmployee($weeklyPlan->fresh('employee.user'), 'approved',
+            $acknowledged ? 'Acknowledged by your reviewer.' : null);
 
         $weeklyPlan->load(['employee.department', 'planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days']);
 
@@ -385,10 +455,8 @@ class WeeklyPlanController extends Controller
         }
 
         // Same SoD as approval — rejecting is a decision on the queue item.
-        if ($weeklyPlan->created_by !== null && $weeklyPlan->created_by === Auth::id()) {
-            return response()->json([
-                'message' => 'You cannot reject a plan you created — another approver must review it.',
-            ], 403);
+        if ($error = $this->selfDecisionError($weeklyPlan, 'reject')) {
+            return $error;
         }
 
         $validated = $request->validate([
@@ -410,6 +478,8 @@ class WeeklyPlanController extends Controller
             $this->logAudit('rejected', $weeklyPlan, $oldValues, $weeklyPlan->fresh()->getAttributes(), null, 'Rejected weekly plan');
         });
 
+        $this->notifyEmployee($weeklyPlan->fresh('employee.user'), 'rejected', $validated['rejection_reason'] ?? null);
+
         $weeklyPlan->load(['employee.department', 'planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days']);
 
         return response()->json([
@@ -426,6 +496,12 @@ class WeeklyPlanController extends Controller
             ], 403);
         }
 
+        // Same SoD as the plan stage — the execution decision is a
+        // judgement on the employee's work, never by creator or owner.
+        if ($error = $this->selfDecisionError($weeklyPlan, 'approve')) {
+            return $error;
+        }
+
         $oldValues = $weeklyPlan->getAttributes();
 
         \DB::transaction(function () use ($weeklyPlan, $oldValues) {
@@ -438,6 +514,8 @@ class WeeklyPlanController extends Controller
 
             $this->logAudit('approved', $weeklyPlan, $oldValues, $weeklyPlan->fresh()->getAttributes(), null, 'Approved execution of weekly plan');
         });
+
+        $this->notifyEmployee($weeklyPlan->fresh('employee.user'), 'execution_approved');
 
         $weeklyPlan->load(['employee.department', 'planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days']);
 
@@ -453,6 +531,10 @@ class WeeklyPlanController extends Controller
             return response()->json([
                 'message' => 'Only submitted executions can be rejected.',
             ], 403);
+        }
+
+        if ($error = $this->selfDecisionError($weeklyPlan, 'reject')) {
+            return $error;
         }
 
         $validated = $request->validate([
@@ -477,6 +559,8 @@ class WeeklyPlanController extends Controller
 
             $this->logAudit('rejected', $weeklyPlan, $oldValues, $weeklyPlan->fresh()->getAttributes(), null, 'Rejected execution of weekly plan');
         });
+
+        $this->notifyEmployee($weeklyPlan->fresh('employee.user'), 'execution_rejected', $validated['rejection_reason'] ?? null);
 
         $weeklyPlan->load(['employee.department', 'planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days']);
 
@@ -606,6 +690,64 @@ class WeeklyPlanController extends Controller
             'message' => 'Day rejected and returned to employee for revision',
             'data' => $weeklyPlan->fresh(),
         ]);
+    }
+
+    /**
+     * SoD for review decisions — neither the plan's creator nor the
+     * employee it belongs to may decide it; a different
+     * weekly_plan.approve holder must.
+     */
+    private function selfDecisionError(WeeklyPlan $plan, string $verb): ?JsonResponse
+    {
+        if ($plan->created_by !== null && (int) $plan->created_by === (int) Auth::id()) {
+            return response()->json([
+                'message' => "You cannot {$verb} a plan you created — another approver must review it.",
+            ], 403);
+        }
+        $plan->loadMissing('employee');
+        if ((int) ($plan->employee?->user_id ?? 0) === (int) Auth::id()) {
+            return response()->json([
+                'message' => "You cannot {$verb} your own weekly plan — it routes to another approver.",
+            ], 403);
+        }
+        return null;
+    }
+
+    private function notifyEmployee(WeeklyPlan $plan, string $kind, ?string $detail = null): void
+    {
+        $plan->employee?->user?->notify(new \App\Notifications\WeeklyPlanStatusNotification(
+            $plan->id,
+            $plan->week_start_date?->format('j M') . ' → ' . $plan->week_end_date?->format('j M Y'),
+            $plan->employee?->name ?? 'Employee',
+            $kind,
+            $detail,
+            $plan->company_id,
+        ));
+    }
+
+    /** Every company user whose role carries weekly_plan.approve, minus the actor. */
+    private function notifyReviewers(WeeklyPlan $plan, string $kind, ?string $detail = null): void
+    {
+        // Admins hold every tenant code via the bypass (no pivot row), so
+        // the code is included alongside real pivot grants.
+        $roleCodes = \App\Models\Role::where('status', 'active')
+            ->where(fn ($q) => $q->where('code', 'admin')
+                ->orWhereHas('permissions', fn ($p) => $p->where('code', 'weekly_plan.approve')->where('permissions.status', 'active')))
+            ->pluck('code');
+        if ($roleCodes->isEmpty()) {
+            return;
+        }
+        \App\Models\User::whereIn('role', $roleCodes)
+            ->whereHas('companies', fn ($q) => $q->where('companies.id', $plan->company_id))
+            ->where('id', '!=', Auth::id())
+            ->each(fn ($u) => $u->notify(new \App\Notifications\WeeklyPlanStatusNotification(
+                $plan->id,
+                $plan->week_start_date?->format('j M') . ' → ' . $plan->week_end_date?->format('j M Y'),
+                $plan->employee?->name ?? 'Employee',
+                $kind,
+                $detail,
+                $plan->company_id,
+            )));
     }
 
     private function logAudit(string $action, ?WeeklyPlan $plan, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null, ?string $customDescription = null): void

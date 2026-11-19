@@ -17,6 +17,7 @@ import { isOnline } from './offlineConnectivity';
 import {
     searchProductsLocal, productsPage, customerBalance, readMeta, cacheMeta,
     nextOfflineRef, applyDrawdown, verifyOfflinePassword,
+    readLoyalty, validateCodeLocal, applyPointsDelta, markCodesUsed,
 } from './offlineStore';
 import { enqueue, saleDisplaySnapshot } from './offlineOutbox';
 import { offlineDb, currentScope } from './offlineDb';
@@ -41,6 +42,7 @@ const CACHEABLE_GETS = [
     'accounting/api/payment-accounts/method-defaults',
     'accounting/api/payment-accounts',
     'accounting/api/accounts',
+    'loyalty/api/pos/sync',
     'api/company/current',
     'api/user',
 ];
@@ -98,6 +100,30 @@ async function offlineGet(url, config = {}) {
         const { searchCustomersLocal } = await import('./offlineStore');
         return ok({ data: await searchCustomersLocal(params.search || params.q || '') });
     }
+    if (url === 'loyalty/api/pos/sync') {
+        // The catalog snapshot's loyalty slice — same shape the live
+        // endpoint returns; null when the module is off.
+        const loyalty = await readLoyalty();
+        return ok({ data: loyalty || { program: null, tiers: [], promotions: [], promo_codes: [] } });
+    }
+    if (url === 'loyalty/api/pos/lookup-customer') {
+        const { customerLoyalty } = await import('./offlineStore');
+        const c = await offlineDb.customers.get([currentScope(), Number(params.customer_id)]);
+        if (!c) return Promise.reject({ response: { status: 404, data: { message: 'Customer not found offline.' } } });
+        const l = await customerLoyalty(c.id);
+        const loyalty = await readLoyalty();
+        const pointValue = parseFloat(loyalty?.program?.point_value) || 0.01;
+        return ok({ data: {
+            customer: { id: c.id, name: c.name, phone: c.phone, email: c.email },
+            account: {
+                current_balance: l?.current_balance ?? 0,
+                cash_value: Math.round((l?.current_balance ?? 0) * pointValue * 100) / 100,
+                tier: l?.tier_id ? { id: l.tier_id, name: l.tier_name, earn_multiplier: l.tier_multiplier, color: l.tier_color } : null,
+            },
+            recent_transactions: [],
+            as_of: 'snapshot',
+        } });
+    }
 
     // Everything else: serve the last live response for this exact request.
     for (const prefix of CACHEABLE_GETS) {
@@ -117,14 +143,27 @@ async function offlinePost(url, payload = {}, config = {}) {
 
     if (url === 'api/sales') {
         const ref = await nextOfflineRef();
+        const snapshot = ctx.snapshot || null;
         const item = await enqueue('sale', payload, {
             registerId: ctx.registerId ?? null,
             branchId: ctx.branchId ?? null,
             offlineRef: ref,
             display: ctx.display || null,
+            clientSnapshot: snapshot,
         });
         if (payload.status === 'COMPLETED' && Array.isArray(payload.items)) {
             await applyDrawdown(payload.items);
+        }
+        // Mirror the loyalty writes locally: deduct redeemed points so this
+        // till cannot spend them twice, mark single-use codes consumed —
+        // the server still re-validates everything at sync.
+        if (payload.status === 'COMPLETED' && snapshot) {
+            if (snapshot.customer_id && snapshot.points_delta) {
+                await applyPointsDelta(snapshot.customer_id, snapshot.points_delta);
+            }
+            if (snapshot.codes?.length) {
+                await markCodesUsed(snapshot.codes, item.seq);
+            }
         }
         // Mirror the real response enough for the checkout flow: id for
         // receipt state, invoice_no for display, payments for change math.
@@ -185,6 +224,14 @@ async function offlinePost(url, payload = {}, config = {}) {
             branchId: ctx.branchId ?? null,
         });
         return ok({ message: 'Movement queued — will post when back online.', data: {} });
+    }
+
+    if (url === 'loyalty/api/pos/validate-code') {
+        const res = await validateCodeLocal(payload.code, payload.customer_id);
+        if (!res.valid) {
+            return Promise.reject({ response: { status: 422, data: { message: res.message } } });
+        }
+        return ok({ data: res });
     }
 
     if (url === 'api/auth/verify-password') {

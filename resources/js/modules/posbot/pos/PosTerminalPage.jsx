@@ -9,7 +9,7 @@ import {
     saleDisplaySnapshot, OUTBOX_EVENT,
 } from '../../../lib/offlineOutbox';
 import { offlineReceiptHtml } from '../../../lib/offlineReceipt';
-import { setScope } from '../../../lib/offlineDb';
+import { setScope, deviceId } from '../../../lib/offlineDb';
 import {
     useToast, useCurrencyFormatter, useCompanySettings, useDateFormatter,
     CustomerSelect, Button, Modal, DateChooser, CartTable, ReceiptPrintModal,
@@ -83,6 +83,12 @@ const CACHE_TTL = 30_000;
 // The timeout is a company setting (pos_idle_lock_minutes); this is the
 // fallback before company settings finish loading.
 const DEFAULT_IDLE_LOCK_MINUTES = 5;
+
+// Loyalty & Promotions pricing engine — globbed (never statically imported)
+// so deleting the module folder degrades the terminal to plain pricing
+// instead of breaking the build, mirroring moduleRegistry.js.
+const lpEngineModules = import.meta.glob('../../../../../Modules/LoyaltyPromotions/Resources/assets/js/pricingEngine.js', { eager: true });
+const lpPrice = Object.values(lpEngineModules)[0]?.price || null;
 
 function fetchSearchProducts(search) {
     const key = search || '';
@@ -670,6 +676,44 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
     const enabledModules = useEnabledModules();
     const accountingEnabled = enabledModules?.includes('Accounting') ?? false;
 
+    // ─── Loyalty & Promotions ─────────────────────────────────────────────
+    // Enabled only when the module is installed AND its JS engine globbed —
+    // a removed module folder leaves lpPrice null and plain pricing returns.
+    const loyaltyEnabled = !!(lpPrice && enabledModules?.includes('LoyaltyPromotions'));
+    const [loyaltyData, setLoyaltyData] = useState(null); // {program, tiers, promotions, promo_codes}
+    const [customerLoyalty, setCustomerLoyalty] = useState(null); // {current_balance, tier, cash_value}
+    const [enteredCodes, setEnteredCodes] = useState([]);
+    const [codeInput, setCodeInput] = useState('');
+    const [codeError, setCodeError] = useState('');
+    const [applyingCode, setApplyingCode] = useState(false);
+    const [pointsToRedeem, setPointsToRedeem] = useState(0);
+    const [showPointsModal, setShowPointsModal] = useState(false);
+    const [pointsInput, setPointsInput] = useState('');
+
+    // Active promos, codes, program and tiers — served live online and from
+    // the catalog snapshot offline (loyalty/api/pos/sync is a CACHEABLE_GET).
+    useEffect(() => {
+        if (!loyaltyEnabled) return;
+        posApi.get('loyalty/api/pos/sync', { params: { branch_id: offlineLocationId } })
+            .then((res) => setLoyaltyData(res.data.data || null))
+            .catch(() => setLoyaltyData(null));
+    }, [loyaltyEnabled, offlineLocationId]);
+
+    // Selected customer's points/tier — the lookup endpoint serves the
+    // snapshot copy while offline.
+    useEffect(() => {
+        if (!loyaltyEnabled || !customerId) {
+            setCustomerLoyalty(null);
+            setPointsToRedeem(0);
+            return;
+        }
+        let cancelled = false;
+        posApi.get('loyalty/api/pos/lookup-customer', { params: { customer_id: customerId } })
+            .then((res) => { if (!cancelled) setCustomerLoyalty(res.data.data?.account || null); })
+            .catch(() => { if (!cancelled) setCustomerLoyalty(null); });
+        return () => { cancelled = true; };
+    }, [loyaltyEnabled, customerId]);
+
     useEffect(() => {
         if (!accountingEnabled) return;
         posApi.get('accounting/api/payment-accounts')
@@ -1041,6 +1085,8 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                 product_id: product.id,
                 product_name: product.name,
                 product_sku: product.sku || '',
+                category_id: product.category_id ?? null,
+                cost_price: product.cost_price ?? null,
                 available_qty: stock ?? 0,
                 track_stock: !!product.track_stock,
                 lot_batch_tracking: !!product.lot_batch_tracking,
@@ -1218,10 +1264,62 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
         setOrderTaxRateId('');
         setInvoiceDiscountType('NONE');
         setInvoiceDiscountValue('');
+        setEnteredCodes([]);
+        setCodeInput('');
+        setCodeError('');
+        setPointsToRedeem(0);
+        setCustomerLoyalty(null);
         posApi.get('api/sales/next-invoice-no')
             .then((res) => setInvoiceNo(res.data.data.invoice_no))
             .catch(() => {});
     }, []);
+
+    // ─── Promo codes & points redemption ──────────────────────────────────
+    const applyPromoCode = async () => {
+        const code = codeInput.trim().toUpperCase();
+        if (!code) return;
+        setApplyingCode(true);
+        setCodeError('');
+        try {
+            const res = await posApi.post('loyalty/api/pos/validate-code', {
+                code,
+                customer_id: customerId ? parseInt(customerId, 10) : null,
+            });
+            if (res.data.data?.valid) {
+                setEnteredCodes((prev) => (prev.includes(code) ? prev : [...prev, code]));
+                setCodeInput('');
+            } else {
+                setCodeError(res.data.data?.message || 'Invalid promotion code.');
+            }
+        } catch (err) {
+            setCodeError(err.response?.data?.message || 'Invalid promotion code.');
+        } finally {
+            setApplyingCode(false);
+        }
+    };
+
+    const removePromoCode = (code) => {
+        setEnteredCodes((prev) => prev.filter((c) => c !== code));
+    };
+
+    // Points the customer may redeem on this order — balance, program caps,
+    // and the offline ceiling all bound the slider.
+    const maxRedeemablePoints = useMemo(() => {
+        const program = loyaltyData?.program;
+        if (!program?.is_active || !customerLoyalty) return 0;
+        let cap = parseInt(customerLoyalty.current_balance, 10) || 0;
+        if (program.max_points_per_order != null) {
+            cap = Math.min(cap, parseInt(program.max_points_per_order, 10) || 0);
+        }
+        if (!online && program.offline_max_points != null) {
+            cap = Math.min(cap, parseInt(program.offline_max_points, 10) || 0);
+        }
+        return Math.max(0, cap);
+    }, [loyaltyData, customerLoyalty, online]);
+
+    // Line-level promo badges — a ref because cartColumns is memoized before
+    // `totals` is computed; the render callbacks read the freshest map.
+    const linePromosRef = useRef({});
 
     // ─── Cart columns for shared CartTable ────────────────────────────────
     const cartColumns = useMemo(() => [
@@ -1251,6 +1349,11 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                 {row.notes.length > 30 ? row.notes.slice(0, 30) + '…' : row.notes}
                             </span>
                         )}
+                        {(linePromosRef.current?.[row.product_id] || []).map((p, i) => (
+                            <span key={i} className="inline-flex items-center gap-0.5 text-[10px] text-emerald-600 dark:text-emerald-400 mt-0.5">
+                                <Tag className="w-2.5 h-2.5" /> {p.name} −{formatCurrency(p.amount, currencyCode)}
+                            </span>
+                        ))}
                         {overStock && (
                             <span className="text-[10px] text-red-500 mt-0.5">Max: {row.available_qty}</span>
                         )}
@@ -1322,6 +1425,53 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
         },
     ], [formatCurrency, currencyCode]);
 
+    // ─── Loyalty pricing engine (mirrors server PricingEngine.php) ────────
+    // Runs the identical 4-phase engine the sale endpoint runs — what the
+    // cashier sees is what the server will commit, online AND offline.
+    const currencyPrecision = parseInt(settings?.defaultCurrencyPrecision, 10) || 2;
+    const pricing = useMemo(() => {
+        if (!loyaltyEnabled || !lpPrice) return null;
+        const program = loyaltyData?.program || {};
+        // Offline redemption is capped by the program's offline ceiling —
+        // the snapshot can't see points spent on other tills.
+        let redeem = Math.max(0, parseInt(pointsToRedeem, 10) || 0);
+        if (!online && program.offline_max_points != null) {
+            redeem = Math.min(redeem, parseInt(program.offline_max_points, 10) || 0);
+        }
+        try {
+            return lpPrice({
+                cart: cart.filter((r) => r.product_id).map((r, i) => ({
+                    id: i + 1,
+                    product_id: parseInt(r.product_id, 10) || 0,
+                    category_id: r.category_id != null ? parseInt(r.category_id, 10) : null,
+                    sku: r.product_sku || '',
+                    quantity: parseFloat(r.quantity) || 0,
+                    unit_price: parseFloat(r.unit_price) || 0,
+                    cost_price: r.cost_price != null ? parseFloat(r.cost_price) : null,
+                    tax_rate: parseFloat(r.tax_rate) || 0,
+                    tax_type: r.tax_type || 'exclusive',
+                    manual_discount_type: r.discount_type || 'NONE',
+                    manual_discount_value: parseFloat(r.discount_value) || 0,
+                })),
+                customer: customerLoyalty ? {
+                    id: parseInt(customerId, 10) || null,
+                    tier_id: customerLoyalty.tier?.id ?? customerLoyalty.tier_id ?? null,
+                    tier_multiplier: parseFloat(customerLoyalty.tier?.earn_multiplier ?? customerLoyalty.tier_multiplier ?? 1) || 1,
+                    current_balance: parseInt(customerLoyalty.current_balance, 10) || 0,
+                } : null,
+                activePromotions: loyaltyData?.promotions || [],
+                enteredCodes,
+                pointsToRedeem: redeem,
+                loyaltyProgram: program,
+                precision: currencyPrecision,
+                branchId: currentBranchId ?? null,
+                channel: 'pos',
+            });
+        } catch {
+            return null; // engine failure must never freeze checkout
+        }
+    }, [loyaltyEnabled, loyaltyData, cart, customerLoyalty, customerId, enteredCodes, pointsToRedeem, online, currencyPrecision, currentBranchId]);
+
     // ─── Totals ───────────────────────────────────────────────────────────
     const totals = useMemo(() => {
         let grossSubtotal = 0;
@@ -1329,14 +1479,23 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
         let taxTotal = 0;
         let lineGrandTotal = 0;
 
-        cart.forEach((row) => {
-            if (!row.product_id) return;
-            const c = calcLine(row);
-            grossSubtotal += c.grossBase;
-            discountTotal += c.discountAmount;
-            taxTotal += c.taxAmount;
-            lineGrandTotal += c.lineTotal;
-        });
+        if (pricing) {
+            // Engine output — line totals already net every discount
+            // (manual, promos, order-level, loyalty) back into each line.
+            grossSubtotal = pricing.totals.gross_subtotal;
+            discountTotal = pricing.totals.manual_discount_total;
+            taxTotal = pricing.totals.tax_total;
+            lineGrandTotal = pricing.totals.grand_total;
+        } else {
+            cart.forEach((row) => {
+                if (!row.product_id) return;
+                const c = calcLine(row);
+                grossSubtotal += c.grossBase;
+                discountTotal += c.discountAmount;
+                taxTotal += c.taxAmount;
+                lineGrandTotal += c.lineTotal;
+            });
+        }
 
         // Invoice-level discount (applied after line items, before order tax)
         const invDiscValue = parseFloat(invoiceDiscountValue) || 0;
@@ -1355,10 +1514,19 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
         return {
             grossSubtotal, discountTotal, taxTotal, lineGrandTotal,
             invoiceDiscountAmount, orderTaxAmount, grandTotal,
+            promoTotal: pricing?.totals.promo_discount_total ?? 0,
+            loyaltyDiscountTotal: pricing?.loyalty.redemption_discount ?? 0,
+            pointsRedeemed: pricing?.loyalty.points_redeemed ?? 0,
+            pointsEarned: pricing?.loyalty.points_to_earn ?? 0,
+            appliedPromotions: pricing?.applied_promotions ?? [],
+            linePromos: pricing
+                ? Object.fromEntries(pricing.lines.map((l) => [l.product_id, l.applied_promotions || []]))
+                : {},
             itemCount: cart.length,
             totalQty: cart.reduce((s, r) => s + (parseFloat(r.quantity) || 0), 0),
         };
-    }, [cart, orderTaxRate, invoiceDiscountType, invoiceDiscountValue]);
+    }, [cart, orderTaxRate, invoiceDiscountType, invoiceDiscountValue, pricing]);
+    linePromosRef.current = totals.linePromos;
 
     const paidAmount = parseFloat(paymentAmount) || 0;
     const isCashMethod = paymentMethod === 'CASH' || paymentMethod === 'CASH_UNLINKED';
@@ -1476,6 +1644,9 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                 invoice_discount_type: invoiceDiscountType,
                 invoice_discount_value: parseFloat(invoiceDiscountValue) || 0,
                 order_tax_rate_id: orderTaxRateId || null,
+                promo_codes: enteredCodes,
+                points_to_redeem: totals.pointsRedeemed || 0,
+                device_id: await deviceId(),
                 shipping_address: null,
                 shipping_charges: 0,
                 shipping_status: 'PENDING',
@@ -1495,17 +1666,42 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
             const offlineDisplay = saleDisplaySnapshot({
                 cart, totals: {
                     subtotal: totals.grossSubtotal, tax: totals.taxTotal,
-                    discount: totals.discountTotal, grand: totals.grandTotal,
+                    discount: totals.discountTotal + totals.invoiceDiscountAmount + totals.promoTotal,
+                    points: totals.loyaltyDiscountTotal, grand: totals.grandTotal,
+                },
+                appliedPromos: totals.appliedPromotions,
+                loyalty: {
+                    points_redeemed: totals.pointsRedeemed,
+                    points_earned: totals.pointsEarned,
+                    new_balance: customerLoyalty
+                        ? (parseInt(customerLoyalty.current_balance, 10) || 0) - totals.pointsRedeemed + totals.pointsEarned
+                        : null,
                 },
                 payment: payload.payment,
                 customer: { name: offlineCustomers.find((c) => c.id === Number(customerId))?.name || 'Walk-in Customer' },
                 register: activeRegister,
             });
+            // What this device itself priced — the sync endpoint diffs it
+            // against the committed sale to flag offline discrepancies.
+            const clientSnapshot = pricing ? {
+                grand_total: totals.grandTotal,
+                customer_id: customerId ? parseInt(customerId, 10) : null,
+                points_redeemed: totals.pointsRedeemed,
+                points_earned: totals.pointsEarned,
+                points_delta: -totals.pointsRedeemed,
+                codes: enteredCodes,
+                applied_promotions: totals.appliedPromotions.map((p) => ({
+                    promotion_id: p.promotion_id,
+                    version: (loyaltyData?.promotions || [])
+                        .find((x) => Number(x.id) === Number(p.promotion_id))?.version ?? null,
+                })),
+            } : null;
             const res = await posApi.post('api/sales', payload, {
                 offline: {
                     registerId: activeRegister?.id ?? null,
                     branchId: offlineLocationId,
                     display: offlineDisplay,
+                    snapshot: clientSnapshot,
                     changeGiven: Math.max(0, (paidAmount || totals.grandTotal) - totals.grandTotal),
                 },
             });
@@ -1631,6 +1827,8 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                         product_id: r.product_id,
                         product_name: r.product_name,
                         product_sku: r.product_sku,
+                        category_id: r.category_id ?? null,
+                        cost_price: r.cost_price ?? null,
                         batch_id: r.batch_id || null,
                         batch_label: r.batch_label || null,
                         quantity: r.quantity,
@@ -1680,6 +1878,8 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                 product_id: item.product_id,
                 product_name: item.product_name,
                 product_sku: item.product_sku,
+                category_id: item.category_id ?? null,
+                cost_price: item.cost_price ?? null,
                 batch_id: item.batch_id || null,
                 batch_label: item.batch_label || null,
                 quantity: String(item.quantity),
@@ -1773,6 +1973,9 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                 invoice_discount_type: invoiceDiscountType,
                 invoice_discount_value: parseFloat(invoiceDiscountValue) || 0,
                 order_tax_rate_id: orderTaxRateId || null,
+                promo_codes: enteredCodes,
+                points_to_redeem: totals.pointsRedeemed || 0,
+                device_id: await deviceId(),
                 shipping_address: null,
                 shipping_charges: 0,
                 shipping_status: 'PENDING',
@@ -1784,17 +1987,40 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
             const offlineDisplay = saleDisplaySnapshot({
                 cart, totals: {
                     subtotal: totals.grossSubtotal, tax: totals.taxTotal,
-                    discount: totals.discountTotal, grand: totals.grandTotal,
+                    discount: totals.discountTotal + totals.invoiceDiscountAmount + totals.promoTotal,
+                    points: totals.loyaltyDiscountTotal, grand: totals.grandTotal,
+                },
+                appliedPromos: totals.appliedPromotions,
+                loyalty: {
+                    points_redeemed: totals.pointsRedeemed,
+                    points_earned: totals.pointsEarned,
+                    new_balance: customerLoyalty
+                        ? (parseInt(customerLoyalty.current_balance, 10) || 0) - totals.pointsRedeemed + totals.pointsEarned
+                        : null,
                 },
                 payment: null,
                 customer: { name: offlineCustomers.find((c) => c.id === Number(customerId))?.name || 'Walk-in Customer' },
                 register: activeRegister,
             });
+            const clientSnapshot = pricing ? {
+                grand_total: totals.grandTotal,
+                customer_id: customerId ? parseInt(customerId, 10) : null,
+                points_redeemed: totals.pointsRedeemed,
+                points_earned: totals.pointsEarned,
+                points_delta: -totals.pointsRedeemed,
+                codes: enteredCodes,
+                applied_promotions: totals.appliedPromotions.map((p) => ({
+                    promotion_id: p.promotion_id,
+                    version: (loyaltyData?.promotions || [])
+                        .find((x) => Number(x.id) === Number(p.promotion_id))?.version ?? null,
+                })),
+            } : null;
             const res = await posApi.post('api/sales', payload, {
                 offline: {
                     registerId: activeRegister?.id ?? null,
                     branchId: offlineLocationId,
                     display: offlineDisplay,
+                    snapshot: clientSnapshot,
                 },
             });
             const savedSaleId = res.data.data.id;
@@ -2322,6 +2548,29 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                 ))}
                             </select>
                         )}
+                        {loyaltyEnabled && customerLoyalty && (
+                            <div className="mt-2 flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-indigo-50/70 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-900/40">
+                                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                                    {(customerLoyalty.tier?.name || customerLoyalty.tier_name) && (
+                                        <span
+                                            className="px-1.5 py-0.5 rounded text-[10px] font-bold text-white"
+                                            style={{ backgroundColor: customerLoyalty.tier?.color || customerLoyalty.tier_color || '#6366f1' }}
+                                        >
+                                            {customerLoyalty.tier?.name || customerLoyalty.tier_name}
+                                        </span>
+                                    )}
+                                    {(customerLoyalty.tier?.earn_multiplier || customerLoyalty.tier_multiplier) > 1 && (
+                                        <span className="text-[10px]">{(customerLoyalty.tier?.earn_multiplier || customerLoyalty.tier_multiplier)}x</span>
+                                    )}
+                                </span>
+                                <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                                    {(customerLoyalty.current_balance || 0).toLocaleString()} pts
+                                    {customerLoyalty.cash_value != null && (
+                                        <span className="text-slate-400"> ({formatCurrency(customerLoyalty.cash_value, currencyCode)})</span>
+                                    )}
+                                </span>
+                            </div>
+                        )}
                     </div>
 
                     {/* Cart Items — Shared CartTable */}
@@ -2406,6 +2655,59 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                     ))}
                                 </select>
                             </div>
+                            {/* Promo code + points — LoyaltyPromotions module */}
+                            {loyaltyEnabled && (
+                                <div className="space-y-1.5">
+                                    <div className="flex items-center gap-1">
+                                        <input
+                                            type="text"
+                                            value={codeInput}
+                                            onChange={(e) => { setCodeInput(e.target.value.toUpperCase()); setCodeError(''); }}
+                                            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyPromoCode(); } }}
+                                            placeholder="Promo code"
+                                            className="flex-1 min-w-0 px-2 py-1 text-xs border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 uppercase focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={applyPromoCode}
+                                            disabled={applyingCode || !codeInput.trim()}
+                                            className="px-2 py-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded hover:bg-indigo-100 dark:hover:bg-indigo-900/50 disabled:opacity-50 transition"
+                                        >
+                                            {applyingCode ? '…' : 'Apply'}
+                                        </button>
+                                        {maxRedeemablePoints > 0 && loyaltyData?.program?.is_active && (
+                                            <button
+                                                type="button"
+                                                onClick={() => { setPointsInput(String(pointsToRedeem || '')); setShowPointsModal(true); }}
+                                                className="px-2 py-1 text-xs font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded hover:bg-amber-100 dark:hover:bg-amber-900/30 transition whitespace-nowrap"
+                                            >
+                                                {(customerLoyalty?.current_balance || 0).toLocaleString()} pts
+                                            </button>
+                                        )}
+                                    </div>
+                                    {codeError && <div className="text-[10px] text-red-500">{codeError}</div>}
+                                    {(enteredCodes.length > 0 || totals.appliedPromotions.length > 0) && (
+                                        <div className="flex flex-wrap gap-1">
+                                            {enteredCodes.map((code) => (
+                                                <span key={code} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300">
+                                                    {code}
+                                                    <button type="button" onClick={() => removePromoCode(code)} className="hover:text-red-500">
+                                                        <X className="w-2.5 h-2.5" />
+                                                    </button>
+                                                </span>
+                                            ))}
+                                            {pointsToRedeem > 0 && (
+                                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">
+                                                    {pointsToRedeem.toLocaleString()} pts
+                                                    <button type="button" onClick={() => setPointsToRedeem(0)} className="hover:text-red-500">
+                                                        <X className="w-2.5 h-2.5" />
+                                                    </button>
+                                                </span>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                             {/* Subtotal */}
                             <div className="flex items-center justify-between">
                                 <span className="text-xs text-slate-500 dark:text-slate-400">Subtotal</span>
@@ -2415,6 +2717,20 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                 <div className="flex items-center justify-between">
                                     <span className="text-xs text-slate-500 dark:text-slate-400">Line Discount</span>
                                     <span className="text-xs text-red-500">-{formatCurrency(totals.discountTotal, currencyCode)}</span>
+                                </div>
+                            )}
+                            {totals.appliedPromotions.map((p, i) => (
+                                <div key={i} className="flex items-center justify-between">
+                                    <span className="text-xs text-emerald-600 dark:text-emerald-400 truncate">
+                                        {p.name}{p.code ? ` (${p.code})` : ''}
+                                    </span>
+                                    <span className="text-xs text-emerald-600 dark:text-emerald-400 shrink-0">-{formatCurrency(p.amount, currencyCode)}</span>
+                                </div>
+                            ))}
+                            {totals.loyaltyDiscountTotal > 0 && (
+                                <div className="flex items-center justify-between">
+                                    <span className="text-xs text-amber-600 dark:text-amber-400">Points ({totals.pointsRedeemed.toLocaleString()})</span>
+                                    <span className="text-xs text-amber-600 dark:text-amber-400">-{formatCurrency(totals.loyaltyDiscountTotal, currencyCode)}</span>
                                 </div>
                             )}
                             {totals.invoiceDiscountAmount > 0 && (
@@ -2436,6 +2752,11 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                     {formatCurrency(totals.grandTotal, currencyCode)}
                                 </span>
                             </div>
+                            {loyaltyEnabled && totals.pointsEarned > 0 && (
+                                <div className="text-right text-[10px] text-amber-600 dark:text-amber-400 -mt-1">
+                                    Earns {totals.pointsEarned.toLocaleString()} loyalty points
+                                </div>
+                            )}
                             {/* Action Buttons */}
                             <div className="grid grid-cols-2 gap-2 mt-2">
                                 <button
@@ -3322,6 +3643,91 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                     )}
                 </div>
             </Modal>
+
+            {/* ─── Loyalty Points Redemption Modal ─── */}
+            {showPointsModal && customerLoyalty && (
+                <Modal isOpen={true} onClose={() => setShowPointsModal(false)} title="Redeem Loyalty Points" size="sm">
+                    {(() => {
+                        const program = loyaltyData?.program || {};
+                        const pointValue = parseFloat(program.point_value) || 0.01;
+                        const minRedeem = parseInt(program.min_points_to_redeem, 10) || 0;
+                        const balance = parseInt(customerLoyalty.current_balance, 10) || 0;
+                        const requested = Math.max(0, parseInt(pointsInput, 10) || 0);
+                        const capped = Math.min(requested, maxRedeemablePoints);
+                        const cashValue = capped * pointValue;
+                        const belowMin = capped > 0 && capped < minRedeem;
+                        return (
+                            <div className="space-y-3">
+                                <div className="flex items-center justify-between text-xs">
+                                    <span className="text-slate-500 dark:text-slate-400">Available balance</span>
+                                    <span className="font-semibold text-slate-700 dark:text-slate-200">
+                                        {balance.toLocaleString()} pts ({formatCurrency(balance * pointValue, currencyCode)})
+                                    </span>
+                                </div>
+                                {!online && program.offline_max_points != null && (
+                                    <div className="text-[10px] text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded px-2 py-1">
+                                        Offline redemption is capped at {program.offline_max_points.toLocaleString()} points.
+                                    </div>
+                                )}
+                                <div>
+                                    <div className="flex items-center gap-2">
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            max={maxRedeemablePoints}
+                                            step="1"
+                                            value={pointsInput}
+                                            onChange={(e) => setPointsInput(e.target.value)}
+                                            onKeyDown={blockNonIntegerKeys}
+                                            className="flex-1 px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                            placeholder="Points to redeem"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setPointsInput(String(maxRedeemablePoints))}
+                                            className="px-3 py-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded-lg hover:bg-indigo-100 transition whitespace-nowrap"
+                                        >
+                                            Use Max
+                                        </button>
+                                    </div>
+                                    <input
+                                        type="range"
+                                        min="0"
+                                        max={maxRedeemablePoints}
+                                        step="1"
+                                        value={capped}
+                                        onChange={(e) => setPointsInput(e.target.value)}
+                                        className="w-full mt-2 accent-indigo-600"
+                                    />
+                                </div>
+                                <div className="flex items-center justify-between text-xs border-t border-slate-100 dark:border-slate-800 pt-2">
+                                    <span className="text-slate-500 dark:text-slate-400">Discount value</span>
+                                    <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                                        -{formatCurrency(cashValue, currencyCode)}
+                                    </span>
+                                </div>
+                                {minRedeem > 0 && (
+                                    <div className={`text-[10px] ${belowMin ? 'text-red-500' : 'text-slate-400'}`}>
+                                        Minimum redemption: {minRedeem.toLocaleString()} points
+                                    </div>
+                                )}
+                                <div className="flex justify-end gap-2 pt-1">
+                                    <Button variant="secondary" onClick={() => { setPointsToRedeem(0); setShowPointsModal(false); }}>
+                                        Remove
+                                    </Button>
+                                    <Button
+                                        variant="primary"
+                                        disabled={capped <= 0 || belowMin}
+                                        onClick={() => { setPointsToRedeem(capped); setShowPointsModal(false); }}
+                                    >
+                                        Apply {capped > 0 ? `${capped.toLocaleString()} pts` : ''}
+                                    </Button>
+                                </div>
+                            </div>
+                        );
+                    })()}
+                </Modal>
+            )}
 
             {/* ─── Offline Receipt Preview ─── */}
             {offlineReceipt && (

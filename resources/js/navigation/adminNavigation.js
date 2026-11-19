@@ -44,6 +44,7 @@ import {
     Monitor,
     Rocket,
     ScrollText,
+    Bot,
 } from 'lucide-react';
 import { isModuleItemVisible } from './enabledModules';
 
@@ -170,8 +171,10 @@ export const posItems = [
 // Standalone module entries — rendered as their own sidebar section,
 // not nested under the POS dropdown, so they read as separate modules.
 export const moduleItems = [
+    { label: 'AI Assistant', icon: Bot, key: 'assistant', permission: ['assistant.view', 'assistant.manage'], module: 'Assistant' },
     { label: 'Accounting', icon: BookOpen, key: 'accounting', permission: ['accounting.view', 'journals.view', 'accounts.manage', 'payments.manage', 'journals.create', 'journals.approve', 'journals.void', 'accounting.mappings', 'accounting.reports', 'accounting.manage'], module: 'Accounting' },
     { label: 'CRM', icon: Handshake, key: 'crm', permission: ['crm.view', 'crm.manage'], module: 'Crm' },
+    { label: 'Loyalty & Promos', icon: Gift, key: 'loyalty.promotions', permission: ['loyalty.view', 'loyalty.manage'], module: 'LoyaltyPromotions' },
     { label: 'Repairs', icon: Wrench, key: 'repair.center', permission: ['repair.job_sheets.view', 'repair.job_sheets.manage', 'repair.manage'], module: 'Repair' },
     { label: 'Backups', icon: DatabaseBackup, key: 'backup', permission: 'backup.view', module: 'Backup' },
     { label: 'Assets', icon: Package, key: 'assets', permission: 'asset.view', module: 'Assets' },

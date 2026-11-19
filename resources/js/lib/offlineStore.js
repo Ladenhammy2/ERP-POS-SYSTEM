@@ -27,7 +27,7 @@ export async function refreshCatalog({ branchId } = {}) {
         await offlineDb.products.bulkPut((d.products || []).map((p) => ({ ...p, scope })));
         await offlineDb.customers.bulkPut((d.customers || []).map((c) => ({ ...c, scope })));
 
-        for (const key of ['tax_rates', 'payment_accounts', 'payment_method_defaults', 'register']) {
+        for (const key of ['tax_rates', 'payment_accounts', 'payment_method_defaults', 'register', 'loyalty']) {
             await offlineDb.meta.put({ key: `${scope}:${key}`, value: d[key], at: now });
         }
         await offlineDb.meta.put({ key: `${scope}:branch_id`, value: d.branch_id, at: now });
@@ -121,6 +121,133 @@ export async function searchCustomersLocal(search) {
 export async function customerBalance(id) {
     const c = await offlineDb.customers.get([currentScope(), Number(id)]);
     return c ? { credit_balance: c.credit_balance, credit_limit: c.credit_limit, is_active: c.is_active, as_of: 'snapshot' } : null;
+}
+
+// ─── Loyalty snapshot (promotions, codes, program, tiers) ────────────────────
+// Served by loyaltyExtras() on the catalog endpoint — NULL when the module
+// is off, which every consumer treats as "loyalty disabled".
+
+export async function readLoyalty() {
+    return (await readMeta('loyalty')) || null;
+}
+
+/** Points/tier the snapshot knows for a customer — merges account fields
+ *  the catalog stamped onto the customer row with a flat lookup. */
+export async function customerLoyalty(id) {
+    const c = await offlineDb.customers.get([currentScope(), Number(id)]);
+    if (!c) return null;
+    return {
+        current_balance: parseInt(c.loyalty_points, 10) || 0,
+        tier_id: c.tier_id ?? null,
+        tier_name: c.tier_name ?? null,
+        tier_multiplier: parseFloat(c.tier_multiplier) || 1.0,
+        tier_color: c.tier_color ?? null,
+        as_of: 'snapshot',
+    };
+}
+
+/**
+ * Local points drawdown — mirrors applyDrawdown for stock. Offline sales
+ * deduct redeemed points from the cached customer row so this device
+ * cannot redeem the same points twice between syncs; earned points are
+ * NOT credited locally (server is authoritative at sync).
+ */
+export async function applyPointsDelta(customerId, delta) {
+    if (!customerId || !delta) return;
+    const scope = currentScope();
+    const row = await offlineDb.customers.get([scope, Number(customerId)]);
+    if (!row) return;
+    const next = Math.max(0, (parseInt(row.loyalty_points, 10) || 0) + delta);
+    await offlineDb.customers.put({ ...row, loyalty_points: next });
+}
+
+export async function restorePointsDelta(customerId, delta) {
+    // Inverse of applyPointsDelta — the same delta with its sign flipped.
+    await applyPointsDelta(customerId, -delta);
+}
+
+/**
+ * Device-local consumption of single-use promo codes. An offline terminal
+ * cannot know a code was spent on another till — that case is flagged by
+ * the server sync audit — but it must not let the SAME till redeem twice.
+ * Keyed per scope; value is a { code: outbox_seq } map.
+ */
+export async function usedCodes() {
+    const row = await offlineDb.kv.get(`used_codes:${currentScope()}`);
+    return row?.value || {};
+}
+
+export async function markCodesUsed(codes, seq) {
+    if (!Array.isArray(codes) || !codes.length) return;
+    const key = `used_codes:${currentScope()}`;
+    const map = await usedCodes();
+    for (const code of codes) {
+        map[String(code).toUpperCase()] = seq;
+    }
+    await offlineDb.kv.put({ key, value: map });
+}
+
+export async function unmarkCodesUsed(codes) {
+    if (!Array.isArray(codes) || !codes.length) return;
+    const key = `used_codes:${currentScope()}`;
+    const map = await usedCodes();
+    let dirty = false;
+    for (const code of codes) {
+        const k = String(code).toUpperCase();
+        if (k in map) { delete map[k]; dirty = true; }
+    }
+    if (dirty) await offlineDb.kv.put({ key, value: map });
+}
+
+/** Offline validation of a code against the snapshot — mirrors
+ *  PromotionService::validatePromoCode for the shapes it can check. */
+export async function validateCodeLocal(rawCode, customerId) {
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!code) return { valid: false, message: 'Enter a promotion code.' };
+
+    const loyalty = await readLoyalty();
+    const promos = loyalty?.promotions || [];
+    const codes = loyalty?.promo_codes || [];
+
+    const row = codes.find((c) => String(c.code).toUpperCase() === code);
+    if (!row) return { valid: false, message: 'Invalid promotion code.' };
+
+    const promo = promos.find((p) => Number(p.id) === Number(row.promotion_id));
+    if (!promo) return { valid: false, message: 'This promotion is no longer active.' };
+
+    if (row.expires_at && new Date() > new Date(row.expires_at)) {
+        return { valid: false, message: 'This promotion code has expired.' };
+    }
+    if (promo.starts_at && new Date() < new Date(promo.starts_at)) {
+        return { valid: false, message: 'This promotion has not started yet.' };
+    }
+    if (promo.ends_at && new Date() > new Date(promo.ends_at)) {
+        return { valid: false, message: 'This promotion has ended.' };
+    }
+
+    const localUses = await usedCodes();
+    const spent = (parseInt(row.redemptions_count, 10) || 0) + (localUses[code] ? 1 : 0);
+    if (row.single_use && spent >= 1) {
+        return { valid: false, message: 'This single-use code has already been redeemed.' };
+    }
+    if (row.max_redemptions != null && spent >= row.max_redemptions) {
+        return { valid: false, message: 'This code has reached its maximum redemptions limit.' };
+    }
+    if (row.customer_id && Number(row.customer_id) !== Number(customerId)) {
+        return { valid: false, message: 'This promotion code is not valid for this customer.' };
+    }
+
+    return {
+        valid: true,
+        code,
+        promotion: {
+            id: promo.id,
+            name: promo.name,
+            type: promo.type,
+            conditions: promo.conditions_json,
+            effects: promo.effects_json,
+        },
+    };
 }
 
 // ─── Local stock drawdown ────────────────────────────────────────────────────

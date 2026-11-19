@@ -1,0 +1,269 @@
+{
+  "cases": [
+    {
+      "name": "baseline_no_promotions",
+      "description": "Standard cart with no promotions or loyalty redemption",
+      "input": {
+        "cart": [
+          { "id": 1, "product_id": 101, "sku": "SHIRT-RED", "quantity": 2, "unit_price": 25.0, "tax_rate": 10.0, "tax_type": "exclusive" }
+        ],
+        "customer": null,
+        "now": "2026-11-18 12:00:00",
+        "activePromotions": [],
+        "enteredCodes": [],
+        "pointsToRedeem": 0,
+        "loyaltyProgram": { "is_active": false }
+      },
+      "expected": {
+        "totals": {
+          "gross_subtotal": 50.0,
+          "promo_discount_total": 0.0,
+          "loyalty_discount_total": 0.0,
+          "total_discounts": 0.0,
+          "net_subtotal": 50.0,
+          "tax_total": 5.0,
+          "grand_total": 55.0
+        },
+        "loyalty": {
+          "points_redeemed": 0,
+          "points_to_earn": 0
+        }
+      }
+    },
+    {
+      "name": "line_percentage_discount",
+      "description": "20% off specific product in Phase 1",
+      "input": {
+        "cart": [
+          { "id": 1, "product_id": 101, "sku": "SHIRT-RED", "quantity": 2, "unit_price": 50.0, "tax_rate": 0, "tax_type": "exclusive" }
+        ],
+        "activePromotions": [
+          {
+            "id": 1,
+            "name": "20% Off Shirts",
+            "type": "PERCENTAGE_DISCOUNT",
+            "status": "ACTIVE",
+            "priority": 10,
+            "conditions_json": { "product_ids": [101] },
+            "effects_json": { "percent": 20 }
+          }
+        ]
+      },
+      "expected": {
+        "totals": {
+          "gross_subtotal": 100.0,
+          "promo_discount_total": 20.0,
+          "net_subtotal": 80.0,
+          "grand_total": 80.0
+        }
+      }
+    },
+    {
+      "name": "bogo_exact_3_shirts",
+      "description": "Buy 2 get 1 free with exactly 3 shirts in cart",
+      "input": {
+        "cart": [
+          { "id": 1, "product_id": 101, "sku": "SHIRT-RED", "quantity": 3, "unit_price": 20.0, "tax_rate": 0, "tax_type": "exclusive" }
+        ],
+        "activePromotions": [
+          {
+            "id": 2,
+            "name": "Buy 2 Get 1 Free",
+            "type": "BOGO",
+            "status": "ACTIVE",
+            "priority": 10,
+            "conditions_json": { "product_ids": [101], "buy_quantity": 2 },
+            "effects_json": { "get_quantity": 1, "discount_percent": 100 }
+          }
+        ]
+      },
+      "expected": {
+        "totals": {
+          "gross_subtotal": 60.0,
+          "promo_discount_total": 20.0,
+          "net_subtotal": 40.0,
+          "grand_total": 40.0
+        }
+      }
+    },
+    {
+      "name": "bogo_odd_quantity_5_shirts",
+      "description": "Buy 2 get 1 free with 5 shirts: 2 buy + 1 free, remaining 2 at regular price",
+      "input": {
+        "cart": [
+          { "id": 1, "product_id": 101, "sku": "SHIRT-RED", "quantity": 5, "unit_price": 20.0, "tax_rate": 0, "tax_type": "exclusive" }
+        ],
+        "activePromotions": [
+          {
+            "id": 2,
+            "name": "Buy 2 Get 1 Free",
+            "type": "BOGO",
+            "status": "ACTIVE",
+            "priority": 10,
+            "conditions_json": { "product_ids": [101], "buy_quantity": 2 },
+            "effects_json": { "get_quantity": 1, "discount_percent": 100 }
+          }
+        ]
+      },
+      "expected": {
+        "totals": {
+          "gross_subtotal": 100.0,
+          "promo_discount_total": 20.0,
+          "net_subtotal": 80.0,
+          "grand_total": 80.0
+        }
+      }
+    },
+    {
+      "name": "cheapest_free_3_different_items",
+      "description": "Buy 3 items get cheapest free",
+      "input": {
+        "cart": [
+          { "id": 1, "product_id": 101, "sku": "ITEM-A", "quantity": 1, "unit_price": 30.0, "tax_rate": 0, "tax_type": "exclusive" },
+          { "id": 2, "product_id": 102, "sku": "ITEM-B", "quantity": 1, "unit_price": 15.0, "tax_rate": 0, "tax_type": "exclusive" },
+          { "id": 3, "product_id": 103, "sku": "ITEM-C", "quantity": 1, "unit_price": 25.0, "tax_rate": 0, "tax_type": "exclusive" }
+        ],
+        "activePromotions": [
+          {
+            "id": 3,
+            "name": "Buy 3 Get Cheapest Free",
+            "type": "CHEAPEST_FREE",
+            "status": "ACTIVE",
+            "priority": 10,
+            "conditions_json": { "min_quantity": 3 },
+            "effects_json": { "free_count": 1 }
+          }
+        ]
+      },
+      "expected": {
+        "totals": {
+          "gross_subtotal": 70.0,
+          "promo_discount_total": 15.0,
+          "net_subtotal": 55.0,
+          "grand_total": 55.0
+        }
+      }
+    },
+    {
+      "name": "user_worked_example_full_pipeline",
+      "description": "Prompt worked example: 3 shirts at $20, 1 jeans at $50. BOGO free shirt + SAVE10 10% code + 500 points ($5).",
+      "input": {
+        "cart": [
+          { "id": 1, "product_id": 101, "sku": "SHIRT", "quantity": 3, "unit_price": 20.0, "tax_rate": 0, "tax_type": "exclusive" },
+          { "id": 2, "product_id": 201, "sku": "JEANS", "quantity": 1, "unit_price": 50.0, "tax_rate": 0, "tax_type": "exclusive" }
+        ],
+        "customer": {
+          "id": 50,
+          "tier_id": 1,
+          "tier_multiplier": 1.0,
+          "current_balance": 500
+        },
+        "enteredCodes": ["SAVE10"],
+        "pointsToRedeem": 500,
+        "loyaltyProgram": {
+          "is_active": true,
+          "earn_rate": 1.0,
+          "point_value": 0.01,
+          "min_points_to_redeem": 100,
+          "max_discount_percentage": 100.0,
+          "rounding_rule": "ROUND"
+        },
+        "activePromotions": [
+          {
+            "id": 10,
+            "name": "Buy 2 Shirts Get 1 Free",
+            "type": "BOGO",
+            "status": "ACTIVE",
+            "priority": 20,
+            "conditions_json": { "product_ids": [101], "buy_quantity": 2 },
+            "effects_json": { "get_quantity": 1, "discount_percent": 100 }
+          },
+          {
+            "id": 11,
+            "name": "10% off with SAVE10",
+            "type": "PERCENTAGE_DISCOUNT",
+            "status": "ACTIVE",
+            "priority": 10,
+            "requires_code": true,
+            "codes": [{ "code": "SAVE10" }],
+            "conditions_json": { "min_spend": 1.0 },
+            "effects_json": { "percent": 10 }
+          }
+        ]
+      },
+      "expected": {
+        "totals": {
+          "gross_subtotal": 110.0,
+          "promo_discount_total": 29.0,
+          "loyalty_discount_total": 5.0,
+          "total_discounts": 34.0,
+          "net_subtotal": 76.0,
+          "grand_total": 76.0
+        },
+        "loyalty": {
+          "points_redeemed": 500,
+          "redemption_discount": 5.0,
+          "points_to_earn": 76
+        }
+      }
+    },
+    {
+      "name": "proportional_largest_remainder_penny_allocation",
+      "description": "Order discount of $10 spread over three $33.33 items must allocate exactly $3.34, $3.33, $3.33",
+      "input": {
+        "cart": [
+          { "id": 1, "product_id": 1, "sku": "A", "quantity": 1, "unit_price": 33.33, "tax_rate": 0, "tax_type": "exclusive" },
+          { "id": 2, "product_id": 2, "sku": "B", "quantity": 1, "unit_price": 33.33, "tax_rate": 0, "tax_type": "exclusive" },
+          { "id": 3, "product_id": 3, "sku": "C", "quantity": 1, "unit_price": 33.34, "tax_rate": 0, "tax_type": "exclusive" }
+        ],
+        "activePromotions": [
+          {
+            "id": 20,
+            "name": "Flat $10 Off Order",
+            "type": "FIXED_DISCOUNT",
+            "status": "ACTIVE",
+            "priority": 10,
+            "conditions_json": { "min_spend": 50.0 },
+            "effects_json": { "amount": 10.0 }
+          }
+        ]
+      },
+      "expected": {
+        "totals": {
+          "gross_subtotal": 100.0,
+          "promo_discount_total": 10.0,
+          "net_subtotal": 90.0,
+          "grand_total": 90.0
+        }
+      }
+    },
+    {
+      "name": "cost_price_floor_protection",
+      "description": "Discount is capped so selling price does not fall below cost price",
+      "input": {
+        "cart": [
+          { "id": 1, "product_id": 101, "sku": "ITEM", "quantity": 1, "unit_price": 100.0, "cost_price": 70.0, "tax_rate": 0, "tax_type": "exclusive" }
+        ],
+        "activePromotions": [
+          {
+            "id": 30,
+            "name": "50% Off Everything",
+            "type": "PERCENTAGE_DISCOUNT",
+            "status": "ACTIVE",
+            "priority": 10,
+            "conditions_json": {},
+            "effects_json": { "percent": 50 }
+          }
+        ]
+      },
+      "expected": {
+        "totals": {
+          "gross_subtotal": 100.0,
+          "promo_discount_total": 30.0,
+          "net_subtotal": 70.0,
+          "grand_total": 70.0
+        }
+      }
+    }
+  ]
+}
