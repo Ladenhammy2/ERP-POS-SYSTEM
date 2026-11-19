@@ -1,5 +1,40 @@
 [
     {
+        "version": "1.7.0",
+        "date": "2026-11-19",
+        "title": "Loyalty & promotions, an AI assistant, and 17 feature deep-dives",
+        "summary": "Your customers can now earn points, climb tiers and redeem at the till — while the new AI assistant answers questions from your real data, and the landing site gained a detailed page for every feature.",
+        "sections": [
+            {
+                "label": "New",
+                "tone": "new",
+                "items": [
+                    "Loyalty & Promotions: reward customers with points that earn per purchase, climb tiers for multipliers, and redeem straight at the till — with BOGO deals, bundles, spend promos, happy hours and promo codes.",
+                    "Points are ledger-true: every earn, redeem, expiry and refund is a recorded entry — a balance is always a sum, never a number someone edited.",
+                    "The till handles promos offline too — redemptions queue up and sync honestly, flagging anything odd for review.",
+                    "AI Assistant: ask questions in plain language — sales, stock, loyalty, reports — and it answers from your real data, scoped to what your role is allowed to see.",
+                    "The landing site now has a detailed page for every feature — 17 deep-dives covering offline POS, backups, the monitor, repairs, accounting and more, each reachable from its feature on the home page."
+                ]
+            },
+            {
+                "label": "Improved",
+                "tone": "improved",
+                "items": [
+                    "The whole landing site moved to clean, readable text sections — and every page is now comfortable on phones: bigger tap targets, stacked buttons and tighter spacing.",
+                    "Feature pages open straight from a link — share a URL ending in #loyalty or #offline-pos and it lands on that feature's page."
+                ]
+            },
+            {
+                "label": "Fixed",
+                "tone": "fixed",
+                "items": [
+                    "The app manifest and icons now resolve correctly when the app is installed under a sub-path — the PWA install prompt works again.",
+                    "The barcode & labels feature page no longer opens blank."
+                ]
+            }
+        ]
+    },
+    {
         "version": "1.6.0",
         "date": "2026-11-15",
         "title": "A mobile-first dashboard hero, and calmer filter cards",

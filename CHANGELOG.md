@@ -7,6 +7,49 @@ versions follow the Android `versionName` / `versionCode` in
 
 ## [Unreleased]
 
+## [1.7.0] — versionCode 12
+
+### Added
+- **Customer Loyalty & Promotions engine** (`Modules/LoyaltyPromotions`).
+  Multi-tier programs with earn multipliers; an append-only points
+  ledger (earn / redeem / expire / refund-reversal / manual adjustment)
+  where a balance is always a sum, never an edited field; FIFO redemption;
+  scheduled expiry written as ledger rows; refund restoring both points
+  directions. Six promotion types — discounts, BOGO, bundles, spend
+  promos, happy hours and promo codes — with stacking/exclusive/time-window
+  rules, code caps and bulk export. Deterministic PHP/JS pricing parity,
+  golden-tested. Offline POS redeems against the synced catalog and
+  flags anomalies for audit on revalidation. Back-office admin page
+  (7 tabs) plus POS terminal integration — promo code box, points
+  redemption modal, cart breakdown and receipt lines.
+- **AI Assistant** (`Modules/Assistant`). Gemini-backed tool-calling
+  scoped to the signed-in user's role and permissions, with audited
+  tool runs and a discoverable tool catalog — loyalty lookups included.
+- **17 public feature detail pages** on the landing site — one deep-dive
+  per capability (assistant, inventory, purchases, expiry alerts, CRM,
+  notifications, repairs, assets, HRM, platform, recycle bin, offline
+  POS, backups, monitor, loyalty, labels, accounting). Hash-addressable
+  (`#inventory`, `#loyalty`, …), each grounded in the real routes,
+  models, permissions and limits of the module it describes.
+
+### Changed
+- **Landing site redesigned to plain text.** Feature grid, pillars,
+  pricing, steps, about, contact and every detail page dropped card
+  chrome for flat text sections — icons inline with titles, hairline
+  separators on mobile, `STEP nn` labels instead of ghost numbers.
+- **Mobile-first pass.** Thumb-sized tap targets, full-width stacked
+  CTAs, tighter section padding and full-width tappable feature rows
+  on phones.
+
+### Fixed
+- **PWA manifest paths** — icons, scope and start URL now resolve
+  relative to the `/pay` mount instead of the domain root
+  (`pwa-192.png` 404 on install).
+- **Labels detail page rendered blank** — a stray out-of-scope variable
+  in the mock crashed the overlay.
+- CSP report URI and asset links pointed at the domain root instead of
+  the mounted app path.
+
 ## [1.6.0] — versionCode 11
 
 ### Added
