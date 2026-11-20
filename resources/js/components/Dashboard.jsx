@@ -1,6 +1,6 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import axios from 'axios';
-import { Layout, KpiCard, Button, LeaveCalendar, LineChart, DateRangePicker, useCurrencyFormatter, DataTable, WorldClock } from './shared';
+import { Layout, KpiCard, Button, LeaveCalendar, LineChart, DateRangePicker, useCurrencyFormatter, useCompanySettings, DataTable, WorldClock } from './shared';
 import { modulePages } from '../moduleRegistry';
 import { useEnabledModules } from '../navigation/enabledModules';
 import { isHrmKey } from '../navigation/adminNavigation';
@@ -237,6 +237,7 @@ export default function Dashboard({ user, onLogout }) {
     const [trendsChart, setTrendsChart] = useState([]);
     const [dateRange, setDateRange] = useState({ start: '', end: '' });
     const { formatAmount } = useCurrencyFormatter();
+    const { refresh: refreshCompanySettings } = useCompanySettings();
 
     const renderMoneyValue = (primaryAmount, primaryCode, secondaryAmount, secondaryCode) => {
         const hasPrimary = primaryAmount != null && primaryCode;
@@ -326,6 +327,11 @@ export default function Dashboard({ user, onLogout }) {
     const handleSwitchCompany = async (companyId) => {
         try {
             await axios.post(`api/company/switch/${companyId}`);
+            // Re-pull the company context — currency, precision, timezone,
+            // date format etc. are per-company and the provider only fetched
+            // once at mount. Without this the UI keeps the OLD company's
+            // settings until a reload (which the mobile shell can't do).
+            await refreshCompanySettings();
             setCurrentCompanyId(companyId);
             setCurrentBranchId(null);
             setBranches([]);
