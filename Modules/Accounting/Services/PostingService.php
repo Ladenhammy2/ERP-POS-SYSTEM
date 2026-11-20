@@ -59,10 +59,25 @@ class PostingService
 
             $tax = round((float) $sale->tax_total + (float) $sale->order_tax_amount, 4);
             $grandTotal = (float) $sale->grand_total;
-            // Line + invoice discounts are debited to the contra-revenue
-            // account so the ledger shows gross revenue less discounts —
-            // the net revenue credit is unchanged.
-            $discounts = round((float) $sale->discount_total + (float) $sale->invoice_discount_amount, 4);
+            // EVERY discount bucket is debited to contra-revenue so the
+            // ledger shows gross revenue less discounts — the net revenue
+            // credit is unchanged. discount_total holds manual + line
+            // promos only; order-level promo allocations are the remainder
+            // of promotions_discount_amount, and loyalty redemptions have
+            // their own sale column.
+            $loyaltyDiscount = round((float) ($sale->loyalty_discount_amount ?? 0), 4);
+            $orderPromoDiscount = max(0.0, round(
+                (float) ($sale->promotions_discount_amount ?? 0)
+                    - $sale->items->sum(fn ($i) => (float) ($i->promotion_discount_amount ?? 0)),
+                4
+            ));
+            $discounts = round(
+                (float) $sale->discount_total
+                    + (float) $sale->invoice_discount_amount
+                    + $orderPromoDiscount
+                    + $loyaltyDiscount,
+                4
+            );
             $revenue = round($grandTotal - $tax + $discounts, 4);
             $cogs = round($sale->items->sum(fn ($i) => (float) $i->quantity * (float) $i->unit_cost), 4);
 
@@ -92,7 +107,6 @@ class PostingService
             // payment journals draw AR down separately.
             $this->push($lines, 'sale.receivable', round($grandTotal - $inlinePaid, 4), 'debit');
 
-            $loyaltyDiscount = round((float) ($sale->loyalty_discount_amount ?? 0), 4);
             if ($loyaltyDiscount > 0.0001 && class_exists(\Modules\LoyaltyPromotions\Services\LoyaltyAccountingBridge::class)) {
                 $loyaltyKey = \Modules\LoyaltyPromotions\Services\LoyaltyAccountingBridge::resolveLoyaltyAccountKey($sale->company_id);
                 $ordinaryDiscounts = max(0.0, round($discounts - $loyaltyDiscount, 4));
