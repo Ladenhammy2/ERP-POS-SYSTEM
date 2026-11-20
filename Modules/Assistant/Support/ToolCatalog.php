@@ -79,6 +79,7 @@ class ToolCatalog
     use DocumentationTools;
     use LoyaltyTools;
     use PersonSearchTools;
+    use AccountingTools;
     private const PERIOD = [
         'type' => 'string',
         'enum' => ['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_quarter', 'this_year', 'custom'],
@@ -2118,7 +2119,7 @@ class ToolCatalog
     {
         $enabled = Modules::cachedEnabledNamesFor((int) session('current_company_id'));
 
-        return collect(self::TOOLS + self::USER_TOOLS + self::ROLE_TOOLS + self::CURRENCY_TOOLS + self::SETTINGS_TOOLS + self::COMPANY_TOOLS + self::BRANCH_TOOLS + self::SUBSCRIPTION_TOOLS + self::AUDIT_TOOLS + self::SYSTEM_UPDATE_TOOLS + self::DOCUMENTATION_TOOLS + self::LOYALTY_TOOLS + self::PERSON_TOOLS)
+        return collect(self::TOOLS + self::USER_TOOLS + self::ROLE_TOOLS + self::CURRENCY_TOOLS + self::SETTINGS_TOOLS + self::COMPANY_TOOLS + self::BRANCH_TOOLS + self::SUBSCRIPTION_TOOLS + self::AUDIT_TOOLS + self::SYSTEM_UPDATE_TOOLS + self::DOCUMENTATION_TOOLS + self::LOYALTY_TOOLS + self::PERSON_TOOLS + self::ACCOUNTING_TOOLS)
             ->filter(function ($def, $name) use ($user, $enabled) {
                 if (isset($def['module']) && ! in_array($def['module'], $enabled, true)) {
                     return false;
@@ -2146,7 +2147,7 @@ class ToolCatalog
             'update_meeting' => 'update_event', 'cancel_meeting' => 'cancel_event',
             'rsvp_meeting' => 'respond_to_invitation',
         ][$name] ?? $name;
-        $def = (self::TOOLS + self::USER_TOOLS + self::ROLE_TOOLS + self::CURRENCY_TOOLS + self::SETTINGS_TOOLS + self::COMPANY_TOOLS + self::BRANCH_TOOLS + self::SUBSCRIPTION_TOOLS + self::AUDIT_TOOLS + self::SYSTEM_UPDATE_TOOLS + self::DOCUMENTATION_TOOLS + self::LOYALTY_TOOLS + self::PERSON_TOOLS)[$name] ?? null;
+        $def = (self::TOOLS + self::USER_TOOLS + self::ROLE_TOOLS + self::CURRENCY_TOOLS + self::SETTINGS_TOOLS + self::COMPANY_TOOLS + self::BRANCH_TOOLS + self::SUBSCRIPTION_TOOLS + self::AUDIT_TOOLS + self::SYSTEM_UPDATE_TOOLS + self::DOCUMENTATION_TOOLS + self::LOYALTY_TOOLS + self::PERSON_TOOLS + self::ACCOUNTING_TOOLS)[$name] ?? null;
         if (! $def) {
             return ['error' => "Unknown tool '{$name}'."];
         }

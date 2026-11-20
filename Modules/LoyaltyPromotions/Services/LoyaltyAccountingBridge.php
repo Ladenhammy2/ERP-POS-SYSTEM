@@ -13,7 +13,7 @@ class LoyaltyAccountingBridge
         if (class_exists(\Modules\Accounting\Models\AccountMapping::class)) {
             $hasMapping = \Modules\Accounting\Models\AccountMapping::withoutGlobalScopes()
                 ->where('company_id', $companyId ?: session('current_company_id'))
-                ->where('mapping_key', 'sale.loyalty_expense')
+                ->where('key', 'sale.loyalty_expense')
                 ->exists();
 
             if ($hasMapping) {
