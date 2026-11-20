@@ -324,7 +324,11 @@ class CompanyController extends Controller
             return response()->json(['message' => 'You do not have access to this company.'], 403);
         }
 
-        session(['current_company_id' => $id]);
+        // Store the model id, not the raw route param — the param is a
+        // string and every client-side comparison against the integer
+        // companies[].id fails on it, which is what made the sidebar
+        // label fall back to companies[0] after a reload.
+        session(['current_company_id' => $company->id]);
         // The previous session branch belongs to the old company — reset so
         // EnforceUserScope re-resolves access for the new tenant.
         session()->forget('current_branch_id');

@@ -231,6 +231,15 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
         if (dx < -70) onMobileClose?.();
     };
 
+    // The server lets superadmins switch too — mirror companies/search
+    // (can_switch) rather than the narrower is_admin flag.
+    const canSwitchCompany = !!(user?.is_admin || user?.is_superadmin);
+    // current_company_id can arrive as a string (session route param /
+    // localStorage / boot:user cache) while companies[].id is numeric —
+    // compare loosely or the label falls back to companies[0], showing a
+    // plausible-but-wrong company after every reload.
+    const activeCompany = companies.find((c) => String(c.id) === String(currentCompanyId)) || null;
+
     return (
         <>
             {mobileOpen && (
@@ -246,7 +255,7 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                 <div className="h-16 flex items-center justify-between px-4 border-b border-slate-50 dark:border-slate-800">
                     <div className="flex items-center gap-3 min-w-0">
                         {(() => {
-                            const currentCompany = companies.find((c) => c.id === currentCompanyId) || companies[0];
+                            const currentCompany = activeCompany || companies[0];
                             if (currentCompany && currentCompany.logo_path) {
                                 return (
                                     <img
@@ -265,7 +274,7 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                         {!collapsed && (
                             <div className="flex flex-col leading-tight min-w-0">
                                 <span className="font-bold text-slate-800 dark:text-white text-[15px] truncate">
-                                    {companies.find((c) => c.id === currentCompanyId)?.name || companies[0]?.name || 'Pay System'}
+                                    {activeCompany?.name || companies[0]?.name || 'Pay System'}
                                 </span>
                                 <span className="text-[12px] text-slate-400 dark:text-slate-500 truncate">HRMbot</span>
                             </div>
@@ -460,9 +469,9 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                         {/* Company switching is admin-only — non-admins get a
                             read-only label of their assigned company. */}
                         <button
-                            onClick={() => { if (user?.is_admin) setCompanyDropdownOpen(!companyDropdownOpen); }}
+                            onClick={() => { if (canSwitchCompany) setCompanyDropdownOpen(!companyDropdownOpen); }}
                             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 transition ${
-                                user?.is_admin ? 'hover:bg-slate-50 dark:hover:bg-slate-800' : 'cursor-default'
+                                canSwitchCompany ? 'hover:bg-slate-50 dark:hover:bg-slate-800' : 'cursor-default'
                             }`}
                         >
                             <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center flex-shrink-0">
@@ -471,14 +480,14 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                             <div className="flex-1 min-w-0 text-left">
                                 <p className="text-[11px] text-slate-400 dark:text-slate-500">Current Business</p>
                                 <p className="text-sm font-semibold text-slate-800 dark:text-white truncate">
-                                    {companies.find((c) => c.id === currentCompanyId)?.name || companies[0]?.name || 'Select'}
+                                    {activeCompany?.name || companies[0]?.name || 'Select'}
                                 </p>
                             </div>
-                            {user?.is_admin && (
+                            {canSwitchCompany && (
                                 <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${companyDropdownOpen ? 'rotate-180' : ''}`} />
                             )}
                         </button>
-                        {companyDropdownOpen && user?.is_admin && (
+                        {companyDropdownOpen && canSwitchCompany && (
                             <div className="absolute bottom-full left-0 right-0 mb-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-lg max-h-60 overflow-y-auto z-10">
                                 {companies.map((company) => (
                                     <button
@@ -488,7 +497,7 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                                             setCompanyDropdownOpen(false);
                                         }}
                                         className={`w-full flex items-center gap-2 px-3 py-2 text-sm transition ${
-                                            company.id === currentCompanyId
+                                            String(company.id) === String(currentCompanyId)
                                                 ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 font-medium'
                                                 : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                                         }`}

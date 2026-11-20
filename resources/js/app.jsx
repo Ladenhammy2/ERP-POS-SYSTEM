@@ -206,20 +206,30 @@ export default function App() {
                     .catch(() => {});
                 const companies = user?.companies || [];
                 const storedId = Number(localStorage.getItem('current_company_id'));
+                // session('current_company_id') arrives as a string (route
+                // param / older sessions) while companies[].id is numeric —
+                // normalize first or the active company never validates and
+                // this block silently falls back to companies[0].
+                const sessionId = Number(user?.current_company_id) || null;
                 const isValid = (id) => id && companies.some((c) => c.id === id);
 
-                // Only admins may switch companies — non-admins always use
-                // the session-resolved company (the switch endpoint 403s).
-                const canSwitch = user?.is_admin === true;
+                // Admins and superadmins may switch companies — non-admins
+                // always use the session-resolved company (the endpoint 403s).
+                const canSwitch = user?.is_admin === true || user?.is_superadmin === true;
                 const companyId =
                     (canSwitch && isValid(storedId)) ? storedId :
-                    (isValid(user?.current_company_id) ? user.current_company_id :
+                    (isValid(sessionId) ? sessionId :
                     companies[0]?.id || null);
 
-                if (companyId && companyId !== user?.current_company_id) {
+                if (companyId && companyId !== sessionId) {
                     if (canSwitch) {
                         await axios.post(`api/company/switch/${companyId}`);
                     }
+                    user.current_company_id = companyId;
+                } else if (companyId) {
+                    // Same company as the session — normalize the type so
+                    // Dashboard's currentCompanyId is the numeric id the
+                    // sidebar finds against companies[].id.
                     user.current_company_id = companyId;
                 }
 

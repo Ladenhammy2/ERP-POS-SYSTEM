@@ -333,6 +333,10 @@ export default function Dashboard({ user, onLogout }) {
             // settings until a reload (which the mobile shell can't do).
             await refreshCompanySettings();
             setCurrentCompanyId(companyId);
+            // Keep the shared user object in step (app.jsx boot-restore
+            // mutates it the same way) — a remount re-derives the switched
+            // company rather than the stale boot-time session value.
+            if (user) user.current_company_id = companyId;
             setCurrentBranchId(null);
             setBranches([]);
             setActiveKey('home');
