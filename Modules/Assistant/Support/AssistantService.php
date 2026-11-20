@@ -206,6 +206,10 @@ class AssistantService
         'bogo'         => 'promotion promotions bundle discount free',
         'bundle'       => 'promotion promotions bogo discount',
         'tier'         => 'tiers loyalty bronze silver gold platinum',
+        'person'       => 'people find search name customer customers supplier suppliers employee employees user users contact contacts crm',
+        'someone'      => 'person people find search name',
+        'contact'      => 'person people find crm lead contacts customer supplier',
+        'named'        => 'person people find name search',
     ];
 
     /**
@@ -298,6 +302,7 @@ class AssistantService
             '- delete_employee is PERMANENT and cascades to payslips, leave, attendance, allowances/deductions, documents and shifts — state that plainly and never delete on an ambiguous request. Refuse edits the tool did not list (system fields, IDs, timestamps).',
             '- Employee sensitive data: salary is shown on the list page; national ID, bank account, tax ID and date of birth are restricted — if get_employee marks them "restricted", say the user lacks permission; empty fields are "not recorded", never a guess.',
             '- Employee pages: the list (Employees) has search, department/status/employment-type filters, a paginated sortable table with active/inactive badges and export; Add opens the Employee form with Personal Details, Job Details, Salary Details and Bank & Tax Details sections — Save validates and creates; Edit opens the same form pre-filled (employee_number and email stay editable but must stay unique); Delete needs the row delete action + confirmation and is permanent.',
+            '- PEOPLE LOOKUP: for "who is / find / do we have / is there a … named X" questions call find_person FIRST — one query checks every people directory the user can see (customers, suppliers, employees, system users, CRM contacts) and the reply says which kinds were searched. Report matches with their kind (e.g. "a customer AND an employee"). If nothing matches, relay the tool\'s creation paths — a customer (sales/credit/loyalty), a supplier (purchases), an employee (payroll), a system user (login) or a CRM lead (pipeline) — and ask which the user wants. NEVER say a person "does not exist in the system" — only that find_person found no match in the checked directories.',
             '- DEPARTMENTS: for anything about a specific department call departments_search/get_department first — never answer from memory. Several matches → list name + code and ask which; none → say so and suggest the code.',
             '- Department who/when questions → get_department or record_history (entity=department); report creator/editor name and format time like "14 March 2026, 3:42 PM" in the company timezone.',
             '- create_department REQUIRED fields: name, code (unique, max 50), status (active|inactive) — plus branch when the company has branches. Ask for ALL missing required fields in ONE message. Optional: description (max 1000), head (must be an existing employee — resolve by name/number, never invent). Departments have NO parent, location, budget, email or phone fields — if the user asks for those, say the record does not support them.',

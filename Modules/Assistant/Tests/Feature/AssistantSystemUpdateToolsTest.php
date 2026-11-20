@@ -34,10 +34,10 @@ class AssistantSystemUpdateToolsTest extends TestCase
         $all = ToolCatalog::execute('system_updates', [], $actor);
         $this->assertArrayNotHasKey('error', $all);
         $versions = collect($all['data'])->pluck('version')->all();
-        $this->assertSame(['1.6.0', '1.5.0', '1.4.2'], $versions); // newest first
-        $this->assertStringContainsString('3 releases', $all['summary']);
-        $tones = collect($all['data'][0]['sections'])->pluck('tone')->all();
-        $this->assertContains('new', $tones);
+        $this->assertSame(['1.7.1', '1.7.0', '1.6.0', '1.5.0', '1.4.2'], $versions); // newest first
+        $this->assertStringContainsString('5 releases', $all['summary']);
+        $tones = collect($all['data'])->flatMap(fn ($r) => collect($r['sections'])->pluck('tone'))->unique()->all();
+        $this->assertContains('new', $tones); // 1.7.0 carries the 'New' section; 1.7.1 is fixed-only
 
         $one = ToolCatalog::execute('system_updates', ['version' => 'v1.5.0'], $actor);
         $this->assertSame('1.5.0', $one['data']['version']);
@@ -49,7 +49,7 @@ class AssistantSystemUpdateToolsTest extends TestCase
 
         $limited = ToolCatalog::execute('system_updates', ['limit' => 1], $actor);
         $this->assertCount(1, $limited['data']);
-        $this->assertSame('1.6.0', $limited['data'][0]['version']);
+        $this->assertSame('1.7.1', $limited['data'][0]['version']);
 
         $this->assertStringContainsString('No release notes for version', ToolCatalog::execute('system_updates', ['version' => '9.9.9'], $actor)['error']);
     }
@@ -59,14 +59,14 @@ class AssistantSystemUpdateToolsTest extends TestCase
         [$actor] = $this->context();
 
         $status = ToolCatalog::execute('system_version_status', [], $actor);
-        $this->assertSame('1.6.0', $status['data']['published_app']['version']);
-        $this->assertSame(11, $status['data']['published_app']['version_code']);
-        $this->assertSame('1.6.0', $status['data']['latest_release_notes']);
+        $this->assertSame('1.7.1', $status['data']['published_app']['version']);
+        $this->assertSame(13, $status['data']['published_app']['version_code']);
+        $this->assertSame('1.7.1', $status['data']['latest_release_notes']);
         $this->assertTrue($status['data']['whats_new_pending_for_you']); // never stamped
 
         $res = ToolCatalog::execute('mark_system_updates_seen', [], $actor);
-        $this->assertSame('1.6.0', $res['data']['last_seen_update_version']);
-        $this->assertSame('1.6.0', $actor->fresh()->last_seen_update_version);
+        $this->assertSame('1.7.1', $res['data']['last_seen_update_version']);
+        $this->assertSame('1.7.1', $actor->fresh()->last_seen_update_version);
 
         $after = ToolCatalog::execute('system_version_status', [], $actor);
         $this->assertFalse($after['data']['whats_new_pending_for_you']);
