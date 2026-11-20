@@ -7,6 +7,25 @@ versions follow the Android `versionName` / `versionCode` in
 
 ## [Unreleased]
 
+## [1.7.1] — versionCode 13
+
+### Fixed
+- **Android self-update downloads actually start.** "Update now" in the
+  update prompt used `window.open`, which is a silent no-op inside the
+  Capacitor WebView — the modal closed and nothing downloaded, leaving no
+  path to the new APK on devices that can't hard-refresh. It now hands
+  the APK URL to `@capacitor/browser` (a Chrome Custom Tab) where
+  Android's download → install flow takes over; a failed open keeps the
+  modal up with the direct link instead of swallowing the error.
+- **Company switch now refreshes company settings immediately.** The
+  shared `CompanySettingsProvider` only fetched once at mount, so
+  currency, decimal precision, symbol position, timezone and date/time
+  formats kept the previous company's values until a reload — impossible
+  on mobile. Switching companies now re-pulls `api/company/current`
+  (which also re-mirrors the offline `boot:company` snapshot), so every
+  `useCurrencyFormatter`/settings consumer renders the new company's
+  formats without a refresh.
+
 ## [1.7.0] — versionCode 12
 
 ### Added

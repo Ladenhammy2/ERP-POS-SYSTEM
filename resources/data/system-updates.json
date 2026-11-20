@@ -1,5 +1,21 @@
 [
     {
+        "version": "1.7.1",
+        "date": "2026-12-20",
+        "title": "Mobile updates that actually download, and currency that follows the company",
+        "summary": "The Android app's \"Update now\" button finally does what it says — and switching companies switches the currency with it, no refresh needed.",
+        "sections": [
+            {
+                "label": "Fixed",
+                "tone": "fixed",
+                "items": [
+                    "Tapping \"Update now\" on the Android update prompt now opens the real download — it used to close the dialog and do nothing, leaving phones stuck on the old version.",
+                    "Switching companies now switches the currency, decimal places, date format and timezone immediately — before, the old company's settings lingered until a refresh, which a phone can't do."
+                ]
+            }
+        ]
+    },
+    {
         "version": "1.7.0",
         "date": "2026-11-19",
         "title": "Loyalty & promotions, an AI assistant, and 17 feature deep-dives",
