@@ -55,21 +55,21 @@ class SuperadminSeeder extends Seeder
     {
         $packages = [
             [
-                'name' => 'Starter', 'price' => 0, 'interval' => 'month',
+                'name' => 'Starter', 'price' => 15, 'interval' => 'month',
                 'trial_days' => 14, 'grace_days' => 3, 'sort_order' => 1,
-                'branch_limit' => 1, 'user_limit' => 5, 'product_limit' => 500,
-                'invoice_limit' => 200, 'enabled_modules' => null,
-                'description' => 'Free plan for small businesses getting started.',
+                'branch_limit' => 1, 'user_limit' => 5, 'product_limit' => 1000,
+                'invoice_limit' => 500, 'enabled_modules' => null,
+                'description' => 'Entry plan for small businesses getting started.',
             ],
             [
-                'name' => 'Standard', 'price' => 29, 'interval' => 'month',
+                'name' => 'Standard', 'price' => 30, 'interval' => 'month',
                 'trial_days' => 14, 'grace_days' => 5, 'sort_order' => 2,
-                'branch_limit' => 3, 'user_limit' => 25, 'product_limit' => 5000,
+                'branch_limit' => 3, 'user_limit' => 20, 'product_limit' => 5000,
                 'invoice_limit' => null, 'enabled_modules' => null,
                 'description' => 'For growing businesses — more branches and unlimited invoicing.',
             ],
             [
-                'name' => 'Premium', 'price' => 79, 'interval' => 'month',
+                'name' => 'Premium', 'price' => 45, 'interval' => 'month',
                 'trial_days' => 30, 'grace_days' => 7, 'sort_order' => 3,
                 'branch_limit' => null, 'user_limit' => null, 'product_limit' => null,
                 'invoice_limit' => null, 'enabled_modules' => null,
