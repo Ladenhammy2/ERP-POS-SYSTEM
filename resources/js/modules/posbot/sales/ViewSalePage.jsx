@@ -8,7 +8,7 @@ import {
 import {
     Hash, Calendar, Users, FileText, Package, Calculator, CreditCard, Truck,
     Printer, Pencil, ArrowLeft, Percent, AlertCircle, User, MapPin, PackageCheck,
-    Undo2,
+    Undo2, Star,
 } from 'lucide-react';
 
 const STATUS_META = {
@@ -123,6 +123,20 @@ export default function ViewSalePage({ saleId, onCancel, onEdit, permissions = [
     const paymentMeta = PAYMENT_STATUS_META[sale.payment_status] || PAYMENT_STATUS_META.UNPAID;
     const customer = sale.customer;
     const branch = sale.branch;
+
+    // Loyalty points ride inside net_subtotal/grand_total but NOT inside
+    // discount_total (which is manual + line promos only) — surface them so
+    // the totals chain explains where the reduction came from.
+    const loyaltyPointsRedeemed = Math.max(0, parseInt(sale.loyalty_points_redeemed, 10) || 0);
+    const loyaltyPointsEarned = Math.max(0, parseInt(sale.loyalty_points_earned, 10) || 0);
+    const loyaltyDiscount = Math.max(0, parseFloat(sale.loyalty_discount_amount) || 0);
+    const hasLoyaltyActivity = loyaltyPointsRedeemed > 0 || loyaltyPointsEarned > 0 || loyaltyDiscount > 0;
+    // sale.promotions_discount_amount covers line promos AND order-level
+    // allocations; the line-promo slice is already inside discount_total,
+    // so the order-level remainder is promotions_total - Σ line promos.
+    const orderLevelPromoDiscount = Math.max(0,
+        (parseFloat(sale.promotions_discount_amount) || 0)
+        - (sale.items || []).reduce((s, it) => s + (parseFloat(it.promotion_discount_amount) || 0), 0));
 
     return (
         <FormContainer
@@ -300,6 +314,31 @@ export default function ViewSalePage({ saleId, onCancel, onEdit, permissions = [
                             )}
                         </FormSection>
 
+                        {hasLoyaltyActivity && (
+                            <FormSection title="Loyalty Points" icon={Star} columns={2}>
+                                <div>
+                                    <label className="text-xs text-slate-500">Points Redeemed</label>
+                                    <div className="mt-1 text-sm font-medium text-slate-700 dark:text-slate-200">
+                                        {loyaltyPointsRedeemed > 0 ? `${loyaltyPointsRedeemed.toLocaleString()} pts` : '—'}
+                                    </div>
+                                </div>
+                                <div>
+                                    <label className="text-xs text-slate-500">Points Earned</label>
+                                    <div className="mt-1 text-sm font-medium text-slate-700 dark:text-slate-200">
+                                        {loyaltyPointsEarned > 0 ? `+${loyaltyPointsEarned.toLocaleString()} pts` : '—'}
+                                    </div>
+                                </div>
+                                {loyaltyDiscount > 0 && (
+                                    <div className="col-span-2 flex items-center justify-between p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg">
+                                        <span className="text-sm text-amber-700 dark:text-amber-400">
+                                            Redeemed Points Value{customer?.name ? ` — ${customer.name}` : ''}
+                                        </span>
+                                        <span className="text-sm font-bold text-amber-700 dark:text-amber-400">-{formatCurrency(loyaltyDiscount, currencyCode)}</span>
+                                    </div>
+                                )}
+                            </FormSection>
+                        )}
+
                         <FormSection title="Order Tax" icon={Calculator}>
                             <div className="space-y-3 mt-2">
                                 <div>
@@ -460,6 +499,24 @@ export default function ViewSalePage({ saleId, onCancel, onEdit, permissions = [
                                 <span className="text-sm text-slate-500 dark:text-slate-400">Line Discount</span>
                                 <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatCurrency(sale.discount_total, currencyCode)}</span>
                             </div>
+                            {orderLevelPromoDiscount > 0.004 && (
+                                <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                                    <span className="text-sm text-slate-500 dark:text-slate-400">Promotion Discount</span>
+                                    <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatCurrency(orderLevelPromoDiscount, currencyCode)}</span>
+                                </div>
+                            )}
+                            {(loyaltyPointsRedeemed > 0 || loyaltyDiscount > 0) && (
+                                <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                                    <span className="text-sm text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                                        <Star className="w-3.5 h-3.5" />
+                                        Loyalty Points Redeemed
+                                        {loyaltyPointsRedeemed > 0 && (
+                                            <span className="text-xs">({loyaltyPointsRedeemed.toLocaleString()} pts)</span>
+                                        )}
+                                    </span>
+                                    <span className="text-sm font-medium text-amber-600 dark:text-amber-400">-{formatCurrency(loyaltyDiscount, currencyCode)}</span>
+                                </div>
+                            )}
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
                                 <span className="text-sm text-slate-500 dark:text-slate-400">Net Subtotal</span>
                                 <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(sale.net_subtotal, currencyCode)}</span>
@@ -470,7 +527,7 @@ export default function ViewSalePage({ saleId, onCancel, onEdit, permissions = [
                             </div>
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
                                 <span className="text-sm text-slate-500 dark:text-slate-400">Subtotal</span>
-                                <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(sale.grand_subtotal - sale.discount_total + sale.tax_total, currencyCode)}</span>
+                                <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(Number(sale.net_subtotal || 0) + Number(sale.tax_total || 0), currencyCode)}</span>
                             </div>
                             {Number(sale.invoice_discount_amount || 0) > 0 && (
                                 <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
@@ -516,6 +573,14 @@ export default function ViewSalePage({ saleId, onCancel, onEdit, permissions = [
                                     {formatCurrency(sale.balance_due, currencyCode)}
                                 </span>
                             </div>
+                            {loyaltyPointsEarned > 0 && (
+                                <div className="flex items-center justify-between py-2 border-t border-slate-100 dark:border-slate-800">
+                                    <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                                        <Star className="w-3.5 h-3.5 text-amber-500" /> Loyalty points earned on this sale
+                                    </span>
+                                    <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">+{loyaltyPointsEarned.toLocaleString()} pts</span>
+                                </div>
+                            )}
                             <div className="flex items-center gap-2 pt-2 text-xs text-slate-400">
                                 <AlertCircle className="w-3.5 h-3.5" />
                                 <span>{sale.items?.length || 0} line item(s) • Created by {sale.creator?.name || 'System'}{branch ? ` • Branch: ${branch.name}` : ''}</span>

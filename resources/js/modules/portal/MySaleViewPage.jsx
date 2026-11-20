@@ -5,7 +5,7 @@ import {
     useToast, useCurrencyFormatter, useCompanySettings, useDateFormatter, Button, useLiveRefresh,
 } from '../../components/shared';
 import {
-    ArrowLeft, Printer, User, Calendar, Hash, CreditCard, Package, Truck, FileText,
+    ArrowLeft, Printer, User, Calendar, Hash, CreditCard, Package, Truck, FileText, Star,
 } from 'lucide-react';
 
 const STATUS_META = {
@@ -83,6 +83,15 @@ export default function MySaleViewPage({ saleId, onBack }) {
     const statusMeta = STATUS_META[sale.status] || STATUS_META.DRAFT;
     const paymentMeta = PAYMENT_STATUS_META[sale.payment_status] || PAYMENT_STATUS_META.UNPAID;
     const hasShipping = sale.shipping_address || sale.shipping_status || sale.delivered_to || sale.delivery_person || sale.shipping_document || parseFloat(sale.shipping_charges || 0) > 0;
+
+    // Loyalty redemption is inside net_subtotal/grand_total but NOT inside
+    // discount_total — surface it so the reduction is explained.
+    const loyaltyPointsRedeemed = Math.max(0, parseInt(sale.loyalty_points_redeemed, 10) || 0);
+    const loyaltyPointsEarned = Math.max(0, parseInt(sale.loyalty_points_earned, 10) || 0);
+    const loyaltyDiscount = Math.max(0, parseFloat(sale.loyalty_discount_amount) || 0);
+    const orderLevelPromoDiscount = Math.max(0,
+        (parseFloat(sale.promotions_discount_amount) || 0)
+        - (sale.items || []).reduce((s, it) => s + (parseFloat(it.promotion_discount_amount) || 0), 0));
 
     return (
         <div className="space-y-6">
@@ -248,6 +257,24 @@ export default function MySaleViewPage({ saleId, onBack }) {
                             <span className="text-sm text-slate-500 dark:text-slate-400">Total Discount</span>
                             <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatCurrency(sale.discount_total, currencyCode)}</span>
                         </div>
+                        {orderLevelPromoDiscount > 0.004 && (
+                            <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                                <span className="text-sm text-slate-500 dark:text-slate-400">Promotion Discount</span>
+                                <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatCurrency(orderLevelPromoDiscount, currencyCode)}</span>
+                            </div>
+                        )}
+                        {(loyaltyPointsRedeemed > 0 || loyaltyDiscount > 0) && (
+                            <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                                <span className="text-sm text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                                    <Star className="w-3.5 h-3.5" />
+                                    Loyalty Points Redeemed
+                                    {loyaltyPointsRedeemed > 0 && (
+                                        <span className="text-xs">({loyaltyPointsRedeemed.toLocaleString()} pts)</span>
+                                    )}
+                                </span>
+                                <span className="text-sm font-medium text-amber-600 dark:text-amber-400">-{formatCurrency(loyaltyDiscount, currencyCode)}</span>
+                            </div>
+                        )}
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
                             <span className="text-sm text-slate-500 dark:text-slate-400">Net Subtotal</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(sale.net_subtotal, currencyCode)}</span>
@@ -278,6 +305,14 @@ export default function MySaleViewPage({ saleId, onBack }) {
                             <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Grand Total</span>
                             <span className="text-lg font-bold text-indigo-600 dark:text-indigo-400">{formatCurrency(sale.grand_total, currencyCode)}</span>
                         </div>
+                        {loyaltyPointsEarned > 0 && (
+                            <div className="flex items-center justify-between py-2 border-t border-slate-100 dark:border-slate-800">
+                                <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                                    <Star className="w-3.5 h-3.5 text-amber-500" /> Loyalty points earned on this sale
+                                </span>
+                                <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">+{loyaltyPointsEarned.toLocaleString()} pts</span>
+                            </div>
+                        )}
                     </div>
                 </div>
 
