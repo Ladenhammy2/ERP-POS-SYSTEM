@@ -18,12 +18,12 @@ class ImpersonationController extends Controller
     {
         $impersonatorId = $request->session()->pull('impersonator_id');
         if (! $impersonatorId) {
-            return response()->json(['message' => 'Not impersonating.'], 422);
+            return response()->json(['message' => __('Not impersonating.')], 422);
         }
 
         $impersonator = User::find($impersonatorId);
         if (! $impersonator || ! $impersonator->isSuperadmin()) {
-            return response()->json(['message' => 'Impersonator account unavailable — please log in again.'], 422);
+            return response()->json(['message' => __('Impersonator account unavailable — please log in again.')], 422);
         }
 
         $leaving = Auth::user();
@@ -55,6 +55,6 @@ class ImpersonationController extends Controller
             'user_agent' => $request->userAgent(),
         ]);
 
-        return response()->json(['message' => 'Returned to your account.']);
+        return response()->json(['message' => __('Returned to your account.')]);
     }
 }

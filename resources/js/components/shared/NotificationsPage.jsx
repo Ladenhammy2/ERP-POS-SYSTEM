@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import axios from 'axios';
 import { useToast } from './ToastProvider';
 import { useDateFormatter } from './useDateFormatter';
+import { useT } from './LocaleProvider';
 import DataTable from './DataTable';
 import Button from './Button';
 import Modal from './Modal';
@@ -10,17 +11,18 @@ import useServerTable from './useServerTable';
 import { Bell, Video, CheckCheck, Check, Eye, MailOpen, Trash2, Calendar, Clock, User, MapPin, Link as LinkIcon } from 'lucide-react';
 
 const TYPE_OPTIONS = [
-    { value: 'meeting', label: 'Meeting' },
-    { value: 'general', label: 'General' },
+    { value: 'meeting', label: t('Meeting') },
+    { value: 'general', label: t('General') },
 ];
 
 const STATUS_OPTIONS = [
-    { value: 'unread', label: 'Unread' },
-    { value: 'read', label: 'Read' },
+    { value: 'unread', label: t('Unread') },
+    { value: 'read', label: t('Read') },
 ];
 
 export default function NotificationsPage({ onNavigateToMeeting = null }) {
     const { formatDateWithDay, formatDateTime } = useDateFormatter();
+    const t = useT();
     const [actionLoading, setActionLoading] = useState(false);
     const [viewing, setViewing] = useState(null);
     const [deleting, setDeleting] = useState(null);
@@ -38,7 +40,7 @@ export default function NotificationsPage({ onNavigateToMeeting = null }) {
             await axios.post(`api/notifications/${id}/read`);
             table.refresh();
         } catch {
-            toast.error('Failed to mark as read');
+            toast.error(t('Failed to mark as read'));
         }
     };
 
@@ -47,9 +49,9 @@ export default function NotificationsPage({ onNavigateToMeeting = null }) {
         try {
             await axios.post('api/notifications/read-all');
             table.refresh();
-            toast.success('All notifications marked as read');
+            toast.success(t('All notifications marked as read'));
         } catch {
-            toast.error('Failed to mark all as read');
+            toast.error(t('Failed to mark all as read'));
         } finally {
             setActionLoading(false);
         }
@@ -60,7 +62,7 @@ export default function NotificationsPage({ onNavigateToMeeting = null }) {
             await axios.post(`api/notifications/${id}/unread`);
             table.refresh();
         } catch {
-            toast.error('Failed to mark as unread');
+            toast.error(t('Failed to mark as unread'));
         }
     };
 
@@ -70,10 +72,10 @@ export default function NotificationsPage({ onNavigateToMeeting = null }) {
         try {
             await axios.delete(`api/notifications/${deleting.id}`);
             table.refresh();
-            toast.success('Notification deleted');
+            toast.success(t('Notification deleted'));
             setDeleting(null);
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Failed to delete notification');
+            toast.error(e.response?.data?.message || t('Failed to delete notification'));
         } finally {
             setDeleteLoading(false);
         }
@@ -96,15 +98,15 @@ export default function NotificationsPage({ onNavigateToMeeting = null }) {
     const titleOf = (n) => {
         const d = n.data || {};
         const prefix = d.is_reminder
-            ? (d.reminder_type === '30m' ? 'Starting in 30 min: ' : d.reminder_type === '1h' ? 'Starting in 1 hour: ' : 'Reminder: ')
+            ? (d.reminder_type === '30m' ? t('Starting in 30 min:') : d.reminder_type === '1h' ? t('Starting in 1 hour:') : t('Reminder:')) + ' '
             : '';
-        return prefix + (d.title || 'Notification');
+        return prefix + (d.title || t('Notification'));
     };
 
     const columns = useMemo(() => [
         {
             key: 'notification',
-            label: 'Notification',
+            label: t('Notification'),
             sortable: false,
             render: (n) => {
                 const isMeeting = typeOf(n) === 'meeting';
@@ -152,7 +154,7 @@ export default function NotificationsPage({ onNavigateToMeeting = null }) {
                                         <div className="flex items-center gap-1.5">
                                             <LinkIcon className="w-3.5 h-3.5" />
                                             <a href={n.data.meeting_link} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-blue-600 dark:text-blue-400 hover:underline truncate">
-                                                Join link
+                                                {t('Join link')}
                                             </a>
                                         </div>
                                     )}
@@ -166,7 +168,7 @@ export default function NotificationsPage({ onNavigateToMeeting = null }) {
         },
         {
             key: 'type',
-            label: 'Type',
+            label: t('Type'),
             sortable: false,
             render: (n) => (
                 <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${
@@ -174,14 +176,14 @@ export default function NotificationsPage({ onNavigateToMeeting = null }) {
                         ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400'
                         : 'bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300'
                 }`}>
-                    {typeOf(n) === 'meeting' ? 'Meeting' : 'General'}
+                    {typeOf(n) === 'meeting' ? t('Meeting') : t('General')}
                 </span>
             ),
             accessor: (n) => typeOf(n),
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             sortable: false,
             render: (n) => (
                 <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${
@@ -189,29 +191,29 @@ export default function NotificationsPage({ onNavigateToMeeting = null }) {
                         ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400'
                         : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                 }`}>
-                    {!n.read_at ? 'Unread' : 'Read'}
+                    {!n.read_at ? t('Unread') : t('Read')}
                 </span>
             ),
             accessor: (n) => statusOf(n),
         },
-        { key: 'created_at', label: 'Received', format: 'datetime', sortable: true },
-    ], [formatDateWithDay]);
+        { key: 'created_at', label: t('Received'), format: 'datetime', sortable: true },
+    ], [formatDateWithDay, t]);
 
     const tableFilters = useMemo(() => [
-        { key: 'type', label: 'Type', options: TYPE_OPTIONS, accessor: (n) => typeOf(n) },
-        { key: 'status', label: 'Status', options: STATUS_OPTIONS, accessor: (n) => statusOf(n) },
+        { key: 'type', label: t('Type'), options: TYPE_OPTIONS, accessor: (n) => typeOf(n) },
+        { key: 'status', label: t('Status'), options: STATUS_OPTIONS, accessor: (n) => statusOf(n) },
     ], []);
 
     const rowActions = useMemo(() => [
         {
             key: 'view',
-            label: 'View',
+            label: t('View'),
             icon: Eye,
             onClick: (n) => setViewing(n),
         },
         {
             key: 'view-meeting',
-            label: 'View Meeting',
+            label: t('View Meeting'),
             icon: Video,
             variant: 'info',
             show: (n) => !!n.data?.meeting_id && !!onNavigateToMeeting,
@@ -222,7 +224,7 @@ export default function NotificationsPage({ onNavigateToMeeting = null }) {
         },
         {
             key: 'mark-read',
-            label: 'Mark as Read',
+            label: t('Mark as Read'),
             icon: Check,
             variant: 'success',
             show: (n) => !n.read_at,
@@ -230,7 +232,7 @@ export default function NotificationsPage({ onNavigateToMeeting = null }) {
         },
         {
             key: 'mark-unread',
-            label: 'Mark as Unread',
+            label: t('Mark as Unread'),
             icon: MailOpen,
             variant: 'warning',
             show: (n) => !!n.read_at,
@@ -238,28 +240,28 @@ export default function NotificationsPage({ onNavigateToMeeting = null }) {
         },
         {
             key: 'delete',
-            label: 'Delete',
+            label: t('Delete'),
             icon: Trash2,
             danger: true,
             onClick: (n) => setDeleting(n),
         },
-    ], [onNavigateToMeeting]);
+    ], [onNavigateToMeeting, t]);
 
     return (
         <div className="space-y-6">
             <DataTable
                 {...table.tableProps}
-                title="Notifications"
+                title={t('Notifications')}
                 columns={columns}
                 searchPlaceholder="Search notifications…"
                 filters={tableFilters}
-                emptyMessage="No notifications yet."
+                emptyMessage={t('No notifications yet.')}
                 rowActions={rowActions}
                 rowClassName={(n) => (!n.read_at ? 'bg-indigo-50/40 dark:bg-indigo-900/10' : '')}
                 onRowClick={handleNotificationClick}
                 actions={unreadCount > 0 && (
                     <Button icon={CheckCheck} size="sm" variant="secondary" loading={actionLoading} onClick={handleMarkAllAsRead}>
-                        Mark all read
+                        {t('Mark all read')}
                     </Button>
                 )}
             />
@@ -267,7 +269,7 @@ export default function NotificationsPage({ onNavigateToMeeting = null }) {
             <Modal
                 isOpen={!!viewing}
                 onClose={() => setViewing(null)}
-                title="Notification Details"
+                title={t('Notification Details')}
                 size="2xl"
                 footer={viewing && (
                     <div className="flex justify-end gap-3">
@@ -281,7 +283,7 @@ export default function NotificationsPage({ onNavigateToMeeting = null }) {
                                     onNavigateToMeeting(n);
                                 }}
                             >
-                                View Meeting
+                                {t('View Meeting')}
                             </Button>
                         )}
                         {!viewing.read_at && (
@@ -294,7 +296,7 @@ export default function NotificationsPage({ onNavigateToMeeting = null }) {
                                     setViewing((v) => (v ? { ...v, read_at: new Date().toISOString() } : v));
                                 }}
                             >
-                                Mark as Read
+                                {t('Mark as Read')}
                             </Button>
                         )}
                     </div>
@@ -311,7 +313,7 @@ export default function NotificationsPage({ onNavigateToMeeting = null }) {
                             <div className="min-w-0 flex-1">
                                 <h4 className="text-base font-semibold text-gray-800 dark:text-white">{titleOf(viewing)}</h4>
                                 <p className="text-xs text-gray-400 dark:text-slate-500 mt-0.5">
-                                    {formatDateTime(viewing.created_at)} · {typeOf(viewing) === 'meeting' ? 'Meeting' : 'General'} · {viewing.read_at ? 'Read' : 'Unread'}
+                                    {formatDateTime(viewing.created_at)} · {typeOf(viewing) === 'meeting' ? t('Meeting') : t('General')} · {viewing.read_at ? t('Read') : t('Unread')}
                                 </p>
                             </div>
                         </div>
@@ -327,9 +329,9 @@ export default function NotificationsPage({ onNavigateToMeeting = null }) {
                                                 <thead className="bg-gray-50 dark:bg-slate-800 sticky top-0">
                                                     <tr>
                                                         <th className="px-3 py-2 text-right text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase w-10">#</th>
-                                                        <th className="px-3 py-2 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase">Product</th>
-                                                        <th className="px-3 py-2 text-right text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase">In Stock</th>
-                                                        <th className="px-3 py-2 text-right text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase">Reorder Level</th>
+                                                        <th className="px-3 py-2 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase">{t('Product')}</th>
+                                                        <th className="px-3 py-2 text-right text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase">{t('In Stock')}</th>
+                                                        <th className="px-3 py-2 text-right text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase">{t('Reorder Level')}</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody className="divide-y divide-gray-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
@@ -390,7 +392,7 @@ export default function NotificationsPage({ onNavigateToMeeting = null }) {
 
             <DeleteConfirmation
                 isOpen={!!deleting}
-                title="Delete notification?"
+                title={t('Delete notification?')}
                 message="Are you sure you want to delete this notification? This action cannot be undone."
                 confirmText="Delete"
                 loading={deleteLoading}

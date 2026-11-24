@@ -44,7 +44,7 @@ class PushTokenController extends Controller
         });
 
         return response()->json([
-            'message' => 'Device registered for push notifications.',
+            'message' => __('Device registered for push notifications.'),
             'push_configured' => FcmClient::configured(),
         ]);
     }
@@ -57,6 +57,6 @@ class PushTokenController extends Controller
             ->where('user_id', $request->user()->id)
             ->delete();
 
-        return response()->json(['message' => 'Device unregistered.']);
+        return response()->json(['message' => __('Device unregistered.')]);
     }
 }

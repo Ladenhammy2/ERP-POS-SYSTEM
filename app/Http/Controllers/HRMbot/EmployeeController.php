@@ -95,14 +95,14 @@ class EmployeeController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'employee_number', 'label' => 'Employee #', 'accessor' => fn($row) => $row->employee_number],
-            ['name' => 'name', 'label' => 'Name', 'accessor' => fn($row) => $row->name],
-            ['name' => 'email', 'label' => 'Email', 'accessor' => fn($row) => $row->email],
-            ['name' => 'department', 'label' => 'Department', 'accessor' => fn($row) => $row->department?->name],
-            ['name' => 'job_title', 'label' => 'Job Title', 'accessor' => fn($row) => $row->job_title],
-            ['name' => 'status', 'label' => 'Status', 'accessor' => fn($row) => $row->status],
-            ['name' => 'salary_1', 'label' => 'Salary 1', 'accessor' => fn($row) => trim($row->salary_1 . ' ' . $row->currency_1)],
-            ['name' => 'salary_2', 'label' => 'Salary 2', 'accessor' => fn($row) => trim($row->salary_2 . ' ' . $row->currency_2)],
+            ['name' => 'employee_number', 'label' => __('Employee #'), 'accessor' => fn($row) => $row->employee_number],
+            ['name' => 'name', 'label' => __('Name'), 'accessor' => fn($row) => $row->name],
+            ['name' => 'email', 'label' => __('Email'), 'accessor' => fn($row) => $row->email],
+            ['name' => 'department', 'label' => __('Department'), 'accessor' => fn($row) => $row->department?->name],
+            ['name' => 'job_title', 'label' => __('Job Title'), 'accessor' => fn($row) => $row->job_title],
+            ['name' => 'status', 'label' => __('Status'), 'accessor' => fn($row) => $row->status],
+            ['name' => 'salary_1', 'label' => __('Salary 1'), 'accessor' => fn($row) => trim($row->salary_1 . ' ' . $row->currency_1)],
+            ['name' => 'salary_2', 'label' => __('Salary 2'), 'accessor' => fn($row) => trim($row->salary_2 . ' ' . $row->currency_2)],
         ];
     }
 
@@ -160,7 +160,7 @@ class EmployeeController extends Controller
         // endpoint are all reached only through permissioned screens.
         $actor = Auth::user();
         if ($actor && ! $actor->isAdmin() && ! $actor->isSuperadmin() && $actor->permissionCodes() === []) {
-            return response()->json(['message' => 'You do not have permission to perform this action.'], 403);
+            return response()->json(['message' => __('You do not have permission to perform this action.')], 403);
         }
 
         $employees = $query->orderBy('first_name')->limit($limit)->get();
@@ -186,7 +186,7 @@ class EmployeeController extends Controller
         // instead of a duplicate (see App\Support\Idempotent).
         if ($existing = \App\Support\Idempotent::existing(Employee::class, $request)) {
             return response()->json([
-                'message' => 'Employee created successfully',
+                'message' => __('Employee created successfully'),
                 'data' => $existing->load('department'),
             ], 200);
         }
@@ -210,7 +210,7 @@ class EmployeeController extends Controller
         $this->logAudit('created', $employee, null, $employee->getAttributes());
 
         return response()->json([
-            'message' => 'Employee created successfully',
+            'message' => __('Employee created successfully'),
             'data' => $employee->load('department'),
         ], 201);
     }
@@ -263,7 +263,7 @@ class EmployeeController extends Controller
         $this->logAudit('updated', $employee, $oldValues, $employee->fresh()->getAttributes());
 
         return response()->json([
-            'message' => 'Employee updated successfully',
+            'message' => __('Employee updated successfully'),
             'data' => $employee->load('department'),
         ]);
     }
@@ -283,7 +283,7 @@ class EmployeeController extends Controller
         }
 
         return response()->json([
-            'message' => 'Employee deleted successfully',
+            'message' => __('Employee deleted successfully'),
         ]);
     }
 
@@ -298,12 +298,12 @@ class EmployeeController extends Controller
     {
         $stored = $employee->profile_picture;
         if (! $stored) {
-            abort(404, 'No photo.');
+            abort(404, __('No photo.'));
         }
 
         $key = $this->localPhotoKey($employee, $stored);
         if (! $key || ! Storage::disk('local')->exists($key)) {
-            abort(404, 'File not found.');
+            abort(404, __('File not found.'));
         }
 
         return Storage::disk('local')->response($key, null, [

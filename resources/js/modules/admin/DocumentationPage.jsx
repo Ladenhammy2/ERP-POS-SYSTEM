@@ -1,38 +1,39 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, CheckCircle, Info, ListTree, ScrollText, ZoomIn } from 'lucide-react';
 import { DOC_TOPICS } from './docs/documentationContent';
+import { useT } from '../../components/shared';
 
-function DocFigure({ image, caption, onZoom }) {
+function DocFigure({ image, caption, onZoom, t }) {
     return (
         <figure className="mt-5">
             <button
                 type="button"
                 onClick={() => onZoom({ src: image, caption })}
                 className="group relative block w-full rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-50 dark:bg-slate-800/50 cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-[#00b4a0]/60"
-                aria-label={`Enlarge screenshot — ${caption}`}
+                aria-label={t('Enlarge screenshot — {caption}', { caption })}
             >
                 <img
                     src={image}
-                    alt={caption}
+                    alt={t(caption)}
                     loading="lazy"
                     className="block w-full"
                 />
                 <span className="absolute inset-0 flex items-center justify-center bg-slate-950/0 group-hover:bg-slate-950/25 transition-colors">
                     <span className="opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 dark:bg-slate-900/95 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-lg">
                         <ZoomIn className="w-3.5 h-3.5" />
-                        Click to enlarge
+                        {t('Click to enlarge')}
                     </span>
                 </span>
             </button>
             <figcaption className="mt-2 flex items-start gap-2 text-xs text-slate-400 dark:text-slate-500 leading-relaxed">
                 <Info className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
-                <span>{caption}</span>
+                <span>{t(caption)}</span>
             </figcaption>
         </figure>
     );
 }
 
-function SectionCard({ section, index, onZoom }) {
+function SectionCard({ section, index, onZoom, t }) {
     const SectionIcon = section.icon;
     return (
         <section
@@ -49,13 +50,13 @@ function SectionCard({ section, index, onZoom }) {
                         <SectionIcon className="w-4 h-4 text-[#00b4a0]" />
                     </span>
                     <h3 className="text-base font-semibold text-slate-800 dark:text-white">
-                        {section.title}
+                        {t(section.title)}
                     </h3>
                 </div>
 
                 {section.intro && (
                     <p className="mt-4 text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                        {section.intro}
+                        {t(section.intro)}
                     </p>
                 )}
 
@@ -65,8 +66,8 @@ function SectionCard({ section, index, onZoom }) {
                             <li key={i} className="flex gap-2.5 text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
                                 <span className="mt-[7px] w-1.5 h-1.5 rounded-full flex-shrink-0 bg-[#00b4a0]" />
                                 <span>
-                                    <span className="font-semibold text-slate-700 dark:text-slate-200">{b.label}</span>
-                                    {' — '}{b.text}
+                                    <span className="font-semibold text-slate-700 dark:text-slate-200">{t(b.label)}</span>
+                                    {' — '}{t(b.text)}
                                 </span>
                             </li>
                         ))}
@@ -74,14 +75,14 @@ function SectionCard({ section, index, onZoom }) {
                 )}
 
                 {section.image && (
-                    <DocFigure image={section.image} caption={section.caption} onZoom={onZoom} />
+                    <DocFigure image={section.image} caption={section.caption} onZoom={onZoom} t={t} />
                 )}
 
                 {section.tip && (
                     <div className="mt-5 flex gap-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-100 dark:border-amber-500/20 px-4 py-3">
                         <Info className="w-4 h-4 text-amber-500 dark:text-amber-400 flex-shrink-0 mt-0.5" />
                         <p className="text-[13px] text-amber-800 dark:text-amber-200 leading-relaxed">
-                            <span className="font-semibold">Tip: </span>{section.tip}
+                            <span className="font-semibold">{t('Tip:')} </span>{t(section.tip)}
                         </p>
                     </div>
                 )}
@@ -91,6 +92,7 @@ function SectionCard({ section, index, onZoom }) {
 }
 
 export default function DocumentationPage() {
+    const t = useT();
     const [topicId, setTopicId] = useState(DOC_TOPICS[0]?.id);
     const [activeSection, setActiveSection] = useState(null);
     const [zoomed, setZoomed] = useState(null);
@@ -133,7 +135,7 @@ export default function DocumentationPage() {
         return (
             <div className="flex flex-col items-center justify-center py-24 text-center">
                 <BookOpen className="h-10 w-10 text-slate-300 dark:text-slate-600 mb-3" />
-                <p className="text-sm text-slate-500 dark:text-slate-400">No guides published yet.</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">{t('No guides published yet.')}</p>
             </div>
         );
     }
@@ -148,9 +150,9 @@ export default function DocumentationPage() {
                         <BookOpen className="w-7 h-7" />
                     </div>
                     <div className="min-w-0">
-                        <p className="text-lg sm:text-xl font-bold tracking-tight">Documentation</p>
+                        <p className="text-lg sm:text-xl font-bold tracking-tight">{t('Documentation')}</p>
                         <p className="text-sm text-white/80 mt-0.5">
-                            Step-by-step guides to every screen — {DOC_TOPICS.length} {DOC_TOPICS.length === 1 ? 'guide' : 'guides'} published
+                            {t('Step-by-step guides to every screen — {n} guide(s) published', { n: DOC_TOPICS.length })}
                         </p>
                     </div>
                 </div>
@@ -163,17 +165,17 @@ export default function DocumentationPage() {
                         <div className="p-4">
                             <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
                                 <ScrollText className="w-3.5 h-3.5" />
-                                Guides
+                                {t('Guides')}
                             </p>
                             <nav className="mt-3 space-y-1">
-                                {DOC_TOPICS.map((t) => {
-                                    const TIcon = t.icon;
-                                    const active = t.id === topic.id;
+                                {DOC_TOPICS.map((tp) => {
+                                    const TIcon = tp.icon;
+                                    const active = tp.id === topic.id;
                                     return (
                                         <button
-                                            key={t.id}
+                                            key={tp.id}
                                             type="button"
-                                            onClick={() => { setTopicId(t.id); setActiveSection(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                                            onClick={() => { setTopicId(tp.id); setActiveSection(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                                             className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                                                 active
                                                     ? 'bg-[#00b4a0]/10 text-[#00b4a0] dark:bg-[#00b4a0]/20'
@@ -181,7 +183,7 @@ export default function DocumentationPage() {
                                             }`}
                                         >
                                             <TIcon className="w-4 h-4 flex-shrink-0" />
-                                            <span className="truncate">{t.nav}</span>
+                                            <span className="truncate">{t(tp.nav)}</span>
                                         </button>
                                     );
                                 })}
@@ -194,7 +196,7 @@ export default function DocumentationPage() {
                         <div className="p-4">
                             <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
                                 <ListTree className="w-3.5 h-3.5" />
-                                On this page
+                                {t('On this page')}
                             </p>
                             <nav className="mt-3 space-y-0.5 max-h-[50vh] overflow-y-auto">
                                 {topic.sections.map((s, i) => {
@@ -213,7 +215,7 @@ export default function DocumentationPage() {
                                             <span className={`w-5 h-5 rounded flex items-center justify-center text-[10px] font-bold flex-shrink-0 ${active ? 'bg-[#00b4a0]/15' : 'bg-slate-100 dark:bg-slate-800'}`}>
                                                 {i + 1}
                                             </span>
-                                            <span className="truncate">{s.title}</span>
+                                            <span className="truncate">{t(s.title)}</span>
                                         </button>
                                     );
                                 })}
@@ -231,38 +233,38 @@ export default function DocumentationPage() {
                                     <TopicIcon className="w-5 h-5 text-[#00b4a0]" />
                                 </span>
                                 <div className="min-w-0">
-                                    <h2 className="text-lg font-semibold text-slate-800 dark:text-white">{topic.title}</h2>
-                                    <p className="text-xs text-slate-400 dark:text-slate-500">{topic.tagline}</p>
+                                    <h2 className="text-lg font-semibold text-slate-800 dark:text-white">{t(topic.title)}</h2>
+                                    <p className="text-xs text-slate-400 dark:text-slate-500">{t(topic.tagline)}</p>
                                 </div>
                                 {topic.menuPath && (
                                     <span className="ml-auto inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                        {topic.menuPath}
+                                        {t(topic.menuPath)}
                                     </span>
                                 )}
                             </div>
                             <p className="mt-4 text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                                {topic.intro}
+                                {t(topic.intro)}
                             </p>
                             {topic.hero?.image && (
-                                <DocFigure image={topic.hero.image} caption={topic.hero.caption} onZoom={setZoomed} />
+                                <DocFigure image={topic.hero.image} caption={topic.hero.caption} onZoom={setZoomed} t={t} />
                             )}
                         </div>
                     </div>
 
                     {topic.sections.map((section, i) => (
-                        <SectionCard key={section.id} section={section} index={i} onZoom={setZoomed} />
+                        <SectionCard key={section.id} section={section} index={i} onZoom={setZoomed} t={t} />
                     ))}
 
                     {topic.footer?.items?.length > 0 && (
                         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
                             <div className="h-1 bg-blue-500" />
                             <div className="p-5 sm:p-6">
-                                <h3 className="text-base font-semibold text-slate-800 dark:text-white">{topic.footer.title}</h3>
+                                <h3 className="text-base font-semibold text-slate-800 dark:text-white">{t(topic.footer.title)}</h3>
                                 <ul className="mt-4 space-y-2.5">
                                     {topic.footer.items.map((item, i) => (
                                         <li key={i} className="flex gap-2.5 text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
                                             <CheckCircle className="w-4 h-4 text-[#00b4a0] flex-shrink-0 mt-0.5" />
-                                            <span>{item}</span>
+                                            <span>{t(item)}</span>
                                         </li>
                                     ))}
                                 </ul>
@@ -278,7 +280,7 @@ export default function DocumentationPage() {
                     onClick={() => setZoomed(null)}
                     role="dialog"
                     aria-modal="true"
-                    aria-label="Screenshot preview"
+                    aria-label={t('Screenshot preview')}
                 >
                     <img
                         src={zoomed.src}
@@ -287,10 +289,10 @@ export default function DocumentationPage() {
                     />
                     {zoomed.caption && (
                         <p className="mt-3 max-w-3xl text-center text-xs text-slate-300 leading-relaxed px-4">
-                            {zoomed.caption}
+                            {t(zoomed.caption)}
                         </p>
                     )}
-                    <span className="mt-4 text-[11px] uppercase tracking-wider text-slate-400">Click anywhere or press Esc to close</span>
+                    <span className="mt-4 text-[11px] uppercase tracking-wider text-slate-400">{t('Click anywhere or press Esc to close')}</span>
                 </div>
             )}
         </div>

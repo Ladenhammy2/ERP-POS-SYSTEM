@@ -105,7 +105,7 @@ class EnforceSubscription
             }
 
             return response()->json([
-                'message' => 'This business account has been suspended. Contact support.',
+                'message' => __('This business account has been suspended. Contact support.'),
                 'code' => 'company_suspended',
             ], 403);
         }
@@ -122,7 +122,7 @@ class EnforceSubscription
             }
 
             return response()->json([
-                'message' => 'Your subscription has expired. Please renew to continue using the system.',
+                'message' => __('Your subscription has expired. Please renew to continue using the system.'),
                 'code' => 'subscription_expired',
             ], 402);
         }
@@ -135,7 +135,7 @@ class EnforceSubscription
             // A payment sitting in review gets a gentler lock than a
             // lapsed subscription — the tenant has already paid.
             return response()->json([
-                'message' => 'Your payment is pending verification by the administrator. Your account is read-only until it is approved.',
+                'message' => __('Your payment is pending verification by the administrator. Your account is read-only until it is approved.'),
                 'code' => 'subscription_pending',
             ], 402);
         }

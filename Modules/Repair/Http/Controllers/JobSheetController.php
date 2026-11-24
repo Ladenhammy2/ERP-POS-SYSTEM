@@ -31,14 +31,14 @@ class JobSheetController extends Controller
     protected function indexExportColumns(bool $unmasked = false): array
     {
         return [
-            ['key' => 'job_sheet_no', 'label' => 'Job Sheet'],
-            ['key' => 'customer.name', 'label' => 'Customer'],
-            ['label' => 'Device', 'value' => fn ($row) => trim(collect([$row->brand?->name, $row->deviceModel?->name])->filter()->implode(' ')) ?: '—'],
-            ['label' => 'Serial / IMEI', 'value' => fn ($row) => $unmasked ? ($row->serial_imei ?? '') : self::maskIdentifier($row->serial_imei)],
-            ['key' => 'technician.name', 'label' => 'Technician'],
-            ['key' => 'status.name', 'label' => 'Status'],
-            ['key' => 'expected_delivery_at', 'label' => 'Expected', 'format' => 'date'],
-            ['key' => 'sale.invoice_no', 'label' => 'Invoice'],
+            ['key' => 'job_sheet_no', 'label' => __('Job Sheet')],
+            ['key' => 'customer.name', 'label' => __('Customer')],
+            ['label' => __('Device'), 'value' => fn ($row) => trim(collect([$row->brand?->name, $row->deviceModel?->name])->filter()->implode(' ')) ?: '—'],
+            ['label' => __('Serial / IMEI'), 'value' => fn ($row) => $unmasked ? ($row->serial_imei ?? '') : self::maskIdentifier($row->serial_imei)],
+            ['key' => 'technician.name', 'label' => __('Technician')],
+            ['key' => 'status.name', 'label' => __('Status')],
+            ['key' => 'expected_delivery_at', 'label' => __('Expected'), 'format' => 'date'],
+            ['key' => 'sale.invoice_no', 'label' => __('Invoice')],
         ];
     }
 
@@ -149,7 +149,7 @@ class JobSheetController extends Controller
         $branchId = BranchScope::writableBranchId($request, session('current_branch_id'));
         if ($branchId === null && BranchScope::accessibleIds() !== null) {
             throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
-                'message' => 'Select a branch to create this job sheet under.',
+                'message' => __('Select a branch to create this job sheet under.'),
                 'branch_required' => true,
             ], 422));
         }
@@ -185,7 +185,7 @@ class JobSheetController extends Controller
     private function createdResponse(RepJobSheet $jobSheet, Request $request, bool $replayed): JsonResponse
     {
         return response()->json([
-            'message' => "Job sheet {$jobSheet->job_sheet_no} ".($replayed ? 'already exists' : 'created').".",
+            'message' => __('Job sheet :no :state.', ['no' => $jobSheet->job_sheet_no, 'state' => $replayed ? __('already exists') : __('created')]),
             'replayed' => $replayed,
             'data' => $jobSheet->fresh($this->detailRelations()),
             // Non-blocking heads-up — e.g. the same device already has an
@@ -234,7 +234,7 @@ class JobSheetController extends Controller
 
             if ($isLocked && ($blocked = array_values(array_diff($dirty, self::EDITABLE_WHEN_LOCKED))) !== []) {
                 throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
-                    'message' => 'This job is invoiced or closed — only technician notes can be changed. Locked: '.implode(', ', $blocked).'.',
+                    'message' => __('This job is invoiced or closed — only technician notes can be changed. Locked: :list.', ['list' => implode(', ', $blocked)]),
                     'job_locked' => true,
                     'locked_fields' => $blocked,
                 ], 422));
@@ -266,7 +266,7 @@ class JobSheetController extends Controller
 
                 if ($partsChanged && $isLocked) {
                     throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
-                        'message' => 'This job is invoiced or closed — its parts can no longer be changed.',
+                        'message' => __('This job is invoiced or closed — its parts can no longer be changed.'),
                         'job_locked' => true,
                         'locked_fields' => ['parts'],
                     ], 422));
@@ -310,7 +310,7 @@ class JobSheetController extends Controller
         });
 
         return response()->json([
-            'message' => 'Job sheet updated.',
+            'message' => __('Job sheet updated.'),
             'data' => $jobSheet->fresh($this->detailRelations()),
         ]);
     }
@@ -354,12 +354,12 @@ class JobSheetController extends Controller
 
             if ($jobSheet->sale_id) {
                 throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
-                    'message' => 'This job sheet has an invoice — billed jobs stay on record.',
+                    'message' => __('This job sheet has an invoice — billed jobs stay on record.'),
                 ], 422));
             }
             if ($jobSheet->status?->is_terminal) {
                 throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
-                    'message' => 'Closed jobs cannot be archived.',
+                    'message' => __('Closed jobs cannot be archived.'),
                 ], 422));
             }
             // A deposit is a money record — the job carrying it stays visible.
@@ -367,12 +367,12 @@ class JobSheetController extends Controller
                 ->where('company_id', $jobSheet->company_id)
                 ->where('job_sheet_id', $jobSheet->id)->exists()) {
                 throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
-                    'message' => 'This job has deposit records — refund any balance and keep the job on record.',
+                    'message' => __('This job has deposit records — refund any balance and keep the job on record.'),
                 ], 422));
             }
             if ($jobSheet->parts()->where('status', 'used')->exists()) {
                 throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
-                    'message' => 'This job has consumed parts — it cannot be archived.',
+                    'message' => __('This job has consumed parts — it cannot be archived.'),
                 ], 422));
             }
 
@@ -387,7 +387,7 @@ class JobSheetController extends Controller
             $jobSheet->delete();
         });
 
-        return response()->json(['message' => 'Job sheet archived.']);
+        return response()->json(['message' => __('Job sheet archived.')]);
     }
 
     public function changeStatus(Request $request, RepJobSheet $jobSheet): JsonResponse
@@ -400,7 +400,7 @@ class JobSheetController extends Controller
         JobSheetService::changeStatus($jobSheet, (int) $validated['status_id'], $validated['note'] ?? null);
 
         return response()->json([
-            'message' => 'Status updated.',
+            'message' => __('Status updated.'),
             'data' => $jobSheet->fresh($this->detailRelations()),
         ]);
     }
@@ -419,10 +419,10 @@ class JobSheetController extends Controller
 
         $user = Auth::user();
         if ($jobSheet->technician_id && (int) $jobSheet->technician_id !== (int) $user->id && ! $user->hasPermission('repair.manage')) {
-            return response()->json(['message' => 'Only the assigned technician can view this device\'s credentials.'], 403);
+            return response()->json(['message' => __('Only the assigned technician can view this device\'s credentials.')], 403);
         }
         if (! $jobSheet->has_password) {
-            return response()->json(['message' => 'No device credentials are stored for this job.'], 404);
+            return response()->json(['message' => __('No device credentials are stored for this job.')], 404);
         }
 
         // Audit first — if it can't be written, the reveal doesn't happen.

@@ -16,11 +16,11 @@ class AnonymizeContactsCommand extends Command
         $results = $service->run($this->option('company') ? (int) $this->option('company') : null);
 
         foreach ($results as $companyId => $count) {
-            $this->info("Company {$companyId}: {$count} contact(s) anonymized.");
+            $this->info(__('Company :cid: :n contact(s) anonymized.', ['cid' => $companyId, 'n' => $count]));
         }
 
         if ($results === []) {
-            $this->info('No companies have a contact retention window configured.');
+            $this->info(__('No companies have a contact retention window configured.'));
         }
 
         return self::SUCCESS;

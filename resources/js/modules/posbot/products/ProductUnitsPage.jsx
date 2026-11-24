@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { useToast, DeleteConfirmation, Button, DataTable, Modal, FormLabel, BRANCH_FILTER, useServerTable } from '../../../components/shared';
+import { useToast, DeleteConfirmation, Button, DataTable, Modal, FormLabel, BRANCH_FILTER, useServerTable, useT } from '../../../components/shared';
 import { Plus, Pencil, Trash2, Ruler } from 'lucide-react';
 
 const emptyForm = {
@@ -21,6 +21,7 @@ export default function ProductUnitsPage({ permissions = [] }) {
     const [saving, setSaving] = useState(false);
     const [itemToDelete, setItemToDelete] = useState(null);
     const toast = useToast();
+    const t = useT();
 
     const canCreate = permissions.includes('product_units.create');
     const canEdit = permissions.includes('product_units.edit');
@@ -55,11 +56,11 @@ export default function ProductUnitsPage({ permissions = [] }) {
     const handleSave = async (e) => {
         e.preventDefault();
         if (!form.name.trim()) {
-            toast.error('Name is required');
+            toast.error(t('Name is required'));
             return;
         }
         if (!form.short_name.trim()) {
-            toast.error('Short name is required');
+            toast.error(t('Short name is required'));
             return;
         }
         setSaving(true);
@@ -67,15 +68,15 @@ export default function ProductUnitsPage({ permissions = [] }) {
             const payload = { ...form, conversion_factor: parseFloat(form.conversion_factor) || 1 };
             if (editing) {
                 await axios.put(`api/product-units/${editing.id}`, payload);
-                toast.success('Unit updated successfully');
+                toast.success(t('Unit updated successfully'));
             } else {
                 await axios.post('api/product-units', payload);
-                toast.success('Unit created successfully');
+                toast.success(t('Unit created successfully'));
             }
             setModalOpen(false);
             await table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save unit');
+            toast.error(err.response?.data?.message || t('Failed to save unit'));
         } finally {
             setSaving(false);
         }
@@ -85,18 +86,18 @@ export default function ProductUnitsPage({ permissions = [] }) {
         if (!itemToDelete) return;
         try {
             await axios.delete(`api/product-units/${itemToDelete.id}`);
-            toast.success('Unit deleted successfully');
+            toast.success(t('Unit deleted successfully'));
             setItemToDelete(null);
             await table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete unit');
+            toast.error(err.response?.data?.message || t('Failed to delete unit'));
         }
     };
 
     const columns = [
         {
             key: 'name',
-            label: 'Unit Name',
+            label: t('Unit Name'),
             sortable: true,
             render: (row) => (
                 <div className="flex items-center gap-3">
@@ -112,22 +113,22 @@ export default function ProductUnitsPage({ permissions = [] }) {
                 </div>
             ),
         },
-        { key: 'code', label: 'Code', sortable: true, render: (row) => row.code || '—' },
-        { key: 'base_unit', label: 'Base Unit', sortable: true, render: (row) => row.base_unit || '—' },
+        { key: 'code', label: t('Code'), sortable: true, render: (row) => row.code || '—' },
+        { key: 'base_unit', label: t('Base Unit'), sortable: true, render: (row) => row.base_unit || '—' },
         {
             key: 'conversion_factor',
-            label: 'Conversion',
+            label: t('Conversion'),
             sortable: true,
             render: (row) => (
                 <span className="text-sm text-slate-600 dark:text-slate-300">
-                    1 {row.short_name} = {Number(row.conversion_factor)} {row.base_unit || '—'}
+                    {t('1 {unit} = {factor} {base}', { unit: row.short_name, factor: Number(row.conversion_factor), base: row.base_unit || '—' })}
                 </span>
             ),
         },
-        { key: 'sort_order', label: 'Order', sortable: true, render: (row) => row.sort_order ?? 0 },
+        { key: 'sort_order', label: t('Order'), sortable: true, render: (row) => row.sort_order ?? 0 },
         {
             key: 'is_active',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => (
                 <span
@@ -137,15 +138,15 @@ export default function ProductUnitsPage({ permissions = [] }) {
                             : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                     }`}
                 >
-                    {row.is_active ? 'Active' : 'Inactive'}
+                    {row.is_active ? t('Active') : t('Inactive')}
                 </span>
             ),
         },
     ];
 
     const actions = [
-        ...(canEdit ? [{ icon: Pencil, label: 'Edit', onClick: openEdit }] : []),
-        ...(canDelete ? [{ icon: Trash2, label: 'Delete', onClick: (row) => setItemToDelete(row), danger: true }] : []),
+        ...(canEdit ? [{ icon: Pencil, label: t('Edit'), onClick: openEdit }] : []),
+        ...(canDelete ? [{ icon: Trash2, label: t('Delete'), onClick: (row) => setItemToDelete(row), danger: true }] : []),
     ];
 
     return (
@@ -154,16 +155,16 @@ export default function ProductUnitsPage({ permissions = [] }) {
                 <div>
                     <h2 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
                         <Ruler className="w-5 h-5" />
-                        Product Units
+                        {t('Product Units')}
                     </h2>
                     <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-                        Manage units of measurement for your products.
+                        {t('Manage units of measurement for your products.')}
                     </p>
                 </div>
                 {canCreate && (
                     <Button onClick={openCreate} variant="primary">
                         <Plus className="w-4 h-4 mr-1" />
-                        Add Unit
+                        {t('Add Unit')}
                     </Button>
                 )}
             </div>
@@ -179,10 +180,10 @@ export default function ProductUnitsPage({ permissions = [] }) {
                     BRANCH_FILTER,
                     {
                         key: 'is_active',
-                        label: 'Status',
+                        label: t('Status'),
                         options: [
-                            { value: '1', label: 'Active' },
-                            { value: '0', label: 'Inactive' },
+                            { value: '1', label: t('Active') },
+                            { value: '0', label: t('Inactive') },
                         ],
                         accessor: (row) => String(row.is_active ? 1 : 0),
                     },
@@ -193,14 +194,14 @@ export default function ProductUnitsPage({ permissions = [] }) {
             <Modal
                 isOpen={modalOpen}
                 onClose={() => setModalOpen(false)}
-                title={editing ? 'Edit Unit' : 'Add Product Unit'}
+                title={editing ? t('Edit Unit') : t('Add Product Unit')}
                 size="2xl"
             >
                 <form onSubmit={handleSave} className="space-y-6">
                     {/* Basic Info */}
                     <div>
                         <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 mb-4">
-                            Basic Information
+                            {t('Basic Information')}
                         </h4>
                         <div className="space-y-5">
                             <div>
@@ -211,7 +212,7 @@ export default function ProductUnitsPage({ permissions = [] }) {
                                     value={form.name}
                                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                                     className="w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                    placeholder="e.g. Kilogram"
+                                    placeholder={t('e.g. Kilogram')}
                                 />
                             </div>
                             <div className="grid grid-cols-2 gap-5">
@@ -223,28 +224,28 @@ export default function ProductUnitsPage({ permissions = [] }) {
                                         value={form.short_name}
                                         onChange={(e) => setForm({ ...form, short_name: e.target.value })}
                                         className="w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                        placeholder="e.g. kg"
+                                        placeholder={t('e.g. kg')}
                                     />
                                 </div>
                                 <div>
-                                    <FormLabel>Code</FormLabel>
+                                    <FormLabel>{t('Code')}</FormLabel>
                                     <input
                                         type="text"
                                         value={form.code}
                                         onChange={(e) => setForm({ ...form, code: e.target.value })}
                                         className="w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                        placeholder="e.g. KG"
+                                        placeholder={t('e.g. KG')}
                                     />
                                 </div>
                             </div>
                             <div>
-                                <FormLabel>Description</FormLabel>
+                                <FormLabel>{t('Description')}</FormLabel>
                                 <textarea
                                     rows="3"
                                     value={form.description}
                                     onChange={(e) => setForm({ ...form, description: e.target.value })}
                                     className="w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                    placeholder="Optional description for this unit"
+                                    placeholder={t('Optional description for this unit')}
                                 />
                             </div>
                         </div>
@@ -253,22 +254,22 @@ export default function ProductUnitsPage({ permissions = [] }) {
                     {/* Conversion */}
                     <div>
                         <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 mb-4">
-                            Conversion Settings
+                            {t('Conversion Settings')}
                         </h4>
                         <div className="space-y-5">
                             <div className="grid grid-cols-2 gap-5">
                                 <div>
-                                    <FormLabel>Base Unit</FormLabel>
+                                    <FormLabel>{t('Base Unit')}</FormLabel>
                                     <input
                                         type="text"
                                         value={form.base_unit}
                                         onChange={(e) => setForm({ ...form, base_unit: e.target.value })}
                                         className="w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                        placeholder="e.g. gram"
+                                        placeholder={t('e.g. gram')}
                                     />
                                 </div>
                                 <div>
-                                    <FormLabel>Conversion Factor</FormLabel>
+                                    <FormLabel>{t('Conversion Factor')}</FormLabel>
                                     <input
                                         type="number"
                                         step="any"
@@ -276,12 +277,12 @@ export default function ProductUnitsPage({ permissions = [] }) {
                                         value={form.conversion_factor}
                                         onChange={(e) => setForm({ ...form, conversion_factor: e.target.value })}
                                         className="w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                        placeholder="e.g. 1000"
+                                        placeholder={t('e.g. 1000')}
                                     />
                                 </div>
                             </div>
                             <p className="text-xs text-slate-400 dark:text-slate-500">
-                                1 {form.short_name || 'unit'} = {form.conversion_factor || 0} {form.base_unit || 'base unit'}
+                                {t('1 {unit} = {factor} {base}', { unit: form.short_name || t('unit'), factor: form.conversion_factor || 0, base: form.base_unit || t('base unit') })}
                             </p>
                         </div>
                     </div>
@@ -289,11 +290,11 @@ export default function ProductUnitsPage({ permissions = [] }) {
                     {/* Status & Order */}
                     <div>
                         <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 mb-4">
-                            Status & Ordering
+                            {t('Status & Ordering')}
                         </h4>
                         <div className="space-y-5">
                             <div>
-                                <FormLabel>Sort Order</FormLabel>
+                                <FormLabel>{t('Sort Order')}</FormLabel>
                                 <input
                                     type="number"
                                     min="0"
@@ -311,7 +312,7 @@ export default function ProductUnitsPage({ permissions = [] }) {
                                     className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                                 />
                                 <label htmlFor="unit_active" className="text-sm text-slate-700 dark:text-slate-300">
-                                    Active
+                                    {t('Active')}
                                 </label>
                             </div>
                         </div>
@@ -319,10 +320,10 @@ export default function ProductUnitsPage({ permissions = [] }) {
 
                     <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
                         <Button type="button" variant="danger_outline" onClick={() => setModalOpen(false)}>
-                            Cancel
+                            {t('Cancel')}
                         </Button>
                         <Button type="submit" variant="primary" disabled={saving}>
-                            {saving ? 'Saving...' : editing ? 'Update Unit' : 'Create Unit'}
+                            {saving ? t('Saving...') : editing ? t('Update Unit') : t('Create Unit')}
                         </Button>
                     </div>
                 </form>
@@ -330,8 +331,8 @@ export default function ProductUnitsPage({ permissions = [] }) {
 
             <DeleteConfirmation
                 isOpen={!!itemToDelete}
-                title="Delete Product Unit"
-                message={`Are you sure you want to delete "${itemToDelete?.name}"? This action cannot be undone.`}
+                title={t('Delete Product Unit')}
+                message={t('Are you sure you want to delete "{name}"? This action cannot be undone.', { name: itemToDelete?.name })}
                 onConfirm={handleConfirmDelete}
                 onCancel={() => setItemToDelete(null)}
             />

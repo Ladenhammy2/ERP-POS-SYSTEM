@@ -4,6 +4,7 @@ import FilterDropdown from './FilterDropdown';
 import Pagination from './Pagination';
 import { useCompanySettings } from './CompanySettingsProvider';
 import { useDateFormatter } from './useDateFormatter';
+import { useT } from './LocaleProvider';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -76,7 +77,7 @@ function exportToJSON(data, filename = 'export.json') {
     triggerDownload(blob, filename);
 }
 
-function exportToPrint(columns, data) {
+function exportToPrint(columns, data, title = 'Exported Data') {
     const exportColumns = getExportColumns(columns);
     const headers = exportColumns.map((c) => `<th style="text-align:left;padding:8px;border-bottom:2px solid #ddd;font-size:13px;">${c.label}</th>`).join('');
     const rows = data.map((row) =>
@@ -86,8 +87,8 @@ function exportToPrint(columns, data) {
         }).join('')}</tr>`
     ).join('');
     const html = `
-        <html><head><title>Print Export</title></head><body>
-        <h2 style="font-family:sans-serif;">Exported Data</h2>
+        <html><head><title>${title}</title></head><body>
+        <h2 style="font-family:sans-serif;">${title}</h2>
         <table style="border-collapse:collapse;width:100%;font-family:sans-serif;">
             <thead><tr>${headers}</tr></thead>
             <tbody>${rows}</tbody>
@@ -97,7 +98,7 @@ function exportToPrint(columns, data) {
     const win = window.open('', '_blank');
     if (!win) {
         // Android WebView can't open popups — print via the native bridge.
-        printHtml(html, 'Exported Data');
+        printHtml(html, title);
         return;
     }
     win.document.write(html);
@@ -192,6 +193,7 @@ function getActionItemClasses(action, disabled) {
 }
 
 function DataTableActionMenu({ actions = [], row, buttonLabel = 'Actions', align = 'right' }) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const [dropUp, setDropUp] = useState(false);
     const menuRef = useRef(null);
@@ -250,12 +252,12 @@ function DataTableActionMenu({ actions = [], row, buttonLabel = 'Actions', align
                 onClick={toggleOpen}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition"
             >
-                <span>{buttonLabel}</span>
+                <span>{t(buttonLabel)}</span>
                 <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
             </button>
 
             {open && (
-                <div className={`absolute ${align === 'left' ? 'left-0' : 'right-0'} ${dropUp ? 'bottom-full mb-2' : 'top-full mt-2'} min-w-[11rem] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg z-30 overflow-hidden`}>
+                <div className={`absolute ${align === 'left' ? 'start-0' : 'end-0'} ${dropUp ? 'bottom-full mb-2' : 'top-full mt-2'} min-w-[11rem] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg z-30 overflow-hidden`}>
                     {visibleActions.map((action, index) => {
                         const Icon = action.icon;
                         const disabled = isActionDisabled(action, row);
@@ -273,7 +275,7 @@ function DataTableActionMenu({ actions = [], row, buttonLabel = 'Actions', align
                                     className={itemClassName}
                                 >
                                     {Icon && <Icon className="w-4 h-4" />}
-                                    <span>{label}</span>
+                                    <span>{typeof label === 'string' ? t(label) : label}</span>
                                 </a>
                             );
                         }
@@ -291,7 +293,7 @@ function DataTableActionMenu({ actions = [], row, buttonLabel = 'Actions', align
                                 className={itemClassName}
                             >
                                 {Icon && <Icon className="w-4 h-4" />}
-                                <span>{label}</span>
+                                <span>{typeof label === 'string' ? t(label) : label}</span>
                             </button>
                         );
                     })}
@@ -345,12 +347,18 @@ const DataTable = forwardRef(function DataTable({
     sortDir: sortDirProp,
     onExport,
     totalsData = null,
+    // Row grouping — groupBy(row) returns the group key; rows must arrive
+    // already ordered by that key (server mode orders by it in the query).
+    // A header row is injected before each contiguous group.
+    groupBy = null,
+    renderGroupHeader = null,
     // Mobile presentation: 'cards' renders each row as a card below `md`,
     // 'table' keeps the scrollable table at every width.
     mobileView = 'cards',
 }, ref) {
     const { defaultPagination, loading: settingsLoading, currencySymbol } = useCompanySettings();
     const { formatDateTime, formatDate, formatDateWithDay } = useDateFormatter();
+    const t = useT();
     const resolvedPageSize = pageSizeProp === 'All' ? 'All' : (Number(pageSizeProp ?? defaultPagination ?? 10) || 10);
 
     const isDateColumn = useCallback(
@@ -473,9 +481,9 @@ const DataTable = forwardRef(function DataTable({
         if (!hasAddedOn) {
             const addedOnColumn = {
                 key: 'created_at',
-                label: 'Added On',
+                label: t('Added On'),
                 sortable: true,
-                className: 'text-right whitespace-nowrap',
+                className: 'text-end whitespace-nowrap',
                 render: (row) => {
                     const val = row.created_at;
                     if (!val) return <span className="text-gray-400">—</span>;
@@ -494,7 +502,7 @@ const DataTable = forwardRef(function DataTable({
         if (!hasAddedBy) {
             const addedByColumn = {
                 key: 'creator',
-                label: 'Added By',
+                label: t('Added By'),
                 sortable: false,
                 render: (row) => (
                     <span className="text-xs text-gray-500 dark:text-slate-400">{row.creator?.name || '—'}</span>
@@ -555,10 +563,10 @@ const DataTable = forwardRef(function DataTable({
         };
         const labels = allColumns
             .filter(isLiveSearchColumn)
-            .map((col) => col.label.trim())
+            .map((col) => t(col.label.trim()))
             .slice(0, 4);
-        return labels.length ? `Search ${labels.join(', ')}...` : 'Search...';
-    }, [allColumns, data, currencySymbol]);
+        return labels.length ? t('Search {cols}...', { cols: labels.join(', ') }) : t('Search...');
+    }, [allColumns, data, currencySymbol, t]);
 
     // Precompute searchable text per row so every displayed field is searchable.
     // Server mode: rows arrive pre-searched — skip the per-row extraction.
@@ -639,19 +647,44 @@ const DataTable = forwardRef(function DataTable({
         ? sortedData
         : sortedData.slice((currentPage - 1) * (effectivePageSize === Infinity ? sortedData.length : effectivePageSize), currentPage * (effectivePageSize === Infinity ? sortedData.length : effectivePageSize));
 
+    // Optional row grouping — groupBy(row) supplies the group key and rows
+    // are expected to arrive already ordered by it (server mode orders by it
+    // in the query). A header sentinel is injected before each contiguous
+    // group so one flat list feeds both the plain and virtualized paths.
+    const rowItems = useMemo(() => {
+        if (typeof groupBy !== 'function') return currentData;
+        const items = [];
+        let lastKey;
+        let hasKey = false;
+        currentData.forEach((row) => {
+            const key = groupBy(row);
+            if (!hasKey || key !== lastKey) {
+                items.push({ __groupHeader: true, groupKey: key, groupRows: [] });
+                lastKey = key;
+                hasKey = true;
+            }
+            items[items.length - 1].groupRows.push(row);
+            items.push(row);
+        });
+        return items;
+    }, [currentData, groupBy]);
+
     // Row virtualization: when the scrollable body holds more rows than the
     // threshold (e.g. "All" on a large dataset), render only the visible
     // slice plus overscan, with spacer rows preserving total scroll height.
     // Requires maxBodyHeight — without a bounded scroll container there is
     // nothing to virtualize against.
     const scrollRef = useRef(null);
-    const virtualize = !!maxBodyHeight && currentData.length > 100;
+    const virtualize = !!maxBodyHeight && rowItems.length > 100;
     const rowVirtualizer = useVirtualizer({
-        count: virtualize ? currentData.length : 0,
+        count: virtualize ? rowItems.length : 0,
         getScrollElement: () => scrollRef.current,
         estimateSize: () => 46,
         overscan: 10,
-        getItemKey: (i) => currentData[i]?.id ?? i,
+        getItemKey: (i) => {
+            const item = rowItems[i];
+            return item?.__groupHeader ? `group-${i}` : (item?.id ?? i);
+        },
     });
     const virtualItems = virtualize ? rowVirtualizer.getVirtualItems() : [];
     const colSpan = visibleColumns.length + (rowActions.length > 0 ? 1 : 0);
@@ -660,7 +693,7 @@ const DataTable = forwardRef(function DataTable({
     // column toggles) — stale cached heights would misalign the spacers.
     useEffect(() => {
         if (virtualize) rowVirtualizer.measure();
-    }, [virtualize, rowVirtualizer, currentData, visibleColumns]);
+    }, [virtualize, rowVirtualizer, rowItems, visibleColumns]);
 
     const handleSort = (key) => {
         if (serverSide) {
@@ -675,23 +708,26 @@ const DataTable = forwardRef(function DataTable({
         }
     };
 
+    const exportColumns = visibleColumns.map((c) => (typeof c.label === 'string' ? { ...c, label: t(c.label) } : c));
+    const exportTitle = typeof title === 'string' ? t(title) : t('Exported Data');
+
     const handleExport = (type) => {
         if (serverSide && onExport) {
             onExport(type);
             return;
         }
-        if (type === 'csv') exportToCSV(visibleColumns, sortedData, `${exportFilename}.csv`);
+        if (type === 'csv') exportToCSV(exportColumns, sortedData, `${exportFilename}.csv`);
         else if (type === 'json') exportToJSON(sortedData, `${exportFilename}.json`);
-        else if (type === 'pdf') exportToPDF(visibleColumns, sortedData, exportFilename, title || exportFilename);
-        else if (type === 'print') exportToPrint(visibleColumns, sortedData);
+        else if (type === 'pdf') exportToPDF(exportColumns, sortedData, exportFilename, exportTitle);
+        else if (type === 'print') exportToPrint(exportColumns, sortedData, exportTitle);
     };
 
     useImperativeHandle(ref, () => ({
-        exportCSV: () => exportToCSV(visibleColumns, sortedData, `${exportFilename}.csv`),
-        exportPDF: () => exportToPDF(visibleColumns, sortedData, exportFilename, title || exportFilename),
+        exportCSV: () => exportToCSV(exportColumns, sortedData, `${exportFilename}.csv`),
+        exportPDF: () => exportToPDF(exportColumns, sortedData, exportFilename, exportTitle),
         exportJSON: () => exportToJSON(sortedData, `${exportFilename}.json`),
-        exportPrint: () => exportToPrint(visibleColumns, sortedData),
-    }), [visibleColumns, sortedData, exportFilename]);
+        exportPrint: () => exportToPrint(exportColumns, sortedData, exportTitle),
+    }), [exportColumns, sortedData, exportFilename]);
 
     return (
         <div className={card ? "bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 relative" : "relative"}>
@@ -712,16 +748,16 @@ const DataTable = forwardRef(function DataTable({
                 )}
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-4">
                     <div className="flex items-center gap-2 sm:gap-3 flex-1 w-full sm:w-auto">
-                        {title && <h3 className="text-base font-semibold text-gray-800 dark:text-white whitespace-nowrap">{title}</h3>}
+                        {title && <h3 className="text-base font-semibold text-gray-800 dark:text-white whitespace-nowrap">{typeof title === 'string' ? t(title) : title}</h3>}
                         {searchable && (
                             <div className="relative flex-1 max-w-none sm:max-w-xs">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-slate-500" />
+                                <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-slate-500" />
                                 <input
                                     type="text"
                                     value={search}
                                     onChange={(e) => { handleSearchChange(e.target.value); setCurrentPage(1); }}
-                                    placeholder={searchPlaceholder || autoSearchPlaceholder}
-                                    className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                                    placeholder={searchPlaceholder ? t(searchPlaceholder) : autoSearchPlaceholder}
+                                    className="w-full ps-9 pe-3 py-2 text-sm border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
                                 />
                             </div>
                         )}
@@ -736,7 +772,7 @@ const DataTable = forwardRef(function DataTable({
                                     className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 py-1.5 text-xs sm:px-3 sm:py-2 sm:text-sm text-gray-600 dark:text-slate-300 bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-800 transition"
                                 >
                                     <Columns3 className="w-4 h-4" />
-                                    Columns
+                                    {t('Columns')}
                                     {activeHiddenCount > 0 && (
                                         <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-indigo-600 rounded-full">
                                             {activeHiddenCount}
@@ -748,14 +784,14 @@ const DataTable = forwardRef(function DataTable({
                                         <div className="fixed inset-0 z-10" onClick={() => setShowColumnsMenu(false)} />
                                         <div style={columnsMenuPos || undefined} className="fixed bg-white dark:bg-slate-900 rounded-lg shadow-xl border border-gray-200 dark:border-slate-800 z-20 py-1">
                                             <div className="flex items-center justify-between px-4 py-2 border-b border-gray-100 dark:border-slate-800">
-                                                <span className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide">Toggle columns</span>
+                                                <span className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide">{t('Toggle columns')}</span>
                                                 {activeHiddenCount > 0 && (
                                                     <button
                                                         onClick={() => setHiddenCols([])}
                                                         className="inline-flex items-center gap-1 text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 transition"
                                                     >
                                                         <RotateCcw className="w-3 h-3" />
-                                                        Reset
+                                                        {t('Reset')}
                                                     </button>
                                                 )}
                                             </div>
@@ -781,7 +817,7 @@ const DataTable = forwardRef(function DataTable({
                                                             }`}>
                                                                 {isVisible && <Check className="w-3 h-3" />}
                                                             </span>
-                                                            <span className="truncate">{col.label}</span>
+                                                            <span className="truncate">{typeof col.label === 'string' ? t(col.label) : col.label}</span>
                                                         </button>
                                                     );
                                                 })}
@@ -793,16 +829,16 @@ const DataTable = forwardRef(function DataTable({
                         )}
                         {exportable && (permissions.includes('export.view')) && (
                             <div className="flex items-center gap-1">
-                                <button type="button" onClick={() => handleExport('pdf')} title="Export PDF" className={exportIconBtnClass}>
+                                <button type="button" onClick={() => handleExport('pdf')} title={t('Export PDF')} className={exportIconBtnClass}>
                                     <FileDown className="w-4 h-4 text-red-600 dark:text-red-400" />
                                 </button>
-                                <button type="button" onClick={() => handleExport('csv')} title="Export CSV" className={exportIconBtnClass}>
+                                <button type="button" onClick={() => handleExport('csv')} title={t('Export CSV')} className={exportIconBtnClass}>
                                     <FileSpreadsheet className="w-4 h-4 text-green-600 dark:text-green-400" />
                                 </button>
-                                <button type="button" onClick={() => handleExport('json')} title="Export JSON" className={exportIconBtnClass}>
+                                <button type="button" onClick={() => handleExport('json')} title={t('Export JSON')} className={exportIconBtnClass}>
                                     <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                                 </button>
-                                <button type="button" onClick={() => handleExport('print')} title="Print" className={exportIconBtnClass}>
+                                <button type="button" onClick={() => handleExport('print')} title={t('Print')} className={exportIconBtnClass}>
                                     <Printer className="w-4 h-4 text-gray-500 dark:text-slate-400" />
                                 </button>
                             </div>
@@ -820,10 +856,10 @@ const DataTable = forwardRef(function DataTable({
                                 <th
                                     key={col.key}
                                     onClick={() => col.sortable !== false && handleSort(col.key)}
-                                    className={`sticky top-0 z-10 bg-gray-50 dark:bg-slate-800 shadow-[inset_0_-1px_0_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_0_#334155] px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider ${col.sortable !== false ? 'cursor-pointer select-none hover:text-gray-700 dark:hover:text-slate-200' : ''} ${col.className || ''}`}
+                                    className={`sticky top-0 z-10 bg-gray-50 dark:bg-slate-800 shadow-[inset_0_-1px_0_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_0_#334155] px-4 py-3 text-start text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider ${col.sortable !== false ? 'cursor-pointer select-none hover:text-gray-700 dark:hover:text-slate-200' : ''} ${col.className || ''}`}
                                 >
                                     <div className="inline-flex items-center gap-1">
-                                        {col.label}
+                                        {typeof col.label === 'string' ? t(col.label) : col.label}
                                         {col.sortable !== false && sortKey === col.key && (
                                             sortDir === 'asc' ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
                                         )}
@@ -834,8 +870,8 @@ const DataTable = forwardRef(function DataTable({
                                 </th>
                             ))}
                             {rowActions.length > 0 && (
-                                <th className="sticky top-0 z-10 bg-gray-50 dark:bg-slate-800 shadow-[inset_0_-1px_0_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_0_#334155] px-4 py-3 text-right text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider">
-                                    Actions
+                                <th className="sticky top-0 z-10 bg-gray-50 dark:bg-slate-800 shadow-[inset_0_-1px_0_0_#e5e7eb] dark:shadow-[inset_0_-1px_0_0_#334155] px-4 py-3 text-end text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider">
+                                    {t('Actions')}
                                 </th>
                             )}
                         </tr>
@@ -854,11 +890,24 @@ const DataTable = forwardRef(function DataTable({
                         ) : currentData.length === 0 ? (
                             <tr>
                                 <td colSpan={visibleColumns.length + (rowActions.length > 0 ? 1 : 0)} className="px-4 py-12 text-center text-gray-400 dark:text-slate-500">
-                                    {emptyMessage}
+                                    {t(emptyMessage)}
                                 </td>
                             </tr>
                         ) : (
                             (() => {
+                                const renderGroupHeaderRow = (item, i, virtualItem) => (
+                                    <tr
+                                        key={`group-${i}`}
+                                        ref={virtualItem ? rowVirtualizer.measureElement : undefined}
+                                        data-index={virtualItem ? virtualItem.index : undefined}
+                                        className="bg-indigo-50/70 dark:bg-slate-800/80"
+                                    >
+                                        <td colSpan={colSpan} className="px-4 py-2 text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                                            {renderGroupHeader ? renderGroupHeader(item.groupKey, item.groupRows) : String(item.groupKey)}
+                                        </td>
+                                    </tr>
+                                );
+
                                 const renderRow = (row, i, virtualItem) => (
                                     <tr
                                         key={row.id || i}
@@ -882,7 +931,7 @@ const DataTable = forwardRef(function DataTable({
                                             </td>
                                         ))}
                                         {rowActions.length > 0 && (
-                                            <td className="px-4 py-3 text-right">
+                                            <td className="px-4 py-3 text-end">
                                                 <div className="flex items-center justify-end">
                                                     <DataTableActionMenu actions={rowActions} row={row} />
                                                 </div>
@@ -891,8 +940,11 @@ const DataTable = forwardRef(function DataTable({
                                     </tr>
                                 );
 
+                                const renderItem = (item, i, virtualItem) =>
+                                    item?.__groupHeader ? renderGroupHeaderRow(item, i, virtualItem) : renderRow(item, i, virtualItem);
+
                                 if (!virtualize) {
-                                    return currentData.map((row, i) => renderRow(row, i, null));
+                                    return rowItems.map((item, i) => renderItem(item, i, null));
                                 }
 
                                 const topPad = virtualItems.length > 0 ? virtualItems[0].start : 0;
@@ -905,7 +957,7 @@ const DataTable = forwardRef(function DataTable({
                                         {topPad > 0 && (
                                             <tr aria-hidden="true"><td colSpan={colSpan} style={{ height: topPad, padding: 0, border: 0 }} /></tr>
                                         )}
-                                        {virtualItems.map((vi) => renderRow(currentData[vi.index], vi.index, vi))}
+                                        {virtualItems.map((vi) => renderItem(rowItems[vi.index], vi.index, vi))}
                                         {bottomPad > 0 && (
                                             <tr aria-hidden="true"><td colSpan={colSpan} style={{ height: bottomPad, padding: 0, border: 0 }} /></tr>
                                         )}
@@ -941,10 +993,18 @@ const DataTable = forwardRef(function DataTable({
                         ))
                     ) : currentData.length === 0 ? (
                         <div className="px-4 py-12 text-center text-gray-400 dark:text-slate-500">
-                            {emptyMessage}
+                            {t(emptyMessage)}
                         </div>
                     ) : (
-                        currentData.map((row, i) => {
+                        rowItems.map((item, i) => {
+                            if (item?.__groupHeader) {
+                                return (
+                                    <div key={`group-${i}`} className="px-3 py-2 bg-indigo-50/70 dark:bg-slate-800/80 text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                                        {renderGroupHeader ? renderGroupHeader(item.groupKey, item.groupRows) : String(item.groupKey)}
+                                    </div>
+                                );
+                            }
+                            const row = item;
                             const mobileCols = visibleColumns.filter((c) => !(c.mobileHidden || c.hideOnMobile) && c.key !== 'actions');
                             const titleCol = mobileCols.find((c) => c.cardTitle || c.isTitle) || mobileCols[0];
                             const fieldCols = mobileCols.filter((c) => c !== titleCol).slice(0, 4);
@@ -965,7 +1025,7 @@ const DataTable = forwardRef(function DataTable({
                                             {titleCol ? cell(titleCol) : ''}
                                         </div>
                                         {rowActions.length > 0 && (
-                                            <div className="-my-1 -mr-1 flex-shrink-0">
+                                            <div className="-my-1 -me-1 flex-shrink-0">
                                                 <DataTableActionMenu actions={rowActions} row={row} />
                                             </div>
                                         )}
@@ -975,9 +1035,9 @@ const DataTable = forwardRef(function DataTable({
                                             {fieldCols.map((col) => (
                                                 <div key={col.key} className="flex items-baseline justify-between gap-2">
                                                     <dt className="flex-shrink-0 pt-0.5 text-[9px] font-medium uppercase tracking-wide text-gray-500 dark:text-slate-400">
-                                                        {col.label}
+                                                        {typeof col.label === 'string' ? t(col.label) : col.label}
                                                     </dt>
-                                                    <dd className="min-w-0 text-right text-[11px] text-gray-700 dark:text-slate-300">
+                                                    <dd className="min-w-0 text-end text-[11px] text-gray-700 dark:text-slate-300">
                                                         {cell(col)}
                                                     </dd>
                                                 </div>

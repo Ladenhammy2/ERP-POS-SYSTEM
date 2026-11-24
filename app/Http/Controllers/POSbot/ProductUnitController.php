@@ -62,14 +62,14 @@ class ProductUnitController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'name', 'label' => 'Name', 'accessor' => fn ($row) => $row->name],
-            ['name' => 'short_name', 'label' => 'Short Name', 'accessor' => fn ($row) => $row->short_name],
-            ['name' => 'code', 'label' => 'Code', 'accessor' => fn ($row) => $row->code],
-            ['name' => 'base_unit', 'label' => 'Base Unit', 'accessor' => fn ($row) => $row->base_unit],
-            ['name' => 'conversion_factor', 'label' => 'Conversion Factor', 'accessor' => fn ($row) => $row->conversion_factor],
-            ['name' => 'description', 'label' => 'Description', 'accessor' => fn ($row) => $row->description],
-            ['name' => 'sort_order', 'label' => 'Order', 'accessor' => fn ($row) => $row->sort_order],
-            ['name' => 'is_active', 'label' => 'Status', 'accessor' => fn ($row) => $row->is_active ? 'Active' : 'Inactive'],
+            ['name' => 'name', 'label' => __('Name'), 'accessor' => fn ($row) => $row->name],
+            ['name' => 'short_name', 'label' => __('Short Name'), 'accessor' => fn ($row) => $row->short_name],
+            ['name' => 'code', 'label' => __('Code'), 'accessor' => fn ($row) => $row->code],
+            ['name' => 'base_unit', 'label' => __('Base Unit'), 'accessor' => fn ($row) => $row->base_unit],
+            ['name' => 'conversion_factor', 'label' => __('Conversion Factor'), 'accessor' => fn ($row) => $row->conversion_factor],
+            ['name' => 'description', 'label' => __('Description'), 'accessor' => fn ($row) => $row->description],
+            ['name' => 'sort_order', 'label' => __('Order'), 'accessor' => fn ($row) => $row->sort_order],
+            ['name' => 'is_active', 'label' => __('Status'), 'accessor' => fn ($row) => $row->is_active ? 'Active' : 'Inactive'],
         ];
     }
 
@@ -140,7 +140,7 @@ class ProductUnitController extends Controller
         });
 
         return response()->json([
-            'message' => 'Product unit created successfully',
+            'message' => __('Product unit created successfully'),
             'data' => $unit,
         ], 201);
     }
@@ -174,7 +174,7 @@ class ProductUnitController extends Controller
         });
 
         return response()->json([
-            'message' => 'Product unit updated successfully',
+            'message' => __('Product unit updated successfully'),
             'data' => $productUnit->fresh(),
         ]);
     }
@@ -189,7 +189,7 @@ class ProductUnitController extends Controller
         if (Product::withTrashed()->withoutGlobalScopes()
             ->where('company_id', $productUnit->company_id)
             ->where('unit_id', $productUnit->id)->exists()) {
-            return response()->json(['message' => 'Cannot delete a unit that is in use by products'], 422);
+            return response()->json(['message' => __('Cannot delete a unit that is in use by products')], 422);
         }
 
         $oldValues = $productUnit->getAttributes();
@@ -201,7 +201,7 @@ class ProductUnitController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $name);
         });
 
-        return response()->json(['message' => 'Product unit deleted successfully']);
+        return response()->json(['message' => __('Product unit deleted successfully')]);
     }
 
     private function logAudit(string $action, ?ProductUnit $unit, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null): void

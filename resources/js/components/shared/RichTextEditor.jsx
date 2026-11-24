@@ -9,6 +9,7 @@ import {
     AlignLeft, AlignCenter, AlignRight, AlignJustify,
     Undo2, Redo2, Quote, Minus, RemoveFormatting,
 } from 'lucide-react';
+import { useT } from './LocaleProvider';
 
 const toolbarBtn = (active, disabled) => `
     p-1.5 rounded transition
@@ -35,6 +36,7 @@ function Divider() {
 }
 
 export default function RichTextEditor({ value, onChange, onEditorReady, placeholder = 'Start writing...', className = '', minHeight = '120px' }) {
+    const t = useT();
     const editor = useEditor({
         extensions: [
             StarterKit.configure({
@@ -43,7 +45,7 @@ export default function RichTextEditor({ value, onChange, onEditorReady, placeho
             TextAlign.configure({
                 types: ['heading', 'paragraph'],
             }),
-            Placeholder.configure({ placeholder }),
+            Placeholder.configure({ placeholder: t(placeholder) }),
         ],
         content: value || '',
         onUpdate: ({ editor }) => {
@@ -86,39 +88,39 @@ export default function RichTextEditor({ value, onChange, onEditorReady, placeho
         <div className={`border border-gray-300 dark:border-slate-700 rounded-lg overflow-hidden bg-white dark:bg-slate-800 ${className}`}>
             {/* Toolbar */}
             <div className="flex flex-wrap items-center gap-0.5 px-2 py-1.5 border-b border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900/50">
-                <ToolbarButton icon={Undo2} onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()} title="Undo" />
-                <ToolbarButton icon={Redo2} onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} title="Redo" />
+                <ToolbarButton icon={Undo2} onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()} title={t('Undo')} />
+                <ToolbarButton icon={Redo2} onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} title={t('Redo')} />
 
                 <Divider />
 
-                <ToolbarButton icon={Heading1} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} isActive={editor.isActive('heading', { level: 1 })} title="Heading 1" />
-                <ToolbarButton icon={Heading2} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} isActive={editor.isActive('heading', { level: 2 })} title="Heading 2" />
-                <ToolbarButton icon={Heading3} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} isActive={editor.isActive('heading', { level: 3 })} title="Heading 3" />
+                <ToolbarButton icon={Heading1} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} isActive={editor.isActive('heading', { level: 1 })} title={t('Heading 1')} />
+                <ToolbarButton icon={Heading2} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} isActive={editor.isActive('heading', { level: 2 })} title={t('Heading 2')} />
+                <ToolbarButton icon={Heading3} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} isActive={editor.isActive('heading', { level: 3 })} title={t('Heading 3')} />
 
                 <Divider />
 
-                <ToolbarButton icon={Bold} onClick={() => editor.chain().focus().toggleBold().run()} isActive={editor.isActive('bold')} title="Bold" />
-                <ToolbarButton icon={Italic} onClick={() => editor.chain().focus().toggleItalic().run()} isActive={editor.isActive('italic')} title="Italic" />
-                <ToolbarButton icon={Underline} onClick={() => editor.chain().focus().toggleUnderline().run()} isActive={editor.isActive('underline')} title="Underline" />
-                <ToolbarButton icon={Strikethrough} onClick={() => editor.chain().focus().toggleStrike().run()} isActive={editor.isActive('strike')} title="Strikethrough" />
+                <ToolbarButton icon={Bold} onClick={() => editor.chain().focus().toggleBold().run()} isActive={editor.isActive('bold')} title={t('Bold')} />
+                <ToolbarButton icon={Italic} onClick={() => editor.chain().focus().toggleItalic().run()} isActive={editor.isActive('italic')} title={t('Italic')} />
+                <ToolbarButton icon={Underline} onClick={() => editor.chain().focus().toggleUnderline().run()} isActive={editor.isActive('underline')} title={t('Underline')} />
+                <ToolbarButton icon={Strikethrough} onClick={() => editor.chain().focus().toggleStrike().run()} isActive={editor.isActive('strike')} title={t('Strikethrough')} />
 
                 <Divider />
 
-                <ToolbarButton icon={List} onClick={() => editor.chain().focus().toggleBulletList().run()} isActive={editor.isActive('bulletList')} title="Bullet List" />
-                <ToolbarButton icon={ListOrdered} onClick={() => editor.chain().focus().toggleOrderedList().run()} isActive={editor.isActive('orderedList')} title="Numbered List" />
-                <ToolbarButton icon={Quote} onClick={() => editor.chain().focus().toggleBlockquote().run()} isActive={editor.isActive('blockquote')} title="Quote" />
-                <ToolbarButton icon={Minus} onClick={() => editor.chain().focus().setHorizontalRule().run()} title="Horizontal Line" />
+                <ToolbarButton icon={List} onClick={() => editor.chain().focus().toggleBulletList().run()} isActive={editor.isActive('bulletList')} title={t('Bullet List')} />
+                <ToolbarButton icon={ListOrdered} onClick={() => editor.chain().focus().toggleOrderedList().run()} isActive={editor.isActive('orderedList')} title={t('Numbered List')} />
+                <ToolbarButton icon={Quote} onClick={() => editor.chain().focus().toggleBlockquote().run()} isActive={editor.isActive('blockquote')} title={t('Quote')} />
+                <ToolbarButton icon={Minus} onClick={() => editor.chain().focus().setHorizontalRule().run()} title={t('Horizontal Line')} />
 
                 <Divider />
 
-                <ToolbarButton icon={AlignLeft} onClick={() => editor.chain().focus().setTextAlign('left').run()} isActive={editor.isActive({ textAlign: 'left' })} title="Align Left" />
-                <ToolbarButton icon={AlignCenter} onClick={() => editor.chain().focus().setTextAlign('center').run()} isActive={editor.isActive({ textAlign: 'center' })} title="Align Center" />
-                <ToolbarButton icon={AlignRight} onClick={() => editor.chain().focus().setTextAlign('right').run()} isActive={editor.isActive({ textAlign: 'right' })} title="Align Right" />
-                <ToolbarButton icon={AlignJustify} onClick={() => editor.chain().focus().setTextAlign('justify').run()} isActive={editor.isActive({ textAlign: 'justify' })} title="Justify" />
+                <ToolbarButton icon={AlignLeft} onClick={() => editor.chain().focus().setTextAlign('left').run()} isActive={editor.isActive({ textAlign: 'left' })} title={t('Align Left')} />
+                <ToolbarButton icon={AlignCenter} onClick={() => editor.chain().focus().setTextAlign('center').run()} isActive={editor.isActive({ textAlign: 'center' })} title={t('Align Center')} />
+                <ToolbarButton icon={AlignRight} onClick={() => editor.chain().focus().setTextAlign('right').run()} isActive={editor.isActive({ textAlign: 'right' })} title={t('Align Right')} />
+                <ToolbarButton icon={AlignJustify} onClick={() => editor.chain().focus().setTextAlign('justify').run()} isActive={editor.isActive({ textAlign: 'justify' })} title={t('Justify')} />
 
                 <Divider />
 
-                <ToolbarButton icon={RemoveFormatting} onClick={() => editor.chain().focus().unsetAllMarks().run()} title="Clear Formatting" />
+                <ToolbarButton icon={RemoveFormatting} onClick={() => editor.chain().focus().unsetAllMarks().run()} title={t('Clear Formatting')} />
             </div>
 
             {/* Editor Content */}

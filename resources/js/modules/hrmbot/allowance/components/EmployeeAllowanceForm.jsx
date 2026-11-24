@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { FormLabel, FormSection, AsyncSelect, DateChooser } from '../../../../components/shared';
+import { FormLabel, FormSection, AsyncSelect, DateChooser, useT } from '../../../../components/shared';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 
 const inputClass = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
 
 export default function EmployeeAllowanceForm({ assignment, employees, onSubmit, onCancel, loading }) {
+    const t = useT();
     const { toDateInputValue } = useDateFormatter();
     const [form, setForm] = useState({
         employee_id: '',
@@ -63,9 +64,9 @@ export default function EmployeeAllowanceForm({ assignment, employees, onSubmit,
 
     return (
         <form onSubmit={handleSubmit} className="space-y-4">
-            <FormSection title="Assignment" columns={2}>
+            <FormSection title={t('Assignment')} columns={2}>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Employee</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Employee')}</FormLabel>
                     <AsyncSelect
                         value={form.employee_id}
                         onChange={(val) => setForm((p) => ({ ...p, employee_id: val }))}
@@ -74,11 +75,11 @@ export default function EmployeeAllowanceForm({ assignment, employees, onSubmit,
                         valueKey="id"
                         itemLabel={(emp) => `${emp.first_name || ''} ${emp.last_name || ''}`.trim() || `#${emp.id}`}
                         itemSublabel={(emp) => emp.employee_code || emp.employee_number || emp.email || null}
-                        placeholder="Select employee"
+                        placeholder={t('Select employee')}
                     />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Allowance</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Allowance')}</FormLabel>
                     <AsyncSelect
                         value={form.allowance_id}
                         onChange={(val, item) => {
@@ -96,28 +97,28 @@ export default function EmployeeAllowanceForm({ assignment, employees, onSubmit,
                         valueKey="id"
                         itemLabel={(a) => a.name || `#${a.id}`}
                         itemSublabel={(a) => [a.code, a.type, a.amount != null ? `${a.amount} ${a.currency_code || ''}`.trim() : null].filter(Boolean).join(' · ') || null}
-                        placeholder="Select allowance"
+                        placeholder={t('Select allowance')}
                     />
                 </div>
             </FormSection>
 
-            <FormSection title="Details" columns={2}>
+            <FormSection title={t('Details')} columns={2}>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Currency</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Currency')}</FormLabel>
                     <input
                         type="text"
                         value={form.currency_code || ''}
                         readOnly
-                        placeholder="Auto from allowance"
+                        placeholder={t('Auto from allowance')}
                         className={`${inputClass} bg-gray-100 dark:bg-slate-700/50 cursor-not-allowed text-gray-500 dark:text-slate-400`}
                     />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Amount Override</FormLabel>
-                    <input name="amount" type="number" step="0.01" min="0" value={form.amount} onChange={handleChange} className={inputClass} placeholder="Leave blank to use allowance default" />
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Amount Override')}</FormLabel>
+                    <input name="amount" type="number" step="0.01" min="0" value={form.amount} onChange={handleChange} className={inputClass} placeholder={t('Leave blank to use allowance default')} />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Start Date</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Start Date')}</FormLabel>
                     <DateChooser
                         name="start_date"
                         value={form.start_date}
@@ -126,7 +127,7 @@ export default function EmployeeAllowanceForm({ assignment, employees, onSubmit,
                     />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">End Date</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('End Date')}</FormLabel>
                     <DateChooser
                         name="end_date"
                         value={form.end_date}
@@ -134,40 +135,40 @@ export default function EmployeeAllowanceForm({ assignment, employees, onSubmit,
                         disabled={form.recurrence_type === 'fixed_period'}
                         minDate={form.start_date || ''}
                         buttonClassName={`${inputClass} ${form.recurrence_type === 'fixed_period' ? 'bg-gray-100 dark:bg-slate-700/50 cursor-not-allowed' : ''}`}
-                        placeholder={form.recurrence_type === 'fixed_period' ? 'Auto-calculated' : 'Leave blank for no end'}
+                        placeholder={form.recurrence_type === 'fixed_period' ? t('Auto-calculated') : t('Leave blank for no end')}
                     />
                 </div>
             </FormSection>
 
-            <FormSection title="Recurrence" columns={2}>
+            <FormSection title={t('Recurrence')} columns={2}>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Recurrence Type</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Recurrence Type')}</FormLabel>
                     <select name="recurrence_type" value={form.recurrence_type} onChange={handleChange} className={inputClass}>
-                        <option value="forever">Forever (No End)</option>
-                        <option value="fixed_period">Fixed Period (Months)</option>
+                        <option value="forever">{t('Forever (No End)')}</option>
+                        <option value="fixed_period">{t('Fixed Period (Months)')}</option>
                     </select>
                 </div>
                 {form.recurrence_type === 'fixed_period' && (
                     <div>
-                        <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Duration (months)</FormLabel>
-                        <input name="recurrence_months" type="number" min="1" value={form.recurrence_months} onChange={handleChange} required={form.recurrence_type === 'fixed_period'} className={inputClass} placeholder="e.g. 12" />
+                        <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Duration (months)')}</FormLabel>
+                        <input name="recurrence_months" type="number" min="1" value={form.recurrence_months} onChange={handleChange} required={form.recurrence_type === 'fixed_period'} className={inputClass} placeholder={t('e.g. 12')} />
                     </div>
                 )}
             </FormSection>
 
-            <FormSection title="Notes" columns={1}>
+            <FormSection title={t('Notes')} columns={1}>
                 <div className="sm:col-span-2">
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Notes</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Notes')}</FormLabel>
                     <textarea name="notes" value={form.notes} onChange={handleChange} rows={2} className={inputClass} />
                 </div>
             </FormSection>
 
             <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={onCancel} className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition">
-                    Cancel
+                    {t('Cancel')}
                 </button>
                 <button type="submit" disabled={loading} className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition">
-                    {loading ? 'Saving...' : assignment ? 'Update Allowance Assignment' : 'Create Allowance Assignment'}
+                    {loading ? t('Saving...') : assignment ? t('Update Allowance Assignment') : t('Create Allowance Assignment')}
                 </button>
             </div>
         </form>

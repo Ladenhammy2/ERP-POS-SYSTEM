@@ -2,13 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { ArrowLeft, Building2, Check, ChevronDown, ChevronRight, GitBranch, ShieldCheck, UserCog, UserPlus } from 'lucide-react';
 import {
-    AsyncSelect, Button, FormLabel, FormSection, useToast,
+    AsyncSelect, Button, FormLabel, FormSection, useToast, useT,
 } from '../../../components/shared';
 
 const inputCls = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm';
 
 export default function UserFormPage({ user = null, onBack, onSaved }) {
     const toast = useToast();
+    const t = useT();
     const [saving, setSaving] = useState(false);
     const [companies, setCompanies] = useState([]);
     const [branches, setBranches] = useState([]);
@@ -58,10 +59,10 @@ export default function UserFormPage({ user = null, onBack, onSaved }) {
         // can access, which is also all assertIdsAssignable allows.
         axios.get('api/companies/search', { params: { limit: 100 } })
             .then((res) => setCompanies(res.data.data || []))
-            .catch(() => toast.error('Failed to load companies'));
+            .catch(() => toast.error(t('Failed to load companies')));
         axios.get('api/branches/accessible', { params: { company_id: 'all' } })
             .then((res) => setBranches(res.data.data || []))
-            .catch(() => toast.error('Failed to load branches'));
+            .catch(() => toast.error(t('Failed to load branches')));
     }, []);
 
     // Company → branches tree. Branches whose company isn't in the loaded
@@ -129,10 +130,10 @@ export default function UserFormPage({ user = null, onBack, onSaved }) {
             const res = user
                 ? await axios.put(`api/users/${user.id}`, payload)
                 : await axios.post('api/users', payload);
-            toast.success(res.data?.message || 'User saved successfully');
+            toast.success(res.data?.message || t('User saved successfully'));
             onSaved?.();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save user');
+            toast.error(err.response?.data?.message || t('Failed to save user'));
         } finally {
             setSaving(false);
         }
@@ -152,37 +153,37 @@ export default function UserFormPage({ user = null, onBack, onSaved }) {
                 <div>
                     <h1 className="text-2xl font-bold text-gray-800 dark:text-white mb-1 flex items-center gap-2">
                         {user ? <UserCog className="w-6 h-6 text-indigo-500" /> : <UserPlus className="w-6 h-6 text-indigo-500" />}
-                        {user ? `Edit User — ${user.name}` : 'New User'}
+                        {user ? t('Edit User — {name}', { name: user.name }) : t('New User')}
                     </h1>
                     <p className="text-sm text-slate-500 dark:text-slate-400">
-                        {user ? 'Update account details and company/branch access' : 'Create an account and assign company & branch access'}
+                        {user ? t('Update account details and company/branch access') : t('Create an account and assign company & branch access')}
                     </p>
                 </div>
-                <Button type="button" variant="secondary" icon={ArrowLeft} onClick={onBack}>Back</Button>
+                <Button type="button" variant="secondary" icon={ArrowLeft} onClick={onBack}>{t('Back')}</Button>
             </div>
 
-            <FormSection title="Account Details" icon={UserPlus} columns={2}>
+            <FormSection title={t('Account Details')} icon={UserPlus} columns={2}>
                 <div>
-                    <FormLabel required>Name</FormLabel>
+                    <FormLabel required>{t('Name')}</FormLabel>
                     <input name="name" type="text" value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} required className={`${inputCls} mt-1`} />
                 </div>
                 <div>
-                    <FormLabel required>Email</FormLabel>
+                    <FormLabel required>{t('Email')}</FormLabel>
                     <input name="email" type="email" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} required className={`${inputCls} mt-1`} />
                 </div>
                 <div>
-                    <FormLabel required={!user}>Password {user && <span className="text-xs font-normal text-slate-400">(leave blank to keep unchanged)</span>}</FormLabel>
+                    <FormLabel required={!user}>{t('Password')} {user && <span className="text-xs font-normal text-slate-400">{t('(leave blank to keep unchanged)')}</span>}</FormLabel>
                     <input name="password" type="password" value={form.password} onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))} required={!user} minLength={6} className={`${inputCls} mt-1`} autoComplete="new-password" />
                 </div>
                 <div>
-                    <FormLabel>Phone</FormLabel>
+                    <FormLabel>{t('Phone')}</FormLabel>
                     <input name="phone" type="text" value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} className={`${inputCls} mt-1`} />
                 </div>
             </FormSection>
 
-            <FormSection title="Role & Status" icon={ShieldCheck} columns={3}>
+            <FormSection title={t('Role & Status')} icon={ShieldCheck} columns={3}>
                 <div>
-                    <FormLabel>Role</FormLabel>
+                    <FormLabel>{t('Role')}</FormLabel>
                     <div className="mt-1">
                         <AsyncSelect
                             endpoint="api/roles/search"
@@ -190,7 +191,7 @@ export default function UserFormPage({ user = null, onBack, onSaved }) {
                             valueKey="id"
                             itemLabel={(r) => r.name || `#${r.id}`}
                             itemSublabel={(r) => r.description || r.code || null}
-                            placeholder="Select role"
+                            placeholder={t('Select role')}
                             value={form.role}
                             onChange={(val, item) => {
                                 setForm((prev) => ({ ...prev, role: val }));
@@ -200,7 +201,7 @@ export default function UserFormPage({ user = null, onBack, onSaved }) {
                     </div>
                 </div>
                 <div>
-                    <FormLabel>Role expires at</FormLabel>
+                    <FormLabel>{t('Role expires at')}</FormLabel>
                     <input
                         name="role_expires_at"
                         type="datetime-local"
@@ -208,17 +209,17 @@ export default function UserFormPage({ user = null, onBack, onSaved }) {
                         onChange={(e) => setForm((p) => ({ ...p, role_expires_at: e.target.value }))}
                         className={`${inputCls} mt-1`}
                     />
-                    <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">Optional — the role stops granting access after this time.</p>
+                    <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">{t('Optional — the role stops granting access after this time.')}</p>
                 </div>
                 <div>
-                    <FormLabel>Status</FormLabel>
+                    <FormLabel>{t('Status')}</FormLabel>
                     <select name="status" value={form.status} onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))} className={`${inputCls} mt-1`}>
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
+                        <option value="active">{t('Active')}</option>
+                        <option value="inactive">{t('Inactive')}</option>
                     </select>
                 </div>
                 <div>
-                    <FormLabel>Department</FormLabel>
+                    <FormLabel>{t('Department')}</FormLabel>
                     <div className="mt-1">
                         <AsyncSelect
                             value={form.department_id}
@@ -229,18 +230,18 @@ export default function UserFormPage({ user = null, onBack, onSaved }) {
                             itemLabel={(d) => d.name || `#${d.id}`}
                             itemSublabel={(d) => d.code || null}
                             icon={Building2}
-                            placeholder="No department"
+                            placeholder={t('No department')}
                         />
                     </div>
                 </div>
             </FormSection>
 
-            <FormSection title="Company & Branch Access" icon={GitBranch} columns={1}>
+            <FormSection title={t('Company & Branch Access')} icon={GitBranch} columns={1}>
                 <p className="text-xs text-gray-500 dark:text-slate-400 -mt-1">
-                    Check a company to grant access to <strong>all its branches</strong> ("access all locations"), or leave the company unchecked and pick individual branches for location-restricted access.
+                    {t('Check a company to grant access to all its branches ("access all locations"), or leave the company unchecked and pick individual branches for location-restricted access.')}
                 </p>
                 {tree.length === 0 ? (
-                    <p className="text-sm text-gray-400 dark:text-slate-500">No companies available.</p>
+                    <p className="text-sm text-gray-400 dark:text-slate-500">{t('No companies available.')}</p>
                 ) : (
                     <div className="space-y-2">
                         {tree.map((node) => {
@@ -259,13 +260,13 @@ export default function UserFormPage({ user = null, onBack, onSaved }) {
                                                 <span className={checkboxCls(companySelected, 'indigo')}>{companySelected && <Check className="w-3 h-3" />}</span>
                                                 <Building2 className="w-4 h-4 text-indigo-500 flex-shrink-0" />
                                                 <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{node.name}</span>
-                                                {companySelected && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300">All branches</span>}
+                                                {companySelected && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300">{t('All branches')}</span>}
                                             </button>
                                         ) : (
                                             <span className="flex items-center gap-2 flex-1">
                                                 <Building2 className="w-4 h-4 text-slate-400 flex-shrink-0" />
                                                 <span className="text-sm font-medium text-slate-500 dark:text-slate-400">{node.name}</span>
-                                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">branch access only</span>
+                                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">{t('branch access only')}</span>
                                             </span>
                                         )}
                                     </div>
@@ -292,17 +293,17 @@ export default function UserFormPage({ user = null, onBack, onSaved }) {
                                                         <span className="truncate">{branch.name}</span>
                                                         {branch.code && <span className="text-xs text-slate-400">{branch.code}</span>}
                                                         {branch.is_head_office ? (
-                                                            <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400">HQ</span>
+                                                            <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400">{t('HQ')}</span>
                                                         ) : null}
-                                                        {inherited && <span className="ml-auto text-[10px] text-teal-500">via company</span>}
-                                                        {!branch.is_active && <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-red-100 text-red-500">Inactive</span>}
+                                                        {inherited && <span className="ml-auto text-[10px] text-teal-500">{t('via company')}</span>}
+                                                        {!branch.is_active && <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-red-100 text-red-500">{t('Inactive')}</span>}
                                                     </button>
                                                 );
                                             })}
                                         </div>
                                     )}
                                     {!isCollapsed && node.branches.length === 0 && (
-                                        <p className="pl-9 pr-3 py-2 text-xs text-slate-400 dark:text-slate-500">No branches in this company.</p>
+                                        <p className="pl-9 pr-3 py-2 text-xs text-slate-400 dark:text-slate-500">{t('No branches in this company.')}</p>
                                     )}
                                 </div>
                             );
@@ -313,15 +314,15 @@ export default function UserFormPage({ user = null, onBack, onSaved }) {
 
             {user?.pending_role && (
                 <div className="rounded-lg border border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/20 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
-                    A role change to <span className="font-semibold">"{user.pending_role}"</span> is pending approval by another manager. It takes effect only after approval from the user list. Leave Role blank to keep this pending grant — choosing one replaces it.
+                    {t('A role change to "{role}" is pending approval by another manager. It takes effect only after approval from the user list. Leave Role blank to keep this pending grant — choosing one replaces it.', { role: user.pending_role })}
                 </div>
             )}
 
             {roleCode === 'employee' && (
-                <FormSection title="Employee Link" columns={1}>
+                <FormSection title={t('Employee Link')} columns={1}>
                     <div>
-                        <FormLabel>Link to Employee</FormLabel>
-                        <p className="text-xs text-gray-500 dark:text-slate-400 mb-2">Select the employee record this user account belongs to.</p>
+                        <FormLabel>{t('Link to Employee')}</FormLabel>
+                        <p className="text-xs text-gray-500 dark:text-slate-400 mb-2">{t('Select the employee record this user account belongs to.')}</p>
                         <AsyncSelect
                             value={form.employee_id}
                             onChange={(val) => setForm((prev) => ({ ...prev, employee_id: val }))}
@@ -330,7 +331,7 @@ export default function UserFormPage({ user = null, onBack, onSaved }) {
                             valueKey="id"
                             itemLabel={(emp) => `${emp.first_name || ''} ${emp.last_name || ''}`.trim() || `#${emp.id}`}
                             itemSublabel={(emp) => emp.employee_code || emp.email || null}
-                            placeholder="No employee linked"
+                            placeholder={t('No employee linked')}
                             searchParams={{ unlinked_only: true, current_user_id: user?.id }}
                         />
                     </div>
@@ -338,9 +339,9 @@ export default function UserFormPage({ user = null, onBack, onSaved }) {
             )}
 
             <div className="flex justify-end gap-3 pt-2">
-                <Button type="button" variant="secondary" onClick={onBack}>Cancel</Button>
+                <Button type="button" variant="secondary" onClick={onBack}>{t('Cancel')}</Button>
                 <Button type="submit" variant="primary" loading={saving}>
-                    {user ? 'Update User' : 'Create User'}
+                    {user ? t('Update User') : t('Create User')}
                 </Button>
             </div>
         </form>

@@ -34,7 +34,7 @@ class CouponController extends Controller
             "Coupon \"{$coupon->code}\" created ({$coupon->discount_type} {$coupon->amount}, max_uses ".($coupon->max_uses ?? 'unlimited').")",
             null, $coupon->only(self::AUDITED));
 
-        return response()->json(['message' => 'Coupon created', 'data' => $coupon], 201);
+        return response()->json(['message' => __('Coupon created'), 'data' => $coupon], 201);
     }
 
     public function update(Request $request, SaCoupon $coupon): JsonResponse
@@ -45,7 +45,7 @@ class CouponController extends Controller
         SaAudit::write('coupon_updated', 'SaCoupon', $coupon->id, $coupon->code,
             "Coupon \"{$coupon->code}\" updated", $before, $coupon->fresh()->only(self::AUDITED));
 
-        return response()->json(['message' => 'Coupon updated', 'data' => $coupon]);
+        return response()->json(['message' => __('Coupon updated'), 'data' => $coupon]);
     }
 
     public function destroy(SaCoupon $coupon): JsonResponse
@@ -53,7 +53,7 @@ class CouponController extends Controller
         // SA-07 — a redeemed coupon is redemption history; deleting it
         // corrupts used_count accounting and any future ledger joins.
         if ($coupon->used_count > 0 || $coupon->redemptions()->exists()) {
-            return response()->json(['message' => 'Coupon has been redeemed — deactivate it instead.'], 422);
+            return response()->json(['message' => __('Coupon has been redeemed — deactivate it instead.')], 422);
         }
 
         SaAudit::write('coupon_deleted', 'SaCoupon', $coupon->id, $coupon->code,
@@ -61,7 +61,7 @@ class CouponController extends Controller
 
         $coupon->delete();
 
-        return response()->json(['message' => 'Coupon deleted']);
+        return response()->json(['message' => __('Coupon deleted')]);
     }
 
     /** Tenant endpoint — validate a code against a package at checkout. */
@@ -76,7 +76,7 @@ class CouponController extends Controller
         $package = SaPackage::findOrFail($validated['package_id']);
 
         if (! $coupon || ! $coupon->isUsable()) {
-            return response()->json(['message' => 'Coupon is invalid or expired.'], 422);
+            return response()->json(['message' => __('Coupon is invalid or expired.')], 422);
         }
 
         // SA-08 — the preview should tell the tenant the code is burned
@@ -85,7 +85,7 @@ class CouponController extends Controller
         $companyId = session('current_company_id');
         if ($companyId && SaCouponRedemption::where('coupon_id', $coupon->id)
             ->where('company_id', $companyId)->exists()) {
-            return response()->json(['message' => 'You have already redeemed this coupon.'], 422);
+            return response()->json(['message' => __('You have already redeemed this coupon.')], 422);
         }
 
         $discount = $coupon->discountFor((float) $package->price);

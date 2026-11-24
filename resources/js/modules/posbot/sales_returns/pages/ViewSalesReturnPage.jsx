@@ -3,7 +3,7 @@ import axios from 'axios';
 import { printUrl } from '../../../../lib/printDoc';
 import {
     useToast, Button, FormContainer, FormSection,
-    useCurrencyFormatter, useCompanySettings, useDateFormatter, useLiveRefresh,
+    useCurrencyFormatter, useCompanySettings, useDateFormatter, useLiveRefresh, useT,
 } from '../../../../components/shared';
 import {
     ArrowLeft, Printer, Hash, Calendar, Users, Package, Calculator, CreditCard,
@@ -11,9 +11,9 @@ import {
 } from 'lucide-react';
 
 const STATUS_META = {
-    DRAFT: { label: 'Draft', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    COMPLETED: { label: 'Completed', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    CANCELLED: { label: 'Cancelled', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    DRAFT: { label: t('Draft'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    COMPLETED: { label: t('Completed'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    CANCELLED: { label: t('Cancelled'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
 };
 
 const CONDITION_LABELS = {
@@ -43,11 +43,12 @@ const PAYMENT_METHOD_LABELS = {
 };
 
 function InfoRow({ icon: Icon, label, value }) {
+    const t = useT();
     return (
         <div className="flex items-start gap-2 py-1.5">
             <Icon className="w-4 h-4 text-slate-400 mt-0.5 flex-shrink-0" />
             <div className="flex-1 min-w-0">
-                <div className="text-xs text-slate-400 dark:text-slate-500">{label}</div>
+                <div className="text-xs text-slate-400 dark:text-slate-500">{t(label)}</div>
                 <div className="text-sm text-slate-700 dark:text-slate-300 break-words">{value || <span className="text-slate-400">—</span>}</div>
             </div>
         </div>
@@ -56,6 +57,7 @@ function InfoRow({ icon: Icon, label, value }) {
 
 export default function ViewSalesReturnPage({ returnId, onCancel, permissions = [] }) {
     const canManage = permissions.includes('sales_returns.manage');
+    const t = useT();
     const [salesReturn, setSalesReturn] = useState(null);
     const [loading, setLoading] = useState(true);
     const [markingPaid, setMarkingPaid] = useState(false);
@@ -87,10 +89,10 @@ export default function ViewSalesReturnPage({ returnId, onCancel, permissions = 
         setMarkingPaid(true);
         try {
             await axios.post(`api/sale-refunds/${salesReturn.refund.id}/mark-paid`, {});
-            toast.success('Refund marked as paid');
+            toast.success(t('Refund marked as paid'));
             await fetchReturn();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to mark refund paid');
+            toast.error(err.response?.data?.message || t('Failed to mark refund paid'));
         } finally {
             setMarkingPaid(false);
         }
@@ -103,7 +105,7 @@ export default function ViewSalesReturnPage({ returnId, onCancel, permissions = 
     if (loading) {
         return (
             <div className="flex items-center justify-center h-64">
-                <div className="text-gray-400">Loading...</div>
+                <div className="text-gray-400">{t('Loading...')}</div>
             </div>
         );
     }
@@ -111,7 +113,7 @@ export default function ViewSalesReturnPage({ returnId, onCancel, permissions = 
     if (!salesReturn) {
         return (
             <div className="flex items-center justify-center h-64">
-                <div className="text-gray-400">Sales return not found</div>
+                <div className="text-gray-400">{t('Sales return not found')}</div>
             </div>
         );
     }
@@ -138,7 +140,7 @@ export default function ViewSalesReturnPage({ returnId, onCancel, permissions = 
                         <div>
                             <h2 className="text-xl font-bold text-gray-800 dark:text-white">{salesReturn.return_number}</h2>
                             <span className={`inline-flex mt-1 px-2 py-0.5 text-xs font-medium rounded-full ${statusMeta.cls}`}>
-                                {statusMeta.label}
+                                {t(statusMeta.label)}
                             </span>
                         </div>
                     </div>
@@ -146,7 +148,7 @@ export default function ViewSalesReturnPage({ returnId, onCancel, permissions = 
                 <div className="flex items-center gap-2">
                     <Button variant="secondary" onClick={printPdf}>
                         <Printer className="w-4 h-4 mr-1" />
-                        Print PDF
+                        {t('Print PDF')}
                     </Button>
                 </div>
             </div>
@@ -154,10 +156,10 @@ export default function ViewSalesReturnPage({ returnId, onCancel, permissions = 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Return info */}
                 <FormContainer>
-                    <FormSection title="Return Information" icon={FileText}>
+                    <FormSection title={t('Return Information')} icon={FileText}>
                         <InfoRow icon={Hash} label="Return Number" value={salesReturn.return_number} />
                         <InfoRow icon={Calendar} label="Return Date" value={formatDate(salesReturn.return_date)} />
-                        <InfoRow icon={FileText} label="Reason" value={REASON_LABELS[salesReturn.reason] || salesReturn.reason} />
+                        <InfoRow icon={FileText} label="Reason" value={t(REASON_LABELS[salesReturn.reason] || salesReturn.reason)} />
                         <InfoRow icon={User} label="Processed By" value={salesReturn.creator?.name} />
                         {salesReturn.notes && <InfoRow icon={FileText} label="Notes" value={salesReturn.notes} />}
                     </FormSection>
@@ -165,10 +167,10 @@ export default function ViewSalesReturnPage({ returnId, onCancel, permissions = 
 
                 {/* Original sale info */}
                 <FormContainer>
-                    <FormSection title="Original Sale" icon={Package}>
+                    <FormSection title={t('Original Sale')} icon={Package}>
                         <InfoRow icon={Hash} label="Invoice No." value={originalSale?.invoice_no} />
                         <InfoRow icon={Calendar} label="Sale Date" value={originalSale ? formatDate(originalSale.sale_date) : null} />
-                        <InfoRow icon={Users} label="Customer" value={salesReturn.customer?.name || 'Walk-in Customer'} />
+                        <InfoRow icon={Users} label="Customer" value={salesReturn.customer?.name || t('Walk-in Customer')} />
                         <InfoRow icon={Calculator} label="Original Total" value={originalSale ? formatCurrency(originalSale.grand_total, currencyCode) : null} />
                         <InfoRow icon={CreditCard} label="Paid" value={originalSale ? formatCurrency(originalSale.amount_paid, currencyCode) : null} />
                     </FormSection>
@@ -177,18 +179,18 @@ export default function ViewSalesReturnPage({ returnId, onCancel, permissions = 
 
             {/* Return items */}
             <FormContainer>
-                <FormSection title="Returned Items" icon={Package}>
+                <FormSection title={t('Returned Items')} icon={Package}>
                     <div className="overflow-x-auto">
                         <table className="w-full">
                             <thead>
                                 <tr className="border-b border-gray-200 dark:border-slate-700">
-                                    <th className="text-left py-2 px-3 text-xs font-medium text-gray-500 dark:text-slate-400">Product</th>
-                                    <th className="text-right py-2 px-3 text-xs font-medium text-gray-500 dark:text-slate-400">Qty</th>
-                                    <th className="text-right py-2 px-3 text-xs font-medium text-gray-500 dark:text-slate-400">Unit Price</th>
-                                    <th className="text-right py-2 px-3 text-xs font-medium text-gray-500 dark:text-slate-400">Discount</th>
-                                    <th className="text-right py-2 px-3 text-xs font-medium text-gray-500 dark:text-slate-400">Tax</th>
-                                    <th className="text-right py-2 px-3 text-xs font-medium text-gray-500 dark:text-slate-400">Total</th>
-                                    <th className="text-left py-2 px-3 text-xs font-medium text-gray-500 dark:text-slate-400">Condition</th>
+                                    <th className="text-left py-2 px-3 text-xs font-medium text-gray-500 dark:text-slate-400">{t('Product')}</th>
+                                    <th className="text-right py-2 px-3 text-xs font-medium text-gray-500 dark:text-slate-400">{t('Qty')}</th>
+                                    <th className="text-right py-2 px-3 text-xs font-medium text-gray-500 dark:text-slate-400">{t('Unit Price')}</th>
+                                    <th className="text-right py-2 px-3 text-xs font-medium text-gray-500 dark:text-slate-400">{t('Discount')}</th>
+                                    <th className="text-right py-2 px-3 text-xs font-medium text-gray-500 dark:text-slate-400">{t('Tax')}</th>
+                                    <th className="text-right py-2 px-3 text-xs font-medium text-gray-500 dark:text-slate-400">{t('Total')}</th>
+                                    <th className="text-left py-2 px-3 text-xs font-medium text-gray-500 dark:text-slate-400">{t('Condition')}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -205,7 +207,7 @@ export default function ViewSalesReturnPage({ returnId, onCancel, permissions = 
                                         <td className="text-right py-3 px-3 text-sm font-medium text-gray-800 dark:text-slate-200">{formatCurrency(item.line_total, currencyCode)}</td>
                                         <td className="py-3 px-3">
                                             <span className="inline-flex px-2 py-0.5 text-xs font-medium rounded-full bg-gray-100 text-gray-600 dark:bg-slate-800 dark:text-slate-400">
-                                                {CONDITION_LABELS[item.return_condition] || item.return_condition}
+                                                {t(CONDITION_LABELS[item.return_condition] || item.return_condition)}
                                             </span>
                                         </td>
                                     </tr>
@@ -219,39 +221,39 @@ export default function ViewSalesReturnPage({ returnId, onCancel, permissions = 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Financial summary */}
                 <FormContainer>
-                    <FormSection title="Financial Summary" icon={Calculator}>
+                    <FormSection title={t('Financial Summary')} icon={Calculator}>
                         <div className="space-y-2">
                             <div className="flex justify-between text-sm">
-                                <span className="text-gray-500 dark:text-slate-400">Gross Subtotal</span>
+                                <span className="text-gray-500 dark:text-slate-400">{t('Gross Subtotal')}</span>
                                 <span className="font-medium text-gray-800 dark:text-slate-200">{formatCurrency(salesReturn.gross_subtotal, currencyCode)}</span>
                             </div>
                             <div className="flex justify-between text-sm">
-                                <span className="text-gray-500 dark:text-slate-400">Discount</span>
+                                <span className="text-gray-500 dark:text-slate-400">{t('Discount')}</span>
                                 <span className="font-medium text-gray-800 dark:text-slate-200">- {formatCurrency(salesReturn.discount_total, currencyCode)}</span>
                             </div>
                             <div className="flex justify-between text-sm">
-                                <span className="text-gray-500 dark:text-slate-400">Tax</span>
+                                <span className="text-gray-500 dark:text-slate-400">{t('Tax')}</span>
                                 <span className="font-medium text-gray-800 dark:text-slate-200">{formatCurrency(salesReturn.tax_total, currencyCode)}</span>
                             </div>
                             <div className="flex justify-between text-sm pt-2 border-t border-gray-200 dark:border-slate-700">
-                                <span className="font-bold text-gray-800 dark:text-slate-200">Return Total</span>
+                                <span className="font-bold text-gray-800 dark:text-slate-200">{t('Return Total')}</span>
                                 <span className="font-bold text-red-600 dark:text-red-400">{formatCurrency(salesReturn.return_total, currencyCode)}</span>
                             </div>
                             <div className="pt-3 mt-3 border-t border-gray-200 dark:border-slate-700 space-y-2">
                                 <div className="flex justify-between text-sm">
-                                    <span className="text-gray-500 dark:text-slate-400">Original Sale</span>
+                                    <span className="text-gray-500 dark:text-slate-400">{t('Original Sale')}</span>
                                     <span className="text-gray-800 dark:text-slate-200">{originalSale ? formatCurrency(originalSale.grand_total, currencyCode) : '—'}</span>
                                 </div>
                                 <div className="flex justify-between text-sm">
-                                    <span className="text-gray-500 dark:text-slate-400">Net Sale After Return</span>
+                                    <span className="text-gray-500 dark:text-slate-400">{t('Net Sale After Return')}</span>
                                     <span className="text-gray-800 dark:text-slate-200">{formatCurrency(netSale, currencyCode)}</span>
                                 </div>
                                 <div className="flex justify-between text-sm">
-                                    <span className="text-gray-500 dark:text-slate-400">Previously Paid</span>
+                                    <span className="text-gray-500 dark:text-slate-400">{t('Previously Paid')}</span>
                                     <span className="text-gray-800 dark:text-slate-200">{originalSale ? formatCurrency(originalSale.amount_paid, currencyCode) : '—'}</span>
                                 </div>
                                 <div className="flex justify-between text-sm">
-                                    <span className="text-gray-500 dark:text-slate-400">New Customer Due</span>
+                                    <span className="text-gray-500 dark:text-slate-400">{t('New Customer Due')}</span>
                                     <span className="font-medium text-gray-800 dark:text-slate-200">{formatCurrency(salesReturn.new_due, currencyCode)}</span>
                                 </div>
                             </div>
@@ -261,29 +263,29 @@ export default function ViewSalesReturnPage({ returnId, onCancel, permissions = 
 
                 {/* Refund info */}
                 <FormContainer>
-                    <FormSection title="Refund Information" icon={CreditCard}>
+                    <FormSection title={t('Refund Information')} icon={CreditCard}>
                         {salesReturn.refund ? (
                             <div className="space-y-2">
                                 <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4">
-                                    <div className="text-xs text-amber-600 dark:text-amber-400 font-medium uppercase">Refund Amount</div>
+                                    <div className="text-xs text-amber-600 dark:text-amber-400 font-medium uppercase">{t('Refund Amount')}</div>
                                     <div className="text-2xl font-bold text-amber-700 dark:text-amber-300 mt-1">
                                         {formatCurrency(salesReturn.refund.amount, currencyCode)}
                                     </div>
                                 </div>
                                 <InfoRow icon={Hash} label="Refund No." value={salesReturn.refund.refund_no} />
-                                <InfoRow icon={CreditCard} label="Method" value={PAYMENT_METHOD_LABELS[salesReturn.refund.payment_method] || salesReturn.refund.payment_method} />
+                                <InfoRow icon={CreditCard} label="Method" value={t(PAYMENT_METHOD_LABELS[salesReturn.refund.payment_method] || salesReturn.refund.payment_method)} />
                                 <div className="flex items-start gap-2 py-1.5">
                                     <CheckCircle className="w-4 h-4 text-slate-400 mt-0.5 flex-shrink-0" />
                                     <div className="flex-1 min-w-0">
-                                        <div className="text-xs text-slate-400 dark:text-slate-500">Status</div>
+                                        <div className="text-xs text-slate-400 dark:text-slate-500">{t('Status')}</div>
                                         <div className="mt-0.5">
                                             {salesReturn.refund.status === 'PENDING' ? (
                                                 <span className="inline-flex px-2 py-0.5 text-xs font-medium rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-                                                    Pending payout
+                                                    {t('Pending payout')}
                                                 </span>
                                             ) : (
                                                 <span className="inline-flex px-2 py-0.5 text-xs font-medium rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
-                                                    Paid{salesReturn.refund.paid_at ? ` ${formatDate(salesReturn.refund.paid_at)}` : ''}
+                                                    {t('Paid')}{salesReturn.refund.paid_at ? ` ${formatDate(salesReturn.refund.paid_at)}` : ''}
                                                 </span>
                                             )}
                                         </div>
@@ -295,10 +297,10 @@ export default function ViewSalesReturnPage({ returnId, onCancel, permissions = 
                                     <div className="pt-2">
                                         <Button onClick={markRefundPaid} disabled={markingPaid} variant="primary">
                                             <CheckCircle className="w-4 h-4 mr-1" />
-                                            {markingPaid ? 'Marking…' : 'Mark Refund Paid'}
+                                            {markingPaid ? t('Marking…') : t('Mark Refund Paid')}
                                         </Button>
                                         <p className="mt-1.5 text-xs text-slate-400">
-                                            Records the payout journal (Refunds Payable → tender) and settles the refund.
+                                            {t('Records the payout journal (Refunds Payable → tender) and settles the refund.')}
                                         </p>
                                     </div>
                                 )}
@@ -308,9 +310,9 @@ export default function ViewSalesReturnPage({ returnId, onCancel, permissions = 
                                 <div className="flex items-center gap-2">
                                     <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400" />
                                     <div>
-                                        <div className="text-sm font-medium text-green-700 dark:text-green-300">No Refund Required</div>
+                                        <div className="text-sm font-medium text-green-700 dark:text-green-300">{t('No Refund Required')}</div>
                                         <div className="text-xs text-green-600 dark:text-green-400 mt-1">
-                                            The return reduces the customer's outstanding balance. No cash refund was issued.
+                                            {t("The return reduces the customer's outstanding balance. No cash refund was issued.")}
                                         </div>
                                     </div>
                                 </div>

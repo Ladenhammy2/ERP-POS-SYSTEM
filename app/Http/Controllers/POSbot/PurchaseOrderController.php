@@ -34,18 +34,18 @@ class PurchaseOrderController extends Controller
     protected function purchaseOrderExportColumns(): array
     {
         return [
-            ['key' => 'po_number', 'label' => 'PO Number'],
-            ['key' => 'order_date', 'label' => 'Order Date', 'format' => 'date'],
-            ['key' => 'supplier.name', 'label' => 'Supplier'],
-            ['key' => 'branch.name', 'label' => 'Branch', 'value' => fn ($row) => $row->branch->name ?? 'Company-level'],
-            ['key' => 'status', 'label' => 'Status'],
-            ['key' => 'payment_status', 'label' => 'Payment Status'],
-            ['key' => 'payment_methods', 'label' => 'Payment Methods'],
-            ['key' => 'grand_total', 'label' => 'Grand Total', 'format' => 'money'],
-            ['key' => 'total_paid', 'label' => 'Paid', 'format' => 'money'],
-            ['key' => 'balance_due', 'label' => 'Balance Due', 'format' => 'money'],
-            ['key' => 'creator.name', 'label' => 'Added By'],
-            ['key' => 'created_at', 'label' => 'Added On', 'format' => 'datetime'],
+            ['key' => 'po_number', 'label' => __('PO Number')],
+            ['key' => 'order_date', 'label' => __('Order Date'), 'format' => 'date'],
+            ['key' => 'supplier.name', 'label' => __('Supplier')],
+            ['key' => 'branch.name', 'label' => __('Branch'), 'value' => fn ($row) => $row->branch->name ?? 'Company-level'],
+            ['key' => 'status', 'label' => __('Status')],
+            ['key' => 'payment_status', 'label' => __('Payment Status')],
+            ['key' => 'payment_methods', 'label' => __('Payment Methods')],
+            ['key' => 'grand_total', 'label' => __('Grand Total'), 'format' => 'money'],
+            ['key' => 'total_paid', 'label' => __('Paid'), 'format' => 'money'],
+            ['key' => 'balance_due', 'label' => __('Balance Due'), 'format' => 'money'],
+            ['key' => 'creator.name', 'label' => __('Added By')],
+            ['key' => 'created_at', 'label' => __('Added On'), 'format' => 'datetime'],
         ];
     }
 
@@ -217,7 +217,7 @@ class PurchaseOrderController extends Controller
         // unattributed company-level (NULL branch) order they cannot see.
         if (!$branchId && \App\Support\BranchScope::accessibleIds() !== null) {
             return response()->json([
-                'message' => 'Select a branch before creating a purchase order.',
+                'message' => __('Select a branch before creating a purchase order.'),
                 'branch_required' => true,
             ], 422);
         }
@@ -337,7 +337,7 @@ class PurchaseOrderController extends Controller
     {
         if (!in_array($purchaseOrder->status, ['PENDING', 'ORDERED'])) {
             return response()->json([
-                'message' => 'Cannot edit a purchase order that has been received or cancelled.',
+                'message' => __('Cannot edit a purchase order that has been received or cancelled.'),
             ], 422);
         }
 
@@ -411,7 +411,7 @@ class PurchaseOrderController extends Controller
             if ($purchaseOrder->items()->where('received_qty', '>', 0)->exists()
                 || $purchaseOrder->grns()->exists()) {
                 throw new HttpResponseException(response()->json([
-                    'message' => 'Cannot edit a purchase order that has received items.',
+                    'message' => __('Cannot edit a purchase order that has received items.'),
                 ], 422));
             }
 
@@ -532,7 +532,7 @@ class PurchaseOrderController extends Controller
 
             if ($hasSoldStock) {
                 return response()->json([
-                    'message' => 'Cannot delete received purchase, some stock are sold.',
+                    'message' => __('Cannot delete received purchase, some stock are sold.'),
                 ], 422);
             }
 
@@ -621,7 +621,7 @@ class PurchaseOrderController extends Controller
                 $po->delete();
             });
 
-            return response()->json(['message' => 'Purchase order moved to recycle bin. Stock reversed.']);
+            return response()->json(['message' => __('Purchase order moved to recycle bin. Stock reversed.')]);
         }
 
         // No received quantity — simple soft-delete (void payment journals
@@ -629,7 +629,7 @@ class PurchaseOrderController extends Controller
         // must not leave live ledger entries behind).
         if (!in_array($po->status, ['PENDING', 'ORDERED'])) {
             return response()->json([
-                'message' => 'Only pending or ordered purchase orders with no received quantity can be deleted.',
+                'message' => __('Only pending or ordered purchase orders with no received quantity can be deleted.'),
             ], 422);
         }
 
@@ -647,7 +647,7 @@ class PurchaseOrderController extends Controller
             $po->delete();
         });
 
-        return response()->json(['message' => 'Purchase order moved to recycle bin.']);
+        return response()->json(['message' => __('Purchase order moved to recycle bin.')]);
     }
 
     public function nextPoNumber(): JsonResponse

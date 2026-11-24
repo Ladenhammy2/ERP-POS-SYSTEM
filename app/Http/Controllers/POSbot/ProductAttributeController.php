@@ -47,7 +47,7 @@ class ProductAttributeController extends Controller
 
         $this->applySort($query, $request, [
             'name' => 'name',
-            'label' => 'label',
+            'label' => __('label'),
             'display_type' => 'display_type',
             'values_count' => 'values_count',
             'sort_order' => 'sort_order',
@@ -91,13 +91,13 @@ class ProductAttributeController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'name', 'label' => 'Name', 'accessor' => fn ($row) => $row->name],
-            ['name' => 'label', 'label' => 'Label', 'accessor' => fn ($row) => $row->label],
-            ['name' => 'display_type', 'label' => 'Display Type', 'accessor' => fn ($row) => $row->display_type],
-            ['name' => 'values', 'label' => 'Values', 'accessor' => fn ($row) => $row->values->pluck('value')->implode(', ')],
-            ['name' => 'values_count', 'label' => 'Option Count', 'accessor' => fn ($row) => $row->values_count],
-            ['name' => 'sort_order', 'label' => 'Order', 'accessor' => fn ($row) => $row->sort_order],
-            ['name' => 'is_active', 'label' => 'Status', 'accessor' => fn ($row) => $row->is_active ? 'Active' : 'Inactive'],
+            ['name' => 'name', 'label' => __('Name'), 'accessor' => fn ($row) => $row->name],
+            ['name' => 'label', 'label' => __('Label'), 'accessor' => fn ($row) => $row->label],
+            ['name' => 'display_type', 'label' => __('Display Type'), 'accessor' => fn ($row) => $row->display_type],
+            ['name' => 'values', 'label' => __('Values'), 'accessor' => fn ($row) => $row->values->pluck('value')->implode(', ')],
+            ['name' => 'values_count', 'label' => __('Option Count'), 'accessor' => fn ($row) => $row->values_count],
+            ['name' => 'sort_order', 'label' => __('Order'), 'accessor' => fn ($row) => $row->sort_order],
+            ['name' => 'is_active', 'label' => __('Status'), 'accessor' => fn ($row) => $row->is_active ? 'Active' : 'Inactive'],
         ];
     }
 
@@ -163,7 +163,7 @@ class ProductAttributeController extends Controller
         });
 
         return response()->json([
-            'message' => 'Product attribute created successfully',
+            'message' => __('Product attribute created successfully'),
             'data' => $attribute->fresh()->load('values'),
         ], 201);
     }
@@ -246,7 +246,7 @@ class ProductAttributeController extends Controller
         });
 
         return response()->json([
-            'message' => 'Product attribute updated successfully',
+            'message' => __('Product attribute updated successfully'),
             'data' => $productAttribute->fresh()->load('values'),
         ]);
     }
@@ -264,7 +264,7 @@ class ProductAttributeController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $name);
         });
 
-        return response()->json(['message' => 'Product attribute deleted successfully']);
+        return response()->json(['message' => __('Product attribute deleted successfully')]);
     }
 
     public function duplicate(ProductAttribute $productAttribute): JsonResponse
@@ -300,7 +300,7 @@ class ProductAttributeController extends Controller
         });
 
         return response()->json([
-            'message' => 'Product attribute duplicated successfully',
+            'message' => __('Product attribute duplicated successfully'),
             'data' => $clone->fresh()->load('values'),
         ], 201);
     }

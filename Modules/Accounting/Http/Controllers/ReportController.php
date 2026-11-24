@@ -216,7 +216,7 @@ class ReportController extends Controller
         $opening = $from ? DB::table('acc_journal_lines as l')
             ->join('acc_journals as j', 'j.id', '=', 'l.journal_id')
             ->where('j.company_id', $companyId)
-            ->where('j.status', 'posted')
+            ->whereIn('j.status', ['posted', 'voided'])
             ->whereIn('l.account_id', $accountIds)
             ->where('j.entry_date', '<', $from)
             ->when($branchIds !== null, fn ($q) => $q->whereIn('j.branch_id', $branchIds))
@@ -228,7 +228,7 @@ class ReportController extends Controller
         $windowNet = DB::table('acc_journal_lines as l')
             ->join('acc_journals as j', 'j.id', '=', 'l.journal_id')
             ->where('j.company_id', $companyId)
-            ->where('j.status', 'posted')
+            ->whereIn('j.status', ['posted', 'voided'])
             ->whereIn('l.account_id', $accountIds)
             ->when($from, fn ($q) => $q->where('j.entry_date', '>=', $from))
             ->when($to, fn ($q) => $q->where('j.entry_date', '<=', $to))
@@ -242,7 +242,7 @@ class ReportController extends Controller
             ->join('acc_journals as j', 'j.id', '=', 'l.journal_id')
             ->join('acc_accounts as a', 'a.id', '=', 'l.account_id')
             ->where('j.company_id', $companyId)
-            ->where('j.status', 'posted')
+            ->whereIn('j.status', ['posted', 'voided'])
             ->whereIn('l.account_id', $accountIds)
             ->when($from, fn ($q) => $q->where('j.entry_date', '>=', $from))
             ->when($to, fn ($q) => $q->where('j.entry_date', '<=', $to))
@@ -276,15 +276,15 @@ class ReportController extends Controller
         $sign = $debitNormal ? 1 : -1;
 
         if ($resp = $this->maybeExport($request, (clone $entries)->cursor(), [
-            ['key' => 'entry_date', 'label' => 'Date', 'format' => 'date'],
-            ['key' => 'journal_no', 'label' => 'Journal'],
-            ['key' => 'source_type', 'label' => 'Source'],
-            ['key' => 'reference_number', 'label' => 'Ref'],
-            ['key' => 'account', 'label' => 'Account', 'value' => fn ($r) => trim("{$r->account_number} {$r->account_name}")],
-            ['key' => 'memo', 'label' => 'Memo', 'value' => fn ($r) => $r->memo ?? $r->journal_memo],
-            ['key' => 'debit', 'label' => 'Debit', 'format' => 'money'],
-            ['key' => 'credit', 'label' => 'Credit', 'format' => 'money'],
-            ['key' => 'balance', 'label' => 'Balance', 'format' => 'money', 'value' => fn ($r) => $sign * ((float) $opening + (float) $r->cumulative)],
+            ['key' => 'entry_date', 'label' => __('Date'), 'format' => 'date'],
+            ['key' => 'journal_no', 'label' => __('Journal')],
+            ['key' => 'source_type', 'label' => __('Source')],
+            ['key' => 'reference_number', 'label' => __('Ref')],
+            ['key' => 'account', 'label' => __('Account'), 'value' => fn ($r) => trim("{$r->account_number} {$r->account_name}")],
+            ['key' => 'memo', 'label' => __('Memo'), 'value' => fn ($r) => $r->memo ?? $r->journal_memo],
+            ['key' => 'debit', 'label' => __('Debit'), 'format' => 'money'],
+            ['key' => 'credit', 'label' => __('Credit'), 'format' => 'money'],
+            ['key' => 'balance', 'label' => __('Balance'), 'format' => 'money', 'value' => fn ($r) => $sign * ((float) $opening + (float) $r->cumulative)],
         ], 'general-ledger', 'General Ledger')) {
             return $resp;
         }
@@ -374,7 +374,7 @@ class ReportController extends Controller
         $lines = DB::table('acc_journal_lines as l')
             ->join('acc_journals as j', 'j.id', '=', 'l.journal_id')
             ->where('j.company_id', $companyId)
-            ->where('j.status', 'posted')
+            ->whereIn('j.status', ['posted', 'voided'])
             ->whereIn('l.account_id', $accountIds)
             ->when($to, fn ($q) => $q->where('j.entry_date', '<=', $to))
             ->when($branchIds !== null, fn ($q) => $q->whereIn('j.branch_id', $branchIds))
@@ -385,7 +385,7 @@ class ReportController extends Controller
                 'j.source_type', 'j.branch_id',
             ]);
 
-        $categoryLabels = self::CASH_FLOW_CATEGORIES;
+        $categoryLabels = self::cashFlowCategories();
 
         $perAccount = [];
         foreach ($accounts as $a) {
@@ -481,14 +481,14 @@ class ReportController extends Controller
         }
 
         if ($resp = $this->maybeExport($request, $rows->all(), [
-            ['key' => 'entry_date', 'label' => 'Date', 'format' => 'date'],
-            ['key' => 'journal_no', 'label' => 'Journal'],
-            ['key' => 'category', 'label' => 'Category'],
-            ['key' => 'reference_number', 'label' => 'Ref'],
-            ['key' => 'account', 'label' => 'Account'],
-            ['key' => 'memo', 'label' => 'Memo'],
-            ['key' => 'money_in', 'label' => 'Money In', 'format' => 'money'],
-            ['key' => 'money_out', 'label' => 'Money Out', 'format' => 'money'],
+            ['key' => 'entry_date', 'label' => __('Date'), 'format' => 'date'],
+            ['key' => 'journal_no', 'label' => __('Journal')],
+            ['key' => 'category', 'label' => __('Category')],
+            ['key' => 'reference_number', 'label' => __('Ref')],
+            ['key' => 'account', 'label' => __('Account')],
+            ['key' => 'memo', 'label' => __('Memo')],
+            ['key' => 'money_in', 'label' => __('Money In'), 'format' => 'money'],
+            ['key' => 'money_out', 'label' => __('Money Out'), 'format' => 'money'],
         ], 'cash-flow', 'Cash Flow')) {
             return $resp;
         }
@@ -517,23 +517,26 @@ class ReportController extends Controller
     }
 
     /** source_type → display label for the cash-flow category breakdown. */
-    private const CASH_FLOW_CATEGORIES = [
-        'pos_sale' => 'POS Sales',
-        'pos_sale_payment' => 'Sale Payments',
-        'sales_return' => 'Sales Refunds',
-        'purchase_payment' => 'Supplier Payments',
-        'expense_payment' => 'Expense Payments',
-        'payslip_payment' => 'Payroll Payments',
-        'advance_salary' => 'Advance Salary',
-        'pos_register_movement' => 'Register Cash In/Out',
-        'pos_register_variance' => 'Register Short/Over',
-        'deposit' => 'Deposits',
-        'withdrawal' => 'Withdrawals',
-        'fund_transfer' => 'Fund Transfers',
-        'opening_balances' => 'Opening Balances',
-        'manual_journal' => 'Manual Journals',
-        'journal_reversal' => 'Reversals',
-    ];
+    private static function cashFlowCategories(): array
+    {
+        return [
+            'pos_sale' => __('POS Sales'),
+            'pos_sale_payment' => __('Sale Payments'),
+            'sales_return' => __('Sales Refunds'),
+            'purchase_payment' => __('Supplier Payments'),
+            'expense_payment' => __('Expense Payments'),
+            'payslip_payment' => __('Payroll Payments'),
+            'advance_salary' => __('Advance Salary'),
+            'pos_register_movement' => __('Register Cash In/Out'),
+            'pos_register_variance' => __('Register Short/Over'),
+            'deposit' => __('Deposits'),
+            'withdrawal' => __('Withdrawals'),
+            'fund_transfer' => __('Fund Transfers'),
+            'opening_balances' => __('Opening Balances'),
+            'manual_journal' => __('Manual Journals'),
+            'journal_reversal' => __('Reversals'),
+        ];
+    }
 
     /**
      * Resolve the permitted branch scope for raw DB::table report queries,
@@ -555,8 +558,11 @@ class ReportController extends Controller
     }
 
     /**
-     * Shared aggregate: posted journal lines joined to accounts, grouped per
-     * account. $from/$to override the request window when given.
+     * Shared aggregate: live journal lines joined to accounts, grouped per
+     * account. 'posted' AND 'voided' both count — a voided original is always
+     * paired with a posted mirror reversal, so the pair nets to zero exactly
+     * the way acc_accounts.current_balance is maintained. $from/$to override
+     * the request window when given.
      */
     private function accountTotals(Request $request, ?string $from = null, ?string $to = null)
     {
@@ -569,7 +575,7 @@ class ReportController extends Controller
             ->leftJoin('acc_journal_lines as l', 'l.account_id', '=', 'a.id')
             ->leftJoin('acc_journals as j', function ($join) use ($from, $to, $companyId, $branchIds) {
                 $join->on('j.id', '=', 'l.journal_id')
-                    ->where('j.status', 'posted')
+                    ->whereIn('j.status', ['posted', 'voided'])
                     ->where('j.company_id', $companyId);
                 if ($from) {
                     $join->where('j.entry_date', '>=', $from);

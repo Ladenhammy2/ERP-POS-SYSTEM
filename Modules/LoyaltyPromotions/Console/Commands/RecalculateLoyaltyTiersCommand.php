@@ -13,7 +13,7 @@ class RecalculateLoyaltyTiersCommand extends Command
     public function handle(LoyaltyService $service): int
     {
         $count = $service->recalculateTiers();
-        $this->info("Recalculated loyalty tiers for {$count} customer accounts.");
+        $this->info(__('Recalculated loyalty tiers for :n customer accounts.', ['n' => $count]));
         return self::SUCCESS;
     }
 }

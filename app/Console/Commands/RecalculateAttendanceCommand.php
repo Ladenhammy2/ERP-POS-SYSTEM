@@ -26,7 +26,7 @@ class RecalculateAttendanceCommand extends Command
         $companies = Company::where('is_active', true)->get();
 
         if ($companies->isEmpty()) {
-            $this->info('No active companies found.');
+            $this->info(__('No active companies found.'));
             return self::SUCCESS;
         }
 
@@ -46,12 +46,12 @@ class RecalculateAttendanceCommand extends Command
                 continue;
             }
 
-            $this->info("Company {$company->name} ({$timezone}): {$startDate->toDateString()} → {$endDate->toDateString()}, {$employees->count()} employee(s)");
+            $this->info(__('Company :p1 (:p2): :p3 → :p4, :p5 employee(s)', ['p1' => $company->name, 'p2' => $timezone, 'p3' => $startDate->toDateString(), 'p4' => $endDate->toDateString(), 'p5' => $employees->count()]));
 
             $engine->calculateForDateRange($employees, $startDate->copy(), $endDate);
         }
 
-        $this->info('Attendance recalculation completed.');
+        $this->info(__('Attendance recalculation completed.'));
         return self::SUCCESS;
     }
 }

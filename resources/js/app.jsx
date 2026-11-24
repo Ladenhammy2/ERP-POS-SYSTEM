@@ -61,7 +61,7 @@ function VerifyEmailScreen({ user, onVerified, onLogout }) {
     return (
         <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-slate-900 px-4">
             <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-xl shadow-lg p-8 text-center">
-                <h2 className="text-lg font-semibold text-gray-800 dark:text-white">Verify your email</h2>
+                <h2 className="text-lg font-semibold text-gray-800 dark:text-white">{t('Verify your email')}</h2>
                 <p className="mt-2 text-sm text-gray-500 dark:text-slate-400">
                     We sent a verification link to <span className="font-medium">{user?.email}</span>.
                     Click it to activate your business account.
@@ -123,31 +123,31 @@ function ForcePasswordChangeScreen({ user, onChanged, onLogout }) {
     return (
         <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-slate-900 px-4">
             <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-xl shadow-lg p-8">
-                <h2 className="text-lg font-semibold text-gray-800 dark:text-white text-center">Set a new password</h2>
+                <h2 className="text-lg font-semibold text-gray-800 dark:text-white text-center">{t('Set a new password')}</h2>
                 <p className="mt-2 text-sm text-gray-500 dark:text-slate-400 text-center">
                     Your account <span className="font-medium">{user?.email}</span> is using a temporary
                     or default password. Choose a new one to continue — this protects the platform.
                 </p>
                 <form onSubmit={submit} className="mt-6 space-y-4">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Current Password</label>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Current Password')}</label>
                         <input type="password" required autoFocus value={form.current_password}
                             onChange={(e) => setForm((f) => ({ ...f, current_password: e.target.value }))}
-                            className={inputClass} placeholder="Current or temporary password" />
+                            className={inputClass} placeholder={t('Current or temporary password')} />
                         {fieldError('current_password') && <p className="text-xs text-red-500 mt-1">{fieldError('current_password')}</p>}
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">New Password</label>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('New Password')}</label>
                         <input type="password" required value={form.new_password}
                             onChange={(e) => setForm((f) => ({ ...f, new_password: e.target.value }))}
-                            className={inputClass} placeholder="New password (min 6 chars, upper/lowercase, number, symbol)" />
+                            className={inputClass} placeholder={t('New password (min 6 chars, upper/lowercase, number, symbol)')} />
                         {fieldError('new_password') && <p className="text-xs text-red-500 mt-1">{fieldError('new_password')}</p>}
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Confirm New Password</label>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Confirm New Password')}</label>
                         <input type="password" required value={form.new_password_confirmation}
                             onChange={(e) => setForm((f) => ({ ...f, new_password_confirmation: e.target.value }))}
-                            className={inputClass} placeholder="Re-enter new password" />
+                            className={inputClass} placeholder={t('Re-enter new password')} />
                         {fieldError('new_password_confirmation') && <p className="text-xs text-red-500 mt-1">{fieldError('new_password_confirmation')}</p>}
                     </div>
                     {state.error && <p className="text-sm text-red-600">{state.error}</p>}
@@ -268,6 +268,9 @@ export default function App() {
     const handleLogin = (loggedInUser) => {
         resetUrlToBase();
         setUser(loggedInUser);
+        // LocaleProvider re-resolves the signed-in language preference
+        // (and pushes an explicit guest choice up to the account first).
+        window.dispatchEvent(new Event('app:login'));
     };
 
     const handleLogout = async () => {
@@ -282,6 +285,7 @@ export default function App() {
         }
         resetUrlToBase();
         setUser(null);
+        window.dispatchEvent(new Event('app:login')); // locale falls back to guest/session choice
     };
 
     // Dead-session recovery — any api 401 while logged in means the session
@@ -341,7 +345,7 @@ export default function App() {
         ) : blocked ? (
             <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-slate-900 px-4">
                 <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-xl shadow-lg p-8 text-center">
-                    <h2 className="text-lg font-semibold text-gray-800 dark:text-white">No access</h2>
+                    <h2 className="text-lg font-semibold text-gray-800 dark:text-white">{t('No access')}</h2>
                     <p className="mt-2 text-sm text-gray-500 dark:text-slate-400">
                         Your account has no permissions assigned. Contact an administrator.
                     </p>

@@ -194,7 +194,7 @@ class CustomerImportService
                 $summary['errors'][] = [
                     'row' => $rowNumber,
                     'code' => $code,
-                    'message' => 'Failed to create customer: ' . $e->getMessage(),
+                    'message' => __('Failed to create customer: ') . $e->getMessage(),
                 ];
                 if (!$skipErrors) {
                     break;

@@ -18,6 +18,7 @@ import {
     CreditCard,
     Tag,
 } from 'lucide-react';
+import { useT } from './LocaleProvider';
 
 const iconMap = {
     Name: User,
@@ -51,13 +52,16 @@ const iconMap = {
 };
 
 export default function FormLabel({ children, className = '', ...props }) {
+    const t = useT();
     const text = String(children).replace(/\s*\*\s*$/, '').trim();
     const Icon = iconMap[text] || Tag;
+    const required = /\s*\*\s*$/.test(String(children));
+    const label = t(text);
 
     return (
         <label className={`flex items-center gap-1 sm:gap-2 ${className}`} {...props}>
             <Icon className="w-3 h-3 sm:w-4 sm:h-4 text-indigo-500 dark:text-indigo-400" />
-            <span>{children}</span>
+            <span>{label}{required ? ' *' : ''}</span>
         </label>
     );
 }

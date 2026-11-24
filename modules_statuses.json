@@ -9,5 +9,6 @@
     "Repair": true,
     "Superadmin": true,
     "SystemMonitor": true,
-    "LoyaltyPromotions": true
+    "LoyaltyPromotions": true,
+    "Localization": true
 }

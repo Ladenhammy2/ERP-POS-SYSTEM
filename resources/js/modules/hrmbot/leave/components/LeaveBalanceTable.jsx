@@ -5,8 +5,10 @@ import DeleteConfirmation from '../../../../components/shared/DeleteConfirmation
 import Button from '../../../../components/shared/Button';
 import Modal from '../../../../components/shared/Modal';
 import { Pencil, Trash2, Plus, Users } from 'lucide-react';
+import { useT } from '../../../../components/shared';
 
 export default function LeaveBalanceTable({ table, onEdit, onDelete, onAdd, onBulkAllocated, permissions = [] }) {
+    const t = useT();
     const [deleting, setDeleting] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
     const [showBulkModal, setShowBulkModal] = useState(false);
@@ -33,7 +35,7 @@ export default function LeaveBalanceTable({ table, onEdit, onDelete, onAdd, onBu
             onBulkAllocated?.(res.data);
             setShowBulkModal(false);
         } catch (err) {
-            onBulkAllocated?.({ error: err.response?.data?.message || 'Bulk allocation failed' });
+            onBulkAllocated?.({ error: err.response?.data?.message || t('Bulk allocation failed') });
         } finally {
             setBulkLoading(false);
         }
@@ -41,13 +43,13 @@ export default function LeaveBalanceTable({ table, onEdit, onDelete, onAdd, onBu
 
     const rowActions = [
         {
-            label: 'Edit',
+            label: t('Edit'),
             icon: Pencil,
             show: permissions.includes('leave.assign'),
             onClick: (row) => onEdit?.(row),
         },
         {
-            label: 'Remove',
+            label: t('Remove'),
             icon: Trash2,
             danger: true,
             // Hidden when pending/approved requests rely on the balance —
@@ -61,7 +63,7 @@ export default function LeaveBalanceTable({ table, onEdit, onDelete, onAdd, onBu
     const columns = [
         {
             key: 'employee',
-            label: 'Employee',
+            label: t('Employee'),
             sortable: true,
             isTitle: true,
             render: (row) => (
@@ -77,30 +79,30 @@ export default function LeaveBalanceTable({ table, onEdit, onDelete, onAdd, onBu
         },
         {
             key: 'leave_type',
-            label: 'Leave Type',
+            label: t('Leave Type'),
             sortable: true,
             render: (row) => row.leave_type?.name || '-',
         },
         {
             key: 'year',
-            label: 'Year',
+            label: t('Year'),
             sortable: true,
         },
         {
             key: 'allocated_days',
-            label: 'Allocated',
+            label: t('Allocated'),
             sortable: true,
             render: (row) => parseFloat(row.allocated_days || 0).toFixed(1),
         },
         {
             key: 'used_days',
-            label: 'Used',
+            label: t('Used'),
             sortable: true,
             render: (row) => parseFloat(row.used_days || 0).toFixed(1),
         },
         {
             key: 'pending_days',
-            label: 'Pending',
+            label: t('Pending'),
             sortable: false,
             render: (row) => {
                 const pending = parseFloat(row.pending_days || 0);
@@ -112,7 +114,7 @@ export default function LeaveBalanceTable({ table, onEdit, onDelete, onAdd, onBu
         },
         {
             key: 'remaining_days',
-            label: 'Remaining',
+            label: t('Remaining'),
             sortable: false,
             render: (row) => {
                 const remaining = parseFloat(row.allocated_days || 0) - parseFloat(row.used_days || 0) + parseFloat(row.carried_forward_days || 0);
@@ -126,7 +128,7 @@ export default function LeaveBalanceTable({ table, onEdit, onDelete, onAdd, onBu
         },
         {
             key: 'available_days',
-            label: 'Available',
+            label: t('Available'),
             sortable: false,
             render: (row) => {
                 const available = parseFloat(row.available_days ?? (row.remaining_days - (row.pending_days || 0)));
@@ -140,14 +142,14 @@ export default function LeaveBalanceTable({ table, onEdit, onDelete, onAdd, onBu
         },
         {
             key: 'carried_forward_days',
-            label: 'Carried Forward',
+            label: t('Carried Forward'),
             sortable: true,
             hideOnMobile: true,
             render: (row) => parseFloat(row.carried_forward_days || 0).toFixed(1),
         },
         {
             key: 'actions',
-            label: 'Actions',
+            label: t('Actions'),
             sortable: false,
             render: (row) => <DataTable.ActionMenu actions={rowActions} row={row} />,
         },
@@ -156,7 +158,7 @@ export default function LeaveBalanceTable({ table, onEdit, onDelete, onAdd, onBu
     return (
         <>
             <DataTable
-                title="Leave Balances"
+                title={t('Leave Balances')}
                 columns={columns}
                 {...table.tableProps}
                 searchable={true}
@@ -166,7 +168,7 @@ export default function LeaveBalanceTable({ table, onEdit, onDelete, onAdd, onBu
                     EMPLOYEE_FILTER,
                     {
                         key: 'leave_type_id',
-                        label: 'Leave Type',
+                        label: t('Leave Type'),
                         asyncOptions: {
                             endpoint: 'api/leave-types/search',
                             valueKey: 'id',
@@ -183,8 +185,8 @@ export default function LeaveBalanceTable({ table, onEdit, onDelete, onAdd, onBu
                 actions={
                     permissions.includes('leave.assign') && (
                         <div className="flex items-center gap-2">
-                            <Button onClick={() => setShowBulkModal(true)} icon={Users} variant="secondary">Bulk Allocate</Button>
-                            <Button onClick={onAdd} icon={Plus} variant="primary">Allocate Balance</Button>
+                            <Button onClick={() => setShowBulkModal(true)} icon={Users} variant="secondary">{t('Bulk Allocate')}</Button>
+                            <Button onClick={onAdd} icon={Plus} variant="primary">{t('Allocate Balance')}</Button>
                         </div>
                     )
                 }
@@ -195,24 +197,23 @@ export default function LeaveBalanceTable({ table, onEdit, onDelete, onAdd, onBu
                 <Modal
                     isOpen={showBulkModal}
                     onClose={() => setShowBulkModal(false)}
-                    title="Bulk Allocate Leave Balances"
+                    title={t('Bulk Allocate Leave Balances')}
                     size="md"
                     footer={
                         <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-                            <Button variant="danger_outline" onClick={() => setShowBulkModal(false)}>Cancel</Button>
+                            <Button variant="danger_outline" onClick={() => setShowBulkModal(false)}>{t('Cancel')}</Button>
                             <Button variant="primary" onClick={handleBulkAllocate} disabled={bulkLoading}>
-                                {bulkLoading ? 'Allocating...' : 'Allocate'}
+                                {bulkLoading ? t('Allocating...') : t('Allocate')}
                             </Button>
                         </div>
                     }
                 >
                     <div className="space-y-4">
                         <p className="text-sm text-gray-600 dark:text-slate-400">
-                            This will create leave balance records for all active employees using each leave type's default days.
-                            Existing balances for the selected year will be skipped (not overwritten).
+                            {t('This will create leave balance records for all active employees using each leave type\'s default days. Existing balances for the selected year will be skipped (not overwritten).')}
                         </p>
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Year</label>
+                            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Year')}</label>
                             <input
                                 type="number"
                                 min="2000"
@@ -228,8 +229,8 @@ export default function LeaveBalanceTable({ table, onEdit, onDelete, onAdd, onBu
             {!!itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title={`Remove ${itemToDelete.employee ? itemToDelete.employee.first_name + ' ' + itemToDelete.employee.last_name + "'s" : 'this'} balance?`}
-                    message="Are you sure you want to remove this leave balance?"
+                    title={itemToDelete.employee ? t("Remove {name}'s balance?", { name: itemToDelete.employee.first_name + ' ' + itemToDelete.employee.last_name }) : t('Remove this balance?')}
+                    message={t('Are you sure you want to remove this leave balance?')}
                     onConfirm={handleConfirmDelete}
                     onCancel={closeConfirm}
                     loading={deleting === itemToDelete?.id}

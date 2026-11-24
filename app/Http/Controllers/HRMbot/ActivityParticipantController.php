@@ -34,7 +34,7 @@ class ActivityParticipantController extends Controller
     public function rsvp(Request $request, Activity $activity): JsonResponse
     {
         if (!in_array($activity->status, ['Published', 'Ongoing'], true)) {
-            return response()->json(['message' => 'RSVPs are only open for published activities.'], 422);
+            return response()->json(['message' => __('RSVPs are only open for published activities.')], 422);
         }
 
         $validated = $request->validate([
@@ -119,7 +119,7 @@ class ActivityParticipantController extends Controller
         ));
 
         return response()->json([
-            'message' => 'RSVP updated successfully',
+            'message' => __('RSVP updated successfully'),
             'data' => $participant->fresh(['user']),
         ]);
     }
@@ -167,7 +167,7 @@ class ActivityParticipantController extends Controller
         ));
 
         return response()->json([
-            'message' => 'Participant RSVP updated',
+            'message' => __('Participant RSVP updated'),
             'data' => $participant->fresh(['user']),
         ]);
     }
@@ -175,12 +175,12 @@ class ActivityParticipantController extends Controller
     public function promoteFromWaitlist(Activity $activity): JsonResponse
     {
         if (!$activity->participants()->where('rsvp_status', 'Waitlisted')->exists()) {
-            return response()->json(['message' => 'No waitlisted participants to promote.'], 404);
+            return response()->json(['message' => __('No waitlisted participants to promote.')], 404);
         }
 
         if ($activity->max_capacity
             && $activity->participants()->where('rsvp_status', 'Attending')->count() >= $activity->max_capacity) {
-            return response()->json(['message' => 'Capacity is full.'], 422);
+            return response()->json(['message' => __('Capacity is full.')], 422);
         }
 
         $waitlisted = DB::transaction(function () use ($activity) {
@@ -196,7 +196,7 @@ class ActivityParticipantController extends Controller
         ));
 
         return response()->json([
-            'message' => 'Participant promoted from waitlist',
+            'message' => __('Participant promoted from waitlist'),
             'data' => $waitlisted->fresh(['user']),
         ]);
     }

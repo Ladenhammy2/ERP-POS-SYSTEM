@@ -42,7 +42,7 @@ class BranchGuard
             && BranchScope::accessibleIds() !== null
             && ! $request->session()->get('current_branch_id')) {
             return response()->json([
-                'message' => 'Select a branch first — you cannot create company-level records.',
+                'message' => __('Select a branch first — you cannot create company-level records.'),
                 'branch_required' => true,
             ], 422);
         }

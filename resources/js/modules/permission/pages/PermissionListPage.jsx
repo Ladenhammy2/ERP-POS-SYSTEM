@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../components/shared/ToastProvider';
-import { useLiveRefresh } from '../../../components/shared';
+import { useLiveRefresh, useT } from '../../../components/shared';
 import Modal from '../../../components/shared/Modal';
 import DeleteConfirmation from '../../../components/shared/DeleteConfirmation';
 import Button from '../../../components/shared/Button';
@@ -11,9 +11,9 @@ import {
 } from 'lucide-react';
 
 const STATUS_FILTERS = [
-    { key: 'all', label: 'All' },
-    { key: 'active', label: 'Active' },
-    { key: 'inactive', label: 'Inactive' },
+    { key: 'all', label: t('All') },
+    { key: 'active', label: t('Active') },
+    { key: 'inactive', label: t('Inactive') },
 ];
 
 const formatModuleName = (module) =>
@@ -31,13 +31,14 @@ export default function PermissionListPage({ canManage = false }) {
     const [statusFilter, setStatusFilter] = useState('all');
     const [collapsed, setCollapsed] = useState(() => new Set());
     const toast = useToast();
+    const t = useT();
 
     const fetchPermissions = useCallback(async ({ silent = false } = {}) => {
         try {
             const res = await axios.get('api/permissions');
             setPermissions(res.data.data);
         } catch (err) {
-            if (!silent) toast.error(err.response?.data?.message || 'Failed to load permissions');
+            if (!silent) toast.error(err.response?.data?.message || t('Failed to load permissions'));
         }
     }, [toast]);
 
@@ -127,17 +128,17 @@ export default function PermissionListPage({ canManage = false }) {
                     description: form.description,
                     status: form.status,
                 });
-                toast.success('Permission updated successfully');
+                toast.success(t('Permission updated successfully'));
             } else {
                 await axios.post('api/permissions', form);
-                toast.success('Permission created successfully');
+                toast.success(t('Permission created successfully'));
             }
             setShowForm(false);
             setEditing(null);
             setForm({ name: '', code: '', description: '', status: 'active' });
             await fetchPermissions();
         } catch (err) {
-            toast.error(err.response?.data?.message || `Failed to ${editing ? 'update' : 'create'} permission`);
+            toast.error(err.response?.data?.message || editing ? t('Failed to update permission') : t('Failed to create permission'));
         } finally {
             setSaving(false);
         }
@@ -151,11 +152,11 @@ export default function PermissionListPage({ canManage = false }) {
         if (!itemToDelete) return;
         try {
             await axios.delete(`api/permissions/${itemToDelete.id}`);
-            toast.success('Permission deleted successfully');
+            toast.success(t('Permission deleted successfully'));
             setItemToDelete(null);
             await fetchPermissions();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete permission');
+            toast.error(err.response?.data?.message || t('Failed to delete permission'));
         }
     };
 
@@ -167,14 +168,14 @@ export default function PermissionListPage({ canManage = false }) {
         <div className="space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h2 className="text-xl font-bold text-slate-800 dark:text-white">Permission List</h2>
+                    <h2 className="text-xl font-bold text-slate-800 dark:text-white">{t('Permission List')}</h2>
                     <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-                        Every capability the system can grant — grouped by module.
+                        {t('Every capability the system can grant — grouped by module.')}
                     </p>
                 </div>
                 {canManage && (
                     <Button onClick={handleAdd} icon={Plus} variant="primary">
-                        Add Permission
+                        {t('Add Permission')}
                     </Button>
                 )}
             </div>
@@ -188,7 +189,7 @@ export default function PermissionListPage({ canManage = false }) {
                             type="text"
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
-                            placeholder="Search by name, code or description…"
+                            placeholder={t('Search by name, code or description…')}
                             className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"
                         />
                     </div>
@@ -204,7 +205,7 @@ export default function PermissionListPage({ canManage = false }) {
                                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
                                 }`}
                             >
-                                {f.label}
+                                {t(f.label)}
                                 <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${
                                     statusFilter === f.key
                                         ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300'
@@ -219,14 +220,14 @@ export default function PermissionListPage({ canManage = false }) {
                 <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                     <span>
                         <span className="font-medium text-slate-700 dark:text-slate-300">{filtered.length}</span>
-                        {' '}of {permissions.length} permissions in {grouped.length} module{grouped.length === 1 ? '' : 's'}
+                        {' '}{t('of {total} permissions in {count} module(s)', { total: permissions.length, count: grouped.length })}
                     </span>
                     <div className="flex items-center gap-3">
                         <button type="button" onClick={expandAll} className="font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
-                            Expand all
+                            {t('Expand all')}
                         </button>
                         <button type="button" onClick={collapseAll} className="font-medium text-slate-500 dark:text-slate-400 hover:underline">
-                            Collapse all
+                            {t('Collapse all')}
                         </button>
                     </div>
                 </div>
@@ -234,25 +235,25 @@ export default function PermissionListPage({ canManage = false }) {
 
             {loading ? (
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-10 text-center">
-                    <p className="text-slate-500 dark:text-slate-400 text-sm">Loading permissions…</p>
+                    <p className="text-slate-500 dark:text-slate-400 text-sm">{t('Loading permissions…')}</p>
                 </div>
             ) : permissions.length === 0 ? (
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-10 text-center">
-                    <p className="text-slate-500 dark:text-slate-400 text-sm">No permissions found.</p>
+                    <p className="text-slate-500 dark:text-slate-400 text-sm">{t('No permissions found.')}</p>
                 </div>
             ) : grouped.length === 0 ? (
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
                     <div className="w-12 h-12 mx-auto rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-3">
                         <Search className="w-6 h-6 text-slate-400 dark:text-slate-500" />
                     </div>
-                    <p className="text-sm font-medium text-slate-700 dark:text-slate-300">No permissions match your filters</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Try a different search term or status filter.</p>
+                    <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('No permissions match your filters')}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t('Try a different search term or status filter.')}</p>
                     <button
                         type="button"
                         onClick={() => { setQuery(''); setStatusFilter('all'); }}
                         className="mt-3 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
                     >
-                        Clear filters
+                        {t('Clear filters')}
                     </button>
                 </div>
             ) : (
@@ -298,7 +299,7 @@ export default function PermissionListPage({ canManage = false }) {
                                                     {!!permission.is_system && (
                                                         <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-medium rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">
                                                             <ShieldCheck className="w-2.5 h-2.5" />
-                                                            System
+                                                            {t('System')}
                                                         </span>
                                                     )}
                                                     <span className={`inline-flex px-1.5 py-0.5 text-[10px] font-medium rounded-full ${
@@ -306,12 +307,12 @@ export default function PermissionListPage({ canManage = false }) {
                                                             ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
                                                             : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                                                     }`}>
-                                                        {permission.status}
+                                                        {t(permission.status)}
                                                     </span>
                                                     {(permission.roles_count ?? 0) > 0 && (
                                                         <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-medium rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-300">
                                                             <Users className="w-2.5 h-2.5" />
-                                                            {permission.roles_count} {permission.roles_count === 1 ? 'role' : 'roles'}
+                                                            {t('{n} role(s)', { n: permission.roles_count })}
                                                         </span>
                                                     )}
                                                 </div>
@@ -329,17 +330,17 @@ export default function PermissionListPage({ canManage = false }) {
                                                     <button
                                                         onClick={() => handleEdit(permission)}
                                                         className="p-1.5 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded transition"
-                                                        title="Edit permission"
+                                                        title={t('Edit permission')}
                                                     >
                                                         <Pencil className="w-4 h-4" />
                                                     </button>
                                                     {permission.is_system ? null : (permission.roles_count ?? 0) > 0 ? (
-                                                        <span className="text-[11px] text-slate-400 dark:text-slate-500 px-1.5">in use</span>
+                                                        <span className="text-[11px] text-slate-400 dark:text-slate-500 px-1.5">{t('in use')}</span>
                                                     ) : (
                                                         <button
                                                             onClick={() => requestDelete(permission)}
                                                             className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded transition"
-                                                            title="Delete permission"
+                                                            title={t('Delete permission')}
                                                         >
                                                             <Trash2 className="w-4 h-4" />
                                                         </button>
@@ -358,8 +359,8 @@ export default function PermissionListPage({ canManage = false }) {
             {!!itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title={`Delete ${itemToDelete.name}?`}
-                    message="Are you sure you want to delete this permission? This action cannot be undone."
+                    title={t('Delete {name}?', { name: itemToDelete.name })}
+                    message={t('Are you sure you want to delete this permission? This action cannot be undone.')}
                     onConfirm={handleConfirmDelete}
                     onCancel={closeConfirm}
                     loading={false}
@@ -369,12 +370,12 @@ export default function PermissionListPage({ canManage = false }) {
             <Modal
                 isOpen={showForm}
                 onClose={handleClose}
-                title={editing ? 'Edit Permission' : 'Add Permission'}
+                title={editing ? t('Edit Permission') : t('Add Permission')}
                 size="md"
             >
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Name</label>
+                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('Name')}</label>
                         <input
                             type="text"
                             required
@@ -384,7 +385,7 @@ export default function PermissionListPage({ canManage = false }) {
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Code</label>
+                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('Code')}</label>
                         <input
                             type="text"
                             required
@@ -395,12 +396,12 @@ export default function PermissionListPage({ canManage = false }) {
                         />
                         {editing && (
                             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                                Codes are immutable — renaming one would silently transfer every existing grant to a different capability.
+                                {t('Codes are immutable — renaming one would silently transfer every existing grant to a different capability.')}
                             </p>
                         )}
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Description</label>
+                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('Description')}</label>
                         <textarea
                             rows={3}
                             value={form.description}
@@ -409,22 +410,22 @@ export default function PermissionListPage({ canManage = false }) {
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Status</label>
+                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('Status')}</label>
                         <select
                             value={form.status}
                             onChange={(e) => setForm({ ...form, status: e.target.value })}
                             className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none"
                         >
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
+                            <option value="active">{t('Active')}</option>
+                            <option value="inactive">{t('Inactive')}</option>
                         </select>
                     </div>
                     <div className="flex justify-end gap-3 pt-2">
                         <Button type="button" variant="danger_outline" onClick={handleClose}>
-                            Cancel
+                            {t('Cancel')}
                         </Button>
                         <Button type="submit" variant="primary" disabled={saving}>
-                            {saving ? 'Saving...' : editing ? 'Save Changes' : 'Create Permission'}
+                            {saving ? t('Saving...') : editing ? t('Save Changes') : t('Create Permission')}
                         </Button>
                     </div>
                 </form>

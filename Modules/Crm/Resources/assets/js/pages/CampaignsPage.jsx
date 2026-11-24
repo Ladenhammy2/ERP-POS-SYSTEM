@@ -4,7 +4,7 @@ import { Plus, Eye, Pencil, Trash2, Rocket, BarChart, Megaphone, Filter, Message
 import {
     DataTable, Modal, Button, DeleteConfirmation, FilterDropdown,
     useToast, fetchAllPages, useServerTable, useDateFormatter, FormLabel, FormSection,
-    useIdempotentSubmit,
+    useIdempotentSubmit, useT,
 } from '@shared';
 import { canImplied } from '../permissions';
 
@@ -18,14 +18,6 @@ const STATUS_BADGE = {
     failed: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
 };
 
-const TARGET_LABEL = {
-    all_leads: 'All Leads',
-    all_customers: 'All Customers',
-    source_wise: 'By Source',
-    life_stage_wise: 'By Life Stage',
-    custom_group: 'Custom Group',
-};
-
 const EMPTY_FORM = {
     name: '', campaign_type: 'email', target_type: 'all_leads', target_filter: {},
     subject: '', message_body: '', scheduled_at: '', launch: false,
@@ -33,6 +25,19 @@ const EMPTY_FORM = {
 
 export default function CampaignsPage({ permissions = [] }) {
     const toast = useToast();
+    const t = useT();
+    const TARGET_LABEL = {
+        all_leads: t('All Leads'), all_customers: t('All Customers'), source_wise: t('By Source'),
+        life_stage_wise: t('By Life Stage'), custom_group: t('Custom Group'),
+    };
+    const STATUS_LABELS = {
+        draft: t('Draft'), scheduled: t('Scheduled'), processing: t('Processing'),
+        completed: t('Completed'), failed: t('Failed'),
+    };
+    const DELIVERY_LABELS = {
+        pending: t('Pending'), queued: t('Queued'), sent: t('Sent'),
+        delivered: t('Delivered'), failed: t('Failed'), bounced: t('Bounced'),
+    };
     const { formatDateTime } = useDateFormatter();
     const canManage = canImplied(permissions, 'crm.campaigns.manage');
     const { requestId, rotateRequestId, guard } = useIdempotentSubmit();
@@ -77,16 +82,16 @@ export default function CampaignsPage({ permissions = [] }) {
         try {
             if (editing) {
                 await axios.put(`crm/api/campaigns/${editing.id}`, payload);
-                toast.success('Campaign updated');
+                toast.success(t('Campaign updated'));
             } else {
                 const res = await axios.post('crm/api/campaigns', { ...payload, client_request_id: requestId() });
-                toast.success(res.data.message || 'Campaign created');
+                toast.success(res.data.message || t('Campaign created'));
                 rotateRequestId();
             }
             setFormOpen(false);
             campaignsTable.refresh();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Failed to save campaign');
+            toast.error(e.response?.data?.message || t('Failed to save campaign'));
         } finally {
             setSaving(false);
         }
@@ -95,20 +100,20 @@ export default function CampaignsPage({ permissions = [] }) {
     const launch = async (campaign) => {
         try {
             const res = await axios.post(`crm/api/campaigns/${campaign.id}/launch`);
-            toast.success(res.data.message || 'Campaign launched');
+            toast.success(res.data.message || t('Campaign launched'));
             campaignsTable.refresh();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Launch failed');
+            toast.error(e.response?.data?.message || t('Launch failed'));
         }
     };
 
     const cancel = async (campaign) => {
         try {
             const res = await axios.post(`crm/api/campaigns/${campaign.id}/cancel`);
-            toast.success(res.data.message || 'Campaign cancelled');
+            toast.success(res.data.message || t('Campaign cancelled'));
             campaignsTable.refresh();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Cancel failed');
+            toast.error(e.response?.data?.message || t('Cancel failed'));
         }
     };
 
@@ -117,7 +122,7 @@ export default function CampaignsPage({ permissions = [] }) {
             const res = await axios.get(`crm/api/campaigns/${campaign.id}/analytics`);
             setAnalytics(res.data.data);
         } catch (e) {
-            toast.error('Failed to load analytics');
+            toast.error(t('Failed to load analytics'));
         }
     };
 
@@ -126,51 +131,51 @@ export default function CampaignsPage({ permissions = [] }) {
             const res = await axios.get(`crm/api/campaigns/${campaign.id}`);
             setLogsModal(res.data);
         } catch (e) {
-            toast.error('Failed to load delivery log');
+            toast.error(t('Failed to load delivery log'));
         }
     };
 
     const destroy = async () => {
         try {
             await axios.delete(`crm/api/campaigns/${deleting.id}`);
-            toast.success('Campaign deleted');
+            toast.success(t('Campaign deleted'));
             setDeleting(null);
             campaignsTable.refresh();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Delete failed');
+            toast.error(e.response?.data?.message || t('Delete failed'));
         }
     };
 
     const columns = useMemo(() => [
-        { key: 'name', label: 'Name', render: (r) => <span className="font-medium whitespace-nowrap">{r.name}</span> },
-        { key: 'campaign_type', label: 'Type', sortable: true, className: 'text-center', render: (r) => (
+        { key: 'name', label: t('Name'), render: (r) => <span className="font-medium whitespace-nowrap">{r.name}</span> },
+        { key: 'campaign_type', label: t('Type'), sortable: true, className: 'text-center', render: (r) => (
             <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium uppercase bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">{r.campaign_type}</span>
         ) },
-        { key: 'target_type', label: 'Audience', render: (r) => <span className="text-xs whitespace-nowrap">{TARGET_LABEL[r.target_type] || r.target_type}</span> },
-        { key: 'total_recipients', label: 'Recipients', className: 'text-right', render: (r) => <span className="text-xs font-medium">{r.total_recipients ?? 0}</span> },
-        { key: 'sent_count', label: 'Sent', className: 'text-right', render: (r) => <span className="text-xs text-green-600 font-medium">{r.sent_count ?? 0}</span> },
-        { key: 'failed_count', label: 'Failed', className: 'text-right', render: (r) => <span className="text-xs text-red-600 font-medium">{r.failed_count ?? 0}</span> },
-        { key: 'pending_count', label: 'Pending', className: 'text-right', render: (r) => <span className="text-xs text-amber-600 font-medium">{r.pending_count ?? 0}</span> },
-        { key: 'status', label: 'Status', sortable: true, className: 'text-center', render: (r) => (
-            <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium capitalize ${STATUS_BADGE[r.status] || ''}`}>{r.status}</span>
+        { key: 'target_type', label: t('Audience'), render: (r) => <span className="text-xs whitespace-nowrap">{TARGET_LABEL[r.target_type] || r.target_type}</span> },
+        { key: 'total_recipients', label: t('Recipients'), className: 'text-right', render: (r) => <span className="text-xs font-medium">{r.total_recipients ?? 0}</span> },
+        { key: 'sent_count', label: t('Sent'), className: 'text-right', render: (r) => <span className="text-xs text-green-600 font-medium">{r.sent_count ?? 0}</span> },
+        { key: 'failed_count', label: t('Failed'), className: 'text-right', render: (r) => <span className="text-xs text-red-600 font-medium">{r.failed_count ?? 0}</span> },
+        { key: 'pending_count', label: t('Pending'), className: 'text-right', render: (r) => <span className="text-xs text-amber-600 font-medium">{r.pending_count ?? 0}</span> },
+        { key: 'status', label: t('Status'), sortable: true, className: 'text-center', render: (r) => (
+            <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium capitalize ${STATUS_BADGE[r.status] || ''}`}>{STATUS_LABELS[r.status] || r.status}</span>
         ) },
-        { key: 'scheduled_at', label: 'Scheduled', render: (r) => <span className="text-xs whitespace-nowrap">{r.scheduled_at ? formatDateTime(r.scheduled_at) : '—'}</span> },
-    ], [formatDateTime]);
+        { key: 'scheduled_at', label: t('Scheduled'), render: (r) => <span className="text-xs whitespace-nowrap">{r.scheduled_at ? formatDateTime(r.scheduled_at) : '—'}</span> },
+    ], [formatDateTime, t]);
 
     const rowActions = useMemo(() => [
-        { label: 'Analytics', icon: BarChart, onClick: openAnalytics },
-        { label: 'Delivery Log', icon: Eye, onClick: openLogs },
+        { label: t('Analytics'), icon: BarChart, onClick: openAnalytics },
+        { label: t('Delivery Log'), icon: Eye, onClick: openLogs },
         ...(canManage ? [
-            { label: 'Launch', icon: Rocket, show: (r) => ['draft', 'scheduled'].includes(r.status), onClick: launch },
-            { label: 'Cancel Schedule', icon: XCircle, show: (r) => r.status === 'scheduled', onClick: cancel },
-            { label: 'Edit', icon: Pencil, show: (r) => ['draft', 'scheduled'].includes(r.status), onClick: (r) => openForm(r) },
-            { label: 'Delete', icon: Trash2, danger: true, show: (r) => r.status === 'draft', onClick: (r) => setDeleting(r) },
+            { label: t('Launch'), icon: Rocket, show: (r) => ['draft', 'scheduled'].includes(r.status), onClick: launch },
+            { label: t('Cancel Schedule'), icon: XCircle, show: (r) => r.status === 'scheduled', onClick: cancel },
+            { label: t('Edit'), icon: Pencil, show: (r) => ['draft', 'scheduled'].includes(r.status), onClick: (r) => openForm(r) },
+            { label: t('Delete'), icon: Trash2, danger: true, show: (r) => r.status === 'draft', onClick: (r) => setDeleting(r) },
         ] : []),
-    ], [canManage]);
+    ], [canManage, t]);
 
     const filterConfig = useMemo(() => [
-        { key: 'status', label: 'Status', options: Object.keys(STATUS_BADGE).map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1) })) },
-        { key: 'campaign_type', label: 'Type', options: [{ value: 'email', label: 'Email' }, { value: 'sms', label: 'SMS' }] },
+        { key: 'status', label: t('Status'), options: Object.keys(STATUS_LABELS).map((s) => ({ value: s, label: STATUS_LABELS[s] })) },
+        { key: 'campaign_type', label: t('Type'), options: [{ value: 'email', label: t('Email') }, { value: 'sms', label: t('SMS') }] },
     ], []);
 
     const toggleFilterId = (key, id) => {
@@ -185,58 +190,58 @@ export default function CampaignsPage({ permissions = [] }) {
         <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-800 dark:text-white mb-1">Campaigns</h1>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">Email &amp; SMS campaigns — dispatched in batches by the scheduler</p>
+                    <h1 className="text-2xl font-bold text-gray-800 dark:text-white mb-1">{t('Campaigns')}</h1>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{t('Email & SMS campaigns — dispatched in batches by the scheduler')}</p>
                 </div>
-                {canManage && <Button icon={Plus} onClick={() => openForm()}>New Campaign</Button>}
+                {canManage && <Button icon={Plus} onClick={() => openForm()}>{t('New Campaign')}</Button>}
             </div>
 
             <FilterDropdown variant="section" storageKey="crm:campaign-filters" filters={filterConfig} values={campaignsTable.filterValues} onChange={campaignsTable.onFilterChange} onClear={() => campaignsTable.onFilterChange({})} />
 
             <DataTable
-                title="Campaigns"
+                title={t('Campaigns')}
                 columns={columns}
                 {...campaignsTable.tableProps}
                 searchable
                 exportable
                 permissions={permissions}
                 exportFilename="crm-campaigns"
-                emptyMessage="No campaigns yet."
+                emptyMessage={t('No campaigns yet.')}
                 rowActions={rowActions}
                 showAddedOn={false}
             />
 
             {/* Create/Edit */}
-            <Modal isOpen={formOpen} onClose={() => setFormOpen(false)} title={editing ? 'Edit Campaign' : 'New Campaign'} size="lg">
+            <Modal isOpen={formOpen} onClose={() => setFormOpen(false)} title={editing ? t('Edit Campaign') : t('New Campaign')} size="lg">
                 <div className="space-y-6">
-                    <FormSection title="Campaign Details" icon={Megaphone}>
+                    <FormSection title={t('Campaign Details')} icon={Megaphone}>
                         <div className="sm:col-span-2">
-                            <FormLabel>Name *</FormLabel>
+                            <FormLabel>{t('Name')} *</FormLabel>
                             <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
                                 className={`${inputCls} mt-1.5`} />
                         </div>
                         <div>
-                            <FormLabel>Channel *</FormLabel>
+                            <FormLabel>{t('Channel')} *</FormLabel>
                             <select value={form.campaign_type} onChange={(e) => setForm({ ...form, campaign_type: e.target.value })}
                                 className={`${inputCls} mt-1.5`}>
-                                <option value="email">Email</option>
-                                <option value="sms">SMS</option>
+                                <option value="email">{t('Email')}</option>
+                                <option value="sms">{t('SMS')}</option>
                             </select>
                         </div>
                         <div>
-                            <FormLabel>Audience *</FormLabel>
+                            <FormLabel>{t('Audience')} *</FormLabel>
                             <select value={form.target_type} onChange={(e) => setForm({ ...form, target_type: e.target.value, target_filter: {} })}
                                 className={`${inputCls} mt-1.5`}>
-                                {Object.entries(TARGET_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                                {Object.entries(TARGET_LABEL).map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
                             </select>
                         </div>
                     </FormSection>
 
                     {form.target_type !== 'all_leads' && form.target_type !== 'all_customers' && (
-                        <FormSection title="Audience Filter" icon={Filter} columns={1}>
+                        <FormSection title={t('Audience Filter')} icon={Filter} columns={1}>
                             {form.target_type === 'source_wise' && (
                                 <div>
-                                    <FormLabel>Sources</FormLabel>
+                                    <FormLabel>{t('Sources')}</FormLabel>
                                     <div className="flex flex-wrap gap-2 mt-1.5">
                                         {(meta.sources || []).map((s) => {
                                             const active = (form.target_filter?.source_ids || []).includes(s.id);
@@ -252,7 +257,7 @@ export default function CampaignsPage({ permissions = [] }) {
                             )}
                             {form.target_type === 'life_stage_wise' && (
                                 <div>
-                                    <FormLabel>Life Stages</FormLabel>
+                                    <FormLabel>{t('Life Stages')}</FormLabel>
                                     <div className="flex flex-wrap gap-2 mt-1.5">
                                         {(meta.lifeStages || []).map((s) => {
                                             const active = (form.target_filter?.life_stage_ids || []).includes(s.id);
@@ -268,7 +273,7 @@ export default function CampaignsPage({ permissions = [] }) {
                             )}
                             {form.target_type === 'custom_group' && (
                                 <div>
-                                    <FormLabel>Contacts</FormLabel>
+                                    <FormLabel>{t('Contacts')}</FormLabel>
                                     <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto mt-1.5">
                                         {contacts.map((c) => {
                                             const active = (form.target_filter?.contact_ids || []).includes(c.id);
@@ -285,53 +290,53 @@ export default function CampaignsPage({ permissions = [] }) {
                         </FormSection>
                     )}
 
-                    <FormSection title="Message" icon={MessageSquare} columns={1}>
+                    <FormSection title={t('Message')} icon={MessageSquare} columns={1}>
                         {form.campaign_type === 'email' && (
                             <div>
-                                <FormLabel>Subject *</FormLabel>
+                                <FormLabel>{t('Subject')} *</FormLabel>
                                 <input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })}
                                     className={`${inputCls} mt-1.5`} />
                             </div>
                         )}
                         <div>
-                            <FormLabel>Message *</FormLabel>
+                            <FormLabel>{t('Message')} *</FormLabel>
                             <textarea value={form.message_body} onChange={(e) => setForm({ ...form, message_body: e.target.value })} rows={5}
                                 className={`${inputCls} mt-1.5`} />
                         </div>
                     </FormSection>
 
-                    <FormSection title="Schedule" icon={CalendarClock}>
+                    <FormSection title={t('Schedule')} icon={CalendarClock}>
                         <div>
-                            <FormLabel>Schedule For</FormLabel>
+                            <FormLabel>{t('Schedule For')}</FormLabel>
                             <input type="datetime-local" value={form.scheduled_at} onChange={(e) => setForm({ ...form, scheduled_at: e.target.value })}
                                 className={`${inputCls} mt-1.5`} />
                         </div>
                         {!editing && (
                             <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300 self-end pb-1.5">
                                 <input type="checkbox" checked={form.launch} onChange={(e) => setForm({ ...form, launch: e.target.checked })} />
-                                Launch immediately {form.scheduled_at ? '(at scheduled time)' : ''}
+                                {t('Launch immediately')} {form.scheduled_at ? t('(at scheduled time)') : ''}
                             </label>
                         )}
                     </FormSection>
 
                     <div className="flex justify-end gap-2">
-                        <Button variant="danger_outline" size="sm" onClick={() => setFormOpen(false)}>Cancel</Button>
+                        <Button variant="danger_outline" size="sm" onClick={() => setFormOpen(false)}>{t('Cancel')}</Button>
                         <Button variant="primary" size="sm" onClick={save} disabled={saving}>
-                            {saving ? 'Saving…' : editing ? 'Update Campaign' : 'Create Campaign'}
+                            {saving ? t('Saving…') : editing ? t('Update Campaign') : t('Create Campaign')}
                         </Button>
                     </div>
                 </div>
             </Modal>
 
             {/* Analytics */}
-            <Modal isOpen={!!analytics} onClose={() => setAnalytics(null)} title={analytics?.campaign?.name || 'Analytics'} size="sm">
+            <Modal isOpen={!!analytics} onClose={() => setAnalytics(null)} title={analytics?.campaign?.name || t('Analytics')} size="sm">
                 {analytics && (
-                    <FormSection title="Delivery Summary" icon={BarChart} columns={2}>
+                    <FormSection title={t('Delivery Summary')} icon={BarChart} columns={2}>
                         {[
-                            ['Total', analytics.total, 'text-slate-800 dark:text-slate-200'],
-                            ['Sent', analytics.sent, 'text-green-600'],
-                            ['Pending', analytics.pending, 'text-amber-600'],
-                            ['Failed', analytics.failed + analytics.bounced, 'text-red-600'],
+                            [t('Total'), analytics.total, 'text-slate-800 dark:text-slate-200'],
+                            [t('Sent'), analytics.sent, 'text-green-600'],
+                            [t('Pending'), analytics.pending, 'text-amber-600'],
+                            [t('Failed'), analytics.failed + analytics.bounced, 'text-red-600'],
                         ].map(([label, value, cls]) => (
                             <div key={label} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-center">
                                 <div className={`text-2xl font-bold ${cls}`}>{value}</div>
@@ -343,9 +348,9 @@ export default function CampaignsPage({ permissions = [] }) {
             </Modal>
 
             {/* Delivery log */}
-            <Modal isOpen={!!logsModal} onClose={() => setLogsModal(null)} title="Delivery Log" size="lg">
+            <Modal isOpen={!!logsModal} onClose={() => setLogsModal(null)} title={t('Delivery Log')} size="lg">
                 {logsModal && (
-                    <FormSection title="Recipients" icon={Inbox} columns={1}>
+                    <FormSection title={t('Recipients')} icon={Inbox} columns={1}>
                         <ul className="divide-y divide-slate-200 dark:divide-slate-700 max-h-96 overflow-y-auto text-sm">
                             {(logsModal.logs || []).map((log) => (
                                 <li key={log.id} className="py-2 flex items-center justify-between gap-3">
@@ -356,7 +361,7 @@ export default function CampaignsPage({ permissions = [] }) {
                                     <span className={`shrink-0 inline-flex px-2 py-0.5 rounded-full text-xs font-medium capitalize ${
                                         log.delivery_status === 'sent' ? 'bg-green-100 text-green-700' :
                                         log.delivery_status === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'
-                                    }`}>{log.delivery_status}</span>
+                                    }`}>{DELIVERY_LABELS[log.delivery_status] || log.delivery_status}</span>
                                 </li>
                             ))}
                         </ul>

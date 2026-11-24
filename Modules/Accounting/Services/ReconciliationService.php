@@ -102,6 +102,7 @@ class ReconciliationService
                 } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
                     return;
                 }
+                $line->syncStatus();
                 $used->push($journalLine->id);
                 $matched++;
             });
@@ -352,7 +353,7 @@ class ReconciliationService
                 'updated_at' => $now,
             ], $ids));
         } catch (\Illuminate\Database\QueryException $e) {
-            abort(422, 'A journal line is already matched to a statement line.');
+            abort(422, __('A journal line is already matched to a statement line.'));
         }
     }
 

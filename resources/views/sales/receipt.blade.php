@@ -162,7 +162,7 @@
         </div>
 
         <div class="stars">{{ $stars }}</div>
-        <div class="center doc-title">Cash Receipt</div>
+        <div class="center doc-title">{{ __('Cash Receipt') }}</div>
         <div class="stars">{{ $stars }}</div>
 
         <table class="meta">
@@ -174,19 +174,19 @@
             </tr>
             @if($sale->branch?->name)
             <tr>
-                <td>Branch</td>
+                <td>{{ __('Branch') }}</td>
                 <td class="right">{{ $sale->branch->name }}</td>
             </tr>
             @endif
             @if($showCustomer && $sale->customer)
             <tr>
-                <td>Customer</td>
+                <td>{{ __('Customer') }}</td>
                 <td class="right">{{ $sale->customer->name }}{{ $sale->customer->phone ? ' · ' . $sale->customer->phone : '' }}</td>
             </tr>
             @endif
             @if($showCashier && ($sale->salesPerson?->name || $sale->creator?->name))
             <tr>
-                <td>Served by</td>
+                <td>{{ __('Served by') }}</td>
                 <td class="right">{{ $sale->salesPerson?->name ?? $sale->creator?->name }}</td>
             </tr>
             @endif
@@ -196,8 +196,8 @@
 
         <table class="items">
             <tr>
-                <th>Description</th>
-                <th class="right">Price</th>
+                <th>{{ __('Description') }}</th>
+                <th class="right">{{ __('Price') }}</th>
             </tr>
             @foreach($sale->items as $item)
                 <tr>
@@ -223,7 +223,7 @@
         <table class="totals">
             @if($discountAmount > 0)
             <tr>
-                <td class="label">Discount</td>
+                <td class="label">{{ __('Discount') }}</td>
                 <td class="value">-{{ $fmt($discountAmount) }}</td>
             </tr>
             @endif
@@ -235,13 +235,13 @@
             @endforeach
             @if((float) ($sale->loyalty_discount_amount ?? 0) > 0)
             <tr>
-                <td class="label">Points Redeemed</td>
+                <td class="label">{{ __('Points Redeemed') }}</td>
                 <td class="value">-{{ $fmt($sale->loyalty_discount_amount) }}</td>
             </tr>
             @endif
             @if($shippingAmount > 0)
             <tr>
-                <td class="label">Shipping</td>
+                <td class="label">{{ __('Shipping') }}</td>
                 <td class="value">{{ $fmt($shippingAmount) }}</td>
             </tr>
             @endif
@@ -253,7 +253,7 @@
                 </tr>
                 @if((float) ($sale->tax_total ?? 0) > 0)
                 <tr>
-                    <td class="label">Item Tax</td>
+                    <td class="label">{{ __('Item Tax') }}</td>
                     <td class="value">{{ $fmt($sale->tax_total) }}</td>
                 </tr>
                 @endif
@@ -265,7 +265,7 @@
                 @endif
             @endif
             <tr class="grand">
-                <td class="label">Total</td>
+                <td class="label">{{ __('Total') }}</td>
                 <td class="value">{{ $fmt($sale->grand_total) }}</td>
             </tr>
         </table>
@@ -278,22 +278,22 @@
             </tr>
             @endforeach
             <tr>
-                <td class="label">Paid</td>
+                <td class="label">{{ __('Paid') }}</td>
                 <td class="value">{{ $fmt($amountPaid) }}</td>
             </tr>
             @if($totalChange > 0)
             <tr>
-                <td class="label">Tendered</td>
+                <td class="label">{{ __('Tendered') }}</td>
                 <td class="value">{{ $fmt($totalTendered > 0 ? $totalTendered : $amountPaid + $totalChange) }}</td>
             </tr>
             <tr>
-                <td class="label bold">Change</td>
+                <td class="label bold">{{ __('Change') }}</td>
                 <td class="value bold">{{ $fmt($totalChange) }}</td>
             </tr>
             @endif
             @if($showDueBalance && $amountDue > 0)
             <tr>
-                <td class="label bold">Balance Due</td>
+                <td class="label bold">{{ __('Balance Due') }}</td>
                 <td class="value bold">{{ $fmt($amountDue) }}</td>
             </tr>
             @endif
@@ -309,7 +309,7 @@
                     <td class="value">--- --- --- {{ substr(preg_replace('/\D/', '', $p->reference_no) ?: $p->reference_no, -4) }}</td>
                 </tr>
                 <tr class="pay-row">
-                    <td class="label">Approval Code</td>
+                    <td class="label">{{ __('Approval Code') }}</td>
                     <td class="value">#{{ $p->reference_no }}</td>
                 </tr>
                 @endforeach
@@ -321,19 +321,19 @@
             <table class="totals">
                 @if((int) ($sale->loyalty_points_earned ?? 0) > 0)
                 <tr>
-                    <td class="label">Points Earned</td>
+                    <td class="label">{{ __('Points Earned') }}</td>
                     <td class="value">+{{ number_format((int) $sale->loyalty_points_earned) }}</td>
                 </tr>
                 @endif
                 @if((int) ($sale->loyalty_points_redeemed ?? 0) > 0)
                 <tr>
-                    <td class="label">Points Used</td>
+                    <td class="label">{{ __('Points Used') }}</td>
                     <td class="value">-{{ number_format((int) $sale->loyalty_points_redeemed) }}</td>
                 </tr>
                 @endif
                 @if($loyaltyBalance !== null)
                 <tr>
-                    <td class="label">Points Balance</td>
+                    <td class="label">{{ __('Points Balance') }}</td>
                     <td class="value">{{ number_format((int) $loyaltyBalance) }}</td>
                 </tr>
                 @endif

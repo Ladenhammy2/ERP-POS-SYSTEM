@@ -82,12 +82,12 @@ class NotificationController extends Controller
         $notification = $this->inboxQuery($user)->where('id', $id)->first();
 
         if (!$notification) {
-            return response()->json(['message' => 'Notification not found.'], 404);
+            return response()->json(['message' => __('Notification not found.')], 404);
         }
 
         $notification->markAsRead();
 
-        return response()->json(['message' => 'Notification marked as read.']);
+        return response()->json(['message' => __('Notification marked as read.')]);
     }
 
     public function markAllAsRead(?array $ids = null): JsonResponse
@@ -107,7 +107,7 @@ class NotificationController extends Controller
             return $count;
         });
 
-        return response()->json(['message' => 'All notifications marked as read.', 'updated_count' => $updated]);
+        return response()->json(['message' => __('All notifications marked as read.'), 'updated_count' => $updated]);
     }
 
     public function markAsUnread(string $id): JsonResponse
@@ -117,12 +117,12 @@ class NotificationController extends Controller
         $notification = $this->inboxQuery($user)->where('id', $id)->first();
 
         if (!$notification) {
-            return response()->json(['message' => 'Notification not found.'], 404);
+            return response()->json(['message' => __('Notification not found.')], 404);
         }
 
         $notification->markAsUnread();
 
-        return response()->json(['message' => 'Notification marked as unread.']);
+        return response()->json(['message' => __('Notification marked as unread.')]);
     }
 
     public function destroy(string $id): JsonResponse
@@ -132,20 +132,20 @@ class NotificationController extends Controller
         $notification = $this->inboxQuery($user)->where('id', $id)->first();
 
         if (!$notification) {
-            return response()->json(['message' => 'Notification not found.'], 404);
+            return response()->json(['message' => __('Notification not found.')], 404);
         }
 
         // Security-flagged alerts are part of the audit trail — a
         // compromised account must not be able to hide its own alerts.
         if (data_get($notification->data, 'security')) {
             return response()->json([
-                'message' => 'Security alerts cannot be deleted — they form part of the audit trail.',
+                'message' => __('Security alerts cannot be deleted — they form part of the audit trail.'),
             ], 422);
         }
 
         $notification->delete();
 
-        return response()->json(['message' => 'Notification deleted.']);
+        return response()->json(['message' => __('Notification deleted.')]);
     }
 
     /**

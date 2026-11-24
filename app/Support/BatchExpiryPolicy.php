@@ -76,7 +76,7 @@ final class BatchExpiryPolicy
     {
         if ($product->expiry_tracking && empty($expiryDate)) {
             throw new HttpResponseException(response()->json([
-                'message' => "{$product->name} is expiry-tracked — every batch needs an expiry date.",
+                'message' => __(':p1 is expiry-tracked — every batch needs an expiry date.', ['p1' => $product->name]),
                 'expiry_required' => true,
             ], 422));
         }
@@ -129,7 +129,7 @@ final class BatchExpiryPolicy
 
         if ($onHand - $expired < $qty) {
             throw new HttpResponseException(response()->json([
-                'message' => "Only expired stock remains for {$product->name} at this location. Write it off via a stock adjustment before selling.",
+                'message' => __('Only expired stock remains for :p1 at this location. Write it off via a stock adjustment before selling.', ['p1' => $product->name]),
             ], 422));
         }
     }

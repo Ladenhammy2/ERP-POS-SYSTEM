@@ -52,13 +52,13 @@ class GeminiClient implements ChatClient
             ->post("{$this->endpoint}/{$this->model}:generateContent?key={$this->apiKey}", $payload);
 
         if (! $response->successful()) {
-            $msg = $response->json('error.message') ?? 'Gemini request failed ('.$response->status().')';
+            $msg = $response->json('error.message') ?? __('Gemini request failed (:status)', ['status' => $response->status()]);
             throw new RuntimeException($msg);
         }
 
         $data = $response->json();
         if (isset($data['promptFeedback']['blockReason'])) {
-            throw new RuntimeException('Gemini blocked the request: '.$data['promptFeedback']['blockReason']);
+            throw new RuntimeException(__('Gemini blocked the request: :reason', ['reason' => $data['promptFeedback']['blockReason']]));
         }
 
         $parts = $data['candidates'][0]['content']['parts'] ?? [];

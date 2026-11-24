@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useCompanySettings } from './CompanySettingsProvider';
+import { useLocale } from './LocaleProvider';
 
 /**
  * Hook that returns currency formatting functions using the
@@ -13,24 +14,28 @@ import { useCompanySettings } from './CompanySettingsProvider';
  */
 export function useCurrencyFormatter() {
     const { defaultCurrencyPrecision, currencySymbolPosition, currencySymbol } = useCompanySettings();
+    const { locale } = useLocale();
+    // Numbers localize with the UI language — ar renders Arabic-Indic digits
+    // and Arabic separators. 'en'/undefined keeps the browser default.
+    const intlLocale = locale === 'ar' ? 'ar-EG' : undefined;
     const precision = Number.isFinite(defaultCurrencyPrecision) ? defaultCurrencyPrecision : 2;
     const position = currencySymbolPosition === 'before' ? 'before' : 'after';
 
     const formatAmount = useCallback(
         (val) => {
             const num = parseFloat(val || 0);
-            return num.toLocaleString(undefined, {
+            return num.toLocaleString(intlLocale, {
                 minimumFractionDigits: precision,
                 maximumFractionDigits: precision,
             });
         },
-        [precision]
+        [precision, intlLocale]
     );
 
     const formatCurrency = useCallback(
         (val, currency) => {
             const num = parseFloat(val || 0);
-            const formatted = num.toLocaleString(undefined, {
+            const formatted = num.toLocaleString(intlLocale, {
                 minimumFractionDigits: precision,
                 maximumFractionDigits: precision,
             });

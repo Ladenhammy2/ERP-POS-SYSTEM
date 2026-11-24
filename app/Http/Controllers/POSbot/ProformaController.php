@@ -32,15 +32,15 @@ class ProformaController extends Controller
     protected function proformaExportColumns(): array
     {
         return [
-            ['key' => 'proforma_number', 'label' => 'Proforma Number'],
-            ['key' => 'proforma_date', 'label' => 'Date', 'format' => 'date'],
-            ['key' => 'valid_until', 'label' => 'Valid Until', 'format' => 'date'],
-            ['key' => 'customer.name', 'label' => 'Customer'],
-            ['key' => 'branch.name', 'label' => 'Branch', 'value' => fn ($row) => $row->branch->name ?? 'Company-level'],
-            ['key' => 'status', 'label' => 'Status'],
-            ['key' => 'grand_total', 'label' => 'Grand Total', 'format' => 'money'],
-            ['key' => 'creator.name', 'label' => 'Added By'],
-            ['key' => 'created_at', 'label' => 'Added On', 'format' => 'datetime'],
+            ['key' => 'proforma_number', 'label' => __('Proforma Number')],
+            ['key' => 'proforma_date', 'label' => __('Date'), 'format' => 'date'],
+            ['key' => 'valid_until', 'label' => __('Valid Until'), 'format' => 'date'],
+            ['key' => 'customer.name', 'label' => __('Customer')],
+            ['key' => 'branch.name', 'label' => __('Branch'), 'value' => fn ($row) => $row->branch->name ?? 'Company-level'],
+            ['key' => 'status', 'label' => __('Status')],
+            ['key' => 'grand_total', 'label' => __('Grand Total'), 'format' => 'money'],
+            ['key' => 'creator.name', 'label' => __('Added By')],
+            ['key' => 'created_at', 'label' => __('Added On'), 'format' => 'datetime'],
         ];
     }
 
@@ -230,7 +230,7 @@ class ProformaController extends Controller
         // unattributed company-level (NULL branch) proforma they cannot see.
         if (!$branchId && \App\Support\BranchScope::accessibleIds() !== null) {
             return response()->json([
-                'message' => 'Select a branch before creating a proforma.',
+                'message' => __('Select a branch before creating a proforma.'),
                 'branch_required' => true,
             ], 422);
         }
@@ -336,7 +336,7 @@ class ProformaController extends Controller
     private function storeResponse(Proforma $proforma, bool $replayed): JsonResponse
     {
         return response()->json([
-            'message' => 'Proforma created successfully',
+            'message' => __('Proforma created successfully'),
             'replayed' => $replayed,
             'data' => $proforma->load(['customer:id,name,code,phone', 'items.product:id,name,sku', 'salesPerson:id,name']),
         ], 201);
@@ -353,7 +353,7 @@ class ProformaController extends Controller
     {
         if (!in_array($proforma->status, ['DRAFT', 'SENT'], true)) {
             return response()->json([
-                'message' => 'Only draft or sent proformas can be edited.',
+                'message' => __('Only draft or sent proformas can be edited.'),
             ], 422);
         }
 
@@ -493,7 +493,7 @@ class ProformaController extends Controller
         });
 
         return response()->json([
-            'message' => 'Proforma updated successfully',
+            'message' => __('Proforma updated successfully'),
             'data' => $this->loadProformaForResponse($proforma->fresh()),
         ]);
     }
@@ -502,7 +502,7 @@ class ProformaController extends Controller
     {
         if ($proforma->status === 'CONVERTED') {
             return response()->json([
-                'message' => 'Cannot delete a converted proforma.',
+                'message' => __('Cannot delete a converted proforma.'),
             ], 422);
         }
 
@@ -515,7 +515,7 @@ class ProformaController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $proformaNumber);
         });
 
-        return response()->json(['message' => 'Proforma moved to recycle bin successfully']);
+        return response()->json(['message' => __('Proforma moved to recycle bin successfully')]);
     }
 
     public function pdf(Proforma $proforma)
@@ -564,7 +564,7 @@ class ProformaController extends Controller
     {
         if (!in_array($proforma->status, ['DRAFT', 'SENT'], true)) {
             return response()->json([
-                'message' => 'Only draft proformas can be sent.',
+                'message' => __('Only draft proformas can be sent.'),
             ], 422);
         }
 
@@ -577,7 +577,7 @@ class ProformaController extends Controller
         app(\App\Support\NotificationDispatcher::class)->trigger('proforma_sent', $proforma->fresh());
 
         return response()->json([
-            'message' => 'Proforma marked as sent',
+            'message' => __('Proforma marked as sent'),
             'data' => $proforma->fresh(),
         ]);
     }
@@ -586,7 +586,7 @@ class ProformaController extends Controller
     {
         if (!in_array($proforma->status, ['SENT', 'DRAFT'], true)) {
             return response()->json([
-                'message' => 'Only sent or draft proformas can be accepted.',
+                'message' => __('Only sent or draft proformas can be accepted.'),
             ], 422);
         }
 
@@ -597,7 +597,7 @@ class ProformaController extends Controller
         });
 
         return response()->json([
-            'message' => 'Proforma accepted',
+            'message' => __('Proforma accepted'),
             'data' => $proforma->fresh(),
         ]);
     }
@@ -606,7 +606,7 @@ class ProformaController extends Controller
     {
         if (!in_array($proforma->status, ['SENT', 'DRAFT', 'ACCEPTED'], true)) {
             return response()->json([
-                'message' => 'Only sent, draft, or accepted proformas can be rejected.',
+                'message' => __('Only sent, draft, or accepted proformas can be rejected.'),
             ], 422);
         }
 
@@ -617,7 +617,7 @@ class ProformaController extends Controller
         });
 
         return response()->json([
-            'message' => 'Proforma rejected',
+            'message' => __('Proforma rejected'),
             'data' => $proforma->fresh(),
         ]);
     }
@@ -626,7 +626,7 @@ class ProformaController extends Controller
     {
         if (!in_array($proforma->status, ['ACCEPTED', 'SENT'], true)) {
             return response()->json([
-                'message' => 'Only accepted or sent proformas can be converted to a sale.',
+                'message' => __('Only accepted or sent proformas can be converted to a sale.'),
             ], 422);
         }
 
@@ -661,7 +661,7 @@ class ProformaController extends Controller
 
         if (!empty($shortages)) {
             return response()->json([
-                'message' => 'Some proforma items are out of stock or insufficient. Please restock before converting.',
+                'message' => __('Some proforma items are out of stock or insufficient. Please restock before converting.'),
                 'data' => ['shortages' => $shortages],
             ], 422);
         }
@@ -800,7 +800,7 @@ class ProformaController extends Controller
                     $masterStock = MasterProductStock::getOrCreateForProduct($product->id, $branchId);
                     if (! $masterStock->subtractQuantityIfAvailable($qty)) {
                         throw new HttpResponseException(response()->json([
-                            'message' => "Insufficient stock for product {$product->name}. Available: ".(float) $masterStock->fresh()->available_quantity.", Requested: {$qty}",
+                            'message' => __('Insufficient stock for product :p1. Available: ', ['p1' => $product->name]).(float) $masterStock->fresh()->available_quantity.", Requested: {$qty}",
                         ], 422));
                     }
                     $customer = $proforma->customer;
@@ -856,7 +856,7 @@ class ProformaController extends Controller
         });
 
         return response()->json([
-            'message' => 'Proforma converted to sale successfully.',
+            'message' => __('Proforma converted to sale successfully.'),
             'data' => [
                 'sale' => $sale->load(['customer:id,name,code,phone', 'items.product:id,name,sku', 'salesPerson:id,name']),
                 'proforma' => $proforma->fresh(),
@@ -975,7 +975,7 @@ class ProformaController extends Controller
 
         if ($violations) {
             throw new HttpResponseException(response()->json([
-                'message' => 'Changing a line\'s tax rate requires the sales.tax_override permission.',
+                'message' => __("Changing a line's tax rate requires the sales.tax_override permission."),
                 'tax_override_required' => true,
                 'violations' => $violations,
             ], 403));

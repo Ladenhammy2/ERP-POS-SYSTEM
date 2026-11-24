@@ -20,19 +20,19 @@ class ProductTrendReportController extends Controller
     protected function itemExportColumns(): array
     {
         return [
-            ['key' => 'product_name', 'label' => 'Product'],
+            ['key' => 'product_name', 'label' => __('Product')],
             ['key' => 'sku', 'label' => 'SKU'],
-            ['key' => 'category', 'label' => 'Category'],
-            ['key' => 'brand', 'label' => 'Brand'],
-            ['key' => 'qty_current', 'label' => 'Qty (Current)'],
-            ['key' => 'qty_prior', 'label' => 'Qty (Prior)'],
-            ['key' => 'qty_change', 'label' => 'Change'],
-            ['key' => 'trend_pct', 'label' => 'Change %'],
-            ['key' => 'velocity', 'label' => 'Units/Day'],
-            ['key' => 'revenue_current', 'label' => 'Revenue', 'format' => 'money'],
-            ['key' => 'on_hand', 'label' => 'On Hand'],
-            ['key' => 'last_sale_date', 'label' => 'Last Sale', 'format' => 'date'],
-            ['key' => 'direction', 'label' => 'Trend'],
+            ['key' => 'category', 'label' => __('Category')],
+            ['key' => 'brand', 'label' => __('Brand')],
+            ['key' => 'qty_current', 'label' => __('Qty (Current)')],
+            ['key' => 'qty_prior', 'label' => __('Qty (Prior)')],
+            ['key' => 'qty_change', 'label' => __('Change')],
+            ['key' => 'trend_pct', 'label' => __('Change %')],
+            ['key' => 'velocity', 'label' => __('Units/Day')],
+            ['key' => 'revenue_current', 'label' => __('Revenue'), 'format' => 'money'],
+            ['key' => 'on_hand', 'label' => __('On Hand')],
+            ['key' => 'last_sale_date', 'label' => __('Last Sale'), 'format' => 'date'],
+            ['key' => 'direction', 'label' => __('Trend')],
         ];
     }
 
@@ -208,11 +208,11 @@ class ProductTrendReportController extends Controller
         $rows = collect($this->rows($request));
 
         $directionDist = collect([
-            ['label' => 'Rising', 'value' => $rows->where('direction', 'RISING')->count()],
-            ['label' => 'Stable', 'value' => $rows->where('direction', 'STABLE')->count()],
-            ['label' => 'Falling', 'value' => $rows->where('direction', 'FALLING')->count()],
+            ['label' => __('Rising'), 'value' => $rows->where('direction', 'RISING')->count()],
+            ['label' => __('Stable'), 'value' => $rows->where('direction', 'STABLE')->count()],
+            ['label' => __('Falling'), 'value' => $rows->where('direction', 'FALLING')->count()],
             ['label' => 'New', 'value' => $rows->where('direction', 'NEW')->count()],
-            ['label' => 'Lost', 'value' => $rows->where('direction', 'LOST')->count()],
+            ['label' => __('Lost'), 'value' => $rows->where('direction', 'LOST')->count()],
         ])->filter(fn ($r) => $r['value'] > 0)->values()->toArray();
 
         $topGainers = $rows->where('qty_change', '>', 0)
@@ -241,12 +241,17 @@ class ProductTrendReportController extends Controller
     protected function buildVelocityTrend(Request $request, $rows, array $w): array
     {
         $groupBy = $request->get('group_by', 'daily');
+        // DATE_FORMAT is MySQL-only — SQLite (tests) gets the strftime equivalent.
+        $sqlite = DB::connection()->getDriverName() === 'sqlite';
         $dateFormat = match ($groupBy) {
             'daily' => '%Y-%m-%d',
-            'weekly' => '%x-W%v',
+            'weekly' => $sqlite ? '%Y-W%W' : '%x-W%v',
             'yearly' => '%Y',
             default => '%Y-%m',
         };
+        $periodSql = $sqlite
+            ? "strftime('{$dateFormat}', sales.sale_date)"
+            : "DATE_FORMAT(sales.sale_date, '{$dateFormat}')";
 
         $topIds = $rows->sortByDesc('qty_current')->take(5)->pluck('id')->all();
         if (empty($topIds)) return [];
@@ -260,7 +265,7 @@ class ProductTrendReportController extends Controller
             ->whereDate('sales.sale_date', '>=', $w['from']->toDateString())
             ->whereDate('sales.sale_date', '<=', $w['to']->toDateString())
             ->when($request->filled('branch_id'), fn ($q) => $q->where('sales.branch_id', $request->branch_id))
-            ->selectRaw("DATE_FORMAT(sales.sale_date, '{$dateFormat}') as period")
+            ->selectRaw("{$periodSql} as period")
             ->selectRaw('sale_items.product_id')
             ->selectRaw('SUM(sale_items.quantity) as qty')
             ->groupBy('period', 'sale_items.product_id')
@@ -299,7 +304,9 @@ class ProductTrendReportController extends Controller
                 break;
             case 'weekly':
                 $cursor = $start->copy()->startOfWeek();
-                while ($cursor->lte($end)) { $periods[] = $cursor->format('o-\WW'); $cursor->addWeek(); }
+                // SQLite strftime %W is calendar-year week — its period key is 'Y-\WW'.
+                $weekFormat = DB::connection()->getDriverName() === 'sqlite' ? 'Y-\WW' : 'o-\WW';
+                while ($cursor->lte($end)) { $periods[] = $cursor->format($weekFormat); $cursor->addWeek(); }
                 break;
             case 'yearly':
                 $cursor = $start->copy()->startOfYear();

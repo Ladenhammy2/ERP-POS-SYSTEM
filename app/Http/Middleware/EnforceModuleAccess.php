@@ -100,7 +100,7 @@ class EnforceModuleAccess
 
             if (! in_array($module, $enabled, true)) {
                 return response()->json([
-                    'message' => "The {$module} module is not enabled for this company.",
+                    'message' => __('The :p1 module is not enabled for this company.', ['p1' => $module]),
                     'code' => 'module_disabled',
                     'module' => $module,
                 ], 403);

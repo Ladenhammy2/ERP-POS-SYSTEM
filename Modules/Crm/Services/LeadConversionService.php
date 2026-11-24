@@ -20,7 +20,7 @@ class LeadConversionService
     public function convert(CrmContact $contact, ?int $existingCustomerId = null): CrmContact
     {
         if ($contact->type !== 'lead') {
-            throw new \InvalidArgumentException('Only leads can be converted.');
+            throw new \InvalidArgumentException(__('Only leads can be converted.'));
         }
 
         return DB::transaction(function () use ($contact, $existingCustomerId) {

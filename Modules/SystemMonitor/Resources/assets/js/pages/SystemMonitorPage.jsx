@@ -4,7 +4,7 @@ import {
     Monitor, Users, Clock, ShoppingCart, Coins, Bell,
     ScrollText, ShieldCheck, RefreshCw,
 } from 'lucide-react';
-import { KpiCard, useCurrencyFormatter, useDateFormatter } from '@shared';
+import { KpiCard, useCurrencyFormatter, useDateFormatter, useT } from '@shared';
 import { canImplied } from '../permissions';
 import ServerPanel from '../components/ServerPanel';
 import ChartsPanel from '../components/ChartsPanel';
@@ -13,14 +13,6 @@ import TerminalsTab from '../components/TerminalsTab';
 import ActivityTab from '../components/ActivityTab';
 import AlertsTab from '../components/AlertsTab';
 import SecurityTab from '../components/SecurityTab';
-
-const TABS = [
-    { key: 'users', label: 'Online Users', icon: Users },
-    { key: 'terminals', label: 'Terminals', icon: Monitor },
-    { key: 'activity', label: 'Activity Feed', icon: ScrollText },
-    { key: 'alerts', label: 'Alerts', icon: Bell },
-    { key: 'security', label: 'Security', icon: ShieldCheck },
-];
 
 const REFRESH_OPTIONS = [5, 10, 15, 30, 60];
 
@@ -40,6 +32,14 @@ function usePoll(fn, ms, enabled = true) {
 }
 
 export default function SystemMonitorPage({ permissions = [], user = null }) {
+    const t = useT();
+    const TABS = [
+        { key: 'users', label: t('Online Users'), icon: Users },
+        { key: 'terminals', label: t('Terminals'), icon: Monitor },
+        { key: 'activity', label: t('Activity Feed'), icon: ScrollText },
+        { key: 'alerts', label: t('Alerts'), icon: Bell },
+        { key: 'security', label: t('Security'), icon: ShieldCheck },
+    ];
     const { formatCurrency } = useCurrencyFormatter();
     const { formatTime } = useDateFormatter();
     const isSuper = user?.is_superadmin === true;
@@ -109,10 +109,10 @@ export default function SystemMonitorPage({ permissions = [], user = null }) {
                     <Monitor className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
                 </div>
                 <div className="mr-auto">
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">System Monitor</h2>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('System Monitor')}</h2>
                     <p className="text-gray-500 dark:text-slate-400 text-sm mt-0.5">
-                        Live users, terminals, activity, resources and alerts.
-                        {updatedAt && <span className="ml-2 text-xs">Updated {formatTime ? formatTime(updatedAt) : updatedAt.toLocaleTimeString()}</span>}
+                        {t('Live users, terminals, activity, resources and alerts.')}
+                        {updatedAt && <span className="ml-2 text-xs">{t('Updated')} {formatTime ? formatTime(updatedAt) : updatedAt.toLocaleTimeString()}</span>}
                     </p>
                 </div>
 
@@ -122,7 +122,7 @@ export default function SystemMonitorPage({ permissions = [], user = null }) {
                         onChange={(e) => setCompanyFilter(e.target.value)}
                         className="text-sm border border-gray-300 dark:border-slate-600 rounded-lg px-3 py-1.5 bg-white dark:bg-slate-800 dark:text-slate-200"
                     >
-                        <option value="">All companies</option>
+                        <option value="">{t('All companies')}</option>
                         {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                     </select>
                 )}
@@ -132,34 +132,34 @@ export default function SystemMonitorPage({ permissions = [], user = null }) {
                     disabled={!branchContextCompany}
                     className="text-sm border border-gray-300 dark:border-slate-600 rounded-lg px-3 py-1.5 bg-white dark:bg-slate-800 dark:text-slate-200 disabled:opacity-50"
                 >
-                    <option value="all">All branches</option>
+                    <option value="all">{t('All branches')}</option>
                     {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </select>
                 <select
                     value={autoRefresh}
                     onChange={(e) => setAutoRefresh(Number(e.target.value))}
                     className="text-sm border border-gray-300 dark:border-slate-600 rounded-lg px-3 py-1.5 bg-white dark:bg-slate-800 dark:text-slate-200"
-                    title="Auto-refresh interval"
+                    title={t('Auto-refresh interval')}
                 >
-                    <option value={0}>Auto-refresh: off</option>
-                    {REFRESH_OPTIONS.map((s) => <option key={s} value={s}>Every {s}s</option>)}
+                    <option value={0}>{t('Auto-refresh: off')}</option>
+                    {REFRESH_OPTIONS.map((s) => <option key={s} value={s}>{t('Every {s}s', { s })}</option>)}
                 </select>
                 <button
                     onClick={() => { loadOverview(); loadMetrics(); }}
                     className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
-                    <RefreshCw className="w-4 h-4" /> Refresh
+                    <RefreshCw className="w-4 h-4" /> {t('Refresh')}
                 </button>
             </div>
 
             {/* Summary cards */}
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-                <KpiCard title="Online Users" value={kpis?.online_users ?? '—'} icon={Users} loading={!overview} />
-                <KpiCard title="Open Registers" value={kpis?.open_registers ?? '—'} icon={Clock} loading={!overview} />
-                <KpiCard title="Sales / min" value={kpis?.sales_per_min ?? '—'} icon={ShoppingCart} loading={!overview} subtitle="last 5 min avg" />
-                <KpiCard title="Revenue Today" value={kpis ? formatCurrency(kpis.revenue_today) : '—'} icon={Coins} loading={!overview} />
-                <KpiCard title="Terminals Online" value={kpis ? `${kpis.terminals.online} / ${kpis.terminals.open}` : '—'} icon={Monitor} loading={!overview} subtitle="online / open" />
-                <KpiCard title="Open Alerts" value={kpis?.open_alerts ?? '—'} icon={Bell} loading={!overview} />
+                <KpiCard title={t('Online Users')} value={kpis?.online_users ?? '—'} icon={Users} loading={!overview} />
+                <KpiCard title={t('Open Registers')} value={kpis?.open_registers ?? '—'} icon={Clock} loading={!overview} />
+                <KpiCard title={t('Sales / min')} value={kpis?.sales_per_min ?? '—'} icon={ShoppingCart} loading={!overview} subtitle={t('last 5 min avg')} />
+                <KpiCard title={t('Revenue Today')} value={kpis ? formatCurrency(kpis.revenue_today) : '—'} icon={Coins} loading={!overview} />
+                <KpiCard title={t('Terminals Online')} value={kpis ? `${kpis.terminals.online} / ${kpis.terminals.open}` : '—'} icon={Monitor} loading={!overview} subtitle={t('online / open')} />
+                <KpiCard title={t('Open Alerts')} value={kpis?.open_alerts ?? '—'} icon={Bell} loading={!overview} />
             </div>
 
             {/* Server resources + trend charts */}

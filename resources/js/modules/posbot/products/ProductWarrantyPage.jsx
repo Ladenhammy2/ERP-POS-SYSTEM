@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { useToast, DeleteConfirmation, Button, DataTable, Modal, FormLabel, BRANCH_FILTER, useServerTable, useCurrencyFormatter } from '../../../components/shared';
+import { useToast, DeleteConfirmation, Button, DataTable, Modal, FormLabel, BRANCH_FILTER, useServerTable, useCurrencyFormatter, useT } from '../../../components/shared';
 import { Plus, Pencil, Trash2, ShieldCheck, Building2, Store, Sparkles } from 'lucide-react';
 
 const emptyForm = {
@@ -19,22 +19,22 @@ const emptyForm = {
 };
 
 const typeOptions = [
-    { value: 'manufacturer', label: 'Manufacturer', icon: Building2, desc: 'Handled directly by vendor' },
-    { value: 'store', label: 'Store', icon: Store, desc: 'Serviced by your business' },
-    { value: 'extended', label: 'Extended Protection', icon: Sparkles, desc: 'Paid add-on at checkout' },
+    { value: 'manufacturer', label: t('Manufacturer'), icon: Building2, desc: 'Handled directly by vendor' },
+    { value: 'store', label: t('Store'), icon: Store, desc: 'Serviced by your business' },
+    { value: 'extended', label: t('Extended Protection'), icon: Sparkles, desc: 'Paid add-on at checkout' },
 ];
 
 const typeBadge = {
-    manufacturer: { label: 'Manufacturer', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-    store: { label: 'Store', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    extended: { label: 'Extended', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    manufacturer: { label: t('Manufacturer'), cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+    store: { label: t('Store'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    extended: { label: t('Extended'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
 };
 
 const coverageOptions = [
-    { value: 'parts_only', label: 'Parts Only' },
-    { value: 'labor_only', label: 'Labor Only' },
-    { value: 'full_replacement', label: 'Full Replacement' },
-    { value: 'accidental_damage', label: 'Accidental Damage' },
+    { value: 'parts_only', label: t('Parts Only') },
+    { value: 'labor_only', label: t('Labor Only') },
+    { value: 'full_replacement', label: t('Full Replacement') },
+    { value: 'accidental_damage', label: t('Accidental Damage') },
 ];
 
 const coverageLabels = {
@@ -44,11 +44,11 @@ const coverageLabels = {
     accidental_damage: 'Accidental',
 };
 
-function formatDuration(value, unit) {
+function formatDuration(value, unit, t) {
     if (!value) return '—';
     const plural = value !== 1;
-    const unitLabel = unit === 'days' ? 'Day' : unit === 'months' ? 'Month' : 'Year';
-    return `${value} ${unitLabel}${plural ? 's' : ''}`;
+    const unitKey = unit === 'days' ? (plural ? 'Days' : 'Day') : unit === 'months' ? (plural ? 'Months' : 'Month') : (plural ? 'Years' : 'Year');
+    return t('{n} {unit}', { n: value, unit: t(unitKey) });
 }
 
 export default function ProductWarrantyPage({ permissions = [] }) {
@@ -58,6 +58,7 @@ export default function ProductWarrantyPage({ permissions = [] }) {
     const [saving, setSaving] = useState(false);
     const [itemToDelete, setItemToDelete] = useState(null);
     const toast = useToast();
+    const t = useT();
     const { formatCurrency } = useCurrencyFormatter();
 
     const canCreate = permissions.includes('product_warranties.create');
@@ -97,7 +98,7 @@ export default function ProductWarrantyPage({ permissions = [] }) {
     const handleSave = async (e) => {
         e.preventDefault();
         if (!form.name.trim()) {
-            toast.error('Policy name is required');
+            toast.error(t('Policy name is required'));
             return;
         }
         setSaving(true);
@@ -106,15 +107,15 @@ export default function ProductWarrantyPage({ permissions = [] }) {
             if (payload.pricing_type === 'none') payload.pricing_value = null;
             if (editing) {
                 await axios.put(`api/warranty-policies/${editing.id}`, payload);
-                toast.success('Warranty policy updated successfully');
+                toast.success(t('Warranty policy updated successfully'));
             } else {
                 await axios.post('api/warranty-policies', payload);
-                toast.success('Warranty policy created successfully');
+                toast.success(t('Warranty policy created successfully'));
             }
             setModalOpen(false);
             await table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save warranty policy');
+            toast.error(err.response?.data?.message || t('Failed to save warranty policy'));
         } finally {
             setSaving(false);
         }
@@ -124,11 +125,11 @@ export default function ProductWarrantyPage({ permissions = [] }) {
         if (!itemToDelete) return;
         try {
             await axios.delete(`api/warranty-policies/${itemToDelete.id}`);
-            toast.success('Warranty policy deleted successfully');
+            toast.success(t('Warranty policy deleted successfully'));
             setItemToDelete(null);
             await table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete warranty policy');
+            toast.error(err.response?.data?.message || t('Failed to delete warranty policy'));
         }
     };
 
@@ -147,7 +148,7 @@ export default function ProductWarrantyPage({ permissions = [] }) {
     const columns = [
         {
             key: 'name',
-            label: 'Policy Name',
+            label: t('Policy Name'),
             sortable: true,
             render: (row) => (
                 <div className="flex items-center gap-3">
@@ -165,30 +166,30 @@ export default function ProductWarrantyPage({ permissions = [] }) {
         },
         {
             key: 'type',
-            label: 'Type',
+            label: t('Type'),
             sortable: true,
             render: (row) => {
                 const badge = typeBadge[row.type] || typeBadge.store;
                 return (
                     <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${badge.cls}`}>
-                        {badge.label}
+                        {t(badge.label)}
                     </span>
                 );
             },
         },
         {
             key: 'duration',
-            label: 'Duration',
+            label: t('Duration'),
             sortable: true,
             render: (row) => (
                 <span className="text-sm text-slate-600 dark:text-slate-300">
-                    {formatDuration(row.duration_value, row.duration_unit)}
+                    {formatDuration(row.duration_value, row.duration_unit, t)}
                 </span>
             ),
         },
         {
             key: 'coverage_scope',
-            label: 'Coverage',
+            label: t('Coverage'),
             render: (row) => {
                 const scope = row.coverage_scope || [];
                 if (scope.length === 0) return <span className="text-xs text-slate-400">—</span>;
@@ -199,7 +200,7 @@ export default function ProductWarrantyPage({ permissions = [] }) {
                                 key={s}
                                 className="px-2 py-0.5 rounded-md text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                             >
-                                {coverageLabels[s] || s}
+                                {t(coverageLabels[s] || s)}
                             </span>
                         ))}
                     </div>
@@ -208,11 +209,11 @@ export default function ProductWarrantyPage({ permissions = [] }) {
         },
         {
             key: 'pricing',
-            label: 'Pricing',
+            label: t('Pricing'),
             sortable: true,
             render: (row) => {
                 if (!row.pricing_type || row.pricing_type === 'none') {
-                    return <span className="text-xs text-slate-400">Free</span>;
+                    return <span className="text-xs text-slate-400">{t('Free')}</span>;
                 }
                 if (row.pricing_type === 'fixed') {
                     return <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{formatCurrency(row.pricing_value)}</span>;
@@ -222,7 +223,7 @@ export default function ProductWarrantyPage({ permissions = [] }) {
         },
         {
             key: 'is_active',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => (
                 <span
@@ -232,15 +233,15 @@ export default function ProductWarrantyPage({ permissions = [] }) {
                             : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                     }`}
                 >
-                    {row.is_active ? 'Active' : 'Inactive'}
+                    {row.is_active ? t('Active') : t('Inactive')}
                 </span>
             ),
         },
     ];
 
     const actions = [
-        ...(canEdit ? [{ icon: Pencil, label: 'Edit', onClick: openEdit }] : []),
-        ...(canDelete ? [{ icon: Trash2, label: 'Delete', onClick: (row) => setItemToDelete(row), danger: true }] : []),
+        ...(canEdit ? [{ icon: Pencil, label: t('Edit'), onClick: openEdit }] : []),
+        ...(canDelete ? [{ icon: Trash2, label: t('Delete'), onClick: (row) => setItemToDelete(row), danger: true }] : []),
     ];
 
     return (
@@ -249,16 +250,16 @@ export default function ProductWarrantyPage({ permissions = [] }) {
                 <div>
                     <h2 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
                         <ShieldCheck className="w-5 h-5" />
-                        Warranty Profiles
+                        {t('Warranty Profiles')}
                     </h2>
                     <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-                        Define warranty periods, terms, and coverage rules for products.
+                        {t('Define warranty periods, terms, and coverage rules for products.')}
                     </p>
                 </div>
                 {canCreate && (
                     <Button onClick={openCreate} variant="primary">
                         <Plus className="w-4 h-4 mr-1" />
-                        Create Policy
+                        {t('Create Policy')}
                     </Button>
                 )}
             </div>
@@ -274,15 +275,15 @@ export default function ProductWarrantyPage({ permissions = [] }) {
                     BRANCH_FILTER,
                     {
                         key: 'type',
-                        label: 'Type',
+                        label: t('Type'),
                         options: typeOptions.map((opt) => ({ value: opt.value, label: opt.label })),
                     },
                     {
                         key: 'is_active',
-                        label: 'Status',
+                        label: t('Status'),
                         options: [
-                            { value: '1', label: 'Active' },
-                            { value: '0', label: 'Inactive' },
+                            { value: '1', label: t('Active') },
+                            { value: '0', label: t('Inactive') },
                         ],
                         accessor: (row) => String(row.is_active ? 1 : 0),
                     },
@@ -293,14 +294,14 @@ export default function ProductWarrantyPage({ permissions = [] }) {
             <Modal
                 isOpen={modalOpen}
                 onClose={() => setModalOpen(false)}
-                title={editing ? 'Edit Warranty Policy' : 'Create Warranty Policy'}
+                title={editing ? t('Edit Warranty Policy') : t('Create Warranty Policy')}
                 size="2xl"
             >
                 <form onSubmit={handleSave} className="space-y-6">
                     {/* Policy Information */}
                     <div>
                         <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 mb-4">
-                            Policy Information
+                            {t('Policy Information')}
                         </h4>
                         <div className="space-y-5">
                             <div className="grid grid-cols-2 gap-5">
@@ -312,24 +313,24 @@ export default function ProductWarrantyPage({ permissions = [] }) {
                                         value={form.name}
                                         onChange={(e) => setForm({ ...form, name: e.target.value })}
                                         className="w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                        placeholder="e.g. Standard 1-Year Hardware"
+                                        placeholder={t('e.g. Standard 1-Year Hardware')}
                                     />
                                 </div>
                                 <div>
-                                    <FormLabel>Display Name on Receipt</FormLabel>
+                                    <FormLabel>{t('Display Name on Receipt')}</FormLabel>
                                     <input
                                         type="text"
                                         value={form.display_name}
                                         onChange={(e) => setForm({ ...form, display_name: e.target.value })}
                                         className="w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                        placeholder="e.g. 12-Month Limited Warranty"
+                                        placeholder={t('e.g. 12-Month Limited Warranty')}
                                     />
                                 </div>
                             </div>
 
                             {/* Warranty Type */}
                             <div>
-                                <FormLabel>Warranty Type</FormLabel>
+                                <FormLabel>{t('Warranty Type')}</FormLabel>
                                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-2">
                                     {typeOptions.map((opt) => {
                                         const Icon = opt.icon;
@@ -347,10 +348,10 @@ export default function ProductWarrantyPage({ permissions = [] }) {
                                             >
                                                 <Icon className={`w-5 h-5 ${selected ? 'text-indigo-500' : 'text-slate-400'}`} />
                                                 <span className={`text-xs font-medium ${selected ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>
-                                                    {opt.label}
+                                                    {t(opt.label)}
                                                 </span>
                                                 <span className="text-[10px] text-slate-400 dark:text-slate-500 text-center">
-                                                    {opt.desc}
+                                                    {t(opt.desc)}
                                                 </span>
                                             </button>
                                         );
@@ -360,7 +361,7 @@ export default function ProductWarrantyPage({ permissions = [] }) {
 
                             <div className="grid grid-cols-2 gap-5">
                                 <div>
-                                    <FormLabel>Sort Order</FormLabel>
+                                    <FormLabel>{t('Sort Order')}</FormLabel>
                                     <input
                                         type="number"
                                         min="0"
@@ -378,7 +379,7 @@ export default function ProductWarrantyPage({ permissions = [] }) {
                                         className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                                     />
                                     <label htmlFor="warranty_active" className="text-sm text-slate-700 dark:text-slate-300">
-                                        Active
+                                        {t('Active')}
                                     </label>
                                 </div>
                             </div>
@@ -388,7 +389,7 @@ export default function ProductWarrantyPage({ permissions = [] }) {
                     {/* Duration & Coverage */}
                     <div>
                         <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 mb-4">
-                            Duration & Coverage
+                            {t('Duration & Coverage')}
                         </h4>
                         <div className="space-y-5">
                             <div className="grid grid-cols-2 gap-5">
@@ -400,7 +401,7 @@ export default function ProductWarrantyPage({ permissions = [] }) {
                                         value={form.duration_value}
                                         onChange={(e) => setForm({ ...form, duration_value: parseInt(e.target.value) || 1 })}
                                         className="w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                        placeholder="e.g. 12"
+                                        placeholder={t('e.g. 12')}
                                     />
                                 </div>
                                 <div>
@@ -410,15 +411,15 @@ export default function ProductWarrantyPage({ permissions = [] }) {
                                         onChange={(e) => setForm({ ...form, duration_unit: e.target.value })}
                                         className="w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                     >
-                                        <option value="days">Days</option>
-                                        <option value="months">Months</option>
-                                        <option value="years">Years</option>
+                                        <option value="days">{t('Days')}</option>
+                                        <option value="months">{t('Months')}</option>
+                                        <option value="years">{t('Years')}</option>
                                     </select>
                                 </div>
                             </div>
 
                             <div>
-                                <FormLabel>Coverage Scope</FormLabel>
+                                <FormLabel>{t('Coverage Scope')}</FormLabel>
                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-2">
                                     {coverageOptions.map((opt) => {
                                         const checked = (form.coverage_scope || []).includes(opt.value);
@@ -434,7 +435,7 @@ export default function ProductWarrantyPage({ permissions = [] }) {
                                                 }`}
                                             >
                                                 {checked && <ShieldCheck className="w-3.5 h-3.5" />}
-                                                {opt.label}
+                                                {t(opt.label)}
                                             </button>
                                         );
                                     })}
@@ -446,37 +447,37 @@ export default function ProductWarrantyPage({ permissions = [] }) {
                     {/* Terms & Pricing */}
                     <div>
                         <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 mb-4">
-                            Terms & Pricing
+                            {t('Terms & Pricing')}
                         </h4>
                         <div className="space-y-5">
                             <div>
-                                <FormLabel>Terms & Conditions</FormLabel>
+                                <FormLabel>{t('Terms & Conditions')}</FormLabel>
                                 <textarea
                                     rows="4"
                                     value={form.terms}
                                     onChange={(e) => setForm({ ...form, terms: e.target.value })}
                                     className="w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                    placeholder="Terms printed on receipts or sent via email..."
+                                    placeholder={t('Terms printed on receipts or sent via email...')}
                                 />
                             </div>
 
                             <div className="grid grid-cols-2 gap-5">
                                 <div>
-                                    <FormLabel>Pricing Type</FormLabel>
+                                    <FormLabel>{t('Pricing Type')}</FormLabel>
                                     <select
                                         value={form.pricing_type}
                                         onChange={(e) => setForm({ ...form, pricing_type: e.target.value })}
                                         className="w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                     >
-                                        <option value="none">None (Free)</option>
-                                        <option value="fixed">Fixed Price</option>
-                                        <option value="percentage">Percentage of Item Price</option>
+                                        <option value="none">{t('None (Free)')}</option>
+                                        <option value="fixed">{t('Fixed Price')}</option>
+                                        <option value="percentage">{t('Percentage of Item Price')}</option>
                                     </select>
                                 </div>
                                 {form.pricing_type !== 'none' && (
                                     <div>
                                         <FormLabel>
-                                            {form.pricing_type === 'fixed' ? 'Price Amount' : 'Percentage (%)'}
+                                            {form.pricing_type === 'fixed' ? t('Price Amount') : t('Percentage (%)')}
                                         </FormLabel>
                                         <input
                                             type="number"
@@ -485,7 +486,7 @@ export default function ProductWarrantyPage({ permissions = [] }) {
                                             value={form.pricing_value}
                                             onChange={(e) => setForm({ ...form, pricing_value: e.target.value })}
                                             className="w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                            placeholder={form.pricing_type === 'fixed' ? 'e.g. 29.99' : 'e.g. 10'}
+                                            placeholder={form.pricing_type === 'fixed' ? t('e.g. 29.99') : t('e.g. 10')}
                                         />
                                     </div>
                                 )}
@@ -500,7 +501,7 @@ export default function ProductWarrantyPage({ permissions = [] }) {
                                     className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                                 />
                                 <label htmlFor="requires_serial" className="text-sm text-slate-700 dark:text-slate-300">
-                                    Requires serial number scanning at checkout
+                                    {t('Requires serial number scanning at checkout')}
                                 </label>
                             </div>
                         </div>
@@ -508,10 +509,10 @@ export default function ProductWarrantyPage({ permissions = [] }) {
 
                     <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
                         <Button type="button" variant="danger_outline" onClick={() => setModalOpen(false)}>
-                            Cancel
+                            {t('Cancel')}
                         </Button>
                         <Button type="submit" variant="primary" disabled={saving}>
-                            {saving ? 'Saving...' : editing ? 'Update Warranty' : 'Create Warranty'}
+                            {saving ? t('Saving...') : editing ? t('Update Warranty') : t('Create Warranty')}
                         </Button>
                     </div>
                 </form>
@@ -519,8 +520,8 @@ export default function ProductWarrantyPage({ permissions = [] }) {
 
             <DeleteConfirmation
                 isOpen={!!itemToDelete}
-                title="Delete Warranty Policy"
-                message={`Are you sure you want to delete "${itemToDelete?.name}"? This action cannot be undone.`}
+                title={t('Delete Warranty Policy')}
+                message={t('Are you sure you want to delete "{name}"? This action cannot be undone.', { name: itemToDelete?.name })}
                 onConfirm={handleConfirmDelete}
                 onCancel={() => setItemToDelete(null)}
             />

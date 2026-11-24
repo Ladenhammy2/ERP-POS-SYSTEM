@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { FormContainer, FormLabel, Button } from '../../../../components/shared';
+import { FormContainer, FormLabel, Button, useT } from '../../../../components/shared';
 
 export default function LocationForm({ location = null, onSubmit, onCancel, loading = false }) {
+    const t = useT();
     const [form, setForm] = useState({
         name: location?.name || '',
         address: location?.address || '',
@@ -29,31 +30,31 @@ export default function LocationForm({ location = null, onSubmit, onCancel, load
         <form onSubmit={handleSubmit} className="space-y-4">
             <FormContainer>
                 <div>
-                    <FormLabel required>Location Name</FormLabel>
+                    <FormLabel required>{t('Location Name')}</FormLabel>
                     <input
                         type="text"
                         value={form.name}
                         onChange={(e) => handleChange('name', e.target.value)}
                         required
                         className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-700 dark:text-slate-300 focus:ring-2 focus:ring-teal-500"
-                        placeholder="e.g. Head Office"
+                        placeholder={t('e.g. Head Office')}
                     />
                 </div>
 
                 <div>
-                    <FormLabel>Address</FormLabel>
+                    <FormLabel>{t('Address')}</FormLabel>
                     <textarea
                         value={form.address}
                         onChange={(e) => handleChange('address', e.target.value)}
                         rows={2}
                         className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-700 dark:text-slate-300 focus:ring-2 focus:ring-teal-500"
-                        placeholder="Street address..."
+                        placeholder={t('Street address...')}
                     />
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                     <div>
-                        <FormLabel required>Latitude</FormLabel>
+                        <FormLabel required>{t('Latitude')}</FormLabel>
                         <input
                             type="number"
                             step="any"
@@ -61,11 +62,11 @@ export default function LocationForm({ location = null, onSubmit, onCancel, load
                             onChange={(e) => handleChange('latitude', e.target.value)}
                             required
                             className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-700 dark:text-slate-300 focus:ring-2 focus:ring-teal-500"
-                            placeholder="e.g. 30.0444"
+                            placeholder={t('e.g. 30.0444')}
                         />
                     </div>
                     <div>
-                        <FormLabel required>Longitude</FormLabel>
+                        <FormLabel required>{t('Longitude')}</FormLabel>
                         <input
                             type="number"
                             step="any"
@@ -73,13 +74,13 @@ export default function LocationForm({ location = null, onSubmit, onCancel, load
                             onChange={(e) => handleChange('longitude', e.target.value)}
                             required
                             className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-700 dark:text-slate-300 focus:ring-2 focus:ring-teal-500"
-                            placeholder="e.g. 31.2357"
+                            placeholder={t('e.g. 31.2357')}
                         />
                     </div>
                 </div>
 
                 <div>
-                    <FormLabel>Geofence Radius (meters)</FormLabel>
+                    <FormLabel>{t('Geofence Radius (meters)')}</FormLabel>
                     <input
                         type="number"
                         value={form.geofence_radius_meters}
@@ -97,13 +98,13 @@ export default function LocationForm({ location = null, onSubmit, onCancel, load
                         onChange={(e) => handleChange('is_active', e.target.checked)}
                         className="w-4 h-4 rounded text-teal-600 focus:ring-teal-500"
                     />
-                    Active
+                    {t('Active')}
                 </label>
             </FormContainer>
 
             <div className="flex justify-end gap-3 pt-2">
-                <Button variant="danger_outline" onClick={onCancel} type="button">Cancel</Button>
-                <Button variant="primary" type="submit" disabled={loading}>{loading ? 'Saving...' : location ? 'Update Location' : 'Create Location'}</Button>
+                <Button variant="danger_outline" onClick={onCancel} type="button">{t('Cancel')}</Button>
+                <Button variant="primary" type="submit" disabled={loading}>{loading ? t('Saving...') : location ? t('Update Location') : t('Create Location')}</Button>
             </div>
         </form>
     );

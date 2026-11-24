@@ -19,19 +19,19 @@ class ProductPurchaseReportController extends Controller
     protected function detailExportColumns(): array
     {
         return [
-            ['key' => 'purchaseOrder.po_number', 'label' => 'PO #'],
-            ['key' => 'purchaseOrder.order_date', 'label' => 'Date', 'format' => 'date'],
-            ['key' => 'product.name', 'label' => 'Product'],
+            ['key' => 'purchaseOrder.po_number', 'label' => __('PO #')],
+            ['key' => 'purchaseOrder.order_date', 'label' => __('Date'), 'format' => 'date'],
+            ['key' => 'product.name', 'label' => __('Product')],
             ['key' => 'product.sku', 'label' => 'SKU'],
-            ['key' => 'product.category.name', 'label' => 'Category'],
-            ['key' => 'purchaseOrder.supplier.name', 'label' => 'Supplier'],
-            ['key' => 'purchaseOrder.branch.name', 'label' => 'Branch'],
-            ['key' => 'purchaseOrder.status', 'label' => 'Status'],
-            ['key' => 'ordered_qty', 'label' => 'Ordered'],
-            ['key' => 'received_qty', 'label' => 'Received'],
-            ['label' => 'Recv. %', 'value' => fn ($row) => (float) $row->ordered_qty > 0 ? round(((float) $row->received_qty / (float) $row->ordered_qty) * 100, 2) : 0],
-            ['key' => 'unit_cost', 'label' => 'Unit Cost', 'format' => 'money'],
-            ['label' => 'Discount', 'value' => function ($row) {
+            ['key' => 'product.category.name', 'label' => __('Category')],
+            ['key' => 'purchaseOrder.supplier.name', 'label' => __('Supplier')],
+            ['key' => 'purchaseOrder.branch.name', 'label' => __('Branch')],
+            ['key' => 'purchaseOrder.status', 'label' => __('Status')],
+            ['key' => 'ordered_qty', 'label' => __('Ordered')],
+            ['key' => 'received_qty', 'label' => __('Received')],
+            ['label' => __('Recv. %'), 'value' => fn ($row) => (float) $row->ordered_qty > 0 ? round(((float) $row->received_qty / (float) $row->ordered_qty) * 100, 2) : 0],
+            ['key' => 'unit_cost', 'label' => __('Unit Cost'), 'format' => 'money'],
+            ['label' => __('Discount'), 'value' => function ($row) {
                 $orderedQty = (float) $row->ordered_qty;
                 $receivedQty = (float) $row->received_qty;
                 $ratio = $orderedQty > 0 ? min(1, $receivedQty / $orderedQty) : 0;
@@ -43,7 +43,7 @@ class ProductPurchaseReportController extends Controller
                 $ratio = $orderedQty > 0 ? min(1, $receivedQty / $orderedQty) : 0;
                 return (float) $row->tax_amount * $ratio;
             }, 'format' => 'money'],
-            ['label' => 'Line Total', 'value' => function ($row) {
+            ['label' => __('Line Total'), 'value' => function ($row) {
                 $orderedQty = (float) $row->ordered_qty;
                 $receivedQty = (float) $row->received_qty;
                 $ratio = $orderedQty > 0 ? min(1, $receivedQty / $orderedQty) : 0;
@@ -233,12 +233,19 @@ class ProductPurchaseReportController extends Controller
         if (!$dateFrom) $dateFrom = now()->startOfYear()->toDateString();
         if (!$dateTo) $dateTo = now()->endOfYear()->toDateString();
 
+        // DATE_FORMAT is MySQL-only — SQLite (tests) gets the strftime
+        // equivalent. Weekly pairs strftime('%W') with the calendar year,
+        // matching the 'Y-\WW' periods generatePeriodRange emits on sqlite.
+        $sqlite = DB::connection()->getDriverName() === 'sqlite';
         switch ($groupBy) {
             case 'daily': $dateFormat = '%Y-%m-%d'; break;
-            case 'weekly': $dateFormat = '%x-W%v'; break;
+            case 'weekly': $dateFormat = $sqlite ? '%Y-W%W' : '%x-W%v'; break;
             case 'yearly': $dateFormat = '%Y'; break;
             default: $dateFormat = '%Y-%m'; break;
         }
+        $periodSql = $sqlite
+            ? "strftime('{$dateFormat}', purchase_orders.order_date)"
+            : "DATE_FORMAT(purchase_orders.order_date, '{$dateFormat}')";
 
         $allPeriods = $this->generatePeriodRange($dateFrom, $dateTo, $groupBy);
 
@@ -247,7 +254,7 @@ class ProductPurchaseReportController extends Controller
             ->whereIn('purchase_order_id', $poIds)
             ->where('purchase_order_items.received_qty', '>', 0)
             ->join('purchase_orders', 'purchase_order_items.purchase_order_id', '=', 'purchase_orders.id')->whereNull('purchase_orders.deleted_at')
-            ->selectRaw("DATE_FORMAT(purchase_orders.order_date, '{$dateFormat}') as period")
+            ->selectRaw("{$periodSql} as period")
             ->selectRaw('SUM((purchase_order_items.line_total - ' . \App\Support\InvoiceDiscount::purchaseItemShareSql() . ') * CASE WHEN purchase_order_items.received_qty >= purchase_order_items.ordered_qty THEN 1 ELSE purchase_order_items.received_qty * 1.0 / NULLIF(purchase_order_items.ordered_qty, 0) END) as total_cost')
             ->selectRaw('SUM(purchase_order_items.ordered_qty) as ordered_qty')
             ->selectRaw('SUM(purchase_order_items.received_qty) as received_qty')
@@ -293,7 +300,10 @@ class ProductPurchaseReportController extends Controller
                 break;
             case 'weekly':
                 $cursor = $start->copy()->startOfWeek();
-                while ($cursor->lte($end)) { $periods[] = $cursor->format('o-\WW'); $cursor->addWeek(); }
+                // sqlite buckets by calendar-year %W week — pair it with the
+                // calendar year ('Y'), not the ISO year ('o') MySQL's %x uses.
+                $weekFormat = DB::connection()->getDriverName() === 'sqlite' ? 'Y-\WW' : 'o-\WW';
+                while ($cursor->lte($end)) { $periods[] = $cursor->format($weekFormat); $cursor->addWeek(); }
                 break;
             case 'yearly':
                 $cursor = $start->copy()->startOfYear();
@@ -457,8 +467,9 @@ class ProductPurchaseReportController extends Controller
         $query = PurchaseOrderItem::query()->whereHas('purchaseOrder');
         $query = $this->applyFilters($request, $query);
 
+        // applyFilters already joined purchase_orders (+ the deleted_at
+        // guard) — re-joining the same alias is a duplicate-alias SQL error.
         $rows = (clone $query)
-            ->join('purchase_orders', 'purchase_order_items.purchase_order_id', '=', 'purchase_orders.id')->whereNull('purchase_orders.deleted_at')
             ->leftJoin('suppliers', 'purchase_orders.supplier_id', '=', 'suppliers.id')
             ->select('purchase_orders.supplier_id',
                 'suppliers.name as supplier_name',
@@ -492,8 +503,9 @@ class ProductPurchaseReportController extends Controller
         $query = PurchaseOrderItem::query()->whereHas('purchaseOrder');
         $query = $this->applyFilters($request, $query);
 
+        // applyFilters already joined purchase_orders (+ the deleted_at
+        // guard) — re-joining the same alias is a duplicate-alias SQL error.
         $rows = (clone $query)
-            ->join('purchase_orders', 'purchase_order_items.purchase_order_id', '=', 'purchase_orders.id')->whereNull('purchase_orders.deleted_at')
             ->leftJoin('branches', 'purchase_orders.branch_id', '=', 'branches.id')
             ->select('purchase_orders.branch_id',
                 'branches.name as branch_name',

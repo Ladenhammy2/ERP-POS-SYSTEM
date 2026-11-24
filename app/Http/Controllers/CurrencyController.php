@@ -87,7 +87,7 @@ class CurrencyController extends Controller
             return $currency;
         });
 
-        return response()->json(['data' => $currency, 'message' => 'Currency created successfully'], 201);
+        return response()->json(['data' => $currency, 'message' => __('Currency created successfully')], 201);
     }
 
     public function show(Currency $currency)
@@ -124,7 +124,7 @@ class CurrencyController extends Controller
             $this->logAudit('updated', $currency, $oldValues, $currency->fresh()->getAttributes());
         });
 
-        return response()->json(['data' => $currency, 'message' => 'Currency updated successfully']);
+        return response()->json(['data' => $currency, 'message' => __('Currency updated successfully')]);
     }
 
     public function destroy(Currency $currency)
@@ -134,9 +134,7 @@ class CurrencyController extends Controller
         $breakdown = $this->referenceBreakdown($currency->code);
         if ($breakdown) {
             return response()->json([
-                'message' => "Currency \"{$currency->code}\" is still in use and cannot be deleted: "
-                    . implode(', ', $breakdown)
-                    . '. Deactivate it instead.',
+                'message' => __('Currency :code is still in use and cannot be deleted: :list. Deactivate it instead.', ['code' => $currency->code, 'list' => implode(', ', $breakdown)]),
             ], 422);
         }
 
@@ -146,7 +144,7 @@ class CurrencyController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $currency->name);
         });
 
-        return response()->json(['message' => 'Currency deleted successfully']);
+        return response()->json(['message' => __('Currency deleted successfully')]);
     }
 
     /**

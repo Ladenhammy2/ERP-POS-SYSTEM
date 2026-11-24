@@ -80,7 +80,7 @@ class AccountController extends Controller
         ]);
 
         if (!empty($validated['is_payment_account']) && $validated['account_type'] !== 'asset') {
-            return response()->json(['message' => 'Only asset accounts can be payment accounts'], 422);
+            return response()->json(['message' => __('Only asset accounts can be payment accounts')], 422);
         }
 
         $account = Account::create($validated);
@@ -88,7 +88,7 @@ class AccountController extends Controller
         $this->logAudit('created', $account);
 
         return response()->json([
-            'message' => 'Account created successfully',
+            'message' => __('Account created successfully'),
             'data' => $account->load('parent:id,account_number,name'),
         ], 201);
     }
@@ -124,15 +124,15 @@ class AccountController extends Controller
 
         $targetType = $validated['account_type'];
         if (!empty($validated['is_payment_account']) && $targetType !== 'asset') {
-            return response()->json(['message' => 'Only asset accounts can be payment accounts'], 422);
+            return response()->json(['message' => __('Only asset accounts can be payment accounts')], 422);
         }
 
         if (!empty($validated['parent_id']) && (int) $validated['parent_id'] === $account->id) {
-            return response()->json(['message' => 'An account cannot be its own parent'], 422);
+            return response()->json(['message' => __('An account cannot be its own parent')], 422);
         }
 
         if ($account->is_system && array_key_exists('is_active', $validated) && !$validated['is_active']) {
-            return response()->json(['message' => 'System accounts cannot be deactivated'], 422);
+            return response()->json(['message' => __('System accounts cannot be deactivated')], 422);
         }
 
         // Accounts with journal history cannot be reclassified: flipping
@@ -142,11 +142,11 @@ class AccountController extends Controller
         // account new money lands in while old postings stay put.
         if ($account->journalLines()->exists()) {
             if ($validated['account_type'] !== $account->account_type) {
-                return response()->json(['message' => 'Cannot change the type of an account with posted journal history — create a new account and move the balance with a journal entry'], 422);
+                return response()->json(['message' => __('Cannot change the type of an account with posted journal history — create a new account and move the balance with a journal entry')], 422);
             }
             if (array_key_exists('is_payment_account', $validated)
                 && (bool) $validated['is_payment_account'] !== (bool) $account->is_payment_account) {
-                return response()->json(['message' => 'Cannot change the payment flag on an account with posted journal history'], 422);
+                return response()->json(['message' => __('Cannot change the payment flag on an account with posted journal history')], 422);
             }
         }
 
@@ -156,7 +156,7 @@ class AccountController extends Controller
         $this->logAudit('updated', $account, $oldAttributes);
 
         return response()->json([
-            'message' => 'Account updated successfully',
+            'message' => __('Account updated successfully'),
             'data' => $account->fresh()->load('parent:id,account_number,name'),
         ]);
     }
@@ -168,22 +168,22 @@ class AccountController extends Controller
             : \App\Support\BranchScope::assertCanAccess((int) $account->branch_id);
 
         if ($account->is_system) {
-            return response()->json(['message' => 'System accounts cannot be deleted'], 422);
+            return response()->json(['message' => __('System accounts cannot be deleted')], 422);
         }
 
         if ($account->journalLines()->exists()) {
-            return response()->json(['message' => 'Cannot delete an account that has journal entries'], 422);
+            return response()->json(['message' => __('Cannot delete an account that has journal entries')], 422);
         }
 
         if ($account->children()->exists()) {
-            return response()->json(['message' => 'Cannot delete an account that has child accounts'], 422);
+            return response()->json(['message' => __('Cannot delete an account that has child accounts')], 422);
         }
 
         $account->delete();
 
         $this->logAudit('deleted', $account);
 
-        return response()->json(['message' => 'Account deleted successfully']);
+        return response()->json(['message' => __('Account deleted successfully')]);
     }
 
     private function logAudit(string $action, Account $account, ?array $oldValues = null): void
@@ -199,7 +199,7 @@ class AccountController extends Controller
             'subject_name' => $account->name,
             'description' => "Account {$account->account_number} {$account->name} {$action}",
             'old_values' => $oldValues,
-            'new_values' => $account->fresh()->getAttributes(),
+            'new_values' => $account->fresh()?->getAttributes(),
             'ip_address' => request()->ip(),
             'user_agent' => request()->userAgent(),
         ]);

@@ -1,23 +1,24 @@
-import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Calendar, ChevronLeft, ChevronRight, ArrowRight, X, Sun, Moon } from 'lucide-react';
-import { useDateFormatter } from './useDateFormatter';
+import { useDateFormatter, formatDateValue } from './useDateFormatter';
+import { useLocale, useT } from './LocaleProvider';
 import { useMediaQuery } from './useMediaQuery';
 
 const presets = [
-    { label: 'Today', getRange: () => { const t = new Date(); return [t, t]; } },
-    { label: 'Yesterday', getRange: () => { const t = new Date(); t.setDate(t.getDate() - 1); return [t, t]; } },
-    { label: 'This Week', getRange: () => { const n = new Date(); const s = new Date(n); s.setDate(n.getDate() - n.getDay()); return [s, n]; } },
-    { label: 'Last Week', getRange: () => { const n = new Date(); const thisWeekStart = new Date(n); thisWeekStart.setDate(n.getDate() - n.getDay()); const s = new Date(thisWeekStart); s.setDate(thisWeekStart.getDate() - 7); const e = new Date(thisWeekStart); e.setDate(thisWeekStart.getDate() - 1); return [s, e]; } },
-    { label: 'This Month', getRange: () => { const n = new Date(); const s = new Date(n.getFullYear(), n.getMonth(), 1); return [s, n]; } },
-    { label: 'Last Month', getRange: () => { const n = new Date(); const s = new Date(n.getFullYear(), n.getMonth() - 1, 1); const e = new Date(n.getFullYear(), n.getMonth(), 0); return [s, e]; } },
+    { label: t('Today'), getRange: () => { const t = new Date(); return [t, t]; } },
+    { label: t('Yesterday'), getRange: () => { const t = new Date(); t.setDate(t.getDate() - 1); return [t, t]; } },
+    { label: t('This Week'), getRange: () => { const n = new Date(); const s = new Date(n); s.setDate(n.getDate() - n.getDay()); return [s, n]; } },
+    { label: t('Last Week'), getRange: () => { const n = new Date(); const thisWeekStart = new Date(n); thisWeekStart.setDate(n.getDate() - n.getDay()); const s = new Date(thisWeekStart); s.setDate(thisWeekStart.getDate() - 7); const e = new Date(thisWeekStart); e.setDate(thisWeekStart.getDate() - 1); return [s, e]; } },
+    { label: t('This Month'), getRange: () => { const n = new Date(); const s = new Date(n.getFullYear(), n.getMonth(), 1); return [s, n]; } },
+    { label: t('Last Month'), getRange: () => { const n = new Date(); const s = new Date(n.getFullYear(), n.getMonth() - 1, 1); const e = new Date(n.getFullYear(), n.getMonth(), 0); return [s, e]; } },
 ];
 
-const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-function MonthCalendar({ viewMonth, setViewMonth, tempStart, tempEnd, onDayClick, canGoPrev = true, canGoNext = true, isDark, toDateInputValue }) {
+function MonthCalendar({ viewMonth, setViewMonth, tempStart, tempEnd, onDayClick, canGoPrev = true, canGoNext = true, isDark, toDateInputValue, names, digitsFn, isRtl }) {
     const daysInMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 0).getDate();
     const firstDay = new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1).getDay();
+    const PrevIcon = isRtl ? ChevronRight : ChevronLeft;
+    const NextIcon = isRtl ? ChevronLeft : ChevronRight;
 
     return (
         <div className="w-full sm:w-[300px] shrink-0 p-4 sm:p-6">
@@ -27,22 +28,22 @@ function MonthCalendar({ viewMonth, setViewMonth, tempStart, tempEnd, onDayClick
                     className={`p-1.5 rounded transition-colors duration-300 ${canGoPrev ? (isDark ? 'hover:bg-slate-700' : 'hover:bg-gray-100') : 'opacity-0 cursor-default'}`}
                     disabled={!canGoPrev}
                 >
-                    <ChevronLeft className={`w-5 h-5 transition-colors duration-300 ${isDark ? 'text-slate-400' : 'text-gray-500'}`} />
+                    <PrevIcon className={`w-5 h-5 transition-colors duration-300 ${isDark ? 'text-slate-400' : 'text-gray-500'}`} />
                 </button>
                 <span className={`text-base font-semibold transition-colors duration-300 ${isDark ? 'text-white' : 'text-gray-700'}`}>
-                    {monthNames[viewMonth.getMonth()]} {viewMonth.getFullYear()}
+                    {names.monthsLong[viewMonth.getMonth()]} {digitsFn(viewMonth.getFullYear())}
                 </span>
                 <button
                     onClick={() => canGoNext && setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1))}
                     className={`p-1.5 rounded transition-colors duration-300 ${canGoNext ? (isDark ? 'hover:bg-slate-700' : 'hover:bg-gray-100') : 'opacity-0 cursor-default'}`}
                     disabled={!canGoNext}
                 >
-                    <ChevronRight className={`w-5 h-5 transition-colors duration-300 ${isDark ? 'text-slate-400' : 'text-gray-500'}`} />
+                    <NextIcon className={`w-5 h-5 transition-colors duration-300 ${isDark ? 'text-slate-400' : 'text-gray-500'}`} />
                 </button>
             </div>
 
             <div className="grid grid-cols-7 gap-1.5 mb-2">
-                {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => (
+                {names.daysShort.map((d) => (
                     <div key={d} className={`text-center text-xs font-medium py-1.5 transition-colors duration-300 ${isDark ? 'text-slate-500' : 'text-gray-400'}`}>{d}</div>
                 ))}
             </div>
@@ -69,7 +70,7 @@ function MonthCalendar({ viewMonth, setViewMonth, tempStart, tempEnd, onDayClick
                                     : isDark ? 'text-slate-300 hover:bg-slate-700' : 'text-gray-600 hover:bg-gray-100'
                             }`}
                         >
-                            {day}
+                            {digitsFn(day)}
                         </button>
                     );
                 })}
@@ -83,19 +84,14 @@ const PRESETS_WIDTH = 192;
 
 export default function DateRangePicker({ startDate, endDate, onChange, presetsEnabled = true, buttonClassName = '' }) {
     const isMobile = useMediaQuery('(max-width: 767px)');
-    const { toDateInputValue } = useDateFormatter();
-    const formatDateDisplay = (val) => {
-        if (!val) return '';
-        const d = new Date(val);
-        if (isNaN(d.getTime())) return '';
-        return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-    };
-    const formatDateHeader = (val) => {
-        if (!val) return '';
-        const d = new Date(val);
-        if (isNaN(d.getTime())) return '';
-        return d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
-    };
+    const { toDateInputValue, names, digitsFn } = useDateFormatter();
+    const { isRtl } = useLocale();
+    const t = useT();
+    const fmtOpts = useMemo(() => ({ names, digitsFn }), [names, digitsFn]);
+    // MonthCalendar calls this directly — identity when digitsFn is null (en).
+    const digits = useMemo(() => digitsFn || ((s) => String(s)), [digitsFn]);
+    const formatDateDisplay = (val) => formatDateValue(val, 'M j, Y', fmtOpts);
+    const formatDateHeader = (val) => formatDateValue(val, 'F j, Y', fmtOpts);
     const [open, setOpen] = useState(false);
     const [tempStart, setTempStart] = useState(startDate || '');
     const [tempEnd, setTempEnd] = useState(endDate || '');
@@ -189,7 +185,7 @@ export default function DateRangePicker({ startDate, endDate, onChange, presetsE
 
     const displayText = (startDate && endDate)
         ? `${formatDateDisplay(startDate)} - ${formatDateDisplay(endDate)}`
-        : 'Select date range';
+        : t('Select date range');
 
     return (
         <div className="relative" ref={ref}>
@@ -222,9 +218,9 @@ export default function DateRangePicker({ startDate, endDate, onChange, presetsE
                     {/* Header with selected dates */}
                     <div className={`flex items-center justify-between gap-3 sm:gap-5 px-4 sm:px-8 py-3 sm:py-4 border-b transition-colors duration-300 ${isDark ? 'border-slate-700' : 'border-gray-100'}`}>
                         <div className="flex items-center gap-3 sm:gap-5 min-w-0">
-                            <span className={`text-sm sm:text-lg truncate transition-colors duration-300 ${isDark ? 'text-white' : 'text-gray-700'}`}>{tempStart ? formatDateHeader(tempStart) : 'Start date'}</span>
-                            <ArrowRight className={`w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0 transition-colors duration-300 ${isDark ? 'text-slate-400' : 'text-gray-400'}`} />
-                            <span className={`text-sm sm:text-lg truncate transition-colors duration-300 ${isDark ? 'text-white' : 'text-gray-700'}`}>{tempEnd ? formatDateHeader(tempEnd) : 'End date'}</span>
+                            <span className={`text-sm sm:text-lg truncate transition-colors duration-300 ${isDark ? 'text-white' : 'text-gray-700'}`}>{tempStart ? formatDateHeader(tempStart) : t('Start date')}</span>
+                            <ArrowRight className={`w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0 transition-colors duration-300 rtl:rotate-180 ${isDark ? 'text-slate-400' : 'text-gray-400'}`} />
+                            <span className={`text-sm sm:text-lg truncate transition-colors duration-300 ${isDark ? 'text-white' : 'text-gray-700'}`}>{tempEnd ? formatDateHeader(tempEnd) : t('End date')}</span>
                         </div>
                         <button
                             onClick={() => setIsDark(!isDark)}
@@ -245,10 +241,13 @@ export default function DateRangePicker({ startDate, endDate, onChange, presetsE
                             canGoNext={true}
                             isDark={isDark}
                             toDateInputValue={toDateInputValue}
+                            names={names}
+                            digitsFn={digits}
+                            isRtl={isRtl}
                         />
                         {!isMobile && (
                             <>
-                                <div className={`border-l transition-colors duration-300 ${isDark ? 'border-slate-700' : 'border-gray-100'}`} />
+                                <div className={`border-s transition-colors duration-300 ${isDark ? 'border-slate-700' : 'border-gray-100'}`} />
                                 <MonthCalendar
                                     viewMonth={rightMonth}
                                     setViewMonth={setRightMonth}
@@ -259,23 +258,26 @@ export default function DateRangePicker({ startDate, endDate, onChange, presetsE
                                     canGoNext={true}
                                     isDark={isDark}
                                     toDateInputValue={toDateInputValue}
+                                    names={names}
+                                    digitsFn={digits}
+                                    isRtl={isRtl}
                                 />
                             </>
                         )}
 
                         {presetsEnabled && !isMobile && (
-                            <div className={`w-48 shrink-0 border-l p-4 flex flex-col gap-1.5 transition-colors duration-300 ${isDark ? 'border-slate-700' : 'border-gray-100'}`}>
+                            <div className={`w-48 shrink-0 border-s p-4 flex flex-col gap-1.5 transition-colors duration-300 ${isDark ? 'border-slate-700' : 'border-gray-100'}`}>
                                 {presets.map((p) => (
                                     <button
                                         key={p.label}
                                         onClick={() => applyPreset(p)}
-                                        className={`text-left px-4 py-2.5 text-sm rounded-lg transition ${
+                                        className={`text-start px-4 py-2.5 text-sm rounded-lg transition ${
                                             isDark
                                                 ? 'text-slate-300 hover:bg-slate-700 hover:text-white'
                                                 : 'text-gray-600 hover:bg-[#e6fffb] hover:text-[#00b4a0]'
                                         }`}
                                     >
-                                        {p.label}
+                                        {t(p.label)}
                                     </button>
                                 ))}
                             </div>
@@ -294,7 +296,7 @@ export default function DateRangePicker({ startDate, endDate, onChange, presetsE
                                             : 'text-gray-600 border-gray-300 hover:bg-[#e6fffb] hover:text-[#00b4a0] hover:border-[#00b4a0]/40'
                                     }`}
                                 >
-                                    {p.label}
+                                    {t(p.label)}
                                 </button>
                             ))}
                         </div>
@@ -310,20 +312,20 @@ export default function DateRangePicker({ startDate, endDate, onChange, presetsE
                                     : 'text-gray-500 hover:bg-gray-100 disabled:hover:bg-transparent'
                             }`}
                         >
-                            Clear
+                            {t('Clear')}
                         </button>
                         <div className="flex items-center gap-2">
                             <button
                                 onClick={() => setOpen(false)}
                                 className={`px-5 py-2.5 text-sm rounded-lg transition border ${isDark ? 'text-red-400 border-red-700 hover:bg-red-900/20' : 'text-red-600 border-red-300 hover:bg-red-50'}`}
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 onClick={handleApply}
                                 className="px-5 py-2.5 text-sm bg-[#00b4a0] hover:bg-[#009d8b] text-white rounded-lg transition"
                             >
-                                Apply
+                                {t('Apply')}
                             </button>
                         </div>
                     </div>

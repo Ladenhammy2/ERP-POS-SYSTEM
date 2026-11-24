@@ -126,7 +126,7 @@ class IpBlockService
 
             SystemAlert::raise(
                 'ip_blocked', $companyId, 'warning',
-                "IP {$ip} blocked: {$reason}",
+                __('IP :ip blocked: :reason', ['ip' => $ip, 'reason' => $reason]),
                 ['ip' => $ip, 'source' => $source, 'reason' => $reason],
                 "ip:{$ip}"
             );

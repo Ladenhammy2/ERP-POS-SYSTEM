@@ -155,19 +155,19 @@ class ProductController extends Controller
     private function productIndexExportColumns(): array
     {
         return [
-            ['key' => 'name', 'label' => 'Product'],
+            ['key' => 'name', 'label' => __('Product')],
             ['key' => 'sku', 'label' => 'SKU'],
-            ['key' => 'barcode', 'label' => 'Barcode'],
-            ['key' => 'type', 'label' => 'Type', 'value' => fn ($row) => ucfirst((string) $row->type)],
-            ['key' => 'category.name', 'label' => 'Category'],
-            ['key' => 'brand.name', 'label' => 'Brand'],
-            ['key' => 'unit.name', 'label' => 'Unit'],
-            ['key' => 'supplier.name', 'label' => 'Supplier'],
-            ['key' => 'cost_price', 'label' => 'Cost', 'format' => 'money'],
-            ['key' => 'selling_price', 'label' => 'Retail Price', 'format' => 'money'],
-            ['key' => 'wholesale_price', 'label' => 'Wholesale Price', 'format' => 'money'],
-            ['key' => 'is_active', 'label' => 'Status', 'value' => fn ($row) => $row->is_active ? 'Active' : 'Inactive'],
-            ['key' => 'created_at', 'label' => 'Added On', 'format' => 'datetime'],
+            ['key' => 'barcode', 'label' => __('Barcode')],
+            ['key' => 'type', 'label' => __('Type'), 'value' => fn ($row) => ucfirst((string) $row->type)],
+            ['key' => 'category.name', 'label' => __('Category')],
+            ['key' => 'brand.name', 'label' => __('Brand')],
+            ['key' => 'unit.name', 'label' => __('Unit')],
+            ['key' => 'supplier.name', 'label' => __('Supplier')],
+            ['key' => 'cost_price', 'label' => __('Cost'), 'format' => 'money'],
+            ['key' => 'selling_price', 'label' => __('Retail Price'), 'format' => 'money'],
+            ['key' => 'wholesale_price', 'label' => __('Wholesale Price'), 'format' => 'money'],
+            ['key' => 'is_active', 'label' => __('Status'), 'value' => fn ($row) => $row->is_active ? 'Active' : 'Inactive'],
+            ['key' => 'created_at', 'label' => __('Added On'), 'format' => 'datetime'],
         ];
     }
 
@@ -432,7 +432,7 @@ class ProductController extends Controller
         if (! empty($validated['barcode'])
             && Product::where('barcode', $validated['barcode'])->exists()) {
             return response()->json([
-                'message' => 'The barcode has already been taken.',
+                'message' => __('The barcode has already been taken.'),
                 'errors' => ['barcode' => ['The barcode has already been taken.']],
             ], 422);
         }
@@ -442,7 +442,7 @@ class ProductController extends Controller
         if (! empty($validated['sku'])
             && Product::where('sku', $validated['sku'])->exists()) {
             return response()->json([
-                'message' => 'The sku has already been taken.',
+                'message' => __('The sku has already been taken.'),
                 'errors' => ['sku' => ['The sku has already been taken.']],
             ], 422);
         }
@@ -469,7 +469,7 @@ class ProductController extends Controller
         }
 
         return response()->json([
-            'message' => 'Product created successfully',
+            'message' => __('Product created successfully'),
             'data' => $product->load(['category', 'brand', 'unit', 'supplier', 'warrantyPolicy', 'masterProductStock']),
         ], 201);
     }
@@ -550,7 +550,7 @@ class ProductController extends Controller
                 ->exists();
             if ($dupe) {
                 return response()->json([
-                    'message' => 'The barcode has already been taken.',
+                    'message' => __('The barcode has already been taken.'),
                     'errors' => ['barcode' => ['The barcode has already been taken.']],
                 ], 422);
             }
@@ -560,7 +560,7 @@ class ProductController extends Controller
         if (!empty($validated['sku'])
             && Product::where('sku', $validated['sku'])->whereKeyNot($product->id)->exists()) {
             return response()->json([
-                'message' => 'The sku has already been taken.',
+                'message' => __('The sku has already been taken.'),
                 'errors' => ['sku' => ['The sku has already been taken.']],
             ], 422);
         }
@@ -594,7 +594,7 @@ class ProductController extends Controller
         }
 
         return response()->json([
-            'message' => 'Product updated successfully',
+            'message' => __('Product updated successfully'),
             'data' => $product->fresh()->load(['category', 'brand', 'unit', 'supplier', 'warrantyPolicy', 'masterProductStock']),
         ]);
     }
@@ -612,7 +612,7 @@ class ProductController extends Controller
 
         if ($hasSaleItems || $hasPurchaseItems || $hasOpeningStock || $hasStockAdjustments || $hasCurrentStock) {
             return response()->json([
-                'message' => 'Cannot delete item, it has stock record data.',
+                'message' => __('Cannot delete item, it has stock record data.'),
             ], 422);
         }
 
@@ -625,7 +625,7 @@ class ProductController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $name);
         });
 
-        return response()->json(['message' => 'Product deleted successfully']);
+        return response()->json(['message' => __('Product deleted successfully')]);
     }
 
     /**
@@ -648,7 +648,7 @@ class ProductController extends Controller
         }
 
         return response()->json([
-            'message' => "The {$field} has already been taken.",
+            'message' => __('The :p1 has already been taken.', ['p1' => $field]),
             'errors' => [$field => ["The {$field} has already been taken."]],
         ], 422);
     }

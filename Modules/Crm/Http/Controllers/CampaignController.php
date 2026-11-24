@@ -26,15 +26,15 @@ class CampaignController extends Controller
     protected function indexExportColumns(): array
     {
         return [
-            ['key' => 'name', 'label' => 'Name'],
-            ['key' => 'campaign_type', 'label' => 'Type'],
-            ['key' => 'target_type', 'label' => 'Audience'],
-            ['key' => 'total_recipients', 'label' => 'Recipients'],
-            ['key' => 'sent_count', 'label' => 'Sent'],
-            ['key' => 'failed_count', 'label' => 'Failed'],
-            ['key' => 'pending_count', 'label' => 'Pending'],
-            ['key' => 'status', 'label' => 'Status'],
-            ['key' => 'scheduled_at', 'label' => 'Scheduled', 'format' => 'datetime'],
+            ['key' => 'name', 'label' => __('Name')],
+            ['key' => 'campaign_type', 'label' => __('Type')],
+            ['key' => 'target_type', 'label' => __('Audience')],
+            ['key' => 'total_recipients', 'label' => __('Recipients')],
+            ['key' => 'sent_count', 'label' => __('Sent')],
+            ['key' => 'failed_count', 'label' => __('Failed')],
+            ['key' => 'pending_count', 'label' => __('Pending')],
+            ['key' => 'status', 'label' => __('Status')],
+            ['key' => 'scheduled_at', 'label' => __('Scheduled'), 'format' => 'datetime'],
         ];
     }
 
@@ -101,7 +101,7 @@ class CampaignController extends Controller
         // launched) the campaign; replaying must not re-enqueue recipients.
         if ($existing = Idempotent::existing(CrmCampaign::class, $request)) {
             return response()->json([
-                'message' => 'Campaign already created.',
+                'message' => __('Campaign already created.'),
                 'data' => $existing->fresh(),
                 'replayed' => true,
             ], 200);
@@ -149,7 +149,7 @@ class CampaignController extends Controller
         }));
 
         return response()->json([
-            'message' => 'Campaign created.',
+            'message' => __('Campaign created.'),
             'data' => $campaign->fresh(),
         ], 201);
     }
@@ -167,7 +167,7 @@ class CampaignController extends Controller
         $this->assertCompanyWide();
 
         if (! in_array($campaign->status, ['draft', 'scheduled'])) {
-            return response()->json(['message' => 'Only draft or scheduled campaigns can be edited.'], 422);
+            return response()->json(['message' => __('Only draft or scheduled campaigns can be edited.')], 422);
         }
 
         $oldValues = $campaign->getAttributes();
@@ -196,7 +196,7 @@ class CampaignController extends Controller
             $this->logAudit('updated', $campaign, $oldValues);
         });
 
-        return response()->json(['message' => 'Campaign updated.', 'data' => $campaign->fresh()]);
+        return response()->json(['message' => __('Campaign updated.'), 'data' => $campaign->fresh()]);
     }
 
     /**
@@ -208,7 +208,7 @@ class CampaignController extends Controller
         $this->assertCompanyWide();
 
         if ($campaign->status !== 'scheduled') {
-            return response()->json(['message' => 'Only scheduled campaigns can be cancelled.'], 422);
+            return response()->json(['message' => __('Only scheduled campaigns can be cancelled.')], 422);
         }
 
         DB::transaction(function () use ($campaign) {
@@ -217,7 +217,7 @@ class CampaignController extends Controller
             $this->logAudit('cancelled', $campaign);
         });
 
-        return response()->json(['message' => 'Campaign cancelled and returned to draft.', 'data' => $campaign->fresh()]);
+        return response()->json(['message' => __('Campaign cancelled and returned to draft.'), 'data' => $campaign->fresh()]);
     }
 
     public function destroy(CrmCampaign $campaign): JsonResponse
@@ -228,7 +228,7 @@ class CampaignController extends Controller
         // record — the only deletable state is a draft. Scheduled campaigns
         // must be cancelled back to draft first.
         if ($campaign->status !== 'draft') {
-            return response()->json(['message' => 'Only draft campaigns can be deleted — cancel a scheduled campaign first; sent campaigns are kept as the delivery record.'], 422);
+            return response()->json(['message' => __('Only draft campaigns can be deleted — cancel a scheduled campaign first; sent campaigns are kept as the delivery record.')], 422);
         }
 
         DB::transaction(function () use ($campaign) {
@@ -236,7 +236,7 @@ class CampaignController extends Controller
             $campaign->delete();
         });
 
-        return response()->json(['message' => 'Campaign deleted.']);
+        return response()->json(['message' => __('Campaign deleted.')]);
     }
 
     /**
@@ -248,7 +248,7 @@ class CampaignController extends Controller
         $this->assertCompanyWide();
 
         if (! in_array($campaign->status, ['draft', 'scheduled'])) {
-            return response()->json(['message' => 'Campaign already launched.'], 422);
+            return response()->json(['message' => __('Campaign already launched.')], 422);
         }
 
         $count = DB::transaction(function () use ($campaign, $dispatch) {
@@ -259,7 +259,7 @@ class CampaignController extends Controller
             return $count;
         });
 
-        return response()->json(['message' => "Campaign launched — {$count} recipient(s) enqueued.", 'data' => $campaign->fresh()]);
+        return response()->json(['message' => __('Campaign launched — :count recipient(s) enqueued.', ['count' => $count]), 'data' => $campaign->fresh()]);
     }
 
     public function analytics(CrmCampaign $campaign): JsonResponse

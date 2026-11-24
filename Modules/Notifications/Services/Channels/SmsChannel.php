@@ -32,7 +32,7 @@ class SmsChannel
         $cfg = $settings->sms_config ?? [];
 
         if (empty($cfg['url'])) {
-            throw new RuntimeException('SMS gateway URL is not configured.');
+            throw new RuntimeException(__('SMS gateway URL is not configured.'));
         }
 
         $params = array_merge($cfg['extra_params'] ?? [], [
@@ -57,13 +57,13 @@ class SmsChannel
             : $request->post($cfg['url'], $params);
 
         if ($response->failed()) {
-            throw new RuntimeException("SMS gateway HTTP {$response->status()}: ".self::excerpt($response->body()));
+            throw new RuntimeException(__('SMS gateway HTTP :status: :body', ['status' => $response->status(), 'body' => self::excerpt($response->body())]));
         }
 
         if (! empty($cfg['success_field'])) {
             $value = data_get($response->json(), $cfg['success_field']);
             if ((string) $value !== (string) ($cfg['success_value'] ?? 'success')) {
-                throw new RuntimeException('SMS gateway rejected the message: '.self::excerpt($response->body()));
+                throw new RuntimeException(__('SMS gateway rejected the message: :body', ['body' => self::excerpt($response->body())]));
             }
         }
     }

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
-import { KpiCard, Button } from '../../../../components/shared';
+import { KpiCard, Button, useT } from '../../../../components/shared';
 import Modal from '../../../../components/shared/Modal';
 import useServerTable from '../../../../components/shared/useServerTable';
 import { FileText, Clock, CheckCircle, XCircle, AlertTriangle, Upload, Settings } from 'lucide-react';
@@ -16,6 +16,7 @@ export default function DocumentPage({ permissions = [], onReview, onView, onMan
     const [rejectReason, setRejectReason] = useState('');
     const [actionLoading, setActionLoading] = useState(false);
     const toast = useToast();
+    const t = useT();
 
     const tabParams = {
         pending: { status: 'pending_review' },
@@ -36,7 +37,7 @@ export default function DocumentPage({ permissions = [], onReview, onView, onMan
             const res = await axios.get('api/documents/dashboard');
             setStats(res.data.data || {});
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load document statistics');
+            toast.error(err.response?.data?.message || t('Failed to load document statistics'));
         }
     };
 
@@ -48,23 +49,23 @@ export default function DocumentPage({ permissions = [], onReview, onView, onMan
     useEffect(() => { fetchStats(); }, []);
 
     const tabs = [
-        { key: 'all', label: 'All', count: stats.total || 0 },
-        { key: 'pending', label: 'Pending Review', count: stats.pending_review || 0 },
-        { key: 'approved', label: 'Approved', count: stats.approved || 0 },
-        { key: 'rejected', label: 'Rejected', count: stats.rejected || 0 },
-        { key: 'changes', label: 'Changes Requested', count: stats.changes_requested || 0 },
-        { key: 'expiring', label: 'Expiring Soon', count: stats.expiring_soon || 0 },
-        { key: 'expired', label: 'Expired', count: stats.expired || 0 },
+        { key: 'all', label: t('All'), count: stats.total || 0 },
+        { key: 'pending', label: t('Pending Review'), count: stats.pending_review || 0 },
+        { key: 'approved', label: t('Approved'), count: stats.approved || 0 },
+        { key: 'rejected', label: t('Rejected'), count: stats.rejected || 0 },
+        { key: 'changes', label: t('Changes Requested'), count: stats.changes_requested || 0 },
+        { key: 'expiring', label: t('Expiring Soon'), count: stats.expiring_soon || 0 },
+        { key: 'expired', label: t('Expired'), count: stats.expired || 0 },
     ];
 
     const handleApprove = async (doc) => {
         setActionLoading(true);
         try {
             await axios.post(`api/documents/${doc.id}/approve`);
-            toast.success('Document approved');
+            toast.success(t('Document approved'));
             refreshData();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to approve');
+            toast.error(err.response?.data?.message || t('Failed to approve'));
         } finally {
             setActionLoading(false);
         }
@@ -72,16 +73,16 @@ export default function DocumentPage({ permissions = [], onReview, onView, onMan
 
     const handleReject = async () => {
         if (!rejecting) return;
-        if (!rejectReason.trim()) { toast.error('Reason is required'); return; }
+        if (!rejectReason.trim()) { toast.error(t('Reason is required')); return; }
         setActionLoading(true);
         try {
             await axios.post(`api/documents/${rejecting.id}/reject`, { reason: rejectReason });
-            toast.success('Document rejected');
+            toast.success(t('Document rejected'));
             setRejecting(null);
             setRejectReason('');
             refreshData();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to reject');
+            toast.error(err.response?.data?.message || t('Failed to reject'));
         } finally {
             setActionLoading(false);
         }
@@ -91,20 +92,20 @@ export default function DocumentPage({ permissions = [], onReview, onView, onMan
         <div className="space-y-6">
             {/* KPI Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-                <KpiCard title="Pending Review" value={stats.pending_review || 0} icon={Clock} color="amber" />
-                <KpiCard title="Approved" value={stats.approved || 0} icon={CheckCircle} color="green" />
-                <KpiCard title="Rejected" value={stats.rejected || 0} icon={XCircle} color="red" />
-                <KpiCard title="Expiring Soon" value={stats.expiring_soon || 0} icon={AlertTriangle} color="orange" />
-                <KpiCard title="Expired" value={stats.expired || 0} icon={XCircle} color="red" />
-                <KpiCard title="Missing Required" value={stats.missing_required || 0} icon={FileText} color="indigo" />
+                <KpiCard title={t('Pending Review')} value={stats.pending_review || 0} icon={Clock} color="amber" />
+                <KpiCard title={t('Approved')} value={stats.approved || 0} icon={CheckCircle} color="green" />
+                <KpiCard title={t('Rejected')} value={stats.rejected || 0} icon={XCircle} color="red" />
+                <KpiCard title={t('Expiring Soon')} value={stats.expiring_soon || 0} icon={AlertTriangle} color="orange" />
+                <KpiCard title={t('Expired')} value={stats.expired || 0} icon={XCircle} color="red" />
+                <KpiCard title={t('Missing Required')} value={stats.missing_required || 0} icon={FileText} color="indigo" />
             </div>
 
             {/* Action bar */}
             <div className="flex items-center justify-between">
-                <h3 className="text-lg font-semibold text-slate-800 dark:text-white">Documents</h3>
+                <h3 className="text-lg font-semibold text-slate-800 dark:text-white">{t('Documents')}</h3>
                 {onManageTypes && (
                     <Button variant="outline" icon={Settings} onClick={onManageTypes}>
-                        Document Types
+                        {t('Document Types')}
                     </Button>
                 )}
             </div>
@@ -121,7 +122,7 @@ export default function DocumentPage({ permissions = [], onReview, onView, onMan
                                 : 'border-transparent text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200'
                         }`}
                     >
-                        {tab.label} <span className="ml-1 text-xs">({tab.count})</span>
+                        {t(tab.label)} <span className="ml-1 text-xs">({tab.count})</span>
                     </button>
                 ))}
             </div>
@@ -141,24 +142,24 @@ export default function DocumentPage({ permissions = [], onReview, onView, onMan
                 <Modal
                     isOpen={!!rejecting}
                     onClose={() => { setRejecting(null); setRejectReason(''); }}
-                    title={`Reject: ${rejecting.document_type?.name || 'Document'}`}
+                    title={t('Reject: {name}', { name: rejecting.document_type?.name || t('Document') })}
                     size="md"
                 >
                     <div className="space-y-4">
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Reason *</label>
+                            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Reason')} *</label>
                             <textarea
                                 value={rejectReason}
                                 onChange={(e) => setRejectReason(e.target.value)}
                                 rows={3}
                                 className={inputClass}
-                                placeholder="Explain why this document is being rejected..."
+                                placeholder={t('Explain why this document is being rejected...')}
                                 autoFocus
                             />
                         </div>
                         <div className="flex justify-end gap-3">
-                            <Button variant="danger_outline" onClick={() => { setRejecting(null); setRejectReason(''); }}>Cancel</Button>
-                            <Button variant="primary" loading={actionLoading} onClick={handleReject}>Reject Document</Button>
+                            <Button variant="danger_outline" onClick={() => { setRejecting(null); setRejectReason(''); }}>{t('Cancel')}</Button>
+                            <Button variant="primary" loading={actionLoading} onClick={handleReject}>{t('Reject Document')}</Button>
                         </div>
                     </div>
                 </Modal>

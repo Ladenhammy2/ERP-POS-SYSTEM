@@ -292,7 +292,7 @@
                     @if($logoBase64)
                         <img src="data:{{ $logoMime ?? 'image/png' }};base64,{{ $logoBase64 }}" alt="Company Logo" class="logo">
                     @else
-                        <div class="logo-placeholder">LOGO</div>
+                        <div class="logo-placeholder">{{ __('LOGO') }}</div>
                     @endif
                     <div style="margin-top: 12px;">
                         <div class="company-name">{{ $company?->name ?? 'Company' }}</div>
@@ -308,7 +308,7 @@
                     </div>
                 </td>
                 <td style="width: 40%; text-align: right;">
-                    <div class="proforma-title">PROFORMA INVOICE</div>
+                    <div class="proforma-title">{{ __('PROFORMA INVOICE') }}</div>
                     <div class="proforma-no">{{ $proforma->proforma_number }}</div>
                     <div class="proforma-meta">
                         Date: {{ $proforma->proforma_date?->format($dateFormat) }}<br>
@@ -338,7 +338,7 @@
         <table class="billing-table">
             <tr>
                 <td>
-                    <div class="section-label">Bill To</div>
+                    <div class="section-label">{{ __('Bill To') }}</div>
                     @if($proforma->customer)
                         <div class="customer-name">{{ $proforma->customer->name }}</div>
                         <div class="customer-info">
@@ -349,11 +349,11 @@
                             @if($proforma->customer->tax_number)Tax No: {{ $proforma->customer->tax_number }}@endif
                         </div>
                     @else
-                        <div class="customer-name">Walk-in Customer</div>
+                        <div class="customer-name">{{ __('Walk-in Customer') }}</div>
                     @endif
                 </td>
                 <td style="text-align: right;">
-                    <div class="section-label">Prepared By</div>
+                    <div class="section-label">{{ __('Prepared By') }}</div>
                     <div class="customer-info">
                         {{ $proforma->salesPerson?->name ?? $proforma->creator?->name ?? 'System' }}
                     </div>
@@ -366,13 +366,13 @@
         <thead>
             <tr>
                 <th style="width: 5%;">#</th>
-                <th style="width: 33%;">Product</th>
-                <th style="width: 12%;" class="center">Stock Status</th>
+                <th style="width: 33%;">{{ __('Product') }}</th>
+                <th style="width: 12%;" class="center">{{ __('Stock Status') }}</th>
                 <th style="width: 10%;" class="right">Qty</th>
-                <th style="width: 12%;" class="right">Unit Price</th>
-                <th style="width: 10%;" class="right">Discount</th>
+                <th style="width: 12%;" class="right">{{ __('Unit Price') }}</th>
+                <th style="width: 10%;" class="right">{{ __('Discount') }}</th>
                 <th style="width: 8%;" class="right">Tax</th>
-                <th style="width: 15%;" class="right">Line Total</th>
+                <th style="width: 15%;" class="right">{{ __('Line Total') }}</th>
             </tr>
         </thead>
         <tbody>
@@ -387,7 +387,7 @@
                     </td>
                     <td class="center">
                         @if($item->out_of_stock)
-                            <span class="stock-badge stock-out">Out of Stock</span>
+                            <span class="stock-badge stock-out">{{ __('Out of Stock') }}</span>
                         @elseif($item->product?->track_stock)
                             <span class="stock-badge stock-in">{{ $fmtNum($item->available_qty) }} Avail</span>
                         @else
@@ -413,37 +413,37 @@
     <div class="totals-section">
         <table class="totals-table">
             <tr>
-                <td class="label">Gross Subtotal</td>
+                <td class="label">{{ __('Gross Subtotal') }}</td>
                 <td class="value">{{ $fmt($proforma->gross_subtotal) }}</td>
             </tr>
             @if((float) $proforma->discount_total > 0)
             <tr>
-                <td class="label">Total Discount</td>
+                <td class="label">{{ __('Total Discount') }}</td>
                 <td class="value">-{{ $fmt($proforma->discount_total) }}</td>
             </tr>
             @endif
             <tr>
-                <td class="label">Net Subtotal</td>
+                <td class="label">{{ __('Net Subtotal') }}</td>
                 <td class="value">{{ $fmt($proforma->net_subtotal) }}</td>
             </tr>
             <tr>
-                <td class="label">Total Tax</td>
+                <td class="label">{{ __('Total Tax') }}</td>
                 <td class="value">{{ $fmt($proforma->tax_total) }}</td>
             </tr>
             @if((float) $proforma->invoice_discount_amount > 0)
             <tr>
-                <td class="label">Invoice Discount</td>
+                <td class="label">{{ __('Invoice Discount') }}</td>
                 <td class="value">-{{ $fmt($proforma->invoice_discount_amount) }}</td>
             </tr>
             @endif
             @if((float) $proforma->order_tax_amount > 0)
             <tr>
-                <td class="label">Order Tax</td>
+                <td class="label">{{ __('Order Tax') }}</td>
                 <td class="value">{{ $fmt($proforma->order_tax_amount) }}</td>
             </tr>
             @endif
             <tr class="grand-total">
-                <td class="label">Grand Total</td>
+                <td class="label">{{ __('Grand Total') }}</td>
                 <td class="value">{{ $fmt($proforma->grand_total) }}</td>
             </tr>
         </table>
@@ -451,7 +451,7 @@
 
     @if($proforma->payment_terms)
     <div class="terms-section">
-        <h4>Payment Terms</h4>
+        <h4>{{ __('Payment Terms') }}</h4>
         <p>{{ $proforma->payment_terms }}</p>
     </div>
     @endif

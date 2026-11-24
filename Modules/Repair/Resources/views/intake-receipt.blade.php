@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-    <title>Repair Intake — {{ $job->job_sheet_no }}</title>
+    <title>{{ __('Repair Intake') }} — {{ $job->job_sheet_no }}</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 11px; color: #374151; padding: 16mm; }
@@ -31,9 +31,9 @@
         <div class="company">{{ $company->name ?? 'Company' }}</div>
         @if($company?->address)<div>{{ $company->address }}</div>@endif
         @if($company?->phone)<div>{{ $company->phone }}</div>@endif
-        <div class="doc-title">Repair Intake Receipt</div>
+        <div class="doc-title">{{ __('Repair Intake Receipt') }}</div>
         <div class="job-no">{{ $job->job_sheet_no }}</div>
-        <div>Received: {{ $job->created_at?->format('Y-m-d H:i') }}</div>
+        <div>{{ __('Received') }}: {{ $job->created_at?->format('Y-m-d H:i') }}</div>
     </div>
 
     @if($barcodeSvg)
@@ -41,27 +41,27 @@
     @endif
 
     <div class="section">
-        <div class="section-title">Customer</div>
+        <div class="section-title">{{ __('Customer') }}</div>
         <table class="kv">
-            <tr><td class="k">Name</td><td class="v">{{ $job->customer?->name }}</td></tr>
-            @if($job->customer?->phone)<tr><td class="k">Phone</td><td class="v">{{ $job->customer->phone }}</td></tr>@endif
-            @if($job->customer?->email)<tr><td class="k">Email</td><td class="v">{{ $job->customer->email }}</td></tr>@endif
+            <tr><td class="k">{{ __('Name') }}</td><td class="v">{{ $job->customer?->name }}</td></tr>
+            @if($job->customer?->phone)<tr><td class="k">{{ __('Phone') }}</td><td class="v">{{ $job->customer->phone }}</td></tr>@endif
+            @if($job->customer?->email)<tr><td class="k">{{ __('Email') }}</td><td class="v">{{ $job->customer->email }}</td></tr>@endif
         </table>
     </div>
 
     <div class="section">
-        <div class="section-title">Device</div>
+        <div class="section-title">{{ __('Device') }}</div>
         <table class="kv">
-            <tr><td class="k">Brand / Model</td><td class="v">{{ trim(($job->brand?->name ?? '').' '.($job->deviceModel?->name ?? '')) ?: '—' }}</td></tr>
-            @if($job->serial_imei)<tr><td class="k">Serial / IMEI</td><td class="v">{{ $job->serial_imei }}</td></tr>@endif
-            @if($job->has_password)<tr><td class="k">Password / Pattern</td><td class="v">Provided (secured)</td></tr>@endif
-            @if($job->condition_notes)<tr><td class="k">Condition</td><td class="v">{{ $job->condition_notes }}</td></tr>@endif
+            <tr><td class="k">{{ __('Brand / Model') }}</td><td class="v">{{ trim(($job->brand?->name ?? '').' '.($job->deviceModel?->name ?? '')) ?: '—' }}</td></tr>
+            @if($job->serial_imei)<tr><td class="k">{{ __('Serial / IMEI') }}</td><td class="v">{{ $job->serial_imei }}</td></tr>@endif
+            @if($job->has_password)<tr><td class="k">{{ __('Password / Pattern') }}</td><td class="v">{{ __('Provided (secured)') }}</td></tr>@endif
+            @if($job->condition_notes)<tr><td class="k">{{ __('Condition') }}</td><td class="v">{{ $job->condition_notes }}</td></tr>@endif
         </table>
     </div>
 
     @if($job->checklist_results)
         <div class="section">
-            <div class="section-title">Intake Checklist</div>
+            <div class="section-title">{{ __('Intake Checklist') }}</div>
             <table class="checklist">
                 @foreach($job->checklist_results as $item)
                     <tr>
@@ -75,35 +75,35 @@
 
     @if($job->issue_description)
         <div class="section">
-            <div class="section-title">Reported Issue</div>
+            <div class="section-title">{{ __('Reported Issue') }}</div>
             <div>{{ $job->issue_description }}</div>
         </div>
     @endif
 
     <div class="section">
-        <div class="section-title">Service</div>
+        <div class="section-title">{{ __('Service') }}</div>
         <table class="kv">
-            <tr><td class="k">Status</td><td class="v"><span class="status-pill">{{ $job->status?->name }}</span></td></tr>
-            @if($job->technician)<tr><td class="k">Technician</td><td class="v">{{ $job->technician->name }}</td></tr>@endif
-            @if($job->expected_delivery_at)<tr><td class="k">Expected delivery</td><td class="v">{{ $job->expected_delivery_at->format('Y-m-d') }}</td></tr>@endif
-            @if($job->estimated_charge !== null)<tr><td class="k">Estimated charge</td><td class="v">{{ number_format((float) $job->estimated_charge, 2) }}</td></tr>@endif
+            <tr><td class="k">{{ __('Status') }}</td><td class="v"><span class="status-pill">{{ $job->status?->name }}</span></td></tr>
+            @if($job->technician)<tr><td class="k">{{ __('Technician') }}</td><td class="v">{{ $job->technician->name }}</td></tr>@endif
+            @if($job->expected_delivery_at)<tr><td class="k">{{ __('Expected delivery') }}</td><td class="v">{{ $job->expected_delivery_at->format('Y-m-d') }}</td></tr>@endif
+            @if($job->estimated_charge !== null)<tr><td class="k">{{ __('Estimated charge') }}</td><td class="v">{{ number_format((float) $job->estimated_charge, 2) }}</td></tr>@endif
         </table>
     </div>
 
     @if($settings->terms_and_conditions)
         <div class="section">
-            <div class="section-title">Terms &amp; Conditions</div>
+            <div class="section-title">{{ __('Terms & Conditions') }}</div>
             <div class="terms">{{ $settings->terms_and_conditions }}</div>
         </div>
     @endif
 
     <table class="sig">
         <tr>
-            <td style="padding-right:20px;"><div class="line">Customer Signature</div></td>
-            <td style="padding-left:20px;"><div class="line">Received By</div></td>
+            <td style="padding-right:20px;"><div class="line">{{ __('Customer Signature') }}</div></td>
+            <td style="padding-left:20px;"><div class="line">{{ __('Received By') }}</div></td>
         </tr>
     </table>
 
-    <div class="footer">Keep this receipt — present it (or the code above) to collect your device.</div>
+    <div class="footer">{{ __('Keep this receipt — present it (or the code above) to collect your device.') }}</div>
 </body>
 </html>

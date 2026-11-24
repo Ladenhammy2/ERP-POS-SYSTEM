@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Unsubscribe</title>
+    <title>{{ __('Unsubscribe') }}</title>
     <style>
         body { font-family: system-ui, sans-serif; background: #f3f4f6; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
         .card { background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.1); padding: 2rem; max-width: 26rem; text-align: center; }
@@ -17,21 +17,21 @@
 <body>
     <div class="card">
         @if (!empty($done))
-            <h1 class="ok">Unsubscribed</h1>
-            <p>You have been removed from our marketing messages. You may still receive transactional updates about your account.</p>
+            <h1 class="ok">{{ __('Unsubscribed') }}</h1>
+            <p>{{ __('You have been removed from our marketing messages. You may still receive transactional updates about your account.') }}</p>
         @elseif ($already)
-            <h1>Already unsubscribed</h1>
-            <p>This address was already removed from our marketing messages.</p>
+            <h1>{{ __('Already unsubscribed') }}</h1>
+            <p>{{ __('This address was already removed from our marketing messages.') }}</p>
         @elseif ($found)
-            <h1>Unsubscribe from marketing messages?</h1>
-            <p>Click below to stop receiving marketing emails and SMS messages from us.</p>
+            <h1>{{ __('Unsubscribe from marketing messages?') }}</h1>
+            <p>{{ __('Click below to stop receiving marketing emails and SMS messages from us.') }}</p>
             <form method="POST" action="{{ url('/crm/unsubscribe/'.$token) }}">
                 @csrf
-                <button type="submit">Unsubscribe</button>
+                <button type="submit">{{ __('Unsubscribe') }}</button>
             </form>
         @else
-            <h1>Link not valid</h1>
-            <p>This unsubscribe link is invalid or has expired.</p>
+            <h1>{{ __('Link not valid') }}</h1>
+            <p>{{ __('This unsubscribe link is invalid or has expired.') }}</p>
         @endif
     </div>
 </body>

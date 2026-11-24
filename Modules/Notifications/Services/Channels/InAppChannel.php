@@ -21,7 +21,7 @@ class InAppChannel
         // system alert but came from a colleague must say so.
         $message = $log->message_body;
         if (! empty($payload['manual']) && ! empty($payload['sent_by'])) {
-            $message = "[Sent by {$payload['sent_by']}] " . $message;
+            $message = __('[Sent by :name] ', ['name' => $payload['sent_by']]) . $message;
         }
 
         DB::table('notifications')->insert([

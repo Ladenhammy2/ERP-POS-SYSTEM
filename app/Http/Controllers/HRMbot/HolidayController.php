@@ -54,9 +54,9 @@ class HolidayController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'name', 'label' => 'Name', 'value' => fn($row) => $row->name],
-            ['name' => 'holiday_date', 'label' => 'Date', 'value' => fn($row) => $row->holiday_date, 'format' => 'date'],
-            ['name' => 'is_recurring', 'label' => 'Recurring', 'value' => fn($row) => $row->is_recurring ? 'Yes' : 'No'],
+            ['name' => 'name', 'label' => __('Name'), 'value' => fn($row) => $row->name],
+            ['name' => 'holiday_date', 'label' => __('Date'), 'value' => fn($row) => $row->holiday_date, 'format' => 'date'],
+            ['name' => 'is_recurring', 'label' => __('Recurring'), 'value' => fn($row) => $row->is_recurring ? 'Yes' : 'No'],
         ];
     }
 
@@ -87,7 +87,7 @@ class HolidayController extends Controller
         $impacted = $this->notifyImpactedOwners([$holiday->holiday_date->toDateString()], 'declared', $holiday->name);
 
         return response()->json([
-            'message' => 'Holiday created successfully',
+            'message' => __('Holiday created successfully'),
             'data' => $holiday,
         ] + $impacted, 201);
     }
@@ -115,7 +115,7 @@ class HolidayController extends Controller
         $impacted = $this->notifyImpactedOwners($dates, 'moved', $holiday->name);
 
         return response()->json([
-            'message' => 'Holiday updated successfully',
+            'message' => __('Holiday updated successfully'),
             'data' => $holiday->fresh(),
         ] + $impacted);
     }
@@ -130,7 +130,7 @@ class HolidayController extends Controller
         BranchScope::assertCanViewCompanyLevel();
 
         if ($holiday->status === 'withdrawn') {
-            return response()->json(['message' => 'That holiday is already withdrawn.'], 422);
+            return response()->json(['message' => __('That holiday is already withdrawn.')], 422);
         }
 
         $validated = $request->validate([
@@ -146,7 +146,7 @@ class HolidayController extends Controller
         $this->logAudit('withdrawn', $holiday, $oldValues, $holiday->fresh()->getAttributes());
         $impacted = $this->notifyImpactedOwners([$holiday->holiday_date->toDateString()], 'withdrawn', $holiday->name);
 
-        return response()->json(['message' => 'Holiday withdrawn', 'data' => $holiday->fresh()] + $impacted);
+        return response()->json(['message' => __('Holiday withdrawn'), 'data' => $holiday->fresh()] + $impacted);
     }
 
     public function destroy(Holiday $holiday): JsonResponse
@@ -161,7 +161,7 @@ class HolidayController extends Controller
 
         $this->logAudit('deleted', null, $oldValues, null, $holidayName);
 
-        return response()->json(['message' => 'Holiday deleted successfully'] + $impacted);
+        return response()->json(['message' => __('Holiday deleted successfully')] + $impacted);
     }
 
     /**

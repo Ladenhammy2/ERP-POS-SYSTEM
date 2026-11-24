@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../components/shared/ToastProvider';
-import { useLiveRefresh } from '../../components/shared';
+import { useLiveRefresh, useT } from '../../components/shared';
 import Button from '../../components/shared/Button';
 import { useDateFormatter } from '../../components/shared/useDateFormatter';
 import { sanitizeHtml } from '../../components/shared/sanitizeHtml';
@@ -38,13 +38,14 @@ export default function MyWeeklyPlanViewPage({ planId, onBack }) {
     const [plan, setPlan] = useState(null);
     const [loading, setLoading] = useState(true);
     const toast = useToast();
+    const t = useT();
 
     const fetchPlan = useCallback(({ silent = false } = {}) => {
         if (!planId) return;
         if (!silent) setLoading(true);
         axios.get(`api/self/weekly-plans/${planId}`)
             .then((res) => setPlan(res.data.data))
-            .catch(() => { if (!silent) toast.error('Failed to load plan'); })
+            .catch(() => { if (!silent) toast.error(t('Failed to load plan')); })
             .finally(() => { if (!silent) setLoading(false); });
     }, [planId, toast]);
 
@@ -54,8 +55,8 @@ export default function MyWeeklyPlanViewPage({ planId, onBack }) {
     if (loading) {
         return (
             <div className="space-y-6">
-                <Button onClick={onBack} icon={ArrowLeft} variant="secondary">Back to My Weekly Plans</Button>
-                <p className="text-slate-500 dark:text-slate-400 text-sm">Loading plan...</p>
+                <Button onClick={onBack} icon={ArrowLeft} variant="secondary">{t('Back to My Weekly Plans')}</Button>
+                <p className="text-slate-500 dark:text-slate-400 text-sm">{t('Loading plan...')}</p>
             </div>
         );
     }
@@ -63,8 +64,8 @@ export default function MyWeeklyPlanViewPage({ planId, onBack }) {
     if (!plan) {
         return (
             <div className="space-y-6">
-                <Button onClick={onBack} icon={ArrowLeft} variant="secondary">Back to My Weekly Plans</Button>
-                <p className="text-slate-500 dark:text-slate-400 text-sm">Plan not found.</p>
+                <Button onClick={onBack} icon={ArrowLeft} variant="secondary">{t('Back to My Weekly Plans')}</Button>
+                <p className="text-slate-500 dark:text-slate-400 text-sm">{t('Plan not found.')}</p>
             </div>
         );
     }
@@ -80,26 +81,26 @@ export default function MyWeeklyPlanViewPage({ planId, onBack }) {
                         <CalendarClock className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                     </div>
                     <div>
-                        <h2 className="text-xl font-bold text-slate-800 dark:text-white">{plan.title || 'Untitled plan'}</h2>
+                        <h2 className="text-xl font-bold text-slate-800 dark:text-white">{plan.title || t('Untitled plan')}</h2>
                         <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-                            {formatDateWithDay(plan.week_start_date)} → {formatDateWithDay(plan.week_end_date)} · {statusLabels[plan.status] || plan.status}
+                            {formatDateWithDay(plan.week_start_date)} → {formatDateWithDay(plan.week_end_date)} · {t(statusLabels[plan.status] || plan.status)}
                         </p>
                     </div>
                 </div>
-                <Button onClick={onBack} icon={ArrowLeft} variant="secondary">Back to My Weekly Plans</Button>
+                <Button onClick={onBack} icon={ArrowLeft} variant="secondary">{t('Back to My Weekly Plans')}</Button>
             </div>
 
             {(plan.plan_rejection_reason || plan.execution_rejection_reason) && (
                 <div className="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900/40 p-3 text-sm text-red-700 dark:text-red-300 space-y-1">
-                    {plan.plan_rejection_reason && <div><strong>Plan rejected:</strong> {plan.plan_rejection_reason}</div>}
-                    {plan.execution_rejection_reason && <div><strong>Execution rejected:</strong> {plan.execution_rejection_reason}</div>}
+                    {plan.plan_rejection_reason && <div><strong>{t('Plan rejected:')}</strong> {plan.plan_rejection_reason}</div>}
+                    {plan.execution_rejection_reason && <div><strong>{t('Execution rejected:')}</strong> {plan.execution_rejection_reason}</div>}
                 </div>
             )}
 
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-5">
                 {plan.notes && (
                     <div className="mb-4">
-                        <div className="text-xs text-gray-400 dark:text-slate-500">Notes</div>
+                        <div className="text-xs text-gray-400 dark:text-slate-500">{t('Notes')}</div>
                         <div className="font-medium text-gray-700 dark:text-slate-300 break-words">{plan.notes}</div>
                     </div>
                 )}
@@ -110,27 +111,27 @@ export default function MyWeeklyPlanViewPage({ planId, onBack }) {
                             <div key={group.plan_date} className="border border-gray-200 dark:border-slate-800 rounded-lg p-4 bg-white dark:bg-slate-900">
                                 <div className="flex items-center justify-between mb-3">
                                     <h5 className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">{formatDateWithDay(group.plan_date)}</h5>
-                                    <span className="text-xs text-gray-400 dark:text-slate-500">{group.entries.length} {group.entries.length === 1 ? 'visit' : 'visits'}</span>
+                                    <span className="text-xs text-gray-400 dark:text-slate-500">{group.entries.length} {group.entries.length === 1 ? t('visit') : t('visits')}</span>
                                 </div>
                                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                                     {group.entries.map((day, idx) => (
                                         <div key={day.id || idx} className="border border-gray-100 dark:border-slate-700 rounded-lg p-3 bg-slate-50/50 dark:bg-slate-800/30">
-                                            <div className="text-xs font-medium text-gray-400 dark:text-slate-500 mb-2">Visit {idx + 1}</div>
+                                            <div className="text-xs font-medium text-gray-400 dark:text-slate-500 mb-2">{t('Visit {n}', { n: idx + 1 })}</div>
                                             <div className="space-y-1 text-sm">
-                                                <div><span className="text-gray-500 dark:text-slate-400">Customer Name:</span> <span className="text-gray-700 dark:text-slate-300">{day.planned_customer?.name || day.planned_location || '—'}</span></div>
-                                                <div><span className="text-gray-500 dark:text-slate-400">Planned area:</span> <span className="text-gray-700 dark:text-slate-300">{day.planned_area || '—'}</span></div>
-                                                <div><span className="text-gray-500 dark:text-slate-400">Planned priority:</span> <span className="text-gray-700 dark:text-slate-300 capitalize">{day.planned_priority}</span></div>
-                                                <div><span className="text-gray-500 dark:text-slate-400">Planned description:</span> <span className="text-gray-700 dark:text-slate-300 whitespace-pre-wrap break-words">{day.planned_description || '—'}</span></div>
+                                                <div><span className="text-gray-500 dark:text-slate-400">{t('Customer Name:')}</span> <span className="text-gray-700 dark:text-slate-300">{day.planned_customer?.name || day.planned_location || '—'}</span></div>
+                                                <div><span className="text-gray-500 dark:text-slate-400">{t('Planned area:')}</span> <span className="text-gray-700 dark:text-slate-300">{day.planned_area || '—'}</span></div>
+                                                <div><span className="text-gray-500 dark:text-slate-400">{t('Planned priority:')}</span> <span className="text-gray-700 dark:text-slate-300 capitalize">{t(day.planned_priority)}</span></div>
+                                                <div><span className="text-gray-500 dark:text-slate-400">{t('Planned description:')}</span> <span className="text-gray-700 dark:text-slate-300 whitespace-pre-wrap break-words">{day.planned_description || '—'}</span></div>
                                                 {hasActuals && (
                                                     <>
                                                         <div className="pt-2 mt-2 border-t border-gray-100 dark:border-slate-800">
-                                                            <div className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500 mb-1">Actual</div>
+                                                            <div className="text-[11px] uppercase tracking-wide text-gray-400 dark:text-slate-500 mb-1">{t('Actual')}</div>
                                                         </div>
-                                                        <div><span className="text-gray-500 dark:text-slate-400">Customer Name:</span> <span className="text-gray-700 dark:text-slate-300">{day.actual_customer?.name || day.actual_location || '—'}</span></div>
-                                                        <div><span className="text-gray-500 dark:text-slate-400">Area:</span> <span className="text-gray-700 dark:text-slate-300">{day.actual_area || '—'}</span></div>
-                                                        <div><span className="text-gray-500 dark:text-slate-400">Priority:</span> <span className="text-gray-700 dark:text-slate-300 capitalize">{day.actual_priority || '—'}</span></div>
+                                                        <div><span className="text-gray-500 dark:text-slate-400">{t('Customer Name:')}</span> <span className="text-gray-700 dark:text-slate-300">{day.actual_customer?.name || day.actual_location || '—'}</span></div>
+                                                        <div><span className="text-gray-500 dark:text-slate-400">{t('Area:')}</span> <span className="text-gray-700 dark:text-slate-300">{day.actual_area || '—'}</span></div>
+                                                        <div><span className="text-gray-500 dark:text-slate-400">{t('Priority:')}</span> <span className="text-gray-700 dark:text-slate-300 capitalize">{t(day.actual_priority)}</span></div>
                                                         <div className="mt-1">
-                                                            <div className="text-gray-500 dark:text-slate-400 text-xs mb-0.5">Description:</div>
+                                                            <div className="text-gray-500 dark:text-slate-400 text-xs mb-0.5">{t('Description:')}</div>
                                                             <div
                                                                 className="text-gray-700 dark:text-slate-300 prose prose-sm dark:prose-invert max-w-none break-words"
                                                                 dangerouslySetInnerHTML={{ __html: day.actual_description ? sanitizeHtml(day.actual_description) : '<p>—</p>' }}
@@ -138,7 +139,7 @@ export default function MyWeeklyPlanViewPage({ planId, onBack }) {
                                                         </div>
                                                         {day.execution_notes && (
                                                             <div className="mt-1">
-                                                                <div className="text-gray-500 dark:text-slate-400 text-xs mb-0.5">Notes:</div>
+                                                                <div className="text-gray-500 dark:text-slate-400 text-xs mb-0.5">{t('Notes:')}</div>
                                                                 <div
                                                                     className="text-gray-700 dark:text-slate-300 prose prose-sm dark:prose-invert max-w-none break-words"
                                                                     dangerouslySetInnerHTML={{ __html: sanitizeHtml(day.execution_notes) }}

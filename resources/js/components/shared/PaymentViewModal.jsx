@@ -4,6 +4,7 @@ import { X, Building2, User, FileText, Calendar, Hash, CreditCard, Receipt, Penc
 import { useCurrencyFormatter, useDateFormatter, DateChooser } from './index';
 import { useEnabledModules } from '../../navigation/enabledModules';
 import { printUrl } from '../../lib/printDoc';
+import { useT } from './LocaleProvider';
 
 const PAYMENT_METHOD_LABELS = {
     CASH: 'Cash',
@@ -14,9 +15,9 @@ const PAYMENT_METHOD_LABELS = {
 };
 
 const PAYMENT_STATUS_META = {
-    UNPAID: { label: 'Unpaid', cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' },
-    PARTIALLY_PAID: { label: 'Partially Paid', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    PAID: { label: 'Paid', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    UNPAID: { label: t('Unpaid'), cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' },
+    PARTIALLY_PAID: { label: t('Partially Paid'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    PAID: { label: t('Paid'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
 };
 
 const inputCls = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500';
@@ -68,6 +69,7 @@ export default function PaymentViewModal({
 }) {
     const { formatCurrency } = useCurrencyFormatter();
     const { formatDate, toDateInputValue } = useDateFormatter();
+    const t = useT();
     const [editingPayment, setEditingPayment] = useState(null);
     const [editForm, setEditForm] = useState({ payment_date: '', amount: '', payment_method: 'CASH_UNLINKED', payment_account_id: '', reference_no: '', collected_by: '', notes: '' });
     const [savingEdit, setSavingEdit] = useState(false);
@@ -112,7 +114,7 @@ export default function PaymentViewModal({
     } = config;
 
     const party = doc?.[partyField];
-    const partyName = party?.name || `Walk-in ${partyLabel}`;
+    const partyName = party?.name || t('Walk-in {party}', { party: t(partyLabel) });
     const docNumber = doc?.[documentNumberField] || '—';
     const docDate = doc?.[dateField];
     const branch = branchField ? doc?.[branchField] : null;
@@ -197,12 +199,12 @@ export default function PaymentViewModal({
                 <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
                     <div className="flex items-center gap-2">
                         <Receipt className="w-5 h-5 text-indigo-500" />
-                        <h3 className="text-lg font-semibold text-slate-800 dark:text-white">{title}</h3>
+                        <h3 className="text-lg font-semibold text-slate-800 dark:text-white">{t(title)}</h3>
                     </div>
                     <button
                         onClick={onClose}
                         className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                        aria-label="Close"
+                        aria-label={t('Close')}
                     >
                         <X className="w-5 h-5" />
                     </button>
@@ -231,10 +233,10 @@ export default function PaymentViewModal({
                                 )}
                                 <div className="flex flex-col mt-1">
                                     {company?.phone && (
-                                        <span className="text-xs text-slate-400">Phone: {company.phone}</span>
+                                        <span className="text-xs text-slate-400">{t('Phone: {v}', { v: company.phone })}</span>
                                     )}
                                     {company?.email && (
-                                        <span className="text-xs text-slate-400">Email: {company.email}</span>
+                                        <span className="text-xs text-slate-400">{t('Email: {v}', { v: company.email })}</span>
                                     )}
                                 </div>
                             </div>
@@ -244,12 +246,12 @@ export default function PaymentViewModal({
                         <div className="text-right">
                             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400">
                                 <FileText className="w-3.5 h-3.5" />
-                                {documentLabel}
+                                {t(documentLabel)}
                             </span>
                             <p className="text-base font-bold text-slate-800 dark:text-white mt-1.5 font-mono">{docNumber}</p>
                             {paymentStatusMeta && (
                                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium mt-1 ${paymentStatusMeta.cls}`}>
-                                    {paymentStatusMeta.label}
+                                    {t(paymentStatusMeta.label)}
                                 </span>
                             )}
                         </div>
@@ -261,18 +263,18 @@ export default function PaymentViewModal({
                         <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4">
                             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 uppercase mb-2.5">
                                 <User className="w-3.5 h-3.5" />
-                                {partyLabel}
+                                {t(partyLabel)}
                             </div>
                             <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{partyName}</p>
                             <div className="mt-1.5 space-y-0.5">
                                 {party?.code && (
-                                    <p className="text-xs text-slate-400">Code: {party.code}</p>
+                                    <p className="text-xs text-slate-400">{t('Code: {v}', { v: party.code })}</p>
                                 )}
                                 {party?.phone && (
-                                    <p className="text-xs text-slate-400">Phone: {party.phone}</p>
+                                    <p className="text-xs text-slate-400">{t('Phone: {v}', { v: party.phone })}</p>
                                 )}
                                 {party?.email && (
-                                    <p className="text-xs text-slate-400">Email: {party.email}</p>
+                                    <p className="text-xs text-slate-400">{t('Email: {v}', { v: party.email })}</p>
                                 )}
                                 {party?.address && (
                                     <p className="text-xs text-slate-400">{party.address}</p>
@@ -284,32 +286,32 @@ export default function PaymentViewModal({
                         <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4">
                             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 uppercase mb-2.5">
                                 <FileText className="w-3.5 h-3.5" />
-                                {documentLabel} Details
+                                {t('{document} Details', { document: t(documentLabel) })}
                             </div>
                             <div className="space-y-1.5">
                                 <div className="flex items-center justify-between text-sm">
                                     <span className="text-slate-400 flex items-center gap-1.5">
                                         <Hash className="w-3.5 h-3.5" />
-                                        {documentLabel} #
+                                        {t('{document} #', { document: t(documentLabel) })}
                                     </span>
                                     <span className="font-mono text-xs font-medium text-slate-700 dark:text-slate-200">{docNumber}</span>
                                 </div>
                                 <div className="flex items-center justify-between text-sm">
                                     <span className="text-slate-400 flex items-center gap-1.5">
                                         <Calendar className="w-3.5 h-3.5" />
-                                        {dateLabel}
+                                        {t(dateLabel)}
                                     </span>
                                     <span className="text-slate-700 dark:text-slate-200">{docDate ? formatDate(docDate) : '—'}</span>
                                 </div>
                                 {branch && (
                                     <div className="flex items-center justify-between text-sm">
-                                        <span className="text-slate-400">Branch</span>
+                                        <span className="text-slate-400">{t('Branch')}</span>
                                         <span className="text-slate-700 dark:text-slate-200">{branch.name || branch.code || '—'}</span>
                                     </div>
                                 )}
                                 {doc?.creator?.name && (
                                     <div className="flex items-center justify-between text-sm">
-                                        <span className="text-slate-400">Created By</span>
+                                        <span className="text-slate-400">{t('Created By')}</span>
                                         <span className="text-slate-700 dark:text-slate-200">{doc.creator.name}</span>
                                     </div>
                                 )}
@@ -321,19 +323,19 @@ export default function PaymentViewModal({
                     {summary && (
                         <div className="grid grid-cols-3 gap-3">
                             <div className="rounded-lg bg-slate-50 dark:bg-slate-800 p-3 text-center">
-                                <p className="text-xs text-slate-400 mb-1">Grand Total</p>
+                                <p className="text-xs text-slate-400 mb-1">{t('Grand Total')}</p>
                                 <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
                                     {formatCurrency(summary.grand_total, currencyCode)}
                                 </p>
                             </div>
                             <div className="rounded-lg bg-green-50 dark:bg-green-900/20 p-3 text-center">
-                                <p className="text-xs text-green-500 dark:text-green-400 mb-1">{refunds.length > 0 ? 'Net Paid' : 'Total Paid'}</p>
+                                <p className="text-xs text-green-500 dark:text-green-400 mb-1">{refunds.length > 0 ? t('Net Paid') : t('Total Paid')}</p>
                                 <p className="text-sm font-bold text-green-600 dark:text-green-400">
                                     {formatCurrency(totalPaidDisplay, currencyCode)}
                                 </p>
                             </div>
                             <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 p-3 text-center">
-                                <p className="text-xs text-amber-500 dark:text-amber-400 mb-1">Balance Due</p>
+                                <p className="text-xs text-amber-500 dark:text-amber-400 mb-1">{t('Balance Due')}</p>
                                 <p className="text-sm font-bold text-amber-600 dark:text-amber-400">
                                     {formatCurrency(summary.balance_due, currencyCode)}
                                 </p>
@@ -345,27 +347,27 @@ export default function PaymentViewModal({
                     <div>
                         <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 uppercase mb-2.5">
                             <CreditCard className="w-3.5 h-3.5" />
-                            Payment Records
+                            {t('Payment Records')}
                         </div>
 
                         {loading ? (
-                            <div className="text-center py-10 text-sm text-slate-400">Loading payment records...</div>
+                            <div className="text-center py-10 text-sm text-slate-400">{t('Loading payment records...')}</div>
                         ) : payments.length > 0 || refunds.length > 0 ? (
                             <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
                                 <table className="w-full text-sm">
                                     <thead className="bg-slate-50 dark:bg-slate-800">
                                         <tr>
-                                            <th className="px-3 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Payment No</th>
-                                            <th className="px-3 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Date</th>
-                                            <th className="px-3 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Method</th>
-                                            <th className="px-3 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Reference</th>
-                                            <th className="px-3 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Recorded By</th>
+                                            <th className="px-3 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">{t('Payment No')}</th>
+                                            <th className="px-3 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">{t('Date')}</th>
+                                            <th className="px-3 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">{t('Method')}</th>
+                                            <th className="px-3 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">{t('Reference')}</th>
+                                            <th className="px-3 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">{t('Recorded By')}</th>
                                             {showCollectedBy && (
-                                                <th className="px-3 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Collected By</th>
+                                                <th className="px-3 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">{t('Collected By')}</th>
                                             )}
-                                            <th className="px-3 py-2.5 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Amount</th>
+                                            <th className="px-3 py-2.5 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">{t('Amount')}</th>
                                             {showActions && (
-                                                <th className="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Actions</th>
+                                                <th className="px-3 py-2.5 text-center text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">{t('Actions')}</th>
                                             )}
                                         </tr>
                                     </thead>
@@ -381,7 +383,7 @@ export default function PaymentViewModal({
                                                     </td>
                                                     <td className="px-3 py-2.5">
                                                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400">
-                                                            {PAYMENT_METHOD_LABELS[payment.payment_method] || payment.payment_method}
+                                                            {t(PAYMENT_METHOD_LABELS[payment.payment_method] || payment.payment_method)}
                                                         </span>
                                                         {payment.payment_account && (
                                                             <div className="text-[11px] text-slate-400 mt-0.5">→ {payment.payment_account.name}</div>
@@ -391,7 +393,7 @@ export default function PaymentViewModal({
                                                         {payment.reference_no || '—'}
                                                     </td>
                                                     <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300">
-                                                        {payment.creator?.name || 'System'}
+                                                        {payment.creator?.name || t('System')}
                                                     </td>
                                                     {showCollectedBy && (
                                                         <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300">
@@ -402,7 +404,7 @@ export default function PaymentViewModal({
                                                         {formatCurrency(payment.amount, currencyCode)}
                                                         {parseFloat(payment.change_given) > 0 && (
                                                             <div className="text-[11px] font-normal text-slate-400">
-                                                                Tendered {formatCurrency(payment.tendered_amount, currencyCode)} · Change {formatCurrency(payment.change_given, currencyCode)}
+                                                                {t('Tendered {a} · Change {b}', { a: formatCurrency(payment.tendered_amount, currencyCode), b: formatCurrency(payment.change_given, currencyCode) })}
                                                             </div>
                                                         )}
                                                     </td>
@@ -413,7 +415,7 @@ export default function PaymentViewModal({
                                                                     <button
                                                                         onClick={() => printReceipt(payment)}
                                                                         className="p-1.5 rounded-lg text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 transition"
-                                                                        title="Print / download receipt"
+                                                                        title={t('Print / download receipt')}
                                                                     >
                                                                         <Printer className="w-3.5 h-3.5" />
                                                                     </button>
@@ -423,14 +425,14 @@ export default function PaymentViewModal({
                                                                         <button
                                                                             onClick={() => handleStartEdit(payment)}
                                                                             className="p-1.5 rounded-lg text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition"
-                                                                            title="Edit payment"
+                                                                            title={t('Edit payment')}
                                                                         >
                                                                             <Pencil className="w-3.5 h-3.5" />
                                                                         </button>
                                                                         <button
                                                                             onClick={() => setDeleteTarget(payment)}
                                                                             className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition"
-                                                                            title="Delete payment"
+                                                                            title={t('Delete payment')}
                                                                         >
                                                                             <Trash2 className="w-3.5 h-3.5" />
                                                                         </button>
@@ -447,20 +449,20 @@ export default function PaymentViewModal({
                                                             <div className="space-y-3">
                                                                 <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase">
                                                                     <Pencil className="w-3.5 h-3.5" />
-                                                                    Edit Payment — {payment.payment_no || `#${payment.id}`}
+                                                                    {t('Edit Payment — {no}', { no: payment.payment_no || `#${payment.id}` })}
                                                                 </div>
                                                                 <div className="grid grid-cols-2 gap-3">
                                                                     <div>
-                                                                        <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Payment Date</label>
+                                                                        <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Payment Date')}</label>
                                                                         <DateChooser
                                                                             value={editForm.payment_date}
                                                                             onChange={(val) => setEditForm((d) => ({ ...d, payment_date: val }))}
-                                                                            placeholder="Select payment date"
+                                                                            placeholder={t('Select payment date')}
                                                                             buttonClassName={inputCls}
                                                                         />
                                                                     </div>
                                                                     <div>
-                                                                        <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Amount</label>
+                                                                        <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Amount')}</label>
                                                                         <input
                                                                             type="number"
                                                                             step="0.01"
@@ -474,28 +476,28 @@ export default function PaymentViewModal({
                                                                 </div>
                                                                 <div className="grid grid-cols-2 gap-3">
                                                                     <div>
-                                                                        <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Payment Method</label>
+                                                                        <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Payment Method')}</label>
                                                                         <select
                                                                             value={editForm.payment_method}
                                                                             onChange={(e) => setEditForm((d) => ({ ...d, payment_method: e.target.value }))}
                                                                             className={inputCls}
                                                                         >
-                                                                            <option value="CASH">Cash</option>
-                                                                            <option value="BANK_TRANSFER">Bank Transfer</option>
-                                                                            <option value="CHEQUE">Cheque</option>
-                                                                            <option value="MOBILE_MONEY">Mobile Money</option>
-                                                                            <option value="CASH_UNLINKED">Cash (Unlinked)</option>
+                                                                            <option value="CASH">{t('Cash')}</option>
+                                                                            <option value="BANK_TRANSFER">{t('Bank Transfer')}</option>
+                                                                            <option value="CHEQUE">{t('Cheque')}</option>
+                                                                            <option value="MOBILE_MONEY">{t('Mobile Money')}</option>
+                                                                            <option value="CASH_UNLINKED">{t('Cash (Unlinked)')}</option>
                                                                         </select>
                                                                     </div>
                                                                     {paymentAccounts.length > 0 && (
                                                                         <div>
-                                                                            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Payment Account</label>
+                                                                            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Payment Account')}</label>
                                                                             <select
                                                                                 value={editForm.payment_account_id}
                                                                                 onChange={(e) => setEditForm((d) => ({ ...d, payment_account_id: e.target.value }))}
                                                                                 className={inputCls}
                                                                             >
-                                                                                <option value="">None — link later</option>
+                                                                                <option value="">{t('None — link later')}</option>
                                                                                 {paymentAccounts.map((a) => (
                                                                                     <option key={a.id} value={a.id}>{a.account_number} — {a.name}</option>
                                                                                 ))}
@@ -503,24 +505,24 @@ export default function PaymentViewModal({
                                                                         </div>
                                                                     )}
                                                                     <div>
-                                                                        <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Reference No</label>
+                                                                        <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Reference No')}</label>
                                                                         <input
                                                                             type="text"
                                                                             value={editForm.reference_no}
                                                                             onChange={(e) => setEditForm((d) => ({ ...d, reference_no: e.target.value }))}
                                                                             className={inputCls}
-                                                                            placeholder="Optional"
+                                                                            placeholder={t('Optional')}
                                                                         />
                                                                     </div>
                                                                     {showCollectedBy && (
                                                                         <div>
-                                                                            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Collected By</label>
+                                                                            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Collected By')}</label>
                                                                             <select
                                                                                 value={editForm.collected_by}
                                                                                 onChange={(e) => setEditForm((d) => ({ ...d, collected_by: e.target.value }))}
                                                                                 className={inputCls}
                                                                             >
-                                                                                <option value="">Not recorded</option>
+                                                                                <option value="">{t('Not recorded')}</option>
                                                                                 {collectorUsers.map((u) => (
                                                                                     <option key={u.id} value={u.id}>{u.name}</option>
                                                                                 ))}
@@ -529,13 +531,13 @@ export default function PaymentViewModal({
                                                                     )}
                                                                 </div>
                                                                 <div>
-                                                                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Notes</label>
+                                                                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Notes')}</label>
                                                                     <textarea
                                                                         value={editForm.notes}
                                                                         onChange={(e) => setEditForm((d) => ({ ...d, notes: e.target.value }))}
                                                                         className={inputCls}
                                                                         rows={2}
-                                                                        placeholder="Optional"
+                                                                        placeholder={t('Optional')}
                                                                     />
                                                                 </div>
                                                                 <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
@@ -543,7 +545,7 @@ export default function PaymentViewModal({
                                                                         onClick={handleCancelEdit}
                                                                         className="px-3 py-1.5 rounded-lg text-xs font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 transition"
                                                                     >
-                                                                        Cancel
+                                                                        {t('Cancel')}
                                                                     </button>
                                                                     <button
                                                                         onClick={handleSaveEdit}
@@ -551,7 +553,7 @@ export default function PaymentViewModal({
                                                                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 transition"
                                                                     >
                                                                         <Save className="w-3.5 h-3.5" />
-                                                                        {savingEdit ? 'Saving...' : 'Save Changes'}
+                                                                        {savingEdit ? t('Saving...') : t('Save Changes')}
                                                                     </button>
                                                                 </div>
                                                             </div>
@@ -572,11 +574,11 @@ export default function PaymentViewModal({
                                                 </td>
                                                 <td className="px-3 py-2.5">
                                                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">
-                                                        Refund · {PAYMENT_METHOD_LABELS[refund.payment_method] || refund.payment_method}
+                                                        {t('Refund · {method}', { method: t(PAYMENT_METHOD_LABELS[refund.payment_method] || refund.payment_method) })}
                                                     </span>
                                                     {refund.status && refund.status !== 'PAID' && (
                                                         <span className="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
-                                                            {refund.status}
+                                                            {t(refund.status)}
                                                         </span>
                                                     )}
                                                 </td>
@@ -584,7 +586,7 @@ export default function PaymentViewModal({
                                                     {refund.sales_return?.return_number || refund.reference_no || '—'}
                                                 </td>
                                                 <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300">
-                                                    {refund.creator?.name || 'System'}
+                                                    {refund.creator?.name || t('System')}
                                                 </td>
                                                 {showCollectedBy && <td className="px-3 py-2.5 text-slate-400">—</td>}
                                                 <td className="px-3 py-2.5 text-right font-medium text-red-600 dark:text-red-400">
@@ -597,7 +599,7 @@ export default function PaymentViewModal({
                                     <tfoot className="bg-slate-50 dark:bg-slate-800">
                                         <tr>
                                             <td colSpan={5 + (showCollectedBy ? 1 : 0) + (canEdit ? 1 : 0)} className="px-3 py-2.5 text-right text-sm font-semibold text-slate-600 dark:text-slate-300">
-                                                {refunds.length > 0 ? 'Collected' : 'Total Paid'}
+                                                {refunds.length > 0 ? t('Collected') : t('Total Paid')}
                                             </td>
                                             <td className="px-3 py-2.5 text-right text-sm font-bold text-green-600 dark:text-green-400">
                                                 {formatCurrency(totalPaidFromRecords, currencyCode)}
@@ -608,7 +610,7 @@ export default function PaymentViewModal({
                                             <>
                                                 <tr>
                                                     <td colSpan={5 + (showCollectedBy ? 1 : 0) + (canEdit ? 1 : 0)} className="px-3 py-2.5 text-right text-sm font-semibold text-slate-600 dark:text-slate-300">
-                                                        Refunded
+                                                        {t('Refunded')}
                                                     </td>
                                                     <td className="px-3 py-2.5 text-right text-sm font-bold text-red-600 dark:text-red-400">
                                                         −{formatCurrency(totalRefunded, currencyCode)}
@@ -617,7 +619,7 @@ export default function PaymentViewModal({
                                                 </tr>
                                                 <tr>
                                                     <td colSpan={5 + (showCollectedBy ? 1 : 0) + (canEdit ? 1 : 0)} className="px-3 py-2.5 text-right text-sm font-semibold text-slate-700 dark:text-slate-200">
-                                                        Net Collected
+                                                        {t('Net Collected')}
                                                     </td>
                                                     <td className="px-3 py-2.5 text-right text-sm font-bold text-green-600 dark:text-green-400">
                                                         {formatCurrency(totalPaidDisplay, currencyCode)}
@@ -631,7 +633,7 @@ export default function PaymentViewModal({
                             </div>
                         ) : (
                             <div className="text-center py-10 text-sm text-slate-400">
-                                No payment records found.
+                                {t('No payment records found.')}
                             </div>
                         )}
                     </div>
@@ -643,7 +645,7 @@ export default function PaymentViewModal({
                         onClick={onClose}
                         className="px-4 py-2 rounded-lg text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 transition"
                     >
-                        Close
+                        {t('Close')}
                     </button>
                 </div>
 
@@ -656,9 +658,9 @@ export default function PaymentViewModal({
                                     <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400" />
                                 </div>
                                 <div className="flex-1">
-                                    <h4 className="text-sm font-bold text-slate-800 dark:text-white">Delete Payment</h4>
+                                    <h4 className="text-sm font-bold text-slate-800 dark:text-white">{t('Delete Payment')}</h4>
                                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                                        Are you sure you want to delete payment <span className="font-mono font-medium">{deleteTarget.payment_no || `#${deleteTarget.id}`}</span> ({formatCurrency(deleteTarget.amount, currencyCode)})? This will recalculate the document totals and cannot be undone.
+                                        {t('Are you sure you want to delete payment {no} ({amount})? This will recalculate the document totals and cannot be undone.', { no: deleteTarget.payment_no || `#${deleteTarget.id}`, amount: formatCurrency(deleteTarget.amount, currencyCode) })}
                                     </p>
                                 </div>
                             </div>
@@ -668,7 +670,7 @@ export default function PaymentViewModal({
                                     disabled={deleting}
                                     className="px-3 py-1.5 rounded-lg text-xs font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 transition"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                                 <button
                                     onClick={handleConfirmDelete}
@@ -676,7 +678,7 @@ export default function PaymentViewModal({
                                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 transition"
                                 >
                                     <Trash2 className="w-3.5 h-3.5" />
-                                    {deleting ? 'Deleting...' : 'Delete Payment'}
+                                    {deleting ? t('Deleting...') : t('Delete Payment')}
                                 </button>
                             </div>
                         </div>

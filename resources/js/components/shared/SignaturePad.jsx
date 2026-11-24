@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { Eraser } from 'lucide-react';
+import { useT } from './LocaleProvider';
 
 /**
  * Canvas-based signature pad.
@@ -12,6 +13,7 @@ import { Eraser } from 'lucide-react';
  *   className  — extra classes
  */
 export default function SignaturePad({ value, onChange, label = 'E-Signature', height = 180, className = '' }) {
+    const t = useT();
     const canvasRef = useRef(null);
     const [isDrawing, setIsDrawing] = useState(false);
     const [hasDrawn, setHasDrawn] = useState(false);
@@ -132,7 +134,7 @@ export default function SignaturePad({ value, onChange, label = 'E-Signature', h
     return (
         <div className={className}>
             {label && (
-                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{label}</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t(label)}</label>
             )}
             <div className="relative rounded-lg border border-gray-300 dark:border-slate-700 overflow-hidden bg-white">
                 <canvas
@@ -149,13 +151,13 @@ export default function SignaturePad({ value, onChange, label = 'E-Signature', h
                 />
                 {!hasDrawn && !value && (
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                        <span className="text-gray-300 dark:text-slate-600 text-sm select-none">Sign here...</span>
+                        <span className="text-gray-300 dark:text-slate-600 text-sm select-none">{t('Sign here...')}</span>
                     </div>
                 )}
             </div>
             <div className="flex items-center justify-between mt-2">
                 <p className="text-xs text-gray-400 dark:text-slate-500">
-                    {hasDrawn || value ? 'Signature captured' : 'Draw your signature above'}
+                    {hasDrawn || value ? t('Signature captured') : t('Draw your signature above')}
                 </p>
                 {(hasDrawn || value) && (
                     <button
@@ -164,7 +166,7 @@ export default function SignaturePad({ value, onChange, label = 'E-Signature', h
                         className="inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-700 dark:text-red-400 font-medium"
                     >
                         <Eraser className="w-3.5 h-3.5" />
-                        Clear
+                        {t('Clear')}
                     </button>
                 )}
             </div>

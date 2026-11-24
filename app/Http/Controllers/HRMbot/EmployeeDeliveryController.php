@@ -23,7 +23,7 @@ class EmployeeDeliveryController extends Controller
         // Inactive (terminated) employees lose ALL portal access even while
         // their user account stays active.
         if ($employee && $employee->status !== 'active') {
-            abort(403, 'Your employee account is inactive.');
+            abort(403, __('Your employee account is inactive.'));
         }
 
         return $employee;
@@ -33,7 +33,7 @@ class EmployeeDeliveryController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $deliveries = Delivery::withoutGlobalScope('branch')->where('employee_id', $employee->id)
@@ -48,7 +48,7 @@ class EmployeeDeliveryController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $delivery = Delivery::withoutGlobalScope('branch')->where('employee_id', $employee->id)
@@ -57,7 +57,7 @@ class EmployeeDeliveryController extends Controller
             ->first();
 
         if (!$delivery) {
-            return response()->json(['message' => 'Delivery not found.'], 404);
+            return response()->json(['message' => __('Delivery not found.')], 404);
         }
 
         return response()->json(['data' => $delivery]);
@@ -67,7 +67,7 @@ class EmployeeDeliveryController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $validated = $request->validate([
@@ -103,7 +103,7 @@ class EmployeeDeliveryController extends Controller
                 ->first();
             if ($existing) {
                 return response()->json([
-                    'message' => 'Delivery already created',
+                    'message' => __('Delivery already created'),
                     'data' => $existing,
                     'idempotent_replay' => true,
                 ]);
@@ -122,7 +122,7 @@ class EmployeeDeliveryController extends Controller
             ?? \App\Services\HRMbot\DeliveryPolicy::noGoArea($policy, $validated['delivery_location']);
         if ($noGo) {
             return response()->json([
-                'message' => "Delivery refused — '{$noGo['area']}' is a no-go area" . ($noGo['reason'] ? " ({$noGo['reason']})" : '') . '.',
+                'message' => __('Delivery refused — \':p1\' is a no-go area', ['p1' => $noGo['area']]) . ($noGo['reason'] ? " ({$noGo['reason']})" : '') . '.',
             ], 422);
         }
         $blocked = \App\Services\HRMbot\DeliveryPolicy::blockedArea($policy, $validated['pickup_location'])
@@ -172,7 +172,7 @@ class EmployeeDeliveryController extends Controller
         $delivery->load(['approver', 'trackings.changer']);
 
         return response()->json([
-            'message' => 'Delivery request created successfully' . ($blocked ? " — WARNING: area '{$blocked['area']}' is flagged as disrupted by dispatch" . ($blocked['reason'] ? " ({$blocked['reason']})" : '') : ''),
+            'message' => __('Delivery request created successfully') . ($blocked ? " — WARNING: area '{$blocked['area']}' is flagged as disrupted by dispatch" . ($blocked['reason'] ? " ({$blocked['reason']})" : '') : ''),
             'data' => $delivery,
             'blocked_area' => $blocked['area'] ?? null,
             'blocked_reason' => $blocked['reason'] ?? null,
@@ -183,17 +183,17 @@ class EmployeeDeliveryController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $delivery = Delivery::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$delivery) {
-            return response()->json(['message' => 'Delivery not found.'], 404);
+            return response()->json(['message' => __('Delivery not found.')], 404);
         }
 
         if (!in_array($delivery->status, ['draft', 'rejected'])) {
             return response()->json([
-                'message' => 'Only draft or rejected deliveries can be edited.',
+                'message' => __('Only draft or rejected deliveries can be edited.'),
             ], 403);
         }
 
@@ -256,7 +256,7 @@ class EmployeeDeliveryController extends Controller
         $delivery->load(['approver', 'trackings.changer']);
 
         return response()->json([
-            'message' => 'Delivery request updated successfully',
+            'message' => __('Delivery request updated successfully'),
             'data' => $delivery->fresh(),
         ]);
     }
@@ -265,17 +265,17 @@ class EmployeeDeliveryController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $delivery = Delivery::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$delivery) {
-            return response()->json(['message' => 'Delivery not found.'], 404);
+            return response()->json(['message' => __('Delivery not found.')], 404);
         }
 
         if (!in_array($delivery->status, ['draft', 'rejected'])) {
             return response()->json([
-                'message' => 'Only draft or rejected deliveries can be submitted for approval.',
+                'message' => __('Only draft or rejected deliveries can be submitted for approval.'),
             ], 403);
         }
 
@@ -317,7 +317,7 @@ class EmployeeDeliveryController extends Controller
         $delivery->load(['approver', 'trackings.changer']);
 
         return response()->json([
-            'message' => 'Delivery request submitted for approval',
+            'message' => __('Delivery request submitted for approval'),
             'data' => $delivery->fresh(),
         ]);
     }
@@ -326,17 +326,17 @@ class EmployeeDeliveryController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $delivery = Delivery::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$delivery) {
-            return response()->json(['message' => 'Delivery not found.'], 404);
+            return response()->json(['message' => __('Delivery not found.')], 404);
         }
 
         if (in_array($delivery->status, ['delivered', 'completed', 'cancelled'])) {
             return response()->json([
-                'message' => 'Cannot cancel a delivered, completed, or already cancelled delivery.',
+                'message' => __('Cannot cancel a delivered, completed, or already cancelled delivery.'),
             ], 403);
         }
 
@@ -367,7 +367,7 @@ class EmployeeDeliveryController extends Controller
         $delivery->load(['approver', 'trackings.changer']);
 
         return response()->json([
-            'message' => 'Delivery cancelled',
+            'message' => __('Delivery cancelled'),
             'data' => $delivery->fresh(),
         ]);
     }
@@ -376,17 +376,17 @@ class EmployeeDeliveryController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $delivery = Delivery::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$delivery) {
-            return response()->json(['message' => 'Delivery not found.'], 404);
+            return response()->json(['message' => __('Delivery not found.')], 404);
         }
 
         if (!in_array($delivery->status, ['draft', 'rejected', 'cancelled'])) {
             return response()->json([
-                'message' => 'Only draft, rejected, or cancelled deliveries can be deleted.',
+                'message' => __('Only draft, rejected, or cancelled deliveries can be deleted.'),
             ], 403);
         }
 
@@ -399,7 +399,7 @@ class EmployeeDeliveryController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $deliveryName);
         });
 
-        return response()->json(['message' => 'Delivery request deleted successfully']);
+        return response()->json(['message' => __('Delivery request deleted successfully')]);
     }
 
     private function logAudit(string $action, ?Delivery $delivery, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null, ?string $customDescription = null): void

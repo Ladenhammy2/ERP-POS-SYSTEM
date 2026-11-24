@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { useToast, FormContainer, useCompanySettings } from '../../../components/shared';
+import { useToast, FormContainer, useCompanySettings, useT } from '../../../components/shared';
 import CompanyForm from '../components/CompanyForm';
 
 export default function CompanyFormPage({ editing, onBack, user }) {
     const [saving, setSaving] = useState(false);
     const toast = useToast();
+    const t = useT();
     const { refresh } = useCompanySettings();
 
     const handleSubmit = async (formData) => {
@@ -19,17 +20,17 @@ export default function CompanyFormPage({ editing, onBack, user }) {
                 await axios.post(`api/companies/${editing.id}`, formData, {
                     headers: { 'Content-Type': 'multipart/form-data' },
                 });
-                toast.success('Company updated successfully');
+                toast.success(t('Company updated successfully'));
                 await refresh(); // re-pull date_format/timezone so pages re-render immediately
             } else {
                 await axios.post('api/companies', formData, {
                     headers: { 'Content-Type': 'multipart/form-data' },
                 });
-                toast.success('Company created successfully');
+                toast.success(t('Company created successfully'));
             }
             onBack();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save company');
+            toast.error(err.response?.data?.message || t('Failed to save company'));
         } finally {
             setSaving(false);
         }
@@ -37,10 +38,10 @@ export default function CompanyFormPage({ editing, onBack, user }) {
 
     return (
         <FormContainer
-            title={editing ? 'Edit Company' : 'Add Company'}
-            description={editing ? `Editing "${editing.name}"` : 'Create a new tenant business.'}
+            title={editing ? t('Edit Company') : t('Add Company')}
+            description={editing ? t('Editing "{name}"', { name: editing.name }) : t('Create a new tenant business.')}
             onBack={onBack}
-            backLabel="Back to Companies"
+            backLabel={t('Back to Companies')}
         >
             <CompanyForm
                 company={editing}

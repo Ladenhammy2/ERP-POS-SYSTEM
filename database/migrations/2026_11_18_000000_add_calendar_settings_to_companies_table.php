@@ -13,7 +13,7 @@ return new class extends Migration
             // limits and culture limits, one JSON row per company, read by
             // the backend (conflicts, caps, slot search) and the assistant's
             // get_calendar_policy so they can never disagree.
-            $table->json('calendar_settings')->nullable()->after('receipt_settings');
+            $table->json('calendar_settings')->nullable();
         });
     }
 

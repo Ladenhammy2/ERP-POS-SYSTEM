@@ -4,11 +4,16 @@ namespace Modules\LoyaltyPromotions\Tests\Feature;
 
 use App\Models\Company;
 use App\Models\POSbot\Customer;
+use App\Models\POSbot\MasterProductStock;
+use App\Models\POSbot\Product;
+use App\Models\POSbot\ProductBatch;
+use App\Models\POSbot\Sale;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\LoyaltyPromotions\Database\Seeders\LoyaltyPromotionsSeeder;
 use Modules\LoyaltyPromotions\Models\LpLoyaltyAccount;
+use Modules\LoyaltyPromotions\Models\LpLoyaltyLedger;
 use Modules\LoyaltyPromotions\Models\LpPromotion;
 use Tests\TestCase;
 
@@ -180,5 +185,221 @@ class LoyaltyServiceAndControllersTest extends TestCase
         $this->getJson('loyalty/api/reports/overview')
             ->assertOk()
             ->assertJsonPath('data.total_outstanding_points', 250);
+    }
+
+    public function test_draft_completed_later_posts_the_stamped_loyalty_earn(): void
+    {
+        // A draft sale stamped with loyalty_points_earned at store time must
+        // post that earn when complete() flips it to COMPLETED — previously
+        // the points displayed on the sale but never reached the ledger.
+        $customer = Customer::create(['name' => 'Loyalty Draft Cust', 'is_active' => true]);
+        $product = Product::create([
+            'name' => 'Loyalty Widget', 'sku' => 'LOY-1', 'type' => 'physical',
+            'cost_price' => 5, 'selling_price' => 10, 'is_active' => true, 'track_stock' => true,
+        ]);
+        ProductBatch::create([
+            'product_id' => $product->id, 'batch_number' => 'B-LOY-1',
+            'initial_quantity' => 50, 'current_quantity' => 50, 'unit_cost' => 5,
+        ]);
+        MasterProductStock::getOrCreateForProduct($product->id, null)
+            ->update(['quantity' => 50, 'available_quantity' => 50, 'reserved_quantity' => 0]);
+
+        $this->postJson('api/sales', [
+            'customer_id' => $customer->id,
+            'status' => 'DRAFT',
+            'sale_date' => now()->toDateString(),
+            'items' => [[
+                'product_id' => $product->id, 'quantity' => 10, 'unit_price' => 10,
+                'discount_type' => 'NONE', 'discount_value' => 0,
+            ]],
+        ])->assertSuccessful();
+
+        $sale = Sale::latest('id')->firstOrFail();
+        $this->assertSame('DRAFT', $sale->status);
+        $earned = (int) $sale->loyalty_points_earned;
+        $this->assertGreaterThan(0, $earned, 'draft should carry the priced earn');
+        $this->assertSame(0, LpLoyaltyLedger::count(), 'nothing posts while still a draft');
+
+        $this->postJson("api/sales/{$sale->id}/complete")->assertOk();
+        $sale = $sale->fresh();
+        $this->assertSame('COMPLETED', $sale->status);
+
+        $this->assertDatabaseHas('lp_loyalty_ledger', [
+            'reason' => 'EARN',
+            'order_id' => $sale->id,
+            'delta' => $earned,
+        ]);
+        $account = LpLoyaltyAccount::where('customer_id', $customer->id)->firstOrFail();
+        $this->assertSame($earned, (int) $account->current_balance);
+        $this->assertSame($earned, (int) $account->lifetime_points);
+    }
+
+    public function test_update_draft_to_completed_posts_the_stamped_loyalty_earn(): void
+    {
+        $customer = Customer::create(['name' => 'Loyalty Update Cust', 'is_active' => true]);
+        $product = Product::create([
+            'name' => 'Loyalty Gadget', 'sku' => 'LOY-2', 'type' => 'physical',
+            'cost_price' => 5, 'selling_price' => 20, 'is_active' => true, 'track_stock' => true,
+        ]);
+        ProductBatch::create([
+            'product_id' => $product->id, 'batch_number' => 'B-LOY-2',
+            'initial_quantity' => 50, 'current_quantity' => 50, 'unit_cost' => 5,
+        ]);
+        MasterProductStock::getOrCreateForProduct($product->id, null)
+            ->update(['quantity' => 50, 'available_quantity' => 50, 'reserved_quantity' => 0]);
+
+        $this->postJson('api/sales', [
+            'customer_id' => $customer->id,
+            'status' => 'DRAFT',
+            'sale_date' => now()->toDateString(),
+            'items' => [[
+                'product_id' => $product->id, 'quantity' => 5, 'unit_price' => 20,
+                'discount_type' => 'NONE', 'discount_value' => 0,
+            ]],
+        ])->assertSuccessful();
+        $sale = Sale::latest('id')->firstOrFail();
+        $earned = (int) $sale->loyalty_points_earned;
+        $this->assertGreaterThan(0, $earned);
+
+        $this->putJson("api/sales/{$sale->id}", [
+            'customer_id' => $customer->id,
+            'status' => 'COMPLETED',
+            'sale_date' => now()->toDateString(),
+            'items' => [[
+                'product_id' => $product->id, 'quantity' => 5, 'unit_price' => 20,
+                'discount_type' => 'NONE', 'discount_value' => 0,
+            ]],
+        ])->assertOk();
+
+        $sale = $sale->fresh();
+        $this->assertSame('COMPLETED', $sale->status);
+        $this->assertDatabaseHas('lp_loyalty_ledger', [
+            'reason' => 'EARN',
+            'order_id' => $sale->id,
+            'delta' => $earned,
+        ]);
+    }
+
+    private function stockedProduct(string $sku, float $price = 10): Product
+    {
+        $product = Product::create([
+            'name' => 'Loyalty ' . $sku, 'sku' => $sku, 'type' => 'physical',
+            'cost_price' => 5, 'selling_price' => $price, 'is_active' => true, 'track_stock' => true,
+        ]);
+        ProductBatch::create([
+            'product_id' => $product->id, 'batch_number' => 'B-' . $sku,
+            'initial_quantity' => 100, 'current_quantity' => 100, 'unit_cost' => 5,
+        ]);
+        MasterProductStock::getOrCreateForProduct($product->id, null)
+            ->update(['quantity' => 100, 'available_quantity' => 100, 'reserved_quantity' => 0]);
+        return $product;
+    }
+
+    private function draftSale(Customer $customer, Product $product, float $qty): Sale
+    {
+        $this->postJson('api/sales', [
+            'customer_id' => $customer->id,
+            'status' => 'DRAFT',
+            'sale_date' => now()->toDateString(),
+            'items' => [[
+                'product_id' => $product->id, 'quantity' => $qty, 'unit_price' => (float) $product->selling_price,
+                'discount_type' => 'NONE', 'discount_value' => 0,
+            ]],
+        ])->assertSuccessful();
+        return Sale::latest('id')->firstOrFail();
+    }
+
+    public function test_makedraft_reverses_loyalty_and_recomplete_reposts(): void
+    {
+        $customer = Customer::create(['name' => 'Revert Cust', 'is_active' => true]);
+        $product = $this->stockedProduct('REV-1');
+        $sale = $this->draftSale($customer, $product, 10);
+        $earned = (int) $sale->loyalty_points_earned;
+        $this->assertGreaterThan(0, $earned);
+
+        $this->postJson("api/sales/{$sale->id}/complete")->assertOk();
+        $account = LpLoyaltyAccount::where('customer_id', $customer->id)->firstOrFail();
+        $this->assertSame($earned, (int) $account->current_balance);
+
+        // Revert to draft — the earn leaves the ledger with the sale.
+        $this->postJson("api/sales/{$sale->id}/make-draft")->assertOk();
+        $this->assertSame('DRAFT', $sale->fresh()->status);
+        $account->refresh();
+        $this->assertSame(0, (int) $account->current_balance);
+        $this->assertDatabaseHas('lp_loyalty_ledger', [
+            'reason' => 'VOID_EARN', 'order_id' => $sale->id, 'delta' => -$earned,
+        ]);
+
+        // Completing it again reposts the same points — no double, none lost.
+        $this->postJson("api/sales/{$sale->id}/complete")->assertOk();
+        $this->assertSame('COMPLETED', $sale->fresh()->status);
+        $account->refresh();
+        $this->assertSame($earned, (int) $account->current_balance);
+        $net = (int) LpLoyaltyLedger::where('order_id', $sale->id)->where('reason', '!=', 'VOID_REDEEM')->sum('delta');
+        $this->assertSame($earned, $net);
+    }
+
+    public function test_convert_to_proforma_reverses_loyalty(): void
+    {
+        $customer = Customer::create(['name' => 'Conv Cust', 'is_active' => true]);
+        $product = $this->stockedProduct('CONV-1');
+        $sale = $this->draftSale($customer, $product, 10);
+        $earned = (int) $sale->loyalty_points_earned;
+
+        $this->postJson("api/sales/{$sale->id}/complete")->assertOk();
+        $account = LpLoyaltyAccount::where('customer_id', $customer->id)->firstOrFail();
+        $this->assertSame($earned, (int) $account->current_balance);
+
+        $this->postJson("api/sales/{$sale->id}/make-proforma")->assertSuccessful();
+        $this->assertSame('CONVERTED', $sale->fresh()->status);
+        $this->assertSame(0, (int) $account->fresh()->current_balance);
+        $this->assertDatabaseHas('lp_loyalty_ledger', [
+            'reason' => 'VOID_EARN', 'order_id' => $sale->id, 'delta' => -$earned,
+        ]);
+        $this->assertDatabaseHas('proformas', ['customer_id' => $customer->id, 'status' => 'DRAFT']);
+    }
+
+    public function test_overview_earned_drops_when_sale_is_reverted(): void
+    {
+        $customer = Customer::create(['name' => 'KPI Cust', 'is_active' => true]);
+        $product = $this->stockedProduct('KPI-1');
+        $sale = $this->draftSale($customer, $product, 10);
+        $earned = (int) $sale->loyalty_points_earned;
+        $this->assertGreaterThan(0, $earned);
+
+        $this->postJson("api/sales/{$sale->id}/complete")->assertOk();
+
+        $before = $this->getJson('loyalty/api/reports/overview')->assertOk()
+            ->json('data.total_points_earned');
+        $this->assertSame($earned, (int) $before);
+
+        $this->postJson("api/sales/{$sale->id}/make-draft")->assertOk();
+
+        $after = $this->getJson('loyalty/api/reports/overview')->assertOk()
+            ->json('data.total_points_earned');
+        $this->assertSame(0, (int) $after);
+    }
+
+    public function test_permanent_delete_reverses_loyalty(): void
+    {
+        $customer = Customer::create(['name' => 'Delete Cust', 'is_active' => true]);
+        $product = $this->stockedProduct('DEL-1');
+        $sale = $this->draftSale($customer, $product, 10);
+        $earned = (int) $sale->loyalty_points_earned;
+
+        $this->postJson("api/sales/{$sale->id}/complete")->assertOk();
+        $account = LpLoyaltyAccount::where('customer_id', $customer->id)->firstOrFail();
+        $this->assertSame($earned, (int) $account->current_balance);
+
+        // Soft-delete keeps the points — the bin is restorable.
+        $this->deleteJson("api/sales/{$sale->id}")->assertOk();
+        $this->assertSame($earned, (int) $account->fresh()->current_balance);
+
+        // Permanent deletion claws them back.
+        $this->deleteJson("api/trash/sales/{$sale->id}")->assertOk();
+        $this->assertSame(0, (int) $account->fresh()->current_balance);
+        $this->assertDatabaseHas('lp_loyalty_ledger', [
+            'reason' => 'VOID_EARN', 'order_id' => $sale->id, 'delta' => -$earned,
+        ]);
     }
 }

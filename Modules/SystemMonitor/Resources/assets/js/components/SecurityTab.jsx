@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { Lock, Globe, ShieldAlert, Ban } from 'lucide-react';
-import { DataTable, useDateFormatter, useServerTable, useToast } from '@shared';
+import { DataTable, useDateFormatter, useServerTable, useToast, useT } from '@shared';
 
 const actionBadge = {
     login: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
@@ -26,6 +26,14 @@ const actionBadge = {
  * manage-only; the backend enforces it regardless.
  */
 export default function SecurityTab({ canManage, params, pollSeconds }) {
+    const t = useT();
+    const ACTION_LABELS = {
+        login: t('login'), login_failed: t('login failed'), login_denied: t('login denied'),
+        login_new_device: t('login new device'), login_new_ip: t('login new ip'),
+        account_locked: t('account locked'), logout: t('logout'), session_revoked: t('session revoked'),
+        impersonate: t('impersonate'), password_changed: t('password changed'),
+        password_reset: t('password reset'), ip_blocked: t('ip blocked'), ip_unbanned: t('ip unbanned'),
+    };
     const { formatDateTime } = useDateFormatter();
     const toast = useToast();
 
@@ -53,11 +61,11 @@ export default function SecurityTab({ canManage, params, pollSeconds }) {
                 minutes,
                 reason: reason || undefined,
             });
-            toast.success(`Blocked ${ip}`);
+            toast.success(t('Blocked {ip}', { ip }));
             setBanIp('');
             table.refresh();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Block failed');
+            toast.error(e.response?.data?.message || t('Block failed'));
         } finally {
             setBusy(false);
         }
@@ -67,40 +75,40 @@ export default function SecurityTab({ canManage, params, pollSeconds }) {
         setBusy(true);
         try {
             await axios.delete(`system-monitor/api/blocked-ips/${row.id}`);
-            toast.success(`Unblocked ${row.ip_address}`);
+            toast.success(t('Unblocked {ip}', { ip: row.ip_address }));
             table.refresh();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Unblock failed');
+            toast.error(e.response?.data?.message || t('Unblock failed'));
         } finally {
             setBusy(false);
         }
     };
 
     const columns = useMemo(() => [
-        { key: 'created_at', label: 'Time', render: (r) => formatDateTime(r.created_at) },
-        { key: 'user_name', label: 'User', render: (r) => r.user_name || '—' },
+        { key: 'created_at', label: t('Time'), render: (r) => formatDateTime(r.created_at) },
+        { key: 'user_name', label: t('User'), render: (r) => r.user_name || '—' },
         {
-            key: 'action', label: 'Event',
+            key: 'action', label: t('Event'),
             render: (r) => (
                 <span className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full ${actionBadge[r.action] || 'bg-slate-100 text-slate-600'}`}>
-                    {r.action}
+                    {ACTION_LABELS[r.action] || r.action.replace(/_/g, ' ')}
                 </span>
             ),
         },
-        { key: 'description', label: 'Detail', render: (r) => <span className="text-sm text-slate-600 dark:text-slate-300">{r.description}</span> },
-        { key: 'company_name', label: 'Company', render: (r) => r.company_name || '—' },
-        { key: 'ip_address', label: 'IP', render: (r) => <span className="text-xs">{r.ip_address || '—'}</span> },
-    ], [formatDateTime]);
+        { key: 'description', label: t('Detail'), render: (r) => <span className="text-sm text-slate-600 dark:text-slate-300">{r.description}</span> },
+        { key: 'company_name', label: t('Company'), render: (r) => r.company_name || '—' },
+        { key: 'ip_address', label: t('IP'), render: (r) => <span className="text-xs">{r.ip_address || '—'}</span> },
+    ], [formatDateTime, t]);
 
     return (
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
             <div className="xl:col-span-2">
                 <DataTable
-                    title="Authentication Events"
+                    title={t('Authentication Events')}
                     columns={columns}
                     {...table.tableProps}
                     searchable={true}
-                    emptyMessage="No auth events."
+                    emptyMessage={t('No auth events.')}
                     showAddedOn={false}
                 />
             </div>
@@ -108,10 +116,10 @@ export default function SecurityTab({ canManage, params, pollSeconds }) {
                 <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
                     <div className="flex items-center gap-2 mb-3">
                         <ShieldAlert className="w-4 h-4 text-red-500" />
-                        <h4 className="text-sm font-semibold">Blocked IPs</h4>
+                        <h4 className="text-sm font-semibold">{t('Blocked IPs')}</h4>
                     </div>
                     {blocked.length === 0 ? (
-                        <p className="text-xs text-slate-400">No active blocks. The collector auto-bans an IP after {10}+ failed logins in 10 minutes.</p>
+                        <p className="text-xs text-slate-400">{t('No active blocks. The collector auto-bans an IP after {n}+ failed logins in 10 minutes.', { n: 10 })}</p>
                     ) : (
                         <ul className="space-y-2">
                             {blocked.map((b) => (
@@ -121,11 +129,11 @@ export default function SecurityTab({ canManage, params, pollSeconds }) {
                                         <div className="flex items-center gap-2">
                                             <span
                                                 title={b.source === 'auto'
-                                                    ? 'Auto ban — blocks sign-in attempts only; users already signed in on this address keep working'
-                                                    : 'Manual ban — blocks every request from this address'}
+                                                    ? t('Auto ban — blocks sign-in attempts only; users already signed in on this address keep working')
+                                                    : t('Manual ban — blocks every request from this address')}
                                                 className={`text-[10px] px-1.5 py-0.5 rounded-full ${b.source === 'auto' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'}`}
                                             >
-                                                {b.source === 'auto' ? 'auto · sign-ins' : 'manual · full'}
+                                                {b.source === 'auto' ? t('auto · sign-ins') : t('manual · full')}
                                             </span>
                                             {canManage && (
                                                 <button
@@ -133,14 +141,14 @@ export default function SecurityTab({ canManage, params, pollSeconds }) {
                                                     disabled={busy}
                                                     className="text-xs px-2 py-0.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700 disabled:opacity-50"
                                                 >
-                                                    Unban
+                                                    {t('Unban')}
                                                 </button>
                                             )}
                                         </div>
                                     </div>
                                     <div className="text-xs text-slate-500 mt-0.5">
-                                        {b.reason || 'Blocked'}
-                                        {b.expires_at ? ` · until ${formatDateTime(b.expires_at)}` : ' · permanent'}
+                                        {b.reason || t('Blocked')}
+                                        {b.expires_at ? ` · ${t('until')} ${formatDateTime(b.expires_at)}` : ` · ${t('permanent')}`}
                                         {b.company_name ? ` · ${b.company_name}` : ''}
                                     </div>
                                 </li>
@@ -152,7 +160,7 @@ export default function SecurityTab({ canManage, params, pollSeconds }) {
                             <input
                                 value={banIp}
                                 onChange={(e) => setBanIp(e.target.value)}
-                                placeholder="IP to block"
+                                placeholder={t('IP to block')}
                                 className="flex-1 min-w-0 text-xs px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent"
                             />
                             <select
@@ -160,17 +168,17 @@ export default function SecurityTab({ canManage, params, pollSeconds }) {
                                 onChange={(e) => setBanMinutes(Number(e.target.value))}
                                 className="text-xs px-1.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-transparent"
                             >
-                                <option value={60}>1h</option>
-                                <option value={360}>6h</option>
-                                <option value={1440}>24h</option>
-                                <option value={0}>perm</option>
+                                <option value={60}>{t('1h')}</option>
+                                <option value={360}>{t('6h')}</option>
+                                <option value={1440}>{t('24h')}</option>
+                                <option value={0}>{t('perm')}</option>
                             </select>
                             <button
                                 onClick={() => banIp.trim() && ban(banIp.trim(), banMinutes)}
                                 disabled={busy || !banIp.trim()}
                                 className="inline-flex items-center gap-1 text-xs px-2 py-1.5 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-900/20 disabled:opacity-50"
                             >
-                                <Ban className="w-3.5 h-3.5" /> Ban
+                                <Ban className="w-3.5 h-3.5" /> {t('Ban')}
                             </button>
                         </div>
                     )}
@@ -178,18 +186,18 @@ export default function SecurityTab({ canManage, params, pollSeconds }) {
                 <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
                     <div className="flex items-center gap-2 mb-3">
                         <Lock className="w-4 h-4 text-red-500" />
-                        <h4 className="text-sm font-semibold">Locked / failing accounts</h4>
+                        <h4 className="text-sm font-semibold">{t('Locked / failing accounts')}</h4>
                     </div>
                     {locked.length === 0 ? (
-                        <p className="text-xs text-slate-400">No locked accounts or recent failures.</p>
+                        <p className="text-xs text-slate-400">{t('No locked accounts or recent failures.')}</p>
                     ) : (
                         <ul className="space-y-2">
                             {locked.map((u) => (
                                 <li key={u.id} className="text-sm">
                                     <div className="font-medium">{u.name}</div>
                                     <div className="text-xs text-slate-500">
-                                        {u.failed_login_count > 0 && `${u.failed_login_count} failed attempts`}
-                                        {u.locked_until && ` · locked until ${formatDateTime(u.locked_until)}`}
+                                        {u.failed_login_count > 0 && t('{n} failed attempts', { n: u.failed_login_count })}
+                                        {u.locked_until && ` · ${t('locked until')} ${formatDateTime(u.locked_until)}`}
                                     </div>
                                 </li>
                             ))}
@@ -199,10 +207,10 @@ export default function SecurityTab({ canManage, params, pollSeconds }) {
                 <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
                     <div className="flex items-center gap-2 mb-3">
                         <Globe className="w-4 h-4 text-amber-500" />
-                        <h4 className="text-sm font-semibold">Failed logins by IP (last hour)</h4>
+                        <h4 className="text-sm font-semibold">{t('Failed logins by IP (last hour)')}</h4>
                     </div>
                     {failedByIp.length === 0 ? (
-                        <p className="text-xs text-slate-400">No failed logins in the last hour.</p>
+                        <p className="text-xs text-slate-400">{t('No failed logins in the last hour.')}</p>
                     ) : (
                         <ul className="space-y-2">
                             {failedByIp.map((row) => (
@@ -210,15 +218,15 @@ export default function SecurityTab({ canManage, params, pollSeconds }) {
                                     <span className="font-mono text-xs">{row.ip_address}</span>
                                     <div className="flex items-center gap-2">
                                         <span className={`text-xs font-medium ${row.attempts >= 5 ? 'text-red-600' : 'text-slate-500'}`}>
-                                            {row.attempts} attempts
+                                            {t('{n} attempts', { n: row.attempts })}
                                         </span>
                                         {canManage && row.ip_address && !blockedSet.has(row.ip_address) && (
                                             <button
-                                                onClick={() => ban(row.ip_address, 60, `${row.attempts} failed logins in the last hour`)}
+                                                onClick={() => ban(row.ip_address, 60, t('{n} failed logins in the last hour', { n: row.attempts }))}
                                                 disabled={busy}
                                                 className="text-xs px-2 py-0.5 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-900/20 disabled:opacity-50"
                                             >
-                                                Ban
+                                                {t('Ban')}
                                             </button>
                                         )}
                                     </div>

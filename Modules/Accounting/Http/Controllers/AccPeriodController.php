@@ -55,7 +55,7 @@ class AccPeriodController extends Controller
         $this->logAudit('closed', $period, $before?->only(['closed_at', 'closed_by', 'reopened_at', 'reopened_by', 'reopen_reason']));
 
         return response()->json([
-            'message' => "Period {$period->year}-{$period->month} closed",
+            'message' => __('Period :period closed', ['period' => "{$period->year}-{$period->month}"]),
             'data' => $period,
         ]);
     }
@@ -78,7 +78,7 @@ class AccPeriodController extends Controller
             ->first();
 
         if (! $period || ! $period->isClosed()) {
-            return response()->json(['message' => 'Period is not closed'], 422);
+            return response()->json(['message' => __('Period is not closed')], 422);
         }
 
         $oldValues = $period->only(['closed_at', 'closed_by', 'reopened_at', 'reopened_by', 'reopen_reason']);
@@ -95,7 +95,7 @@ class AccPeriodController extends Controller
         $this->logAudit('reopened', $period, $oldValues);
 
         return response()->json([
-            'message' => "Period {$period->year}-{$period->month} reopened",
+            'message' => __('Period :period reopened', ['period' => "{$period->year}-{$period->month}"]),
             'data' => $period->fresh(),
         ]);
     }

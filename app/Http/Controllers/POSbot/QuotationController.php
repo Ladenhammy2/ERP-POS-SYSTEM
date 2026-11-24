@@ -33,15 +33,15 @@ class QuotationController extends Controller
     protected function quotationExportColumns(): array
     {
         return [
-            ['key' => 'quote_number', 'label' => 'Quote Number'],
-            ['key' => 'quote_date', 'label' => 'Quote Date', 'format' => 'date'],
-            ['key' => 'valid_until', 'label' => 'Valid Until', 'format' => 'date'],
-            ['key' => 'customer.name', 'label' => 'Customer'],
-            ['key' => 'branch.name', 'label' => 'Branch', 'value' => fn ($row) => $row->branch->name ?? 'Company-level'],
-            ['key' => 'status', 'label' => 'Status'],
-            ['key' => 'grand_total', 'label' => 'Grand Total', 'format' => 'money'],
-            ['key' => 'creator.name', 'label' => 'Added By'],
-            ['key' => 'created_at', 'label' => 'Added On', 'format' => 'datetime'],
+            ['key' => 'quote_number', 'label' => __('Quote Number')],
+            ['key' => 'quote_date', 'label' => __('Quote Date'), 'format' => 'date'],
+            ['key' => 'valid_until', 'label' => __('Valid Until'), 'format' => 'date'],
+            ['key' => 'customer.name', 'label' => __('Customer')],
+            ['key' => 'branch.name', 'label' => __('Branch'), 'value' => fn ($row) => $row->branch->name ?? 'Company-level'],
+            ['key' => 'status', 'label' => __('Status')],
+            ['key' => 'grand_total', 'label' => __('Grand Total'), 'format' => 'money'],
+            ['key' => 'creator.name', 'label' => __('Added By')],
+            ['key' => 'created_at', 'label' => __('Added On'), 'format' => 'datetime'],
         ];
     }
 
@@ -229,7 +229,7 @@ class QuotationController extends Controller
         // unattributed company-level (NULL branch) quotation they cannot see.
         if (!$branchId && \App\Support\BranchScope::accessibleIds() !== null) {
             return response()->json([
-                'message' => 'Select a branch before creating a quotation.',
+                'message' => __('Select a branch before creating a quotation.'),
                 'branch_required' => true,
             ], 422);
         }
@@ -333,7 +333,7 @@ class QuotationController extends Controller
     private function storeResponse(Quotation $quotation, bool $replayed): JsonResponse
     {
         return response()->json([
-            'message' => 'Quotation created successfully',
+            'message' => __('Quotation created successfully'),
             'replayed' => $replayed,
             'data' => $quotation->load(['customer:id,name,code,phone', 'items.product:id,name,sku', 'salesPerson:id,name']),
         ], 201);
@@ -350,7 +350,7 @@ class QuotationController extends Controller
     {
         if (!in_array($quotation->status, ['DRAFT', 'SENT'], true)) {
             return response()->json([
-                'message' => 'Only draft or sent quotations can be edited.',
+                'message' => __('Only draft or sent quotations can be edited.'),
             ], 422);
         }
 
@@ -487,7 +487,7 @@ class QuotationController extends Controller
         });
 
         return response()->json([
-            'message' => 'Quotation updated successfully',
+            'message' => __('Quotation updated successfully'),
             'data' => $this->loadQuotationForResponse($quotation->fresh()),
         ]);
     }
@@ -496,7 +496,7 @@ class QuotationController extends Controller
     {
         if ($quotation->status === 'CONVERTED') {
             return response()->json([
-                'message' => 'Cannot delete a converted quotation.',
+                'message' => __('Cannot delete a converted quotation.'),
             ], 422);
         }
 
@@ -509,7 +509,7 @@ class QuotationController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $quoteNumber);
         });
 
-        return response()->json(['message' => 'Quotation moved to recycle bin successfully']);
+        return response()->json(['message' => __('Quotation moved to recycle bin successfully')]);
     }
 
     public function pdf(Quotation $quotation)
@@ -558,7 +558,7 @@ class QuotationController extends Controller
     {
         if (!in_array($quotation->status, ['DRAFT', 'SENT'], true)) {
             return response()->json([
-                'message' => 'Only draft quotations can be sent.',
+                'message' => __('Only draft quotations can be sent.'),
             ], 422);
         }
 
@@ -571,7 +571,7 @@ class QuotationController extends Controller
         app(\App\Support\NotificationDispatcher::class)->trigger('quotation_sent', $quotation->fresh());
 
         return response()->json([
-            'message' => 'Quotation marked as sent',
+            'message' => __('Quotation marked as sent'),
             'data' => $quotation->fresh(),
         ]);
     }
@@ -580,7 +580,7 @@ class QuotationController extends Controller
     {
         if (!in_array($quotation->status, ['DRAFT', 'SENT', 'ACCEPTED'], true)) {
             return response()->json([
-                'message' => 'Only draft, sent, or accepted quotations can be converted to a sale.',
+                'message' => __('Only draft, sent, or accepted quotations can be converted to a sale.'),
             ], 422);
         }
 
@@ -615,7 +615,7 @@ class QuotationController extends Controller
 
         if (!empty($shortages)) {
             return response()->json([
-                'message' => 'Some quoted items are out of stock or insufficient. Please restock before converting.',
+                'message' => __('Some quoted items are out of stock or insufficient. Please restock before converting.'),
                 'data' => ['shortages' => $shortages],
             ], 422);
         }
@@ -754,7 +754,7 @@ class QuotationController extends Controller
                     $masterStock = MasterProductStock::getOrCreateForProduct($product->id, $branchId);
                     if (! $masterStock->subtractQuantityIfAvailable($qty)) {
                         throw new HttpResponseException(response()->json([
-                            'message' => "Insufficient stock for product {$product->name}. Available: ".(float) $masterStock->fresh()->available_quantity.", Requested: {$qty}",
+                            'message' => __('Insufficient stock for product :p1. Available: ', ['p1' => $product->name]).(float) $masterStock->fresh()->available_quantity.", Requested: {$qty}",
                         ], 422));
                     }
                     $customer = $quotation->customer;
@@ -810,7 +810,7 @@ class QuotationController extends Controller
         });
 
         return response()->json([
-            'message' => 'Quotation converted to sale successfully.',
+            'message' => __('Quotation converted to sale successfully.'),
             'data' => [
                 'sale' => $sale->load(['customer:id,name,code,phone', 'items.product:id,name,sku', 'salesPerson:id,name']),
                 'quotation' => $quotation->fresh(),
@@ -929,7 +929,7 @@ class QuotationController extends Controller
 
         if ($violations) {
             throw new HttpResponseException(response()->json([
-                'message' => 'Changing a line\'s tax rate requires the sales.tax_override permission.',
+                'message' => __("Changing a line's tax rate requires the sales.tax_override permission."),
                 'tax_override_required' => true,
                 'violations' => $violations,
             ], 403));

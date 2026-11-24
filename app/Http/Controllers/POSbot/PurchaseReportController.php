@@ -23,16 +23,16 @@ class PurchaseReportController extends Controller
     protected function detailExportColumns(): array
     {
         return [
-            ['key' => 'po_number', 'label' => 'PO Number'],
-            ['key' => 'order_date', 'label' => 'Date', 'format' => 'date'],
-            ['key' => 'supplier.name', 'label' => 'Supplier'],
-            ['key' => 'branch.name', 'label' => 'Branch'],
-            ['key' => 'creator.name', 'label' => 'Buyer'],
-            ['key' => 'status', 'label' => 'Status'],
-            ['key' => 'payment_status', 'label' => 'Payment Status'],
-            ['key' => 'grand_total', 'label' => 'Total', 'format' => 'money'],
-            ['key' => 'total_paid', 'label' => 'Paid', 'format' => 'money'],
-            ['key' => 'balance_due', 'label' => 'Balance', 'format' => 'money'],
+            ['key' => 'po_number', 'label' => __('PO Number')],
+            ['key' => 'order_date', 'label' => __('Date'), 'format' => 'date'],
+            ['key' => 'supplier.name', 'label' => __('Supplier')],
+            ['key' => 'branch.name', 'label' => __('Branch')],
+            ['key' => 'creator.name', 'label' => __('Buyer')],
+            ['key' => 'status', 'label' => __('Status')],
+            ['key' => 'payment_status', 'label' => __('Payment Status')],
+            ['key' => 'grand_total', 'label' => __('Total'), 'format' => 'money'],
+            ['key' => 'total_paid', 'label' => __('Paid'), 'format' => 'money'],
+            ['key' => 'balance_due', 'label' => __('Balance'), 'format' => 'money'],
         ];
     }
     /**
@@ -258,13 +258,15 @@ class PurchaseReportController extends Controller
             $dateTo = now()->endOfYear()->toDateString();
         }
 
-        // Determine the date format and grouping expression
+        // Determine the date format and grouping expression. DATE_FORMAT is
+        // MySQL-only — SQLite (tests) gets the strftime equivalent.
+        $sqlite = DB::connection()->getDriverName() === 'sqlite';
         switch ($groupBy) {
             case 'daily':
                 $dateFormat = '%Y-%m-%d';
                 break;
             case 'weekly':
-                $dateFormat = '%x-W%v';
+                $dateFormat = $sqlite ? '%Y-W%W' : '%x-W%v';
                 break;
             case 'yearly':
                 $dateFormat = '%Y';
@@ -274,6 +276,9 @@ class PurchaseReportController extends Controller
                 $dateFormat = '%Y-%m';
                 break;
         }
+        $periodSql = fn (string $column) => $sqlite
+            ? "strftime('{$dateFormat}', {$column})"
+            : "DATE_FORMAT({$column}, '{$dateFormat}')";
 
         // Generate the full list of periods between dateFrom and dateTo
         $allPeriods = $this->generatePeriodRange($dateFrom, $dateTo, $groupBy);
@@ -284,7 +289,7 @@ class PurchaseReportController extends Controller
             ->whereIn('purchase_order_items.purchase_order_id', clone $poIds)
             ->where('purchase_order_items.received_qty', '>', 0)
             ->join('purchase_orders', 'purchase_order_items.purchase_order_id', '=', 'purchase_orders.id')->whereNull('purchase_orders.deleted_at')
-            ->selectRaw("DATE_FORMAT(purchase_orders.order_date, '{$dateFormat}') as period")
+            ->selectRaw("{$periodSql('purchase_orders.order_date')} as period")
             ->selectRaw('SUM((purchase_order_items.line_total - ' . InvoiceDiscount::purchaseItemShareSql() . ') * CASE WHEN purchase_order_items.received_qty >= purchase_order_items.ordered_qty THEN 1 ELSE purchase_order_items.received_qty * 1.0 / NULLIF(purchase_order_items.ordered_qty, 0) END) as spend')
             ->groupBy('period')
             ->orderBy('period')
@@ -296,7 +301,7 @@ class PurchaseReportController extends Controller
             ->whereIn('purchase_order_id', clone $poIds)
             ->where('purchase_order_items.received_qty', '>', 0)
             ->join('purchase_orders', 'purchase_order_items.purchase_order_id', '=', 'purchase_orders.id')->whereNull('purchase_orders.deleted_at')
-            ->selectRaw("DATE_FORMAT(purchase_orders.order_date, '{$dateFormat}') as period")
+            ->selectRaw("{$periodSql('purchase_orders.order_date')} as period")
             ->selectRaw('SUM((purchase_order_items.net_cost - ' . InvoiceDiscount::purchaseItemShareSql() . ') * CASE WHEN purchase_order_items.received_qty >= purchase_order_items.ordered_qty THEN 1 ELSE purchase_order_items.received_qty * 1.0 / NULLIF(purchase_order_items.ordered_qty, 0) END) as net_cost')
             ->groupBy('period')
             ->orderBy('period')
@@ -309,7 +314,7 @@ class PurchaseReportController extends Controller
             ->get(['id', 'order_date'])
             ->groupBy(fn ($po) => match ($groupBy) {
                 'daily' => $po->order_date?->format('Y-m-d') ?? '',
-                'weekly' => $po->order_date?->format('o-\\WW') ?? '',
+                'weekly' => $po->order_date?->format($sqlite ? 'Y-\\WW' : 'o-\\WW') ?? '',
                 'yearly' => $po->order_date?->format('Y') ?? '',
                 default => $po->order_date?->format('Y-m') ?? '',
             })
@@ -374,8 +379,9 @@ class PurchaseReportController extends Controller
                 break;
             case 'weekly':
                 $cursor = $start->copy()->startOfWeek();
+                $weekFormat = DB::connection()->getDriverName() === 'sqlite' ? 'Y-\WW' : 'o-\WW';
                 while ($cursor->lte($end)) {
-                    $periods[] = $cursor->format('o-\WW');
+                    $periods[] = $cursor->format($weekFormat);
                     $cursor->addWeek();
                 }
                 break;

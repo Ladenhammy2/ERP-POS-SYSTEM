@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { useCompanySettings, useDateFormatter } from './shared';
+import { useCompanySettings, useDateFormatter, useT } from './shared';
 import { modulePages } from '../moduleRegistry';
 import { Lock, LogOut, RefreshCw } from 'lucide-react';
 
@@ -18,6 +18,7 @@ const MySubscriptionPage = modulePages['my.subscription']
 export default function SubscriptionGate({ user, onLogout, children }) {
     const { company, loading, refresh } = useCompanySettings();
     const { formatDate } = useDateFormatter();
+    const t = useT();
     const sub = company?.subscription;
     // Superadmins bypass the middleware entirely — never lock them out.
     const locked = !user?.is_superadmin && sub?.status === 'expired';
@@ -46,17 +47,17 @@ export default function SubscriptionGate({ user, onLogout, children }) {
                         <Lock className="h-7 w-7 text-amber-600 dark:text-amber-400" />
                     </div>
                     <h2 className="mt-4 text-xl font-semibold text-gray-800 dark:text-white">
-                        {isEmployee ? 'This business account is locked' : 'Your subscription has expired'}
+                        {isEmployee ? t('This business account is locked') : t('Your subscription has expired')}
                     </h2>
                     <p className="mt-2 text-sm text-gray-500 dark:text-slate-400">
                         {isEmployee ? (
-                            <>The <span className="font-medium">{planName}</span> plan for <span className="font-medium">{company?.name}</span>
-                            {endedOn ? <> ended on <span className="font-medium">{endedOn}</span></> : ' has expired'}.
-                            Please contact the account owner to renew it — all modules are locked until payment is confirmed.</>
+                            <>{t('The {plan} plan for {company}', { plan: planName, company: company?.name })}
+                            {endedOn ? <> {t('ended on')} <span className="font-medium">{endedOn}</span></> : ` ${t('has expired')}`}.
+                            {t('Please contact the account owner to renew it — all modules are locked until payment is confirmed.')}</>
                         ) : (
-                            <>Your <span className="font-medium">{planName}</span> plan
-                            {endedOn ? <> ended on <span className="font-medium">{endedOn}</span></> : ' has expired'}.
-                            Renew below to restore full access — your data is safe and nothing is lost.</>
+                            <>{t('Your {plan} plan', { plan: planName })}
+                            {endedOn ? <> {t('ended on')} <span className="font-medium">{endedOn}</span></> : ` ${t('has expired')}`}.
+                            {t('Renew below to restore full access — your data is safe and nothing is lost.')}</>
                         )}
                     </p>
                     <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -64,13 +65,13 @@ export default function SubscriptionGate({ user, onLogout, children }) {
                             onClick={refresh}
                             className="inline-flex items-center gap-2 rounded-lg border border-gray-200 dark:border-slate-600 px-4 py-2 text-sm font-medium text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700"
                         >
-                            <RefreshCw className="h-4 w-4" /> I've paid — check again
+                            <RefreshCw className="h-4 w-4" /> {t("I've paid — check again")}
                         </button>
                         <button
                             onClick={onLogout}
                             className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
                         >
-                            <LogOut className="h-4 w-4" /> Sign out
+                            <LogOut className="h-4 w-4" /> {t('Sign out')}
                         </button>
                     </div>
                 </div>
@@ -78,7 +79,7 @@ export default function SubscriptionGate({ user, onLogout, children }) {
                 {!isEmployee && MySubscriptionPage && (
                     <div className="mt-6 rounded-2xl bg-white dark:bg-slate-800 shadow-lg p-6">
                         <Suspense fallback={
-                            <div className="py-10 text-center text-sm text-gray-400">Loading billing…</div>
+                            <div className="py-10 text-center text-sm text-gray-400">{t('Loading billing…')}</div>
                         }>
                             <MySubscriptionPage />
                         </Suspense>

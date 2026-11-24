@@ -8,18 +8,19 @@ import CampaignsPage from './CampaignsPage';
 import CrmReportsPage from './CrmReportsPage';
 import CrmSettingsPage from './CrmSettingsPage';
 import { canImplied } from '../permissions';
-
-const TABS = [
-    { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'crm.view' },
-    { key: 'contacts', label: 'Leads & Customers', icon: Users, permission: 'crm.view' },
-    { key: 'followups', label: 'Follow-ups', icon: CalendarClock, permission: 'crm.view' },
-    { key: 'proposals', label: 'Proposals', icon: FileText, permission: 'crm.view' },
-    { key: 'campaigns', label: 'Campaigns', icon: Megaphone, permission: 'crm.view' },
-    { key: 'reports', label: 'Reports', icon: BarChart, permission: 'crm.reports.view' },
-    { key: 'settings', label: 'Settings', icon: Settings, permission: 'crm.settings.manage' },
-];
+import { useT } from '@shared';
 
 export default function CrmTabbedPage({ permissions = [] }) {
+    const t = useT();
+    const TABS = [
+        { key: 'dashboard', label: t('Dashboard'), icon: LayoutDashboard, permission: 'crm.view' },
+        { key: 'contacts', label: t('Leads & Customers'), icon: Users, permission: 'crm.view' },
+        { key: 'followups', label: t('Follow-ups'), icon: CalendarClock, permission: 'crm.view' },
+        { key: 'proposals', label: t('Proposals'), icon: FileText, permission: 'crm.view' },
+        { key: 'campaigns', label: t('Campaigns'), icon: Megaphone, permission: 'crm.view' },
+        { key: 'reports', label: t('Reports'), icon: BarChart, permission: 'crm.reports.view' },
+        { key: 'settings', label: t('Settings'), icon: Settings, permission: 'crm.settings.manage' },
+    ];
     const visibleTabs = useMemo(() => {
         return TABS.filter((tab) => !tab.permission || canImplied(permissions, tab.permission));
     }, [permissions]);
@@ -52,8 +53,8 @@ export default function CrmTabbedPage({ permissions = [] }) {
                     <Handshake className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">CRM</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Leads, pipeline, follow-ups, proposals, campaigns and client portal.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('CRM')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Leads, pipeline, follow-ups, proposals, campaigns and client portal.')}</p>
                 </div>
             </div>
 

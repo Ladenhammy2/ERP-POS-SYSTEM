@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import { useToast } from '../../components/shared/ToastProvider';
-import { useLiveRefresh } from '../../components/shared';
+import { useLiveRefresh, useT } from '../../components/shared';
 import { CalendarClock } from 'lucide-react';
 import MyWeeklyPlanTable from './MyWeeklyPlanTable';
 
@@ -26,6 +26,7 @@ const statusLabels = {
 };
 
 export default function MyWeeklyPlans({ onNew, onEdit, onExecute, onView }) {
+    const t = useT();
     const [plans, setPlans] = useState([]);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('all');
@@ -37,7 +38,7 @@ export default function MyWeeklyPlans({ onNew, onEdit, onExecute, onView }) {
             const res = await axios.get('api/self/weekly-plans');
             setPlans(res.data.data);
         } catch (err) {
-            if (!silent) toast.error(err.response?.data?.message || 'Failed to load your weekly plans');
+            if (!silent) toast.error(err.response?.data?.message || t('Failed to load your weekly plans'));
         } finally {
             if (!silent) setLoading(false);
         }
@@ -49,30 +50,30 @@ export default function MyWeeklyPlans({ onNew, onEdit, onExecute, onView }) {
     const handleDelete = async (plan) => {
         try {
             await axios.delete(`api/self/weekly-plans/${plan.id}`);
-            toast.success('Plan deleted');
+            toast.success(t('Plan deleted'));
             fetchPlans();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete');
+            toast.error(err.response?.data?.message || t('Failed to delete'));
         }
     };
 
     const handleWithdrawSubmission = async (plan) => {
         try {
             await axios.post(`api/self/weekly-plans/${plan.id}/withdraw-submission`);
-            toast.success('Submission withdrawn');
+            toast.success(t('Submission withdrawn'));
             fetchPlans();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to withdraw');
+            toast.error(err.response?.data?.message || t('Failed to withdraw'));
         }
     };
 
     const handleWithdrawExecution = async (plan) => {
         try {
             await axios.post(`api/self/weekly-plans/${plan.id}/withdraw-execution`);
-            toast.success('Execution withdrawn');
+            toast.success(t('Execution withdrawn'));
             fetchPlans();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to withdraw');
+            toast.error(err.response?.data?.message || t('Failed to withdraw'));
         }
     };
 
@@ -96,9 +97,9 @@ export default function MyWeeklyPlans({ onNew, onEdit, onExecute, onView }) {
     }), [plans]);
 
     const tabs = [
-        { key: 'all', label: 'All Plans', count: counts.all },
-        { key: 'plan_submitted', label: 'Plan Submitted', count: counts.plan_submitted },
-        { key: 'plan_executed', label: 'Plan Executed', count: counts.plan_executed },
+        { key: 'all', label: t('All Plans'), count: counts.all },
+        { key: 'plan_submitted', label: t('Plan Submitted'), count: counts.plan_submitted },
+        { key: 'plan_executed', label: t('Plan Executed'), count: counts.plan_executed },
     ];
 
     return (
@@ -108,8 +109,8 @@ export default function MyWeeklyPlans({ onNew, onEdit, onExecute, onView }) {
                     <CalendarClock className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">My Weekly Plans</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Plan your weekly visits, execute, and submit for approval.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('My Weekly Plans')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Plan your weekly visits, execute, and submit for approval.')}</p>
                 </div>
             </div>
 

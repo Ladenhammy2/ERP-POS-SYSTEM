@@ -332,7 +332,7 @@
                     @if($logoBase64)
                         <img src="data:{{ $logoMime ?? 'image/png' }};base64,{{ $logoBase64 }}" alt="Company Logo" class="logo">
                     @else
-                        <div class="logo-placeholder">LOGO</div>
+                        <div class="logo-placeholder">{{ __('LOGO') }}</div>
                     @endif
                     <div style="margin-top: 12px;">
                         <div class="company-name">{{ $company?->name ?? 'Company' }}</div>
@@ -347,7 +347,7 @@
                     </div>
                 </td>
                 <td style="width: 40%; text-align: right;">
-                    <div class="expense-title">EXPENSE</div>
+                    <div class="expense-title">{{ __('EXPENSE') }}</div>
                     <div class="expense-no">{{ $expense->expense_number }}</div>
                     <div class="expense-meta">
                         Expense Date: {{ $expense->expense_date?->format($dateFormat) }}<br>
@@ -360,7 +360,7 @@
     </div>
 
     <div class="location-section">
-        <div class="section-label">Branch / Location</div>
+        <div class="section-label">{{ __('Branch / Location') }}</div>
         @if($location)
             @php $loc = is_object($location) ? $location : (object) $location; @endphp
             <div class="branch-name">{{ $loc->name }}</div>
@@ -405,22 +405,22 @@
     </div>
 
     <div class="description-section">
-        <h4>Description</h4>
+        <h4>{{ __('Description') }}</h4>
         <p>{{ $expense->description }}</p>
     </div>
 
     <div class="totals-section">
         <table class="totals-table">
             <tr class="grand-total">
-                <td class="label">Expense Amount</td>
+                <td class="label">{{ __('Expense Amount') }}</td>
                 <td class="value">{{ $fmtMoney($expense->amount) }}</td>
             </tr>
             <tr>
-                <td class="label">Amount Paid</td>
+                <td class="label">{{ __('Amount Paid') }}</td>
                 <td class="value">{{ $fmtMoney($expense->amount_paid) }}</td>
             </tr>
             <tr class="balance-due">
-                <td class="label">Balance Due</td>
+                <td class="label">{{ __('Balance Due') }}</td>
                 <td class="value">{{ $fmtMoney($expense->balance_due) }}</td>
             </tr>
         </table>
@@ -428,15 +428,15 @@
 
     @if($expense->payments->count() > 0)
     <div class="payments-section">
-        <div class="section-label">Payment History</div>
+        <div class="section-label">{{ __('Payment History') }}</div>
         <table class="payments-table">
             <thead>
                 <tr>
                     <th style="width: 15%;">Payment #</th>
-                    <th style="width: 15%;">Date</th>
-                    <th style="width: 20%;">Method</th>
-                    <th style="width: 20%;">Reference</th>
-                    <th style="width: 30%;" class="right">Amount</th>
+                    <th style="width: 15%;">{{ __('Date') }}</th>
+                    <th style="width: 20%;">{{ __('Method') }}</th>
+                    <th style="width: 20%;">{{ __('Reference') }}</th>
+                    <th style="width: 30%;" class="right">{{ __('Amount') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -456,21 +456,21 @@
 
     @if($expense->notes)
     <div class="notes-section">
-        <h4>Notes</h4>
+        <h4>{{ __('Notes') }}</h4>
         <p>{{ $expense->notes }}</p>
     </div>
     @endif
 
     @if($expense->rejection_reason)
     <div class="rejection-section">
-        <h4>Rejection Reason</h4>
+        <h4>{{ __('Rejection Reason') }}</h4>
         <p>{{ $expense->rejection_reason }}</p>
     </div>
     @endif
 
     @if($expense->cancellation_reason)
     <div class="cancellation-section">
-        <h4>Cancellation Reason</h4>
+        <h4>{{ __('Cancellation Reason') }}</h4>
         <p>{{ $expense->cancellation_reason }}</p>
     </div>
     @endif
@@ -479,17 +479,17 @@
         <table class="signature-table">
             <tr>
                 <td>
-                    <div class="signature-line">Prepared By (Signature)</div>
+                    <div class="signature-line">{{ __('Prepared By (Signature)') }}</div>
                 </td>
                 <td>
-                    <div class="signature-line">Approved By (Signature)</div>
+                    <div class="signature-line">{{ __('Approved By (Signature)') }}</div>
                 </td>
             </tr>
         </table>
     </div>
 
     <div class="footer">
-        <p>This document records a business expense transaction.</p>
+        <p>{{ __('This document records a business expense transaction.') }}</p>
         <p style="margin-top: 4px;">Generated on {{ now($timezone)->format($dateFormat . ' H:i') }}</p>
     </div>
 </body>

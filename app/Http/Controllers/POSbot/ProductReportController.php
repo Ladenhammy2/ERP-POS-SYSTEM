@@ -25,38 +25,38 @@ class ProductReportController extends Controller
     protected function movementExportColumns(): array
     {
         return [
-            ['key' => 'created_at', 'label' => 'Date', 'format' => 'datetime'],
-            ['key' => 'movement_type', 'label' => 'Type'],
-            ['key' => 'product_name', 'label' => 'Product'],
+            ['key' => 'created_at', 'label' => __('Date'), 'format' => 'datetime'],
+            ['key' => 'movement_type', 'label' => __('Type')],
+            ['key' => 'product_name', 'label' => __('Product')],
             ['key' => 'product_sku', 'label' => 'SKU'],
-            ['key' => 'reference_no', 'label' => 'Reference'],
-            ['key' => 'party_name', 'label' => 'Party'],
-            ['key' => 'quantity_delta', 'label' => 'Qty Delta'],
-            ['key' => 'new_qty', 'label' => 'New Qty'],
-            ['key' => 'unit_cost', 'label' => 'Unit Cost', 'format' => 'money'],
-            ['key' => 'branch_name', 'label' => 'Branch'],
-            ['key' => 'user_name', 'label' => 'User'],
+            ['key' => 'reference_no', 'label' => __('Reference')],
+            ['key' => 'party_name', 'label' => __('Party')],
+            ['key' => 'quantity_delta', 'label' => __('Qty Delta')],
+            ['key' => 'new_qty', 'label' => __('New Qty')],
+            ['key' => 'unit_cost', 'label' => __('Unit Cost'), 'format' => 'money'],
+            ['key' => 'branch_name', 'label' => __('Branch')],
+            ['key' => 'user_name', 'label' => __('User')],
         ];
     }
 
     protected function detailExportColumns(): array
     {
         return [
-            ['key' => 'type', 'label' => 'Type'],
-            ['key' => 'reference', 'label' => 'Reference'],
-            ['key' => 'date', 'label' => 'Date', 'format' => 'date'],
-            ['key' => 'product_name', 'label' => 'Product'],
+            ['key' => 'type', 'label' => __('Type')],
+            ['key' => 'reference', 'label' => __('Reference')],
+            ['key' => 'date', 'label' => __('Date'), 'format' => 'date'],
+            ['key' => 'product_name', 'label' => __('Product')],
             ['key' => 'sku', 'label' => 'SKU'],
-            ['key' => 'category', 'label' => 'Category'],
-            ['key' => 'branch', 'label' => 'Branch'],
-            ['key' => 'party', 'label' => 'Party'],
+            ['key' => 'category', 'label' => __('Category')],
+            ['key' => 'branch', 'label' => __('Branch')],
+            ['key' => 'party', 'label' => __('Party')],
             ['key' => 'quantity', 'label' => 'Qty'],
-            ['key' => 'unit_price', 'label' => 'Unit Price', 'format' => 'money'],
-            ['key' => 'discount', 'label' => 'Discount', 'format' => 'money'],
-            ['key' => 'invoice_discount', 'label' => 'Invoice Discount', 'format' => 'money'],
+            ['key' => 'unit_price', 'label' => __('Unit Price'), 'format' => 'money'],
+            ['key' => 'discount', 'label' => __('Discount'), 'format' => 'money'],
+            ['key' => 'invoice_discount', 'label' => __('Invoice Discount'), 'format' => 'money'],
             ['key' => 'tax', 'label' => 'Tax', 'format' => 'money'],
-            ['key' => 'line_total', 'label' => 'Line Total', 'format' => 'money'],
-            ['key' => 'profit', 'label' => 'Profit', 'format' => 'money'],
+            ['key' => 'line_total', 'label' => __('Line Total'), 'format' => 'money'],
+            ['key' => 'profit', 'label' => __('Profit'), 'format' => 'money'],
         ];
     }
     /**
@@ -165,7 +165,9 @@ class ProductReportController extends Controller
         // --- Stock aggregates ---
         $stockQuery = MasterProductStock::query();
         if (!empty($productIds)) $stockQuery->whereIn('product_id', $productIds);
-        if ($request->filled('branch_id')) { BranchScope::assertCanAccess((int) $request->branch_id); $stockQuery->where('branch_id', $request->branch_id); }
+        // Qualified — this query is cloned into a products join below, and
+        // both tables carry branch_id.
+        if ($request->filled('branch_id')) { BranchScope::assertCanAccess((int) $request->branch_id); $stockQuery->where('master_product_stocks.branch_id', $request->branch_id); }
 
         $stockTotals = (clone $stockQuery)
             ->join('products', 'master_product_stocks.product_id', '=', 'products.id')->whereNull('products.deleted_at')
@@ -293,12 +295,17 @@ class ProductReportController extends Controller
         $dateFrom = $request->get('date_from') ?: now()->startOfYear()->toDateString();
         $dateTo = $request->get('date_to') ?: now()->endOfYear()->toDateString();
 
+        // MySQL-only — SQLite (tests) gets the strftime equivalent.
+        $sqlite = DB::connection()->getDriverName() === 'sqlite';
         switch ($groupBy) {
             case 'daily': $dateFormat = '%Y-%m-%d'; break;
-            case 'weekly': $dateFormat = '%x-W%v'; break;
+            case 'weekly': $dateFormat = $sqlite ? '%Y-W%W' : '%x-W%v'; break;
             case 'yearly': $dateFormat = '%Y'; break;
             default: $dateFormat = '%Y-%m'; break;
         }
+        $periodExpr = $sqlite
+            ? "strftime('{$dateFormat}', sales.sale_date)"
+            : "DATE_FORMAT(sales.sale_date, '{$dateFormat}')";
 
         $allPeriods = $this->generatePeriodRange($dateFrom, $dateTo, $groupBy);
 
@@ -310,7 +317,7 @@ class ProductReportController extends Controller
         if (!empty($productIds)) $saleQuery->whereIn('sale_items.product_id', $productIds);
 
         $itemTrend = $saleQuery
-            ->selectRaw("DATE_FORMAT(sales.sale_date, '{$dateFormat}') as period")
+            ->selectRaw("{$periodExpr} as period")
             ->selectRaw('SUM(sale_items.net_base - ' . InvoiceDiscount::saleItemShareSql() . ') as net_revenue')
             ->selectRaw('SUM(sale_items.quantity * sale_items.unit_cost) as cogs')
             ->selectRaw('SUM(sale_items.quantity) as qty')
@@ -395,10 +402,10 @@ class ProductReportController extends Controller
         }
 
         return [
-            ['label' => 'In Stock', 'value' => $inStock],
-            ['label' => 'Low Stock', 'value' => $lowStock],
-            ['label' => 'Out of Stock', 'value' => $outOfStock],
-            ['label' => 'Overstock', 'value' => $overstock],
+            ['label' => __('In Stock'), 'value' => $inStock],
+            ['label' => __('Low Stock'), 'value' => $lowStock],
+            ['label' => __('Out of Stock'), 'value' => $outOfStock],
+            ['label' => __('Overstock'), 'value' => $overstock],
         ];
     }
 
@@ -419,7 +426,10 @@ class ProductReportController extends Controller
                 break;
             case 'weekly':
                 $cursor = $start->copy()->startOfWeek();
-                while ($cursor->lte($end)) { $periods[] = $cursor->format('o-\WW'); $cursor->addWeek(); }
+                // strftime('%Y-W%W') yields a calendar-year week key — match
+                // it here on sqlite ('Y-WW'), ISO week ('o-WW') on MySQL.
+                $weekFormat = DB::connection()->getDriverName() === 'sqlite' ? 'Y-\WW' : 'o-\WW';
+                while ($cursor->lte($end)) { $periods[] = $cursor->format($weekFormat); $cursor->addWeek(); }
                 break;
             case 'yearly':
                 $cursor = $start->copy()->startOfYear();

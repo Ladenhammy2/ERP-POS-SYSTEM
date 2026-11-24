@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { useToast } from '../../components/shared/ToastProvider';
+import { useT } from '../../components/shared';
 import { LogIn, LogOut, Coffee, Play } from 'lucide-react';
 
 export default function MyClockWidget({ onAction }) {
+    const t = useT();
     const [summary, setSummary] = useState(null);
     const [loading, setLoading] = useState(false);
     const [currentTime, setCurrentTime] = useState(new Date());
@@ -34,11 +36,11 @@ export default function MyClockWidget({ onAction }) {
             await axios.post(`api/self/attendance/${endpoint}`, {
                 timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
             });
-            toast.success(`${type.replace('_', ' ')} successful`);
+            toast.success(t('{action} successful', { action: t(type.replace('_', ' ')) }));
             await fetchSummary();
             if (onAction) onAction();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Action failed');
+            toast.error(err.response?.data?.message || t('Action failed'));
         } finally {
             setLoading(false);
         }
@@ -69,8 +71,8 @@ export default function MyClockWidget({ onAction }) {
                     } disabled:opacity-50 disabled:cursor-not-allowed`}
                 >
                     <LogIn className="w-6 h-6" />
-                    <span className="text-sm font-medium">Clock In</span>
-                    {isClockedIn && <span className="text-xs text-green-500">Active</span>}
+                    <span className="text-sm font-medium">{t('Clock In')}</span>
+                    {isClockedIn && <span className="text-xs text-green-500">{t('Active')}</span>}
                 </button>
 
                 <button
@@ -83,7 +85,7 @@ export default function MyClockWidget({ onAction }) {
                     } disabled:opacity-50 disabled:cursor-not-allowed`}
                 >
                     <LogOut className="w-6 h-6" />
-                    <span className="text-sm font-medium">Clock Out</span>
+                    <span className="text-sm font-medium">{t('Clock Out')}</span>
                 </button>
 
                 <button
@@ -96,8 +98,8 @@ export default function MyClockWidget({ onAction }) {
                     } disabled:opacity-50 disabled:cursor-not-allowed`}
                 >
                     <Coffee className="w-6 h-6" />
-                    <span className="text-sm font-medium">Break Start</span>
-                    {onBreak && <span className="text-xs text-amber-500">On Break</span>}
+                    <span className="text-sm font-medium">{t('Break Start')}</span>
+                    {onBreak && <span className="text-xs text-amber-500">{t('On Break')}</span>}
                 </button>
 
                 <button
@@ -110,7 +112,7 @@ export default function MyClockWidget({ onAction }) {
                     } disabled:opacity-50 disabled:cursor-not-allowed`}
                 >
                     <Play className="w-6 h-6" />
-                    <span className="text-sm font-medium">Break End</span>
+                    <span className="text-sm font-medium">{t('Break End')}</span>
                 </button>
             </div>
         </div>

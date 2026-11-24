@@ -3,6 +3,7 @@ import DataTable from '../../components/shared/DataTable';
 import DeleteConfirmation from '../../components/shared/DeleteConfirmation';
 import Button from '../../components/shared/Button';
 import { useDateFormatter } from '../../components/shared/useDateFormatter';
+import { useT } from '../../components/shared';
 import { Pencil, Trash2, Plus, Eye, AlertCircle, UserCheck, Undo2, RotateCcw } from 'lucide-react';
 
 const statusStyles = {
@@ -26,6 +27,7 @@ const statusLabels = {
 };
 
 export default function MyWeeklyPlanTable({ plans, onNew, onEdit, onExecute, onView, onDelete, onWithdrawSubmission, onWithdrawExecution, loading }) {
+    const t = useT();
     const { formatDateWithDay } = useDateFormatter();
     const [deleting, setDeleting] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
@@ -44,39 +46,39 @@ export default function MyWeeklyPlanTable({ plans, onNew, onEdit, onExecute, onV
 
     const rowActions = [
         {
-            label: 'View',
+            label: t('View'),
             icon: Eye,
             onClick: (row) => onView?.(row),
         },
         {
-            label: 'Edit Plan',
+            label: t('Edit Plan'),
             icon: Pencil,
             show: (row) => ['draft', 'rejected'].includes(row.status) && !row.is_assigned,
             onClick: (row) => onEdit?.(row),
         },
         {
-            label: 'Execute',
+            label: t('Execute'),
             icon: Pencil,
             variant: 'info',
             show: (row) => ['plan_approved', 'executing'].includes(row.status),
             onClick: (row) => onExecute?.(row),
         },
         {
-            label: 'Withdraw Submission',
+            label: t('Withdraw Submission'),
             icon: Undo2,
             variant: 'info',
             show: (row) => row.status === 'plan_pending',
             onClick: (row) => onWithdrawSubmission?.(row),
         },
         {
-            label: 'Withdraw Execution',
+            label: t('Withdraw Execution'),
             icon: Undo2,
             variant: 'info',
             show: (row) => row.status === 'execution_pending',
             onClick: (row) => onWithdrawExecution?.(row),
         },
         {
-            label: 'Delete',
+            label: t('Delete'),
             icon: Trash2,
             danger: true,
             show: (row) => ['draft', 'plan_pending', 'rejected', 'plan_approved', 'executing'].includes(row.status) && !row.is_assigned,
@@ -88,45 +90,45 @@ export default function MyWeeklyPlanTable({ plans, onNew, onEdit, onExecute, onV
     const columns = [
         {
             key: 'title',
-            label: 'Title',
+            label: t('Title'),
             sortable: true,
             isTitle: true,
             render: (row) => (
                 <div className="flex items-center gap-2">
                     {row.is_assigned && (
-                        <span className="inline-flex items-center gap-1 text-xs text-indigo-600 dark:text-indigo-400" title="Assigned by admin">
+                        <span className="inline-flex items-center gap-1 text-xs text-indigo-600 dark:text-indigo-400" title={t('Assigned by admin')}>
                             <UserCheck className="w-3.5 h-3.5" />
                         </span>
                     )}
-                    {row.title || <span className="text-gray-400">Untitled</span>}
+                    {row.title || <span className="text-gray-400">{t('Untitled')}</span>}
                 </div>
             ),
         },
         {
             key: 'week_start_date',
-            label: 'Week Start',
+            label: t('Week Start'),
             sortable: true,
             render: (row) => formatDateWithDay(row.week_start_date) || row.week_start_date,
         },
         {
             key: 'week_end_date',
-            label: 'Week End',
+            label: t('Week End'),
             sortable: true,
             render: (row) => formatDateWithDay(row.week_end_date) || row.week_end_date,
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => (
                 <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${statusStyles[row.status] || statusStyles.draft}`}>
-                    {statusLabels[row.status] || row.status}
+                    {t(statusLabels[row.status] || row.status)}
                 </span>
             ),
         },
         {
             key: 'rejection',
-            label: 'Rejection',
+            label: t('Rejection'),
             sortable: false,
             hideOnMobile: true,
             render: (row) => {
@@ -142,7 +144,7 @@ export default function MyWeeklyPlanTable({ plans, onNew, onEdit, onExecute, onV
         },
         {
             key: 'actions',
-            label: 'Actions',
+            label: t('Actions'),
             sortable: false,
             render: (row) => <DataTable.ActionMenu actions={rowActions} row={row} />,
         },
@@ -151,21 +153,21 @@ export default function MyWeeklyPlanTable({ plans, onNew, onEdit, onExecute, onV
     return (
         <>
             <DataTable
-                title="My Weekly Plans"
+                title={t('My Weekly Plans')}
                 columns={columns}
                 data={plans}
                 loading={loading}
                 exportFilename="my-weekly-plans"
                 emptyMessage="You haven't created any weekly plans yet."
                 actions={
-                    <Button onClick={onNew} icon={Plus} variant="primary">New Weekly Plan</Button>
+                    <Button onClick={onNew} icon={Plus} variant="primary">{t('New Weekly Plan')}</Button>
                 }
             />
             {!!itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title="Delete weekly plan?"
-                    message={`Are you sure you want to delete this weekly plan${itemToDelete?.status && itemToDelete.status !== 'draft' ? ` (${itemToDelete.status.replace('_', ' ')})` : ''}? This action cannot be undone.`}
+                    title={t('Delete weekly plan?')}
+                    message={t('Are you sure you want to delete this weekly plan{status}? This action cannot be undone.', { status: itemToDelete?.status && itemToDelete.status !== 'draft' ? ` (${t(itemToDelete.status.replace('_', ' '))})` : '' })}
                     onConfirm={handleConfirmDelete}
                     onCancel={closeConfirm}
                     loading={deleting === itemToDelete?.id}

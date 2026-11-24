@@ -2,6 +2,7 @@ import React, { useState, useRef, useCallback, useEffect } from 'react';
 import axios from 'axios';
 import { Search, Plus, Trash2, X, Package, Ban } from 'lucide-react';
 import DeleteConfirmation from './DeleteConfirmation';
+import { useT } from './LocaleProvider';
 
 const defaultInputCls = 'w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500';
 
@@ -209,6 +210,7 @@ export default function CartTable({
     hideRemove = false,
     isItemDisabled,
 }) {
+    const t = useT();
     const [searchQuery, setSearchQuery] = useState('');
     const [searchResults, setSearchResults] = useState([]);
     const [searching, setSearching] = useState(false);
@@ -388,7 +390,7 @@ export default function CartTable({
                         handleSearch(e.target.value);
                     }}
                     onFocus={handleFocus}
-                    placeholder={searchPlaceholder}
+                    placeholder={t(searchPlaceholder)}
                     className="w-full pl-9 pr-9 py-2.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
                 {searching || selecting ? (
@@ -421,7 +423,7 @@ export default function CartTable({
                 {showResults && !searching && searchResults.length === 0 && (
                     <div className="absolute z-30 left-0 right-0 mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl py-6 text-center">
                         <span className="text-sm text-slate-400">
-                            {searchQuery ? `No products found for "${searchQuery}"` : 'No products available.'}
+                            {searchQuery ? t('No products found for "{query}"', { query: searchQuery }) : t('No products available.')}
                         </span>
                     </div>
                 )}
@@ -432,7 +434,7 @@ export default function CartTable({
                 fields render as labeled full-width controls. */}
             {rows.length === 0 ? (
                 <div className="px-4 py-8 text-center text-slate-400 text-sm md:hidden">
-                    No items in cart. Search and select a product above to add it.
+                    {t('No items in cart. Search and select a product above to add it.')}
                 </div>
             ) : (
                 <div className="space-y-3 md:hidden">
@@ -461,7 +463,7 @@ export default function CartTable({
                                     {fieldCols.map((col) => (
                                         <div key={col.key} className={col.mobileSpan === 2 || parseInt(col.width) >= 120 ? 'col-span-2' : ''}>
                                             <span className="block text-[10px] font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500 mb-1">
-                                                {col.label}
+                                                {t(col.label)}
                                             </span>
                                             <div className="[&_input]:!w-full [&_select]:!w-full">
                                                 {col.render
@@ -489,7 +491,7 @@ export default function CartTable({
                                     className={`px-2 py-2 font-medium text-slate-500 dark:text-slate-400 ${col.className || ''}`}
                                     style={col.width ? { width: col.width } : undefined}
                                 >
-                                    {col.label}
+                                    {t(col.label)}
                                 </th>
                             ))}
                             {!hideRemove && <th className="px-2 py-2 text-center font-medium text-slate-500 dark:text-slate-400 w-10"></th>}
@@ -499,7 +501,7 @@ export default function CartTable({
                         {rows.length === 0 ? (
                             <tr>
                                 <td colSpan={columns.length + 2} className="px-4 py-8 text-center text-slate-400 text-sm">
-                                    No items in cart. Search and select a product above to add it.
+                                    {t('No items in cart. Search and select a product above to add it.')}
                                 </td>
                             </tr>
                         ) : (
@@ -532,10 +534,10 @@ export default function CartTable({
         </fieldset>
         <DeleteConfirmation
             isOpen={pendingRemoveIndex !== null && !!pendingRemoveRow}
-            title="Remove line item?"
-            message={`Are you sure you want to remove ${pendingRemoveLabel} from the cart?`}
-            confirmText="Remove"
-            cancelText="Cancel"
+            title={t('Remove line item?')}
+            message={t('Are you sure you want to remove {item} from the cart?', { item: pendingRemoveLabel })}
+            confirmText={t('Remove')}
+            cancelText={t('Cancel')}
             onConfirm={confirmRemoveRow}
             onCancel={cancelRemoveRow}
         />

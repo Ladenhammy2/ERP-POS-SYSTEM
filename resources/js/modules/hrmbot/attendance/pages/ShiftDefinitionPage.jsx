@@ -4,13 +4,14 @@ import { useToast } from '../../../../components/shared/ToastProvider';
 import Modal from '../../../../components/shared/Modal';
 import ShiftDefinitionTable from '../components/ShiftDefinitionTable';
 import ShiftDefinitionForm from '../components/ShiftDefinitionForm';
-import { useServerTable } from '../../../../components/shared';
+import { useServerTable, useT } from '../../../../components/shared';
 
 export default function ShiftDefinitionPage({ permissions = [] }) {
     const [showForm, setShowForm] = useState(false);
     const [editingItem, setEditingItem] = useState(null);
     const [formLoading, setFormLoading] = useState(false);
     const toast = useToast();
+    const t = useT();
     const table = useServerTable('api/shift-definitions', { defaultSort: 'name', defaultDir: 'asc' });
 
     const handleAdd = () => {
@@ -26,10 +27,10 @@ export default function ShiftDefinitionPage({ permissions = [] }) {
     const handleDelete = async (item) => {
         try {
             await axios.delete(`api/shift-definitions/${item.id}`);
-            toast.success('Shift definition deleted successfully');
+            toast.success(t('Shift definition deleted successfully'));
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete');
+            toast.error(err.response?.data?.message || t('Failed to delete'));
         }
     };
 
@@ -38,16 +39,16 @@ export default function ShiftDefinitionPage({ permissions = [] }) {
         try {
             if (editingItem) {
                 await axios.put(`api/shift-definitions/${editingItem.id}`, formData);
-                toast.success('Shift definition updated successfully');
+                toast.success(t('Shift definition updated successfully'));
             } else {
                 await axios.post('api/shift-definitions', formData);
-                toast.success('Shift definition created successfully');
+                toast.success(t('Shift definition created successfully'));
             }
             table.refresh();
             setShowForm(false);
             setEditingItem(null);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save');
+            toast.error(err.response?.data?.message || t('Failed to save'));
         } finally {
             setFormLoading(false);
         }
@@ -57,15 +58,15 @@ export default function ShiftDefinitionPage({ permissions = [] }) {
         <div className="space-y-6">
             <div className="flex items-center justify-between">
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Shift Definitions</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Define work shifts with grace periods and break durations.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Shift Definitions')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Define work shifts with grace periods and break durations.')}</p>
                 </div>
                 {permissions.includes('attendance.shift.manage') && (
                     <button
                         onClick={handleAdd}
                         className="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 transition"
                     >
-                        Add Shift
+                        {t('Add Shift')}
                     </button>
                 )}
             </div>
@@ -78,7 +79,7 @@ export default function ShiftDefinitionPage({ permissions = [] }) {
             />
 
             {showForm && (
-                <Modal isOpen={showForm} onClose={() => { setShowForm(false); setEditingItem(null); }} title={editingItem ? 'Edit Shift Definition' : 'Add Shift Definition'} size="md">
+                <Modal isOpen={showForm} onClose={() => { setShowForm(false); setEditingItem(null); }} title={editingItem ? t('Edit Shift Definition') : t('Add Shift Definition')} size="md">
                     <ShiftDefinitionForm
                         shift={editingItem}
                         onSubmit={handleSubmit}

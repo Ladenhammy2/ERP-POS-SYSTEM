@@ -22,7 +22,7 @@ class RequireRepairPermission
         $user = Auth::user();
 
         if (! $user) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return response()->json(['message' => __('Unauthenticated.')], 401);
         }
 
         // M1 — package gating is enforced server-side, not just on the
@@ -36,7 +36,7 @@ class RequireRepairPermission
             );
             if (! in_array('Repair', $enabled, true)) {
                 return response()->json([
-                    'message' => 'The Repair module is not enabled for this company.',
+                    'message' => __('The Repair module is not enabled for this company.'),
                 ], 403);
             }
         }
@@ -46,7 +46,7 @@ class RequireRepairPermission
         }
 
         return response()->json([
-            'message' => 'You do not have permission to perform this action.',
+            'message' => __('You do not have permission to perform this action.'),
         ], 403);
     }
 }

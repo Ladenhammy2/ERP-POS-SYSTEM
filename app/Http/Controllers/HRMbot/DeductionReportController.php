@@ -136,8 +136,8 @@ class DeductionReportController extends Controller
             'by_type' => $perCurrency($byType, 'name'),
             'by_dept' => $perCurrency($byDept, 'dept'),
             'pretax_pie' => [
-                ['label' => 'Pre-tax', 'value' => (int) ($pretaxPie->get(1, 0))],
-                ['label' => 'Post-tax', 'value' => (int) ($pretaxPie->get(0, 0))],
+                ['label' => __('Pre-tax'), 'value' => (int) ($pretaxPie->get(1, 0))],
+                ['label' => __('Post-tax'), 'value' => (int) ($pretaxPie->get(0, 0))],
             ],
         ]]);
     }
@@ -296,15 +296,15 @@ class DeductionReportController extends Controller
         ];
 
         if ($response = $this->exportTable($request, clone $query, 'deduction_assignments', [
-            ['key' => 'employee_name', 'label' => 'Employee', 'accessor' => fn ($row) => $mapRow($row)['employee_name']],
-            ['key' => 'department', 'label' => 'Department', 'accessor' => fn ($row) => $mapRow($row)['department']],
-            ['key' => 'deduction_name', 'label' => 'Deduction', 'accessor' => fn ($row) => $mapRow($row)['deduction_name']],
-            ['key' => 'deduction_type', 'label' => 'Type', 'accessor' => fn ($row) => $mapRow($row)['deduction_type']],
-            ['key' => 'amount', 'label' => 'Amount', 'accessor' => fn ($row) => $mapRow($row)['amount']],
-            ['key' => 'currency_code', 'label' => 'Currency', 'accessor' => fn ($row) => $mapRow($row)['currency_code']],
-            ['key' => 'start_date', 'label' => 'Start', 'accessor' => fn ($row) => $mapRow($row)['start_date']],
+            ['key' => 'employee_name', 'label' => __('Employee'), 'accessor' => fn ($row) => $mapRow($row)['employee_name']],
+            ['key' => 'department', 'label' => __('Department'), 'accessor' => fn ($row) => $mapRow($row)['department']],
+            ['key' => 'deduction_name', 'label' => __('Deduction'), 'accessor' => fn ($row) => $mapRow($row)['deduction_name']],
+            ['key' => 'deduction_type', 'label' => __('Type'), 'accessor' => fn ($row) => $mapRow($row)['deduction_type']],
+            ['key' => 'amount', 'label' => __('Amount'), 'accessor' => fn ($row) => $mapRow($row)['amount']],
+            ['key' => 'currency_code', 'label' => __('Currency'), 'accessor' => fn ($row) => $mapRow($row)['currency_code']],
+            ['key' => 'start_date', 'label' => __('Start'), 'accessor' => fn ($row) => $mapRow($row)['start_date']],
             ['key' => 'end_date', 'label' => 'End', 'accessor' => fn ($row) => $mapRow($row)['end_date']],
-            ['key' => 'status', 'label' => 'Status', 'accessor' => fn ($row) => $mapRow($row)['status']],
+            ['key' => 'status', 'label' => __('Status'), 'accessor' => fn ($row) => $mapRow($row)['status']],
         ])) {
             return $response;
         }
@@ -371,13 +371,13 @@ class DeductionReportController extends Controller
         ];
 
         if ($response = $this->exportTable($request, clone $query, 'deduction_payslip_execution', [
-            ['key' => 'employee_name', 'label' => 'Employee', 'accessor' => fn ($row) => $mapRow($row)['employee_name']],
-            ['key' => 'payslip_number', 'label' => 'Payslip #', 'accessor' => fn ($row) => $row->payslip_number],
-            ['key' => 'period_name', 'label' => 'Payroll Period', 'accessor' => fn ($row) => $row->period_name],
-            ['key' => 'deduction_name', 'label' => 'Deduction', 'accessor' => fn ($row) => $row->name],
-            ['key' => 'amount', 'label' => 'Amount', 'accessor' => fn ($row) => $row->amount],
-            ['key' => 'currency_code', 'label' => 'Currency', 'accessor' => fn ($row) => $row->currency_code],
-            ['key' => 'pay_date', 'label' => 'Pay Date', 'accessor' => fn ($row) => $mapRow($row)['pay_date']],
+            ['key' => 'employee_name', 'label' => __('Employee'), 'accessor' => fn ($row) => $mapRow($row)['employee_name']],
+            ['key' => 'payslip_number', 'label' => __('Payslip #'), 'accessor' => fn ($row) => $row->payslip_number],
+            ['key' => 'period_name', 'label' => __('Payroll Period'), 'accessor' => fn ($row) => $row->period_name],
+            ['key' => 'deduction_name', 'label' => __('Deduction'), 'accessor' => fn ($row) => $row->name],
+            ['key' => 'amount', 'label' => __('Amount'), 'accessor' => fn ($row) => $row->amount],
+            ['key' => 'currency_code', 'label' => __('Currency'), 'accessor' => fn ($row) => $row->currency_code],
+            ['key' => 'pay_date', 'label' => __('Pay Date'), 'accessor' => fn ($row) => $mapRow($row)['pay_date']],
         ])) {
             return $response;
         }

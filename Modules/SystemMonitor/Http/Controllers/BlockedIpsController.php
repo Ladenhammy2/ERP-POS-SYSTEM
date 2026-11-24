@@ -46,10 +46,10 @@ class BlockedIpsController extends Controller
 
         $ip = trim($data['ip_address']);
         if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
-            return response()->json(['message' => 'Not a valid IP address.'], 422);
+            return response()->json(['message' => __('Not a valid IP address.')], 422);
         }
         if ($blocks->isAllowlisted($ip)) {
-            return response()->json(['message' => 'That address is allowlisted and cannot be blocked.'], 422);
+            return response()->json(['message' => __('That address is allowlisted and cannot be blocked.')], 422);
         }
 
         $block = $blocks->ban(
@@ -71,6 +71,6 @@ class BlockedIpsController extends Controller
 
         $blocks->revoke($blockedIp, $request->user()?->id);
 
-        return response()->json(['message' => 'Block removed']);
+        return response()->json(['message' => __('Block removed')]);
     }
 }

@@ -16,7 +16,7 @@ class ShipBinlogsCommand extends Command
     public function handle(BackupService $service): int
     {
         $count = $service->shipBinlogs();
-        $this->info($count > 0 ? "Shipped {$count} binlog file(s)." : 'Binlogs up to date (or disabled).');
+        $this->info($count > 0 ? __('Shipped :count binlog file(s).', ['count' => $count]) : __('Binlogs up to date (or disabled).'));
 
         return self::SUCCESS;
     }

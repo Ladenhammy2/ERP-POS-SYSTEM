@@ -51,18 +51,18 @@ class SaleController extends Controller
     protected function saleExportColumns(): array
     {
         return [
-            ['key' => 'invoice_no', 'label' => 'Invoice No'],
-            ['key' => 'sale_date', 'label' => 'Date', 'format' => 'date'],
-            ['key' => 'customer.name', 'label' => 'Customer'],
-            ['key' => 'branch.name', 'label' => 'Branch', 'value' => fn ($row) => $row->branch->name ?? 'Company-level'],
-            ['key' => 'payment_methods', 'label' => 'Payment Methods'],
-            ['key' => 'payment_status', 'label' => 'Payment Status'],
-            ['key' => 'status', 'label' => 'Status'],
-            ['key' => 'grand_total', 'label' => 'Total', 'format' => 'money'],
-            ['key' => 'amount_paid', 'label' => 'Paid', 'format' => 'money'],
+            ['key' => 'invoice_no', 'label' => __('Invoice No')],
+            ['key' => 'sale_date', 'label' => __('Date'), 'format' => 'date'],
+            ['key' => 'customer.name', 'label' => __('Customer')],
+            ['key' => 'branch.name', 'label' => __('Branch'), 'value' => fn ($row) => $row->branch->name ?? 'Company-level'],
+            ['key' => 'payment_methods', 'label' => __('Payment Methods')],
+            ['key' => 'payment_status', 'label' => __('Payment Status')],
+            ['key' => 'status', 'label' => __('Status')],
+            ['key' => 'grand_total', 'label' => __('Total'), 'format' => 'money'],
+            ['key' => 'amount_paid', 'label' => __('Paid'), 'format' => 'money'],
             ['key' => 'balance_due', 'label' => 'Due', 'format' => 'money'],
-            ['key' => 'creator.name', 'label' => 'Added By'],
-            ['key' => 'created_at', 'label' => 'Added On', 'format' => 'datetime'],
+            ['key' => 'creator.name', 'label' => __('Added By')],
+            ['key' => 'created_at', 'label' => __('Added On'), 'format' => 'datetime'],
         ];
     }
 
@@ -462,7 +462,7 @@ class SaleController extends Controller
         // has none to redeem.
         if (($validated['payment']['method'] ?? null) === 'STORE_CREDIT' && empty($validated['customer_id'])) {
             return response()->json([
-                'message' => 'Store credit payments require a named customer on the sale.',
+                'message' => __('Store credit payments require a named customer on the sale.'),
             ], 422);
         }
 
@@ -478,7 +478,7 @@ class SaleController extends Controller
             && (int) $validated['sales_person_id'] !== (int) Auth::id()
             && ! Auth::user()->hasPermission('sales.manage')) {
             return response()->json([
-                'message' => 'Attributing a sale to another salesperson requires the sales.manage permission.',
+                'message' => __('Attributing a sale to another salesperson requires the sales.manage permission.'),
             ], 403);
         }
 
@@ -519,7 +519,7 @@ class SaleController extends Controller
         // unattributed company-level (NULL branch) sale they cannot even see.
         if (!$branchId && \App\Support\BranchScope::accessibleIds() !== null) {
             return response()->json([
-                'message' => 'Select a branch before creating a sale.',
+                'message' => __('Select a branch before creating a sale.'),
                 'branch_required' => true,
             ], 422);
         }
@@ -540,7 +540,7 @@ class SaleController extends Controller
                 ->first();
             if (! $offlineRegister) {
                 return response()->json([
-                    'message' => 'The register this offline sale was taken on is not valid for this user and branch.',
+                    'message' => __('The register this offline sale was taken on is not valid for this user and branch.'),
                     'offline_register_invalid' => true,
                 ], 422);
             }
@@ -588,12 +588,12 @@ class SaleController extends Controller
                 // stock still decrements.
                 if ($batch && (int) $batch->product_id !== (int) $item['product_id']) {
                     return response()->json([
-                        'message' => "Batch {$batch->batch_number} does not belong to product {$product->name}.",
+                        'message' => __('Batch :p1 does not belong to product :p2.', ['p1' => $batch->batch_number, 'p2' => $product->name]),
                     ], 422);
                 }
                 if ($batch && (int) ($batch->branch_id ?? 0) !== (int) ($branchId ?? 0)) {
                     return response()->json([
-                        'message' => "Batch {$batch->batch_number} for product {$product->name} belongs to a different branch.",
+                        'message' => __('Batch :p1 for product :p2 belongs to a different branch.', ['p1' => $batch->batch_number, 'p2' => $product->name]),
                     ], 422);
                 }
                 if ($isCompleted) {
@@ -623,7 +623,7 @@ class SaleController extends Controller
                         $offlineWarn("Insufficient stock for {$product->name} (sold offline).");
                     } else {
                         return response()->json([
-                            'message' => "Insufficient stock for product {$product->name}. Available: {$masterStock->available_quantity}, Requested: {$qty}",
+                            'message' => __('Insufficient stock for product :p1. Available: :p2, Requested: :p3', ['p1' => $product->name, 'p2' => $masterStock->available_quantity, 'p3' => $qty]),
                         ], 422);
                     }
                 }
@@ -864,7 +864,7 @@ class SaleController extends Controller
                         // that belongs to another product.
                         if ($batch && (int) $batch->product_id !== (int) $item['product_id']) {
                             throw new HttpResponseException(response()->json([
-                                'message' => "Batch {$batch->batch_number} does not belong to product {$product->name}.",
+                                'message' => __('Batch :p1 does not belong to product :p2.', ['p1' => $batch->batch_number, 'p2' => $product->name]),
                             ], 422));
                         }
                         BatchExpiryPolicy::assertSellable($batch, $product);
@@ -879,7 +879,7 @@ class SaleController extends Controller
                                     $offlineWarn("Oversold batch {$batch->batch_number} for {$product->name} (offline sale).");
                                 } else {
                                     throw new HttpResponseException(response()->json([
-                                        'message' => "Insufficient stock in batch {$batch?->batch_number} for product {$product->name}. Available: ".($batch ? (float) $batch->fresh()->current_quantity : 0).", Requested: {$qty}",
+                                        'message' => __('Insufficient stock in batch :p1 for product :p2. Available: ', ['p1' => $batch?->batch_number, 'p2' => $product->name]).($batch ? (float) $batch->fresh()->current_quantity : 0).", Requested: {$qty}",
                                     ], 422));
                                 }
                             }
@@ -918,7 +918,7 @@ class SaleController extends Controller
                             $offlineWarn("Stock went negative for {$product->name} (offline oversell).");
                         } else {
                             throw new HttpResponseException(response()->json([
-                                'message' => "Insufficient stock for product {$product->name}. Available: ".(float) $masterStock->fresh()->available_quantity.", Requested: {$qty}",
+                                'message' => __('Insufficient stock for product :p1. Available: ', ['p1' => $product->name]).(float) $masterStock->fresh()->available_quantity.", Requested: {$qty}",
                             ], 422));
                         }
                     }
@@ -965,7 +965,7 @@ class SaleController extends Controller
             if ($paymentEnabled && $paymentAmount > 0 && $isCompleted) {
                 if (!in_array($paymentMethod, ['CASH', 'CASH_UNLINKED'], true) && $paymentAmount > $finalGrandTotal + 0.0001) {
                     throw new HttpResponseException(response()->json([
-                        'message' => 'Overpayment is only allowed for cash sales.',
+                        'message' => __('Overpayment is only allowed for cash sales.'),
                     ], 422));
                 }
 
@@ -1078,7 +1078,7 @@ class SaleController extends Controller
     private function storeResponse(Sale $sale, bool $replayed): JsonResponse
     {
         return response()->json([
-            'message' => 'Sale created successfully',
+            'message' => __('Sale created successfully'),
             'replayed' => $replayed,
             'data' => $sale->load(['customer:id,name,code,phone,credit_balance', 'items.product:id,name,sku', 'payments', 'salesPerson:id,name']),
         ], 201);
@@ -1095,7 +1095,7 @@ class SaleController extends Controller
     {
         if (!in_array($sale->status, ['DRAFT', 'COMPLETED', 'PARTIALLY_RETURNED'], true)) {
             return response()->json([
-                'message' => 'Only draft or completed sales can be edited.',
+                'message' => __('Only draft or completed sales can be edited.'),
             ], 422);
         }
 
@@ -1103,7 +1103,7 @@ class SaleController extends Controller
         // stronger permission than ordinary draft editing.
         if (in_array($sale->status, ['COMPLETED', 'PARTIALLY_RETURNED'], true) && ! Auth::user()?->hasPermission('sales.edit_completed')) {
             return response()->json([
-                'message' => 'Editing a completed sale requires the sales.edit_completed permission.',
+                'message' => __('Editing a completed sale requires the sales.edit_completed permission.'),
             ], 403);
         }
 
@@ -1169,12 +1169,12 @@ class SaleController extends Controller
                 $submitted = $submittedById->get($itemId);
                 if ($submitted === null) {
                     return response()->json([
-                        'message' => 'Lines with recorded returns cannot be removed. Cancel the returns first.',
+                        'message' => __('Lines with recorded returns cannot be removed. Cancel the returns first.'),
                     ], 422);
                 }
                 if ((float) $submitted['quantity'] < (float) $returnedQty - 0.0001) {
                     return response()->json([
-                        'message' => "A line's quantity cannot be reduced below its already-returned quantity ({$returnedQty}).",
+                        'message' => __('A line\'s quantity cannot be reduced below its already-returned quantity (:p1).', ['p1' => $returnedQty]),
                     ], 422);
                 }
             }
@@ -1186,7 +1186,7 @@ class SaleController extends Controller
             && (int) $validated['sales_person_id'] !== (int) Auth::id()
             && ! Auth::user()->hasPermission('sales.manage')) {
             return response()->json([
-                'message' => 'Attributing a sale to another salesperson requires the sales.manage permission.',
+                'message' => __('Attributing a sale to another salesperson requires the sales.manage permission.'),
             ], 403);
         }
 
@@ -1195,7 +1195,7 @@ class SaleController extends Controller
         if (($validated['payment']['method'] ?? null) === 'STORE_CREDIT'
             && ! ($validated['customer_id'] ?? $sale->customer_id)) {
             return response()->json([
-                'message' => 'Store credit payments require a named customer on the sale.',
+                'message' => __('Store credit payments require a named customer on the sale.'),
             ], 422);
         }
 
@@ -1217,7 +1217,7 @@ class SaleController extends Controller
             $requestedBranchId = \App\Support\BranchScope::writableBranchId($request, $sale->branch_id);
             if ($wasCompleted && $requestedBranchId !== $sale->branch_id) {
                 return response()->json([
-                    'message' => 'Cannot change the branch of a completed sale.',
+                    'message' => __('Cannot change the branch of a completed sale.'),
                 ], 422);
             }
             $branchId = $requestedBranchId;
@@ -1225,7 +1225,7 @@ class SaleController extends Controller
 
         if ($wasCompleted && !$willBeCompleted) {
             return response()->json([
-                'message' => 'Completed sales must remain completed when edited.',
+                'message' => __('Completed sales must remain completed when edited.'),
             ], 422);
         }
 
@@ -1241,7 +1241,7 @@ class SaleController extends Controller
         $invalidItemId = $submittedItemIds->first(fn ($id) => !$existingItemsById->has($id));
         if ($invalidItemId) {
             return response()->json([
-                'message' => 'One or more sale items do not belong to this sale.',
+                'message' => __('One or more sale items do not belong to this sale.'),
             ], 422);
         }
 
@@ -1313,7 +1313,7 @@ class SaleController extends Controller
 
         if ($wasCompleted && $paymentAmount > 0) {
             return response()->json([
-                'message' => 'Use the payment action to record payments for completed sales.',
+                'message' => __('Use the payment action to record payments for completed sales.'),
             ], 422);
         }
 
@@ -1333,7 +1333,7 @@ class SaleController extends Controller
                     // wrong product's batch.
                     if ($batch && (int) $batch->product_id !== (int) $item['product_id']) {
                         return response()->json([
-                            'message' => "Batch {$batch->batch_number} does not belong to product {$product->name}.",
+                            'message' => __('Batch :p1 does not belong to product :p2.', ['p1' => $batch->batch_number, 'p2' => $product->name]),
                         ], 422);
                     }
                     // The batch must live at the sale's branch — a draft can be
@@ -1341,7 +1341,7 @@ class SaleController extends Controller
                     // deduct from the wrong location's stock.
                     if ($batch && (int) ($batch->branch_id ?? 0) !== (int) ($branchId ?? 0)) {
                         return response()->json([
-                            'message' => "Batch {$batch->batch_number} is not available at the selected branch. Re-select the batch.",
+                            'message' => __('Batch :p1 is not available at the selected branch. Re-select the batch.', ['p1' => $batch->batch_number]),
                         ], 422);
                     }
                     // Hard expiry stop — a batch already on this sale is
@@ -1363,7 +1363,7 @@ class SaleController extends Controller
                     $availableQty = (float) $masterStock->available_quantity + (float) ($existingProductQuantities[$item['product_id']] ?? 0);
                     if ($availableQty < $qty) {
                         return response()->json([
-                            'message' => "Insufficient stock for product {$product->name}. Available: {$availableQty}, Requested: {$qty}",
+                            'message' => __('Insufficient stock for product :p1. Available: :p2, Requested: :p3', ['p1' => $product->name, 'p2' => $availableQty, 'p3' => $qty]),
                         ], 422);
                     }
                 }
@@ -1374,13 +1374,13 @@ class SaleController extends Controller
         $projectedPaid = $existingPaymentsTotal + (!$wasCompleted && $paymentAmount > 0 ? $paymentAmount : 0);
         if ($willBeCompleted && $existingPaymentsTotal > $finalGrandTotal + 0.0001) {
             return response()->json([
-                'message' => 'The updated sale total cannot be less than the payments already recorded for this sale.',
+                'message' => __('The updated sale total cannot be less than the payments already recorded for this sale.'),
             ], 422);
         }
 
         if ($willBeCompleted && !$wasCompleted && !in_array($paymentMethod, ['CASH', 'CASH_UNLINKED'], true) && $projectedPaid > $finalGrandTotal + 0.0001) {
             return response()->json([
-                'message' => 'Overpayment is only allowed for cash sales.',
+                'message' => __('Overpayment is only allowed for cash sales.'),
             ], 422);
         }
 
@@ -1529,7 +1529,7 @@ class SaleController extends Controller
             if ($doomedItemIds->isNotEmpty()
                 && \App\Models\POSbot\SalesReturnItem::whereIn('original_sale_item_id', $doomedItemIds)->exists()) {
                 throw new HttpResponseException(response()->json([
-                    'message' => 'Cannot remove items that have recorded returns — the return history must keep its line references.',
+                    'message' => __('Cannot remove items that have recorded returns — the return history must keep its line references.'),
                 ], 422));
             }
             $sale->items()->whereNotIn('id', $usedSaleItemIds)->delete();
@@ -1557,7 +1557,7 @@ class SaleController extends Controller
                         // Never deduct a batch that belongs to another product.
                         if ((int) $batch->product_id !== (int) $saleItem->product_id) {
                             throw new HttpResponseException(response()->json([
-                                'message' => "Batch {$batch->batch_number} does not belong to product {$product->name}.",
+                                'message' => __('Batch :p1 does not belong to product :p2.', ['p1' => $batch->batch_number, 'p2' => $product->name]),
                             ], 422));
                         }
                         // A batch already on this sale was just restored and is
@@ -1568,7 +1568,7 @@ class SaleController extends Controller
                         }
                         if (! $batch->subtractQuantityIfAvailable($qty)) {
                             throw new HttpResponseException(response()->json([
-                                'message' => "Insufficient stock in batch {$batch->batch_number} for product {$product->name}. Available: ".(float) $batch->fresh()->current_quantity.", Requested: {$qty}",
+                                'message' => __('Insufficient stock in batch :p1 for product :p2. Available: ', ['p1' => $batch->batch_number, 'p2' => $product->name]).(float) $batch->fresh()->current_quantity.", Requested: {$qty}",
                             ], 422));
                         }
                         $batchSplits[] = ['batch_id' => $batchId, 'quantity' => $qty, 'batch_number' => $batch->batch_number];
@@ -1650,7 +1650,7 @@ class SaleController extends Controller
                     $masterStock = MasterProductStock::getOrCreateForProduct($saleItem->product_id, $branchId);
                     if (! $masterStock->subtractQuantityIfAvailable($qty)) {
                         throw new HttpResponseException(response()->json([
-                            'message' => "Insufficient stock for product {$product->name}. Available: ".(float) $masterStock->fresh()->available_quantity.", Requested: {$qty}",
+                            'message' => __('Insufficient stock for product :p1. Available: ', ['p1' => $product->name]).(float) $masterStock->fresh()->available_quantity.", Requested: {$qty}",
                         ], 422));
                     }
                     $movementBase = [
@@ -1804,6 +1804,12 @@ class SaleController extends Controller
 
             if ($willBeCompleted) {
                 app(AccountingPoster::class)->postSale($sale->fresh());
+                // The draft→completed flip earns the loyalty the document
+                // already carries — store() only commits it for sales
+                // created COMPLETED, so this transition posts it here.
+                if (! $wasCompleted) {
+                    $this->commitStoredLoyalty($sale->fresh());
+                }
             }
 
             // Audit inside the transaction — a rolled-back edit leaves no
@@ -1852,7 +1858,7 @@ class SaleController extends Controller
         }
 
         return response()->json([
-            'message' => 'Sale updated successfully',
+            'message' => __('Sale updated successfully'),
             'data' => $this->loadSaleForResponse($sale->fresh()),
         ]);
     }
@@ -1875,7 +1881,7 @@ class SaleController extends Controller
 
         if ($this->hasActiveReturns($sale)) {
             return response()->json([
-                'message' => 'This sale has recorded returns and cannot be deleted. Cancel the returns first.',
+                'message' => __('This sale has recorded returns and cannot be deleted. Cancel the returns first.'),
             ], 422);
         }
 
@@ -1889,7 +1895,7 @@ class SaleController extends Controller
             StateLock::assert($sale, null, 'This sale was modified by another request. Reload and try again.');
             if ($sale->trashed()) {
                 throw new \Illuminate\Http\Exceptions\HttpResponseException(
-                    response()->json(['message' => 'This sale has already been deleted.'], 422)
+                    response()->json(['message' => __('This sale has already been deleted.')], 422)
                 );
             }
 
@@ -1931,7 +1937,7 @@ class SaleController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $invoiceNo);
         });
 
-        return response()->json(['message' => 'Sale moved to recycle bin. Stock reversed.']);
+        return response()->json(['message' => __('Sale moved to recycle bin. Stock reversed.')]);
     }
 
     /**
@@ -1942,7 +1948,7 @@ class SaleController extends Controller
     {
         if ($sale->status !== 'DRAFT') {
             return response()->json([
-                'message' => 'Only draft sales can be completed.',
+                'message' => __('Only draft sales can be completed.'),
             ], 422);
         }
 
@@ -1976,7 +1982,7 @@ class SaleController extends Controller
 
         if (!empty($shortages)) {
             return response()->json([
-                'message' => 'Some draft items are out of stock or insufficient. Please restock before completing.',
+                'message' => __('Some draft items are out of stock or insufficient. Please restock before completing.'),
                 'data' => ['shortages' => $shortages],
             ], 422);
         }
@@ -2080,7 +2086,7 @@ class SaleController extends Controller
                     $batch = ProductBatch::find($item->batch_id);
                     if ($batch && ! $batch->subtractQuantityIfAvailable($qty)) {
                         throw new HttpResponseException(response()->json([
-                            'message' => "Insufficient stock in batch {$batch->batch_number} for product {$product->name}. Available: ".(float) $batch->fresh()->current_quantity.", Requested: {$qty}",
+                            'message' => __('Insufficient stock in batch :p1 for product :p2. Available: ', ['p1' => $batch->batch_number, 'p2' => $product->name]).(float) $batch->fresh()->current_quantity.", Requested: {$qty}",
                         ], 422));
                     }
                     $batchSplits[] = ['batch_id' => $item->batch_id, 'quantity' => $qty, 'batch_number' => $batch?->batch_number];
@@ -2096,7 +2102,7 @@ class SaleController extends Controller
                 $masterStock = MasterProductStock::getOrCreateForProduct($product->id, $branchId);
                 if (! $masterStock->subtractQuantityIfAvailable($qty)) {
                     throw new HttpResponseException(response()->json([
-                        'message' => "Insufficient stock for product {$product->name}. Available: ".(float) $masterStock->fresh()->available_quantity.", Requested: {$qty}",
+                        'message' => __('Insufficient stock for product :p1. Available: ', ['p1' => $product->name]).(float) $masterStock->fresh()->available_quantity.", Requested: {$qty}",
                     ], 422));
                 }
                 // Get unit cost
@@ -2139,15 +2145,71 @@ class SaleController extends Controller
             ]);
 
             app(AccountingPoster::class)->postSale($sale->fresh());
+            $this->commitStoredLoyalty($sale->fresh());
 
             $newValues = $sale->fresh()->getAttributes();
             $this->logAudit('completed', $sale, $oldValues, $newValues);
         });
 
         return response()->json([
-            'message' => 'Draft sale completed successfully.',
+            'message' => __('Draft sale completed successfully.'),
             'data' => $this->loadSaleForResponse($sale->fresh()),
         ]);
+    }
+
+    /**
+     * Post the loyalty earn/redeem the document already carries.
+     *
+     * store() stamps loyalty_points_earned/redeemed on every sale — drafts
+     * included — but only sales created COMPLETED hit commitSale there.
+     * Drafts finished via complete()/update() would otherwise display
+     * points that never reach the ledger. Guarded by the ledger
+     * idempotency key so a repeat call is a no-op.
+     */
+    private function commitStoredLoyalty(Sale $sale): void
+    {
+        if (! app()->bound('loyalty.service')) {
+            return;
+        }
+        $earned = (int) ($sale->loyalty_points_earned ?? 0);
+        $redeemed = (int) ($sale->loyalty_points_redeemed ?? 0);
+        if ($earned <= 0 && $redeemed <= 0) {
+            return;
+        }
+
+        // Net-aware: a sale reverted to draft (VOID_* rows) then completed
+        // again must repost the voided amount — checking only whether an
+        // earn row exists would silently skip it. Post just the delta.
+        $posted = \Modules\LoyaltyPromotions\Models\LpLoyaltyLedger::withoutGlobalScopes()
+            ->where('company_id', (int) $sale->company_id)
+            ->where('order_id', $sale->id)
+            ->whereIn('reason', [
+                'EARN', 'REFUND_EARN_REVERSAL', 'VOID_EARN',
+                'REDEEM', 'REFUND_REDEEM_RESTORAL', 'VOID_REDEEM',
+            ])
+            ->selectRaw("
+                SUM(CASE WHEN reason IN ('EARN','REFUND_EARN_REVERSAL','VOID_EARN') THEN delta ELSE 0 END) as net_earn,
+                SUM(CASE WHEN reason IN ('REDEEM','REFUND_REDEEM_RESTORAL','VOID_REDEEM') THEN delta ELSE 0 END) as net_redeem
+            ")->first();
+        $needEarn = $earned - max(0, (int) round((float) ($posted->net_earn ?? 0)));
+        $needRedeem = $redeemed + min(0, (int) round((float) ($posted->net_redeem ?? 0)));
+        if ($needEarn <= 0 && $needRedeem <= 0) {
+            return;
+        }
+
+        // A repost after a void needs its own idempotency key — the original
+        // sale:{id}:earn is taken by the first post and unique-indexed.
+        $priorPosts = \Modules\LoyaltyPromotions\Models\LpLoyaltyLedger::withoutGlobalScopes()
+            ->where('company_id', (int) $sale->company_id)
+            ->where('order_id', $sale->id)
+            ->where('reason', 'EARN')
+            ->count();
+        app('loyalty.service')->commitSale($sale, [
+            'loyalty' => [
+                'points_to_earn' => $needEarn,
+                'points_redeemed' => $needRedeem,
+            ],
+        ], null, $priorPosts > 0 ? "sale:{$sale->id}:recommit:{$priorPosts}" : null);
     }
 
     /**
@@ -2160,13 +2222,13 @@ class SaleController extends Controller
         // RETURNED sale must hear "cancel the returns", not "wrong status".
         if ($this->hasActiveReturns($sale)) {
             return response()->json([
-                'message' => 'This sale has recorded returns and cannot be reverted to draft. Cancel the returns first.',
+                'message' => __('This sale has recorded returns and cannot be reverted to draft. Cancel the returns first.'),
             ], 422);
         }
 
         if ($sale->status !== 'COMPLETED') {
             return response()->json([
-                'message' => 'Only completed sales can be reverted to draft.',
+                'message' => __('Only completed sales can be reverted to draft.'),
             ], 422);
         }
 
@@ -2211,6 +2273,12 @@ class SaleController extends Controller
             // collected on this sale; a hard-deleted row orphans them.
             app(AccountingPoster::class)->voidSale($sale, "Sale {$invoiceNo} reverted to draft");
 
+            // Loyalty posted on completion leaves the ledger with the sale —
+            // claw the earn back / restore the redeem, same as the journals.
+            if (app()->bound('loyalty.service')) {
+                app('loyalty.service')->reverseSale($sale, "Sale {$invoiceNo} reverted to draft");
+            }
+
             // 4. Delete all payments
             $sale->payments()->delete();
 
@@ -2239,7 +2307,7 @@ class SaleController extends Controller
         });
 
         return response()->json([
-            'message' => 'Sale reverted to draft successfully. Stock restored, payments and stock movements removed.',
+            'message' => __('Sale reverted to draft successfully. Stock restored, payments and stock movements removed.'),
             'data' => $this->loadSaleForResponse($sale->fresh()),
         ]);
     }
@@ -2254,13 +2322,13 @@ class SaleController extends Controller
         // with them, so a sale that has returns can never be converted.
         if ($sale->salesReturns()->withTrashed()->exists()) {
             return response()->json([
-                'message' => 'Cannot convert a sale that has recorded returns.',
+                'message' => __('Cannot convert a sale that has recorded returns.'),
             ], 422);
         }
 
         if ($sale->status !== 'COMPLETED') {
             return response()->json([
-                'message' => 'Only completed sales can be converted to a proforma.',
+                'message' => __('Only completed sales can be converted to a proforma.'),
             ], 422);
         }
 
@@ -2382,6 +2450,10 @@ class SaleController extends Controller
             // reversal trail is the surviving record of collected money.
             app(AccountingPoster::class)->voidSale($sale, "Sale {$invoiceNo} converted to proforma");
 
+            if (app()->bound('loyalty.service')) {
+                app('loyalty.service')->reverseSale($sale, "Sale {$invoiceNo} converted to proforma");
+            }
+
             // 5. Delete payments and sale items, mark sale as CONVERTED
             $sale->payments()->delete();
             $sale->items()->delete();
@@ -2396,7 +2468,7 @@ class SaleController extends Controller
         });
 
         return response()->json([
-            'message' => 'Sale converted to proforma successfully. Stock reversed.',
+            'message' => __('Sale converted to proforma successfully. Stock reversed.'),
             'data' => [
                 'proforma' => $proforma->load(['customer:id,name,code,phone', 'items.product:id,name,sku', 'salesPerson:id,name']),
             ],
@@ -2409,13 +2481,13 @@ class SaleController extends Controller
         // with them, so a sale that has returns can never be converted.
         if ($sale->salesReturns()->withTrashed()->exists()) {
             return response()->json([
-                'message' => 'Cannot convert a sale that has recorded returns.',
+                'message' => __('Cannot convert a sale that has recorded returns.'),
             ], 422);
         }
 
         if (!in_array($sale->status, ['COMPLETED'], true)) {
             return response()->json([
-                'message' => 'Only completed sales can be converted to a quotation.',
+                'message' => __('Only completed sales can be converted to a quotation.'),
             ], 422);
         }
 
@@ -2537,6 +2609,10 @@ class SaleController extends Controller
             // reversal trail is the surviving record of collected money.
             app(AccountingPoster::class)->voidSale($sale, "Sale {$invoiceNo} converted to quotation");
 
+            if (app()->bound('loyalty.service')) {
+                app('loyalty.service')->reverseSale($sale, "Sale {$invoiceNo} converted to quotation");
+            }
+
             // Delete payments, items, and mark sale as converted
             $sale->payments()->delete();
             $sale->items()->delete();
@@ -2551,7 +2627,7 @@ class SaleController extends Controller
         });
 
         return response()->json([
-            'message' => 'Sale converted to quotation successfully. Stock reversed.',
+            'message' => __('Sale converted to quotation successfully. Stock reversed.'),
             'data' => [
                 'quotation' => $quotation->load(['customer:id,name,code,phone', 'items.product:id,name,sku', 'salesPerson:id,name']),
             ],
@@ -2861,7 +2937,7 @@ class SaleController extends Controller
 
         if ($violations) {
             throw new HttpResponseException(response()->json([
-                'message' => 'Changing a line\'s tax rate requires the sales.tax_override permission.',
+                'message' => __("Changing a line's tax rate requires the sales.tax_override permission."),
                 'tax_override_required' => true,
                 'violations' => $violations,
             ], 403));

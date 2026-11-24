@@ -3,6 +3,7 @@ import axios from 'axios';
 import { Funnel, X, Check, Loader2, ChevronDown } from 'lucide-react';
 import AsyncSelect from './AsyncSelect';
 import DateRangePicker from './DateRangePicker';
+import { useT } from './LocaleProvider';
 
 /**
  * A reusable filter dropdown for DataTable.
@@ -95,7 +96,7 @@ async function loadAsyncOptions(cfg) {
 // against users returned by api/users/search (client-side DataTable filters).
 export const ADDED_BY_FILTER = {
     key: 'added_by',
-    label: 'Added By',
+    label: t('Added By'),
     asyncOptions: { endpoint: 'api/users/search', valueKey: 'id', labelKey: 'name' },
     accessor: (row) => String(row.created_by || ''),
 };
@@ -110,7 +111,7 @@ export const ADDED_BY_FILTER = {
 // restrictedAllLabel replaces the placeholder for branch-restricted users.
 export const BRANCH_FILTER = {
     key: 'branch_id',
-    label: 'Branch',
+    label: t('Branch'),
     asyncOptions: { endpoint: 'api/branches/search', valueKey: 'id', labelKey: 'name' },
     autoSelectCurrent: true,
     restrictedAllLabel: 'All Assigned Branches',
@@ -121,7 +122,7 @@ export const BRANCH_FILTER = {
 // preloading the complete catalog into report filter state.
 export const PRODUCT_FILTER = {
     key: 'product_id',
-    label: 'Product',
+    label: t('Product'),
     asyncOptions: {
         endpoint: 'api/products/search',
         valueKey: 'id',
@@ -135,7 +136,7 @@ export const PRODUCT_FILTER = {
 
 export const CUSTOMER_FILTER = {
     key: 'customer_id',
-    label: 'Customer',
+    label: t('Customer'),
     asyncOptions: {
         endpoint: 'api/customers/search',
         valueKey: 'id',
@@ -148,7 +149,7 @@ export const CUSTOMER_FILTER = {
 
 export const SUPPLIER_FILTER = {
     key: 'supplier_id',
-    label: 'Supplier',
+    label: t('Supplier'),
     asyncOptions: {
         endpoint: 'api/suppliers/search',
         valueKey: 'id',
@@ -161,7 +162,7 @@ export const SUPPLIER_FILTER = {
 
 export const USER_FILTER = {
     key: 'user_id',
-    label: 'User',
+    label: t('User'),
     asyncOptions: {
         endpoint: 'api/users/search',
         valueKey: 'id',
@@ -174,7 +175,7 @@ export const USER_FILTER = {
 
 export const EMPLOYEE_FILTER = {
     key: 'employee_id',
-    label: 'Employee',
+    label: t('Employee'),
     asyncOptions: {
         endpoint: 'api/employees/search',
         valueKey: 'id',
@@ -190,7 +191,7 @@ export const EMPLOYEE_FILTER = {
 
 export const DEPARTMENT_FILTER = {
     key: 'department_id',
-    label: 'Department',
+    label: t('Department'),
     asyncOptions: {
         endpoint: 'api/departments/search',
         valueKey: 'id',
@@ -207,17 +208,17 @@ export const DEPARTMENT_FILTER = {
 // `payment_methods` array (appended by Sale/PurchaseOrder/Expense models)
 // so multi-pay records match if ANY payment used the selected method.
 export const PAYMENT_METHOD_OPTIONS = [
-    { value: 'CASH', label: 'Cash' },
-    { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
-    { value: 'CHEQUE', label: 'Cheque' },
-    { value: 'MOBILE_MONEY', label: 'Mobile Money' },
-    { value: 'CASH_UNLINKED', label: 'Cash (Unlinked)' },
-    { value: 'STORE_CREDIT', label: 'Store Credit' },
+    { value: 'CASH', label: t('Cash') },
+    { value: 'BANK_TRANSFER', label: t('Bank Transfer') },
+    { value: 'CHEQUE', label: t('Cheque') },
+    { value: 'MOBILE_MONEY', label: t('Mobile Money') },
+    { value: 'CASH_UNLINKED', label: t('Cash (Unlinked)') },
+    { value: 'STORE_CREDIT', label: t('Store Credit') },
 ];
 
 export const PAYMENT_METHOD_FILTER = {
     key: 'payment_method',
-    label: 'Method',
+    label: t('Method'),
     options: PAYMENT_METHOD_OPTIONS,
     accessor: (row) => row.payment_methods || [],
 };
@@ -234,6 +235,7 @@ const COMPANY_CONTEXT_OPTIONS = {
 };
 
 function CompanyContextSelect() {
+    const t = useT();
     const [result, setResult] = useState(null); // { options, meta } | null = loading
     const [switching, setSwitching] = useState(false);
 
@@ -270,12 +272,12 @@ function CompanyContextSelect() {
     return (
         <div className="w-80">
             <p className="text-[10px] sm:text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wide mb-1 sm:mb-1.5">
-                Company
+                {t('Company')}
             </p>
             {result === null || switching ? (
                 <div className="flex items-center gap-2 px-3 py-2 text-xs sm:px-3.5 sm:py-2.5 sm:text-sm text-gray-400 dark:text-slate-500 border border-gray-300 dark:border-slate-700 rounded-lg">
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    {switching ? 'Switching…' : 'Loading…'}
+                    {switching ? t('Switching…') : t('Loading…')}
                 </div>
             ) : !canSwitch ? (
                 <div className="px-3 py-2 text-xs sm:px-3.5 sm:py-2.5 sm:text-sm text-gray-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 rounded-lg truncate">
@@ -285,7 +287,7 @@ function CompanyContextSelect() {
                 <AsyncSelect
                     value={currentId}
                     onChange={handleChange}
-                    placeholder="Select Company"
+                    placeholder={t('Select Company')}
                     options={options.map((o) => ({ id: o.value, name: o.label }))}
                     itemLabel={(it) => it.name}
                     inputClassName="!px-3 !py-2 sm:!px-3.5 sm:!py-2.5 text-xs sm:text-sm"
@@ -323,6 +325,7 @@ const BRANCH_CONTEXT_OPTIONS = {
 // (e.g. the POS dashboard mobile hero). Applies below lg only; at lg the
 // card reverts to the default white styling so desktop is untouched.
 export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRangeChange, storageKey = 'context', hero = false }) {
+    const t = useT();
     const [companyResult, setCompanyResult] = useState(null); // { options, meta } | null = loading
     const [branchResult, setBranchResult] = useState(null);
 
@@ -369,7 +372,7 @@ export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRan
     const branchMeta = branchResult?.meta || {};
     const branchOptions = branchResult?.options || [];
     const restricted = branchMeta.hasCompanyAccess === false;
-    const allLabel = restricted ? 'All Assigned Branches' : 'All Branches';
+    const allLabel = restricted ? t('All Assigned Branches') : t('All Branches');
 
     // 'all' is the default — show every accessible location's data until the
     // user picks a branch (the session's pinned branch does NOT narrow the
@@ -413,7 +416,7 @@ export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRan
                 : 'text-gray-400 dark:text-slate-500 border-gray-300 dark:border-slate-700'
         }`}>
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            Loading…
+            {t('Loading…')}
         </div>
     );
 
@@ -453,7 +456,7 @@ export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRan
             >
                 <span className="inline-flex items-center gap-2">
                     <Funnel className={`w-4 h-4 ${hero ? 'text-white lg:text-[#00b4a0]' : 'text-[#00b4a0]'}`} />
-                    Filters
+                    {t('Filters')}
                     {activeCount > 0 && (
                         <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-[#00b4a0] rounded-full">
                             {activeCount}
@@ -467,7 +470,7 @@ export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRan
                     <div className="flex flex-wrap items-end justify-center gap-x-4 gap-y-3">
                         <div className="w-80">
                             <p className={fieldLabelCls}>
-                                Company
+                                {t('Company')}
                             </p>
                             {companyResult === null ? loadingBox : !canSwitch ? (
                                 <div className={`px-3 py-2 text-xs sm:px-3.5 sm:py-2.5 sm:text-sm border rounded-lg truncate ${
@@ -487,7 +490,7 @@ export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRan
                                         // options reload for the selected company).
                                         emit({ company_id: next, branch_id: 'all' });
                                     }}
-                                    placeholder="Select Company"
+                                    placeholder={t('Select Company')}
                                     options={companyOptions.map((o) => ({ id: o.value, name: o.label }))}
                                     itemLabel={(it) => it.name}
                                     inputClassName={`!px-3 !py-2 sm:!px-3.5 sm:!py-2.5 text-xs sm:text-sm${heroSelectCls}`}
@@ -498,7 +501,7 @@ export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRan
                         </div>
                         <div className="w-80">
                             <p className={fieldLabelCls}>
-                                Branch
+                                {t('Branch')}
                             </p>
                             {branchResult === null ? loadingBox : (
                                 <AsyncSelect
@@ -519,7 +522,7 @@ export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRan
                         {onDateRangeChange && (
                             <div className="w-80">
                                 <p className={fieldLabelCls}>
-                                    Date Range
+                                    {t('Date Range')}
                                 </p>
                                 <DateRangePicker
                                     startDate={dateRange?.start || ''}
@@ -539,7 +542,7 @@ export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRan
                                 }`}
                             >
                                 <X className="w-3.5 h-3.5" />
-                                Clear all
+                                {t('Clear all')}
                             </button>
                         )}
                     </div>
@@ -551,6 +554,7 @@ export function ContextFilterStrip({ values = {}, onChange, dateRange, onDateRan
 
 // ─── Inline multi-select popover (for filters with multiple: true) ───
 function InlineMultiSelect({ filter, options, values, onSelect, allLabel }) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const ref = useRef(null);
     const selected = Array.isArray(values[filter.key]) ? values[filter.key] : [];
@@ -574,13 +578,13 @@ function InlineMultiSelect({ filter, options, values, onSelect, allLabel }) {
                         : 'text-gray-600 dark:text-slate-300 bg-white dark:bg-slate-800 border-gray-300 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-800'
                 }`}
             >
-                <span className="truncate">{selected.length ? `${selected.length} selected` : (allLabel || filter.allLabel || `All ${filter.label}`)}</span>
+                <span className="truncate">{selected.length ? t('{n} selected', { n: selected.length }) : t(allLabel || filter.allLabel || 'All')}</span>
                 <ChevronDown className={`w-3.5 h-3.5 flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
             </button>
             {open && (
-                <div className="absolute left-0 mt-1 w-56 max-h-64 overflow-y-auto bg-white dark:bg-slate-900 rounded-lg shadow-xl border border-gray-200 dark:border-slate-800 z-[100] py-1">
+                <div className="absolute start-0 mt-1 w-56 max-h-64 overflow-y-auto bg-white dark:bg-slate-900 rounded-lg shadow-xl border border-gray-200 dark:border-slate-800 z-[100] py-1">
                     {options.length === 0 && (
-                        <p className="px-3 py-1.5 text-xs sm:text-sm text-gray-400 dark:text-slate-500">No options.</p>
+                        <p className="px-3 py-1.5 text-xs sm:text-sm text-gray-400 dark:text-slate-500">{t('No options.')}</p>
                     )}
                     {options.map((opt) => {
                         const isSelected = selected.includes(opt.value);
@@ -601,7 +605,7 @@ function InlineMultiSelect({ filter, options, values, onSelect, allLabel }) {
                                 }`}>
                                     {isSelected && <Check className="w-3 h-3" />}
                                 </span>
-                                <span className="truncate">{opt.label}</span>
+                                <span className="truncate">{typeof opt.label === 'string' ? t(opt.label) : opt.label}</span>
                             </button>
                         );
                     })}
@@ -612,6 +616,7 @@ function InlineMultiSelect({ filter, options, values, onSelect, allLabel }) {
 }
 
 export default function FilterDropdown({ filters = [], values = {}, onChange, onClear, variant = 'dropdown', storageKey, showCompanySwitch = true }) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const [asyncOptions, setAsyncOptions] = useState({}); // filterKey → options[]
     const [asyncLoading, setAsyncLoading] = useState({}); // filterKey → bool
@@ -676,7 +681,7 @@ export default function FilterDropdown({ filters = [], values = {}, onChange, on
     // selects the accessible union (backend normalizes it to no branch narrow
     // via BranchScope::ALL_BRANCHES_ATTR, bypassing the session's pinned
     // branch). Distinct from Head Office (value 0 → company-level NULL rows).
-    const BRANCH_UNION_OPTION = { value: 'all', label: 'All Branches', restrictedLabel: 'All Assigned Branches' };
+    const BRANCH_UNION_OPTION = { value: 'all', label: t('All Branches'), restrictedLabel: 'All Assigned Branches' };
 
     const getFilterOptions = (filter) => {
         const loaded = filter.asyncOptions
@@ -841,17 +846,17 @@ export default function FilterDropdown({ filters = [], values = {}, onChange, on
                 return (
                     <div key={filter.key} className="w-full sm:w-80">
                         <p className="text-[10px] sm:text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wide mb-1 sm:mb-1.5">
-                            {filter.label}
+                            {t(filter.label)}
                         </p>
                         {filter.multiple ? (
-                            <InlineMultiSelect filter={filter} options={opts} values={values} onSelect={handleSelect} allLabel={allLabelFor(filter, `All ${filter.label}`)} />
+                            <InlineMultiSelect filter={filter} options={opts} values={values} onSelect={handleSelect} allLabel={allLabelFor(filter, t('All'))} />
                         ) : isLoading ? (
                             <div className="flex items-center gap-2 px-3 py-2 text-xs sm:px-3.5 sm:py-2.5 sm:text-sm text-gray-400 dark:text-slate-500 border border-gray-300 dark:border-slate-700 rounded-lg">
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                Loading…
+                                {t('Loading…')}
                             </div>
                         ) : (
-                            renderSingleSelect(filter, opts, allLabelFor(filter, `All ${filter.label}`))
+                            renderSingleSelect(filter, opts, allLabelFor(filter, t('All {label}', { label: t(filter.label) })))
                         )}
                     </div>
                 );
@@ -862,7 +867,7 @@ export default function FilterDropdown({ filters = [], values = {}, onChange, on
                     className="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:py-2.5 sm:text-sm font-medium text-red-500 hover:text-red-600 transition"
                 >
                     <X className="w-3.5 h-3.5" />
-                    Clear all
+                    {t('Clear all')}
                 </button>
             )}
         </div>
@@ -886,7 +891,7 @@ export default function FilterDropdown({ filters = [], values = {}, onChange, on
                 >
                     <span className="inline-flex items-center gap-2">
                         <Funnel className="w-4 h-4 text-[#00b4a0]" />
-                        Filters
+                        {t('Filters')}
                         {activeCount > 0 && (
                             <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-[#00b4a0] rounded-full">
                                 {activeCount}
@@ -915,7 +920,7 @@ export default function FilterDropdown({ filters = [], values = {}, onChange, on
                 }`}
             >
                 <Funnel className="w-4 h-4" />
-                Filter
+                {t('Filter')}
                 {activeCount > 0 && (
                     <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-indigo-600 rounded-full">
                         {activeCount}
@@ -924,17 +929,17 @@ export default function FilterDropdown({ filters = [], values = {}, onChange, on
             </button>
 
             {open && (
-                <div className="absolute right-0 mt-2 w-64 sm:w-72 bg-white dark:bg-slate-900 rounded-lg shadow-2xl border border-gray-200 dark:border-slate-800 z-[100]">
+                <div className="absolute end-0 mt-2 w-64 sm:w-72 bg-white dark:bg-slate-900 rounded-lg shadow-2xl border border-gray-200 dark:border-slate-800 z-[100]">
                     {/* Header */}
                     <div className="flex items-center justify-between px-3 py-2 sm:px-4 sm:py-3 border-b border-gray-100 dark:border-slate-800">
-                        <span className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-slate-300">Filters</span>
+                        <span className="text-xs sm:text-sm font-semibold text-gray-700 dark:text-slate-300">{t('Filters')}</span>
                         {activeCount > 0 && (
                             <button
                                 onClick={handleClear}
                                 className="inline-flex items-center gap-1 text-xs text-red-500 hover:text-red-600 transition"
                             >
                                 <X className="w-3 h-3" />
-                                Clear all
+                                {t('Clear all')}
                             </button>
                         )}
                     </div>
@@ -947,22 +952,22 @@ export default function FilterDropdown({ filters = [], values = {}, onChange, on
                             return (
                             <div key={filter.key} className="px-3 py-1.5 sm:px-4 sm:py-2">
                                 <p className="text-[10px] sm:text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wide mb-1 sm:mb-2">
-                                    {filter.label}
+                                    {t(filter.label)}
                                 </p>
                                 <div>
                                     {isLoading && (
                                         <div className="flex items-center gap-2 px-2 py-1 sm:py-1.5 text-xs sm:text-sm text-gray-400 dark:text-slate-500">
                                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                            Loading…
+                                            {t('Loading…')}
                                         </div>
                                     )}
                                     {!isLoading && !filter.multiple && (
-                                        renderSingleSelect(filter, opts, allLabelFor(filter, `Search ${filter.label}...`))
+                                        renderSingleSelect(filter, opts, allLabelFor(filter, t('Search {label}...', { label: t(filter.label) })))
                                     )}
                                     {!isLoading && filter.multiple && (
                                         <div className="space-y-1">
                                             {opts.length === 0 && (
-                                                <p className="px-2 py-1 sm:py-1.5 text-xs sm:text-sm text-gray-400 dark:text-slate-500">No options.</p>
+                                                <p className="px-2 py-1 sm:py-1.5 text-xs sm:text-sm text-gray-400 dark:text-slate-500">{t('No options.')}</p>
                                             )}
                                             {opts.map((opt) => {
                                                 const isSelected = Array.isArray(values[filter.key]) && values[filter.key].includes(opt.value);
@@ -983,7 +988,7 @@ export default function FilterDropdown({ filters = [], values = {}, onChange, on
                                                         }`}>
                                                             {isSelected && <Check className="w-3 h-3" />}
                                                         </span>
-                                                        <span className="truncate">{opt.label}</span>
+                                                        <span className="truncate">{typeof opt.label === 'string' ? t(opt.label) : opt.label}</span>
                                                     </button>
                                                 );
                                             })}

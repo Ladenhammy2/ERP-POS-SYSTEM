@@ -19,20 +19,20 @@ class AdjustmentReportController extends Controller
     protected function detailExportColumns(): array
     {
         return [
-            ['key' => 'header.reference_no', 'label' => 'Reference #'],
-            ['key' => 'header.adjustment_date', 'label' => 'Date', 'format' => 'date'],
-            ['key' => 'header.branch.name', 'label' => 'Branch'],
-            ['key' => 'product.name', 'label' => 'Product'],
+            ['key' => 'header.reference_no', 'label' => __('Reference #')],
+            ['key' => 'header.adjustment_date', 'label' => __('Date'), 'format' => 'date'],
+            ['key' => 'header.branch.name', 'label' => __('Branch')],
+            ['key' => 'product.name', 'label' => __('Product')],
             ['key' => 'product.sku', 'label' => 'SKU'],
-            ['key' => 'batch.batch_number', 'label' => 'Batch'],
-            ['key' => 'direction', 'label' => 'Direction'],
-            ['key' => 'reason', 'label' => 'Reason'],
-            ['key' => 'current_quantity', 'label' => 'Current Qty'],
-            ['key' => 'adjusted_quantity', 'label' => 'Adjusted Qty'],
-            ['key' => 'new_quantity', 'label' => 'New Qty'],
-            ['key' => 'header.status', 'label' => 'Status'],
-            ['key' => 'header.creator.name', 'label' => 'Created By'],
-            ['key' => 'notes', 'label' => 'Notes'],
+            ['key' => 'batch.batch_number', 'label' => __('Batch')],
+            ['key' => 'direction', 'label' => __('Direction')],
+            ['key' => 'reason', 'label' => __('Reason')],
+            ['key' => 'current_quantity', 'label' => __('Current Qty')],
+            ['key' => 'adjusted_quantity', 'label' => __('Adjusted Qty')],
+            ['key' => 'new_quantity', 'label' => __('New Qty')],
+            ['key' => 'header.status', 'label' => __('Status')],
+            ['key' => 'header.creator.name', 'label' => __('Created By')],
+            ['key' => 'notes', 'label' => __('Notes')],
         ];
     }
     /**
@@ -59,14 +59,16 @@ class AdjustmentReportController extends Controller
         if ($request->filled('status')) {
             $query->whereHas('header', fn ($q) => $q->where('status', $request->status));
         }
+        // Qualified — details() joins product_batches which also carries
+        // product_id; an unqualified column is ambiguous there.
         if ($request->filled('product_id')) {
-            $query->where('product_id', $request->product_id);
+            $query->where('stock_adjustment_items.product_id', $request->product_id);
         }
         if ($request->filled('reason')) {
-            $query->where('reason', $request->reason);
+            $query->where('stock_adjustment_items.reason', $request->reason);
         }
         if ($request->filled('direction')) {
-            $query->where('direction', $request->direction);
+            $query->where('stock_adjustment_items.direction', $request->direction);
         }
         return $query;
     }
@@ -144,8 +146,8 @@ class AdjustmentReportController extends Controller
 
         // ADD vs SUBTRACT distribution (pie)
         $directionDist = collect([
-            ['label' => 'Added', 'value' => (float) (clone $query)->where('direction', 'ADD')->sum('adjusted_quantity')],
-            ['label' => 'Removed', 'value' => (float) (clone $query)->where('direction', 'SUBTRACT')->sum('adjusted_quantity')],
+            ['label' => __('Added'), 'value' => (float) (clone $query)->where('direction', 'ADD')->sum('adjusted_quantity')],
+            ['label' => __('Removed'), 'value' => (float) (clone $query)->where('direction', 'SUBTRACT')->sum('adjusted_quantity')],
         ])->filter(fn ($r) => $r['value'] > 0)->values();
 
         // Top 5 products by total adjusted quantity (bar)
@@ -182,12 +184,17 @@ class AdjustmentReportController extends Controller
         if (!$dateFrom) $dateFrom = now()->startOfYear()->toDateString();
         if (!$dateTo) $dateTo = now()->endOfYear()->toDateString();
 
+        // MySQL-only — SQLite (tests) gets the strftime equivalent.
+        $sqlite = DB::connection()->getDriverName() === 'sqlite';
         switch ($groupBy) {
             case 'daily': $dateFormat = '%Y-%m-%d'; break;
-            case 'weekly': $dateFormat = '%x-W%v'; break;
+            case 'weekly': $dateFormat = $sqlite ? '%Y-W%W' : '%x-W%v'; break;
             case 'yearly': $dateFormat = '%Y'; break;
             default: $dateFormat = '%Y-%m'; break;
         }
+        $periodSql = $sqlite
+            ? "strftime('{$dateFormat}', adjustment_date)"
+            : "DATE_FORMAT(adjustment_date, '{$dateFormat}')";
 
         $allPeriods = $this->generatePeriodRange($dateFrom, $dateTo, $groupBy);
 
@@ -196,7 +203,7 @@ class AdjustmentReportController extends Controller
         if ($request->filled('status')) $headerQuery->where('status', $request->status);
 
         $trendData = $headerQuery
-            ->selectRaw("DATE_FORMAT(adjustment_date, '{$dateFormat}') as period")
+            ->selectRaw("{$periodSql} as period")
             ->selectRaw('COUNT(*) as total')
             ->groupBy('period')
             ->orderBy('period')
@@ -231,7 +238,8 @@ class AdjustmentReportController extends Controller
                 break;
             case 'weekly':
                 $cursor = $start->copy()->startOfWeek();
-                while ($cursor->lte($end)) { $periods[] = $cursor->format('o-\WW'); $cursor->addWeek(); }
+                $weekFormat = DB::connection()->getDriverName() === 'sqlite' ? 'Y-\WW' : 'o-\WW';
+                while ($cursor->lte($end)) { $periods[] = $cursor->format($weekFormat); $cursor->addWeek(); }
                 break;
             case 'yearly':
                 $cursor = $start->copy()->startOfYear();

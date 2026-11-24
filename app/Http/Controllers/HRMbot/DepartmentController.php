@@ -64,11 +64,11 @@ class DepartmentController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'name', 'label' => 'Name', 'value' => fn($row) => $row->name],
-            ['name' => 'code', 'label' => 'Code', 'value' => fn($row) => $row->code],
-            ['name' => 'description', 'label' => 'Description', 'value' => fn($row) => $row->description],
-            ['name' => 'head_of_department', 'label' => 'Head', 'value' => fn($row) => $row->headOfDepartment?->name],
-            ['name' => 'status', 'label' => 'Status', 'value' => fn($row) => $row->status],
+            ['name' => 'name', 'label' => __('Name'), 'value' => fn($row) => $row->name],
+            ['name' => 'code', 'label' => __('Code'), 'value' => fn($row) => $row->code],
+            ['name' => 'description', 'label' => __('Description'), 'value' => fn($row) => $row->description],
+            ['name' => 'head_of_department', 'label' => __('Head'), 'value' => fn($row) => $row->headOfDepartment?->name],
+            ['name' => 'status', 'label' => __('Status'), 'value' => fn($row) => $row->status],
         ];
     }
 
@@ -100,7 +100,7 @@ class DepartmentController extends Controller
         // instead of a duplicate (see App\Support\Idempotent).
         if ($existing = \App\Support\Idempotent::existing(Department::class, $request)) {
             return response()->json([
-                'message' => 'Department created successfully',
+                'message' => __('Department created successfully'),
                 'data' => $existing->load('headOfDepartment'),
             ], 200);
         }
@@ -119,7 +119,7 @@ class DepartmentController extends Controller
         $this->logAudit('created', $department, null, $department->getAttributes());
 
         return response()->json([
-            'message' => 'Department created successfully',
+            'message' => __('Department created successfully'),
             'data' => $department->load('headOfDepartment'),
         ], 201);
     }
@@ -154,7 +154,7 @@ class DepartmentController extends Controller
         $this->logAudit('updated', $department, $oldValues, $department->fresh()->getAttributes());
 
         return response()->json([
-            'message' => 'Department updated successfully',
+            'message' => __('Department updated successfully'),
             'data' => $department->load('headOfDepartment'),
         ]);
     }
@@ -192,7 +192,7 @@ class DepartmentController extends Controller
         $this->logAudit('deleted', null, $oldValues, null, $departmentName);
 
         return response()->json([
-            'message' => 'Department deleted successfully',
+            'message' => __('Department deleted successfully'),
         ]);
     }
 

@@ -16,7 +16,7 @@ class AutoBackupCommand extends Command
     public function handle(BackupService $service): int
     {
         if (! $service->autoDue()) {
-            $this->info('Backup not due.');
+            $this->info(__('Backup not due.'));
 
             return self::SUCCESS;
         }
@@ -24,14 +24,14 @@ class AutoBackupCommand extends Command
         try {
             $run = $service->run('auto');
         } catch (\Throwable $e) {
-            $this->error("Auto backup failed: {$e->getMessage()}");
+            $this->error(__('Auto backup failed: :error', ['error' => $e->getMessage()]));
 
             return self::FAILURE;
         }
 
         $size = number_format($run->size_bytes / 1024, 1);
 
-        $this->info("Auto backup complete: {$run->filename} ({$size} KB)");
+        $this->info(__('Auto backup complete: :file (:size KB)', ['file' => $run->filename, 'size' => $size]));
 
         return self::SUCCESS;
     }

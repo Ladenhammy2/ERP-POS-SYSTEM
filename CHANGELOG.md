@@ -7,6 +7,57 @@ versions follow the Android `versionName` / `versionCode` in
 
 ## [Unreleased]
 
+## [1.8.0] — versionCode 14
+
+### Added
+- **Full bilingual support — English / العربية.** New `Modules/Localization`
+  module: per-user locale (persisted on the profile, guest sessions via the
+  language switcher), `LocalesController` (`api/locales`, `api/locale`),
+  and the `lang:extract` artisan command that scans every `t()`/`__()`/
+  `trans()` call into the English-as-key dictionaries. Frontend plumbing:
+  `LocaleProvider` + `useT()`/`t()`, standalone `translate.js` for
+  non-React code, `WhatsNewModal`/system-updates feed integration.
+  **Every surface is localized**: all 12 `Modules/*` (Accounting, Assets,
+  Assistant, Backup, CRM, Labels, LoyaltyPromotions, Notifications,
+  Repair, Superadmin, SystemMonitor, Localization), the entire core app —
+  POS (posbot), HRM (hrmbot), employee portal, admin, settings, shared
+  components — all `app/` PHP (JSON messages, export columns, console
+  output, notification mail lines, exceptions), and every PDF/receipt/
+  email blade (`{{ __('') }}`). `ar.json` ships ~11,000 Arabic entries,
+  `en.json` ~10,400 keys; `lang:extract --missing=ar` reports 0.
+- **Assistant tools across every module** — ~56 new tool domains with
+  matching test suites: accounting admin (chart of accounts, sub-types,
+  mappings, periods, opening balances), journals (draft → approve →
+  void), payment accounts & transfers, reconciliation workbench, all
+  financial reports, activities, adjustments, assets & custody,
+  attendance, CRM campaigns/proposals/contacts/settings, batch-expiry
+  reports and more — reads plus preview→`confirm_token` writes, each
+  gated on the same permission codes as the pages. Rich payloads
+  (tables, actions, flows, diagrams) are localized at the controller
+  boundary (`localizeRichPayload`) so answers render in the user's
+  language while stored metadata stays English.
+- `find_person` universal people search for the assistant.
+- Assistant awareness of the loyalty↔accounting bridge and full
+  accounting tool set.
+
+### Changed
+- ~700 files touched for i18n wrapping (English-as-key extraction
+  source-of-truth); seeded plan pricing updated — Starter $15,
+  Standard $30, Premium $45.
+
+### Fixed
+- Unbalanced journals on loyalty-redemption sales.
+- Loyalty point redemption now shows on sale view pages.
+- Stale company name in the sidebar after switching companies.
+- Assistant runtime strings (chat errors, flow titles, table/action
+  labels) now honor the active locale, including on reopened chats.
+
+### Security
+- Assistant read/write tools audited per module — HRM and POS assistant
+  security audit reports (`HRM_MODULE_ASSISTANT_SECURITY_AUDIT.md`,
+  `POS_MODULE_ASSISTANT_SECURITY_AUDIT.md`); every tool enforces the
+  same company/branch scope and permission codes as its page.
+
 ## [1.7.1] — versionCode 13
 
 ### Fixed

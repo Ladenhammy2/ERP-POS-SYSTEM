@@ -64,13 +64,13 @@ class DeductionController extends Controller
         ], 'name');
 
         if ($response = $this->exportTable($request, clone $query, 'deductions', [
-            ['key' => 'name', 'label' => 'Name', 'accessor' => fn ($row) => $row->name],
-            ['key' => 'code', 'label' => 'Code', 'accessor' => fn ($row) => $row->code],
-            ['key' => 'type', 'label' => 'Type', 'accessor' => fn ($row) => $row->type],
-            ['key' => 'amount', 'label' => 'Amount', 'accessor' => fn ($row) => $row->type === 'fixed' ? $row->amount : $row->percentage],
-            ['key' => 'currency_code', 'label' => 'Currency', 'accessor' => fn ($row) => $row->currency_code],
-            ['key' => 'employee_deductions_count', 'label' => 'Employees', 'accessor' => fn ($row) => $row->employee_deductions_count ?? 0],
-            ['key' => 'status', 'label' => 'Status', 'accessor' => fn ($row) => $row->status],
+            ['key' => 'name', 'label' => __('Name'), 'accessor' => fn ($row) => $row->name],
+            ['key' => 'code', 'label' => __('Code'), 'accessor' => fn ($row) => $row->code],
+            ['key' => 'type', 'label' => __('Type'), 'accessor' => fn ($row) => $row->type],
+            ['key' => 'amount', 'label' => __('Amount'), 'accessor' => fn ($row) => $row->type === 'fixed' ? $row->amount : $row->percentage],
+            ['key' => 'currency_code', 'label' => __('Currency'), 'accessor' => fn ($row) => $row->currency_code],
+            ['key' => 'employee_deductions_count', 'label' => __('Employees'), 'accessor' => fn ($row) => $row->employee_deductions_count ?? 0],
+            ['key' => 'status', 'label' => __('Status'), 'accessor' => fn ($row) => $row->status],
         ])) {
             return $response;
         }
@@ -145,7 +145,7 @@ class DeductionController extends Controller
         $this->logAudit('created', $deduction, null, $deduction->getAttributes());
 
         return response()->json([
-            'message' => 'Deduction created successfully',
+            'message' => __('Deduction created successfully'),
             'data' => $deduction,
         ], 201);
     }
@@ -170,7 +170,7 @@ class DeductionController extends Controller
         $this->logAudit('updated', $deduction, $oldValues, $deduction->fresh()->getAttributes());
 
         return response()->json([
-            'message' => 'Deduction updated successfully',
+            'message' => __('Deduction updated successfully'),
             'data' => $deduction->fresh(),
         ]);
     }
@@ -208,7 +208,7 @@ class DeductionController extends Controller
             $this->payslipSyncService->syncForEmployee($employeeId);
         }
 
-        return response()->json(['message' => 'Deduction deleted successfully']);
+        return response()->json(['message' => __('Deduction deleted successfully')]);
     }
 
     /**

@@ -91,13 +91,13 @@ class AttendanceEventController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'employee', 'label' => 'Employee', 'value' => fn($row) => $row->employee?->name],
-            ['name' => 'employee_number', 'label' => 'Employee #', 'value' => fn($row) => $row->employee?->employee_number],
-            ['name' => 'event_type', 'label' => 'Event Type', 'value' => fn($row) => $row->event_type],
-            ['name' => 'event_time', 'label' => 'Time', 'value' => fn($row) => $row->event_time, 'format' => 'datetime'],
-            ['name' => 'source', 'label' => 'Source', 'value' => fn($row) => $row->source],
-            ['name' => 'timezone', 'label' => 'Timezone', 'value' => fn($row) => $row->timezone],
-            ['name' => 'verification_method', 'label' => 'Verification', 'value' => fn($row) => $row->verification_method],
+            ['name' => 'employee', 'label' => __('Employee'), 'value' => fn($row) => $row->employee?->name],
+            ['name' => 'employee_number', 'label' => __('Employee #'), 'value' => fn($row) => $row->employee?->employee_number],
+            ['name' => 'event_type', 'label' => __('Event Type'), 'value' => fn($row) => $row->event_type],
+            ['name' => 'event_time', 'label' => __('Time'), 'value' => fn($row) => $row->event_time, 'format' => 'datetime'],
+            ['name' => 'source', 'label' => __('Source'), 'value' => fn($row) => $row->source],
+            ['name' => 'timezone', 'label' => __('Timezone'), 'value' => fn($row) => $row->timezone],
+            ['name' => 'verification_method', 'label' => __('Verification'), 'value' => fn($row) => $row->verification_method],
         ];
     }
 
@@ -147,7 +147,7 @@ class AttendanceEventController extends Controller
         });
 
         return response()->json([
-            'message' => 'Clocked in successfully',
+            'message' => __('Clocked in successfully'),
             'data' => $event,
         ], 201);
     }
@@ -186,7 +186,7 @@ class AttendanceEventController extends Controller
         });
 
         return response()->json([
-            'message' => 'Clocked out successfully',
+            'message' => __('Clocked out successfully'),
             'data' => $event,
         ], 201);
     }
@@ -225,7 +225,7 @@ class AttendanceEventController extends Controller
         });
 
         return response()->json([
-            'message' => 'Break started successfully',
+            'message' => __('Break started successfully'),
             'data' => $event,
         ], 201);
     }
@@ -264,7 +264,7 @@ class AttendanceEventController extends Controller
         });
 
         return response()->json([
-            'message' => 'Break ended successfully',
+            'message' => __('Break ended successfully'),
             'data' => $event,
         ], 201);
     }
@@ -372,7 +372,7 @@ class AttendanceEventController extends Controller
         }
 
         return response()->json([
-            'message' => "Sync completed: {$ingested} ingested, {$rejected} rejected",
+            'message' => __('Sync completed: :p1 ingested, :p2 rejected', ['p1' => $ingested, 'p2' => $rejected]),
             'ingested' => $ingested,
             'rejected' => $rejected,
             'errors' => $errors,

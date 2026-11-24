@@ -228,10 +228,11 @@ class LedgerService
         ])->all();
 
         // Two period gates: the ORIGINAL journal's period must be open —
-        // reports only count 'posted' lines, so voiding a closed-period
-        // entry would silently rewrite that period's statements (the
-        // correction belongs in the current period instead) — and today's
-        // period must be open since that is where the reversal lands.
+        // reports count 'posted' + 'voided' lines so the original keeps
+        // contributing to its own period and only the reversal moves, but
+        // policy still forbids touching entries inside a closed period
+        // (reopen it first) — and today's period must be open since that
+        // is where the reversal lands.
         $this->assertPeriodOpen($journal->company_id, $journal->entry_date->toDateString());
         $this->assertPeriodOpen($journal->company_id, now()->toDateString());
 
@@ -384,8 +385,10 @@ class LedgerService
 
             if ($newBalance < -0.0001) {
                 throw new InsufficientBalanceException(
-                    "Insufficient balance on {$account->account_number} {$account->name} "
-                    . "(available " . number_format((float) $account->current_balance, 4) . ") — this entry would take it below zero."
+                    __('Insufficient balance on :acct :name (available :bal) — this entry would take it below zero.', [
+                        'acct' => $account->account_number, 'name' => $account->name,
+                        'bal' => number_format((float) $account->current_balance, 4),
+                    ])
                 );
             }
         }
@@ -407,7 +410,7 @@ class LedgerService
             ?? (clone $query)->whereNull('branch_id')->first();
 
         if (!$mapping) {
-            throw new UnmappedAccountException("No account mapped for '{$key}' (company {$companyId}).");
+            throw new UnmappedAccountException(__("No account mapped for ':key' (company :company).", ['key' => $key, 'company' => $companyId]));
         }
 
         return $mapping->account_id;
@@ -453,14 +456,14 @@ class LedgerService
             }
 
             if (!$accountId) {
-                throw new UnbalancedJournalException('Journal line is missing account_id/account_key.');
+                throw new UnbalancedJournalException(__('Journal line is missing account_id/account_key.'));
             }
 
             $debit = round((float) ($line['debit'] ?? 0), 4);
             $credit = round((float) ($line['credit'] ?? 0), 4);
 
             if ($debit < 0 || $credit < 0 || ($debit > 0 && $credit > 0) || ($debit == 0 && $credit == 0)) {
-                throw new UnbalancedJournalException('Each journal line must carry exactly one positive debit or credit.');
+                throw new UnbalancedJournalException(__('Each journal line must carry exactly one positive debit or credit.'));
             }
 
             $normalized[] = [
@@ -472,7 +475,7 @@ class LedgerService
         }
 
         if (count($normalized) < 2) {
-            throw new UnbalancedJournalException('A journal requires at least two lines.');
+            throw new UnbalancedJournalException(__('A journal requires at least two lines.'));
         }
 
         return $normalized;
@@ -484,7 +487,7 @@ class LedgerService
         $credits = array_sum(array_column($lines, 'credit'));
 
         if (bccomp((string) $debits, (string) $credits, 4) !== 0) {
-            throw new UnbalancedJournalException("Unbalanced entry: debits {$debits} != credits {$credits}.");
+            throw new UnbalancedJournalException(__('Unbalanced entry: debits :debits != credits :credits.', ['debits' => $debits, 'credits' => $credits]));
         }
     }
 
@@ -502,7 +505,7 @@ class LedgerService
             ->exists();
 
         if ($closed) {
-            throw new ClosedAccountingPeriodException("The accounting period for {$entryDate} is closed.");
+            throw new ClosedAccountingPeriodException(__('The accounting period for :date is closed.', ['date' => $entryDate]));
         }
     }
 
@@ -514,7 +517,7 @@ class LedgerService
             ->first();
 
         if (!$account) {
-            throw new UnmappedAccountException('No suspense account found — run AccountingSeeder.');
+            throw new UnmappedAccountException(__('No suspense account found — run AccountingSeeder.'));
         }
 
         return $account->id;
@@ -586,9 +589,11 @@ class LedgerService
 
     /**
      * Reconcile denormalized acc_accounts.current_balance against the
-     * source of truth — the sum of posted journal lines, normalized to
-     * each account's debit/credit side. Drafts never apply balances, so
-     * they are correctly excluded.
+     * source of truth — the sum of journal lines on 'posted' AND 'voided'
+     * journals, normalized to each account's debit/credit side. A voided
+     * original still counts because its posted mirror reversal does too —
+     * the pair nets to zero exactly the way applyBalances maintains
+     * current_balance. Drafts never apply balances, so they stay excluded.
      *
      * @return list<array{account_id:int, account_number:string, name:string,
      *   expected:float, actual:float, drift:float}> rows where
@@ -597,11 +602,13 @@ class LedgerService
      */
     public function verifyBalances(int $companyId, float $tolerance = 0.0001): array
     {
-        // Σ debit/credit per account across POSTED journals only.
+        // Σ debit/credit per account across 'posted' AND 'voided' journals —
+        // a voided original is always paired with a posted mirror reversal,
+        // so counting only 'posted' would leave the reversal one-sided.
         $sums = DB::table('acc_journal_lines as l')
             ->join('acc_journals as j', 'j.id', '=', 'l.journal_id')
             ->where('j.company_id', $companyId)
-            ->where('j.status', 'posted')
+            ->whereIn('j.status', ['posted', 'voided'])
             ->groupBy('l.account_id')
             ->selectRaw('l.account_id, COALESCE(SUM(l.debit),0) as debits, COALESCE(SUM(l.credit),0) as credits')
             ->get()

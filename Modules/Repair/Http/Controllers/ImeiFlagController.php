@@ -63,7 +63,7 @@ class ImeiFlagController extends Controller
         });
 
         return response()->json([
-            'message' => $flag->wasRecentlyCreated ? 'Serial flagged.' : 'That serial is already flagged.',
+            'message' => $flag->wasRecentlyCreated ? __('Serial flagged.') : __('That serial is already flagged.'),
             'data' => $flag,
         ], $flag->wasRecentlyCreated ? 201 : 200);
     }
@@ -79,6 +79,6 @@ class ImeiFlagController extends Controller
             $imeiFlag->delete();
         });
 
-        return response()->json(['message' => 'Flag removed.']);
+        return response()->json(['message' => __('Flag removed.')]);
     }
 }

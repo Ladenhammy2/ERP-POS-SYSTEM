@@ -28,8 +28,15 @@ trait UserTools
 
     private const USER_TOOLS = [
         'users_search' => [
-            'description' => 'Live, paginated Users-page directory in the active company and actor branch slice. Search name/email/phone/role/department. Never an all-company directory. Does not expose authentication secrets.',
-            'parameters' => ['search' => ['type' => 'string'], 'page' => ['type' => 'integer'], 'per_page' => ['type' => 'integer']],
+            'description' => 'Live, paginated Users-page directory in the active company and actor branch slice. Search name/email/phone/role/department. Rows carry the same detail the page table shows: department, the caller-visible company/branch grants, role, a pending role grant awaiting approval, account status, whether the sign-in is currently locked, and last sign-in time/IP. Filters: status (active|inactive), locked (true = currently locked out; false = not locked), pending (true = a role grant awaits approval; false = none). Sorts on the page whitelist: name/email/role/status/department plus dir asc|desc (default name ascending). Never an all-company directory. Does not expose authentication secrets.',
+            'parameters' => [
+                'search' => ['type' => 'string'], 'page' => ['type' => 'integer'], 'per_page' => ['type' => 'integer'],
+                'status' => ['type' => 'string', 'enum' => ['active', 'inactive'], 'description' => 'Only accounts in this state'],
+                'locked' => ['type' => 'boolean', 'description' => 'true = currently locked out by failed sign-ins; false = not locked'],
+                'pending' => ['type' => 'boolean', 'description' => 'true = a role grant is queued for approval; false = none pending'],
+                'sort' => ['type' => 'string', 'enum' => ['name', 'email', 'role', 'status', 'department'], 'description' => 'Column to sort by — same whitelist as the page'],
+                'dir' => ['type' => 'string', 'enum' => ['asc', 'desc'], 'description' => 'Sort direction, default asc'],
+            ],
             'permission' => 'users.view', 'handler' => 't_users_search',
         ],
         'get_user_account' => [
@@ -90,6 +97,11 @@ trait UserTools
             'description' => 'Clear an existing login lockout and failed-attempt counters; keeps the same password and does not activate an inactive account. Preview + explicit human confirmation + confirm_token; normal protected-target rules apply.',
             'parameters' => ['user_id' => ['type' => 'integer', 'required' => true], 'confirm_token' => ['type' => 'string']], 'permission' => 'users.edit', 'handler' => 't_unlock_user_account',
         ],
+        'reset_user_password' => [
+            'description' => 'Prepare an administrative password reset for one in-scope user. Returns a secure Review dialog — the HUMAN types the new password directly to Laravel, never in chat. On success the sign-in lockout counters clear and the target\'s other sessions are revoked — the Users page\'s own reset semantics. Same protected-target, scope and authority rules as Edit User. Requires users.edit.',
+            'parameters' => ['user_id' => ['type' => 'integer', 'required' => true]],
+            'permission' => 'users.edit', 'handler' => 't_reset_user_password',
+        ],
         'get_users_guide' => [
             'description' => 'Complete Users page/form guide, every supported field/action, role and business assignment semantics, effective privileges, maker-checker, expiry, protected users, deletion, login gates, employee links and credential privacy.',
             'parameters' => [], 'permission' => null, 'handler' => 't_get_users_guide',
@@ -134,17 +146,76 @@ trait UserTools
 
     private function t_users_search(array $a, $actor): array
     {
-        $v = Validator::make($a, ['search' => 'sometimes|string|max:200', 'page' => 'sometimes|integer|min:1|max:100000', 'per_page' => 'sometimes|integer|min:1|max:50'])->validate();
-        $q = $this->accountQuery($actor);
+        $v = Validator::make($a, [
+            'search' => 'sometimes|string|max:200',
+            'page' => 'sometimes|integer|min:1|max:100000',
+            'per_page' => 'sometimes|integer|min:1|max:50',
+            'status' => 'sometimes|in:active,inactive',
+            'locked' => 'sometimes|boolean',
+            'pending' => 'sometimes|boolean',
+            'sort' => 'sometimes|in:name,email,role,status,department',
+            'dir' => 'sometimes|in:asc,desc',
+        ])->validate();
+
+        $companyId = (int) session('current_company_id');
+        $accessible = $actor->accessibleBranchIds($companyId);
+
+        // Same eager-load contract as scopedUserLoads: companies pinned to
+        // the session company, branches narrowed to the actor's slice —
+        // the list must never leak grant topology the viewer cannot see.
+        $q = $this->accountQuery($actor)->with([
+            'department',
+            'companies' => fn ($c) => $c->where('companies.id', $companyId),
+            'branches' => fn ($b) => $b->where('branches.company_id', $companyId)
+                ->when($accessible !== null, fn ($w) => $w->whereIn('branches.id', $accessible)),
+        ]);
+
         if (! empty($v['search'])) {
             $term = '%'.trim($v['search']).'%';
             $q->where(fn ($w) => $w->where('name', 'like', $term)->orWhere('email', 'like', $term)->orWhere('phone', 'like', $term)
                 ->orWhere('role', 'like', $term)->orWhereHas('department', fn ($d) => $d->where('name', 'like', $term)));
         }
-        $p = $q->orderBy('name')->orderBy('id')->paginate($v['per_page'] ?? 20, ['users.*'], 'page', $v['page'] ?? 1);
+        if (! empty($v['status'])) {
+            $q->where('users.status', $v['status']);
+        }
+        if (array_key_exists('locked', $v) && $v['locked'] !== null) {
+            $v['locked']
+                ? $q->where('users.locked_until', '>', now())
+                : $q->where(fn ($w) => $w->whereNull('users.locked_until')->orWhere('users.locked_until', '<=', now()));
+        }
+        if (array_key_exists('pending', $v) && $v['pending'] !== null) {
+            $v['pending'] ? $q->whereNotNull('users.pending_role') : $q->whereNull('users.pending_role');
+        }
+
+        // Same sort whitelist as the page's applySort — department sorts by
+        // the joined department name; an invalid key can never reach the
+        // query. users.id keeps pagination deterministic.
+        $sort = $v['sort'] ?? 'name';
+        $dir = $v['dir'] ?? 'asc';
+        if ($sort === 'department') {
+            $q->leftJoin('departments', 'departments.id', '=', 'users.department_id')
+                ->orderBy('departments.name', $dir);
+        } else {
+            $q->orderBy('users.' . $sort, $dir);
+        }
+
+        $p = $q->orderBy('users.id')->paginate($v['per_page'] ?? 20, ['users.*'], 'page', $v['page'] ?? 1);
+        $rows = $p->getCollection()->map(fn ($u) => [
+            'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'phone' => $u->phone,
+            'department' => $u->department?->name,
+            'companies' => $u->companies->pluck('name')->values()->all(),
+            'branches' => $u->branches->pluck('name')->values()->all(),
+            'role' => $u->role === '__pending__' ? 'awaiting approval' : $u->role,
+            'pending_role' => $u->pending_role,
+            'status' => $u->status,
+            'locked' => (bool) ($u->locked_until?->isFuture()),
+            'last_login_at' => $u->last_login_at?->toDateTimeString(),
+            'last_login_ip' => $u->last_login_ip,
+        ])->all();
+
         return ['summary' => $p->total().' matching users in your active company/branch scope.',
             'data' => ['total' => $p->total(), 'current_page' => $p->currentPage(), 'last_page' => $p->lastPage()],
-            'table' => ['columns' => ['id', 'name', 'email', 'phone', 'role', 'status'], 'rows' => $p->getCollection()->map(fn ($u) => $u->only(['id', 'name', 'email', 'phone', 'role', 'status']))->all()]];
+            'table' => ['columns' => ['id', 'name', 'email', 'phone', 'department', 'companies', 'branches', 'role', 'pending_role', 'status', 'locked', 'last_login_at', 'last_login_ip'], 'rows' => $rows]];
     }
 
     private function t_get_user_account(array $a, $actor): array
@@ -386,12 +457,76 @@ trait UserTools
     private function t_reject_user_role(array $a, $actor): array { return $this->accountMutation($a, $actor, 'reject_user_role'); }
     private function t_unlock_user_account(array $a, $actor): array { return $this->accountMutation($a, $actor, 'unlock_user_account'); }
 
+    private function t_reset_user_password(array $a, $actor): array
+    {
+        $target = $this->accountTarget($a, $actor);
+        if (! $target) return ['error' => 'User not found in your active company/branch scope.'];
+        if (($target->isSuperadmin() || $target->email === 'admin@pay.com') && ! $actor->isSuperadmin()) return ['error' => 'This protected account requires the platform owner.'];
+        if ($target->isAdmin() && ! $actor->isAdmin() && ! $actor->isSuperadmin()) return ['error' => 'Your account cannot manage an administrator.'];
+
+        // The update endpoint requires name/email/status (and role unless
+        // the grant is pending) — carry the CURRENT values so only the
+        // password changes; department/employee/memberships are untouched
+        // because the controller only syncs keys that arrive.
+        $payload = $target->only(['name', 'email', 'phone', 'status']);
+        $currentRole = Role::where('code', $target->role)->first();
+        if ($currentRole) $payload['role'] = $currentRole->id;
+
+        $token = Str::random(48);
+        $fingerprint = self::userIntentFingerprint($actor, ['reset_user_password', $payload], $target);
+        Cache::put('assist-user-pwreset:'.$token, [
+            'actor_id' => $actor->id,
+            'company_id' => session('current_company_id'),
+            'branch_id' => session('current_branch_id'),
+            'user_id' => $target->id,
+            'payload' => $payload,
+            'fingerprint' => $fingerprint,
+        ], now()->addMinutes(10));
+
+        $summary = ['name' => $target->name, 'email' => $target->email, 'role' => $target->role,
+            'status' => $target->status, 'currently_locked' => (bool) ($target->locked_until?->isFuture())];
+        return ['summary' => 'Password reset is PREPARED, not applied. Click Review and reset password, check the exact account, type the new password privately, then confirm. A successful reset clears any sign-in lockout and ends that person\'s other sessions. The password never appears in chat.',
+            'data' => $summary,
+            'action' => ['type' => 'user_password_reset', 'label' => 'Review and reset password', 'reset_token' => $token, 'user_id' => $target->id, 'summary' => $summary]];
+    }
+
+    public static function completeUserPasswordReset(Request $request)
+    {
+        $actor = $request->user();
+        abort_unless($actor->hasPermission('users.edit'), 403);
+        $v = $request->validate([
+            'reset_token' => 'required|string|size:48',
+            'password' => ['required', 'string', \Illuminate\Validation\Rules\Password::default()],
+        ]);
+        return Cache::lock('assist-user-pwreset-lock:'.$v['reset_token'], 15)->block(3, function () use ($request, $actor, $v) {
+            $key = 'assist-user-pwreset:'.$v['reset_token'];
+            $draft = Cache::get($key);
+            abort_unless(is_array($draft) && (int) $draft['actor_id'] === (int) $actor->id
+                && (int) $draft['company_id'] === (int) session('current_company_id')
+                && (int) $draft['branch_id'] === (int) session('current_branch_id'), 404, 'Password-reset preview expired or unavailable.');
+            if (isset($draft['result'])) return response()->json($draft['result']); // idempotent replay — double-submit never re-resets
+            $target = User::find((int) $draft['user_id']);
+            abort_unless($target, 404, 'The account no longer exists.');
+            abort_unless(hash_equals($draft['fingerprint'], self::userIntentFingerprint($actor, ['reset_user_password', $draft['payload']], $target)), 409, 'The account changed since the preview — ask for a fresh reset preview.');
+            $request->replace($draft['payload'] + ['password' => $v['password']]);
+            $response = app(UserController::class)->update($request, $target);
+            if ($response->getStatusCode() >= 400) return $response;
+            $body = $response->getData(true);
+            $result = ['message' => $body['message'], 'data' => Arr::only($body['data'], ['id', 'name', 'email', 'role', 'status']),
+                'role_pending_approval' => $body['role_pending_approval'] ?? false];
+            $draft['result'] = $result;
+            Cache::put($key, $draft, now()->addMinutes(10));
+            self::auditToolCall('reset_user_password', ['user_id' => $target->id], ['summary' => $body['message']], $actor);
+            return response()->json($result);
+        });
+    }
+
     private function t_get_users_guide(array $a, $actor): array
     {
         return array_filter(['summary' => 'Users — accounts, business access, roles and effective privileges.', 'title' => 'Users page and account lifecycle', 'steps' => [
             'Users is the account-management page, not the Employees payroll record. Shared DataTable columns: name, email, phone, department, companies, branches, role/pending role, status/lock badge, last login time/IP and actions. Search matches name/email/phone/role/department; supported columns sort; paging/page size and export use shared controls (exports require export.view). No dedicated status/role filter exists on this page.',
             'Add User opens Account Details; Role & Status; Company & Branch Access; and the employee link section for employee-role users. Required: name, globally unique email, password, one role and active/inactive status. Optional: phone, role expiry, department, company/branch grants and employee link. username is read-only here; no avatar, salary, bank, direct-per-user permission override or platform-owner toggle is supported.',
-            'Password entry belongs only on the secure form. The Assistant prepares creation and shows Review and create user; that dialog displays the exact profile/access summary, collects the password privately and submits directly to Laravel. Nothing is created until the human clicks Create User and the server reports success. Never paste credentials into chat. Administrative password changes use Edit User; leaving password blank keeps it unchanged. Password reset clears lockout counters and revokes other sessions.',
+            'Password entry belongs only on the secure form. The Assistant prepares creation and shows Review and create user; that dialog displays the exact profile/access summary, collects the password privately and submits directly to Laravel. Nothing is created until the human clicks Create User and the server reports success. Never paste credentials into chat. Administrative password changes use Edit User; leaving password blank keeps it unchanged. Password reset clears lockout counters and revokes other sessions. The assistant can prepare the same reset — the manager types the new password into the secure dialog; it never enters the chat.',
             'Editing sends required name/email/role/status plus optional fields; Assistant partial edits preserve omitted values, expiry, employee links and assignments. Explicit null clears an optional value. The same form is used for creation/editing. Linking an employee makes the account the portal login for that employee; a user account is not itself a payroll employee. No payroll/personal employee details are exposed by these account tools.',
             'Company assignment gives tenant membership; branch rows restrict the account to exactly those locations, EVEN WHEN a company membership row also exists. Company membership WITHOUT branch rows means company-wide access. Branch-only access reaches the branch\'s company. Clearing the last branch while keeping company membership can broaden access: always review this consequence. Removing company membership does not revoke a remaining branch grant. The form\'s All branches wording is not proof that direct branch restrictions vanished.',
             'Assignments may grant only businesses/branches the actor is authorized to manage. Company-wide grants require unrestricted company-level authority. Assistant access edits use explicit add/remove deltas and preserve all unrelated and hidden grants. Account details show only the active company and the actor\'s visible branch slice, never a target\'s foreign-tenant topology. To replace access, explicitly add/remove each desired grant; do not infer a full assignment set from a scoped display.',

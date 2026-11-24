@@ -141,7 +141,7 @@ class PosRegister extends Model
 
         if (! $register && ! Auth::user()?->hasPermission('sales.cash_without_register')) {
             throw new HttpResponseException(response()->json([
-                'message' => 'Open a register before moving cash. Cash payments and refunds must go through an open drawer.',
+                'message' => __('Open a register before moving cash. Cash payments and refunds must go through an open drawer.'),
                 'register_required' => true,
             ], 422));
         }

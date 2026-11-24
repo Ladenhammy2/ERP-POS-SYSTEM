@@ -61,7 +61,7 @@ class AccountMappingController extends Controller
             ->keyBy(fn ($m) => $m->key . '|' . ($m->branch_id ?? 0));
 
         return response()->json([
-            'keys' => self::MAPPING_KEYS,
+            'keys' => array_map('__', self::MAPPING_KEYS),
             'data' => $mappings,
         ]);
     }
@@ -158,6 +158,6 @@ class AccountMappingController extends Controller
             ]);
         }
 
-        return response()->json(['message' => 'Account mappings saved successfully']);
+        return response()->json(['message' => __('Account mappings saved successfully')]);
     }
 }

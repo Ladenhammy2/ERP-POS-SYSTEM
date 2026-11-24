@@ -114,15 +114,15 @@ class GoodsReceivedNoteController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'grn_number', 'label' => 'GRN Number', 'accessor' => fn($row) => $row->grn_number],
-            ['name' => 'po_number', 'label' => 'PO Reference', 'accessor' => fn($row) => $row->purchaseOrder->po_number ?? ''],
-            ['name' => 'supplier', 'label' => 'Supplier', 'accessor' => fn($row) => $row->supplier->name ?? ''],
-            ['name' => 'supplier_invoice_no', 'label' => 'Supplier Invoice', 'accessor' => fn($row) => $row->supplier_invoice_no],
-            ['name' => 'received_date', 'label' => 'Received Date', 'accessor' => fn($row) => $row->received_date],
-            ['name' => 'total_gross_amount', 'label' => 'Gross Amount', 'accessor' => fn($row) => $row->total_gross_amount],
-            ['name' => 'total_discount_amount', 'label' => 'Discount', 'accessor' => fn($row) => $row->total_discount_amount],
-            ['name' => 'total_net_amount', 'label' => 'Net Amount', 'accessor' => fn($row) => $row->total_net_amount],
-            ['name' => 'created_at', 'label' => 'Added On', 'accessor' => fn($row) => $row->created_at],
+            ['name' => 'grn_number', 'label' => __('GRN Number'), 'accessor' => fn($row) => $row->grn_number],
+            ['name' => 'po_number', 'label' => __('PO Reference'), 'accessor' => fn($row) => $row->purchaseOrder->po_number ?? ''],
+            ['name' => 'supplier', 'label' => __('Supplier'), 'accessor' => fn($row) => $row->supplier->name ?? ''],
+            ['name' => 'supplier_invoice_no', 'label' => __('Supplier Invoice'), 'accessor' => fn($row) => $row->supplier_invoice_no],
+            ['name' => 'received_date', 'label' => __('Received Date'), 'accessor' => fn($row) => $row->received_date],
+            ['name' => 'total_gross_amount', 'label' => __('Gross Amount'), 'accessor' => fn($row) => $row->total_gross_amount],
+            ['name' => 'total_discount_amount', 'label' => __('Discount'), 'accessor' => fn($row) => $row->total_discount_amount],
+            ['name' => 'total_net_amount', 'label' => __('Net Amount'), 'accessor' => fn($row) => $row->total_net_amount],
+            ['name' => 'created_at', 'label' => __('Added On'), 'accessor' => fn($row) => $row->created_at],
         ];
     }
 
@@ -144,7 +144,7 @@ class GoodsReceivedNoteController extends Controller
     {
         if (!in_array($purchaseOrder->status, ['ORDERED', 'PARTIALLY_RECEIVED'])) {
             return response()->json([
-                'message' => 'Only ordered or partially received POs can be received.',
+                'message' => __('Only ordered or partially received POs can be received.'),
             ], 422);
         }
 
@@ -192,7 +192,7 @@ class GoodsReceivedNoteController extends Controller
         $po = PurchaseOrder::findOrFail($validated['purchase_order_id']);
         if (!in_array($po->status, ['ORDERED', 'PARTIALLY_RECEIVED'])) {
             return response()->json([
-                'message' => 'Only ordered or partially received POs can be received.',
+                'message' => __('Only ordered or partially received POs can be received.'),
             ], 422);
         }
 
@@ -201,7 +201,7 @@ class GoodsReceivedNoteController extends Controller
         if ((int) $validated['supplier_id'] !== (int) $po->supplier_id) {
             return response()->json([
                 'supplier_mismatch' => true,
-                'message' => 'The supplier does not match the purchase order.',
+                'message' => __('The supplier does not match the purchase order.'),
             ], 422);
         }
 
@@ -219,12 +219,12 @@ class GoodsReceivedNoteController extends Controller
             }
             if (!empty($item['mfg_date']) && $item['mfg_date'] > $receivedDate) {
                 return response()->json([
-                    'message' => "MFG date cannot be later than received date for product ID {$item['product_id']}.",
+                    'message' => __('MFG date cannot be later than received date for product ID :p1.', ['p1' => $item['product_id']]),
                 ], 422);
             }
             if (!empty($item['mfg_date']) && !empty($item['expiry_date']) && $item['mfg_date'] >= $item['expiry_date']) {
                 return response()->json([
-                    'message' => "MFG date must be before expiry date for product ID {$item['product_id']}.",
+                    'message' => __('MFG date must be before expiry date for product ID :p1.', ['p1' => $item['product_id']]),
                 ], 422);
             }
             // A GRN never lands expired stock — a past expiry date is
@@ -246,7 +246,7 @@ class GoodsReceivedNoteController extends Controller
             );
             if ($discAmount > $grossLine) {
                 return response()->json([
-                    'message' => "Discount cannot exceed gross cost for product ID {$item['product_id']}.",
+                    'message' => __('Discount cannot exceed gross cost for product ID :p1.', ['p1' => $item['product_id']]),
                 ], 422);
             }
         }
@@ -278,7 +278,7 @@ class GoodsReceivedNoteController extends Controller
             $balanceDue = max(0, round($poGrandTotal - $currentPaid, 4));
             if ($paymentAmount > $balanceDue + 0.01) {
                 return response()->json([
-                    'message' => "Payment amount ({$paymentAmount}) exceeds remaining balance due ({$balanceDue}).",
+                    'message' => __('Payment amount (:p1) exceeds remaining balance due (:p2).', ['p1' => $paymentAmount, 'p2' => $balanceDue]),
                 ], 422);
             }
         }
@@ -294,13 +294,13 @@ class GoodsReceivedNoteController extends Controller
             $po = PurchaseOrder::whereKey($po->id)->lockForUpdate()->firstOrFail();
             if (!in_array($po->status, ['ORDERED', 'PARTIALLY_RECEIVED'])) {
                 throw new HttpResponseException(response()->json([
-                    'message' => 'Only ordered or partially received POs can be received.',
+                    'message' => __('Only ordered or partially received POs can be received.'),
                 ], 422));
             }
             if ((int) $validated['supplier_id'] !== (int) $po->supplier_id) {
                 throw new HttpResponseException(response()->json([
                     'supplier_mismatch' => true,
-                    'message' => 'The supplier does not match the purchase order.',
+                    'message' => __('The supplier does not match the purchase order.'),
                 ], 422));
             }
 
@@ -336,7 +336,7 @@ class GoodsReceivedNoteController extends Controller
                 $poItem = $poItems->get((int) $item['po_item_id']);
                 if (! $poItem || (int) $poItem->product_id !== (int) $item['product_id']) {
                     throw new HttpResponseException(response()->json([
-                        'message' => 'Each received line must match an item on this purchase order.',
+                        'message' => __('Each received line must match an item on this purchase order.'),
                     ], 422));
                 }
 
@@ -346,7 +346,7 @@ class GoodsReceivedNoteController extends Controller
                 $remaining = (float) $poItem->ordered_qty - (float) $poItem->received_qty;
                 if ($recvQty > $remaining + 0.0001) {
                     throw new HttpResponseException(response()->json([
-                        'message' => "Cannot receive {$recvQty} for product ID {$item['product_id']} — only {$remaining} outstanding on this order.",
+                        'message' => __('Cannot receive :p1 for product ID :p2 — only :p3 outstanding on this order.', ['p1' => $recvQty, 'p2' => $item['product_id'], 'p3' => $remaining]),
                     ], 422));
                 }
 
@@ -426,7 +426,7 @@ class GoodsReceivedNoteController extends Controller
                         if ($batch && $datesConflict($batch)) {
                             // A third same-named lot inside one GRN — pathological.
                             throw new HttpResponseException(response()->json([
-                                'message' => "Batch {$batchNo} already exists with different dates.",
+                                'message' => __('Batch :p1 already exists with different dates.', ['p1' => $batchNo]),
                             ], 422));
                         }
                     }
@@ -580,7 +580,7 @@ class GoodsReceivedNoteController extends Controller
                 $balanceDue = max(0, round($receivableTotal - (float) $po->total_paid, 4));
                 if ($paymentAmount > $balanceDue + 0.01) {
                     throw new HttpResponseException(response()->json([
-                        'message' => "Payment amount ({$paymentAmount}) exceeds remaining balance due ({$balanceDue}).",
+                        'message' => __('Payment amount (:p1) exceeds remaining balance due (:p2).', ['p1' => $paymentAmount, 'p2' => $balanceDue]),
                     ], 422));
                 }
 
@@ -631,7 +631,7 @@ class GoodsReceivedNoteController extends Controller
     private function storeResponse(GoodsReceivedNote $grn, bool $replayed): JsonResponse
     {
         return response()->json([
-            'message' => 'Goods received note created successfully. Stock updated.',
+            'message' => __('Goods received note created successfully. Stock updated.'),
             'replayed' => $replayed,
             'data' => $grn->load(['supplier:id,name', 'items.product:id,name,sku', 'payments']),
         ], 201);
@@ -650,7 +650,7 @@ class GoodsReceivedNoteController extends Controller
 
         if ($hasSoldStock) {
             return response()->json([
-                'message' => 'Cannot delete, some stock sold.',
+                'message' => __('Cannot delete, some stock sold.'),
             ], 422);
         }
 
@@ -770,7 +770,7 @@ class GoodsReceivedNoteController extends Controller
             }
         });
 
-        return response()->json(['message' => 'Goods received note deleted. Stock reversed.']);
+        return response()->json(['message' => __('Goods received note deleted. Stock reversed.')]);
     }
 
     /**

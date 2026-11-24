@@ -118,7 +118,7 @@ class BranchScope
         $companyId = static::companyId();
 
         $branch = Branch::find($branchId);
-        abort_unless($branch && $companyId && $branch->company_id == $companyId, 403, 'Branch not found in this company');
+        abort_unless($branch && $companyId && $branch->company_id == $companyId, 403, __('Branch not found in this company'));
 
         $ids = static::accessibleIds();
         abort_if($ids !== null && ! in_array($branchId, $ids, true), 403, 'You do not have access to this branch');

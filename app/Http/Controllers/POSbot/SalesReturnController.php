@@ -26,17 +26,17 @@ class SalesReturnController extends Controller
     protected function salesReturnExportColumns(): array
     {
         return [
-            ['key' => 'return_number', 'label' => 'Return No.'],
-            ['key' => 'original_sale.invoice_no', 'label' => 'Original Invoice'],
-            ['key' => 'customer.name', 'label' => 'Customer'],
-            ['key' => 'branch.name', 'label' => 'Branch', 'value' => fn ($row) => $row->branch->name ?? 'Company-level'],
-            ['key' => 'return_date', 'label' => 'Return Date', 'format' => 'date'],
-            ['key' => 'return_total', 'label' => 'Return Total', 'format' => 'money'],
-            ['key' => 'refund_amount', 'label' => 'Refund', 'format' => 'money'],
-            ['key' => 'refund_method', 'label' => 'Refund Method'],
-            ['key' => 'status', 'label' => 'Status'],
-            ['key' => 'creator.name', 'label' => 'Added By'],
-            ['key' => 'created_at', 'label' => 'Added On', 'format' => 'datetime'],
+            ['key' => 'return_number', 'label' => __('Return No.')],
+            ['key' => 'original_sale.invoice_no', 'label' => __('Original Invoice')],
+            ['key' => 'customer.name', 'label' => __('Customer')],
+            ['key' => 'branch.name', 'label' => __('Branch'), 'value' => fn ($row) => $row->branch->name ?? 'Company-level'],
+            ['key' => 'return_date', 'label' => __('Return Date'), 'format' => 'date'],
+            ['key' => 'return_total', 'label' => __('Return Total'), 'format' => 'money'],
+            ['key' => 'refund_amount', 'label' => __('Refund'), 'format' => 'money'],
+            ['key' => 'refund_method', 'label' => __('Refund Method')],
+            ['key' => 'status', 'label' => __('Status')],
+            ['key' => 'creator.name', 'label' => __('Added By')],
+            ['key' => 'created_at', 'label' => __('Added On'), 'format' => 'datetime'],
         ];
     }
 
@@ -194,7 +194,7 @@ class SalesReturnController extends Controller
         $sale = $salesReturn->originalSale;
 
         return response()->json([
-            'message' => 'Sales return processed successfully',
+            'message' => __('Sales return processed successfully'),
             'replayed' => $replayed,
             'data' => [
                 'id' => $salesReturn->id,
@@ -227,13 +227,13 @@ class SalesReturnController extends Controller
 
         if (! $saleRefund->salesReturn || $saleRefund->salesReturn->status !== 'COMPLETED') {
             return response()->json([
-                'message' => 'This refund is no longer active.',
+                'message' => __('This refund is no longer active.'),
             ], 422);
         }
 
         if ($saleRefund->status !== 'PENDING') {
             return response()->json([
-                'message' => 'This refund has already been settled.',
+                'message' => __('This refund has already been settled.'),
             ], 422);
         }
 
@@ -274,7 +274,7 @@ class SalesReturnController extends Controller
         }
 
         return response()->json([
-            'message' => 'Refund marked as paid.',
+            'message' => __('Refund marked as paid.'),
             'data' => $saleRefund->fresh(),
         ]);
     }
@@ -283,7 +283,7 @@ class SalesReturnController extends Controller
     {
         if ($salesReturn->status !== 'COMPLETED') {
             return response()->json([
-                'message' => 'Only completed returns can be cancelled.',
+                'message' => __('Only completed returns can be cancelled.'),
             ], 422);
         }
 
@@ -294,7 +294,7 @@ class SalesReturnController extends Controller
         }
 
         return response()->json([
-            'message' => 'Sales return cancelled successfully. Stock and refund reversed.',
+            'message' => __('Sales return cancelled successfully. Stock and refund reversed.'),
             'data' => $salesReturn,
         ]);
     }
@@ -303,7 +303,7 @@ class SalesReturnController extends Controller
     {
         if (!in_array($sale->status, ['COMPLETED', 'PARTIALLY_RETURNED'], true)) {
             return response()->json([
-                'message' => "This sale cannot be returned. Current status: {$sale->status}",
+                'message' => __('This sale cannot be returned. Current status: :p1', ['p1' => $sale->status]),
             ], 422);
         }
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useServerTable } from '../../../../components/shared';
+import { useServerTable, useT } from '../../../../components/shared';
 import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
 import Modal from '../../../../components/shared/Modal';
@@ -20,6 +20,7 @@ export default function DeductionPage({ permissions = [] }) {
     const [editingItem, setEditingItem] = useState(null);
     const [formLoading, setFormLoading] = useState(false);
     const toast = useToast();
+    const t = useT();
 
     useEffect(() => {
         if (activeTab !== 'analytics') return;
@@ -30,7 +31,7 @@ export default function DeductionPage({ permissions = [] }) {
                 const res = await axios.get('api/deductions/analytics');
                 setAnalytics(res.data.data);
             } catch (err) {
-                toast.error(err.response?.data?.message || 'Failed to load analytics');
+                toast.error(err.response?.data?.message || t('Failed to load analytics'));
             } finally {
                 setAnalyticsLoading(false);
             }
@@ -51,20 +52,20 @@ export default function DeductionPage({ permissions = [] }) {
     const handleDelete = async (item) => {
         try {
             await axios.delete(`api/deductions/${item.id}`);
-            toast.success('Deduction deleted successfully');
+            toast.success(t('Deduction deleted successfully'));
             deductionTable.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete deduction');
+            toast.error(err.response?.data?.message || t('Failed to delete deduction'));
         }
     };
 
     const handleAssignDelete = async (item) => {
         try {
             await axios.delete(`api/employee-deductions/${item.id}`);
-            toast.success('Assignment removed successfully');
+            toast.success(t('Assignment removed successfully'));
             assignmentTable.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to remove assignment');
+            toast.error(err.response?.data?.message || t('Failed to remove assignment'));
         }
     };
 
@@ -80,26 +81,26 @@ export default function DeductionPage({ permissions = [] }) {
             if (activeTab === 'types') {
                 if (editingItem) {
                     await axios.put(`api/deductions/${editingItem.id}`, formData);
-                    toast.success('Deduction updated successfully');
+                    toast.success(t('Deduction updated successfully'));
                 } else {
                     await axios.post('api/deductions', formData);
-                    toast.success('Deduction created successfully');
+                    toast.success(t('Deduction created successfully'));
                 }
                 deductionTable.refresh();
             } else {
                 if (editingItem?.id) {
                     await axios.put(`api/employee-deductions/${editingItem.id}`, formData);
-                    toast.success('Assignment updated successfully');
+                    toast.success(t('Assignment updated successfully'));
                 } else {
                     await axios.post('api/employee-deductions', formData);
-                    toast.success('Deduction assigned successfully');
+                    toast.success(t('Deduction assigned successfully'));
                 }
                 assignmentTable.refresh();
             }
             setShowForm(false);
             setEditingItem(null);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save');
+            toast.error(err.response?.data?.message || t('Failed to save'));
         } finally {
             setFormLoading(false);
         }
@@ -117,8 +118,8 @@ export default function DeductionPage({ permissions = [] }) {
                     <MinusCircle className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Deduction Management</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Manage deduction types and assign them to employees.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Deduction Management')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Manage deduction types and assign them to employees.')}</p>
                 </div>
             </div>
 
@@ -132,7 +133,7 @@ export default function DeductionPage({ permissions = [] }) {
                             : 'border-transparent text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200'
                     }`}
                 >
-                    Deduction Types
+                    {t('Deduction Types')}
                 </button>
                 <button
                     onClick={() => setActiveTab('assignments')}
@@ -142,7 +143,7 @@ export default function DeductionPage({ permissions = [] }) {
                             : 'border-transparent text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200'
                     }`}
                 >
-                    Employee Assignments
+                    {t('Employee Assignments')}
                 </button>
                 <button
                     onClick={() => setActiveTab('analytics')}
@@ -152,7 +153,7 @@ export default function DeductionPage({ permissions = [] }) {
                             : 'border-transparent text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200'
                     }`}
                 >
-                    Analytics
+                    {t('Analytics')}
                 </button>
             </div>
 
@@ -184,8 +185,8 @@ export default function DeductionPage({ permissions = [] }) {
                     isOpen={showForm}
                     onClose={handleCloseForm}
                     title={activeTab === 'types'
-                        ? (editingItem ? 'Edit Deduction' : 'Add Deduction')
-                        : (editingItem?.id ? 'Edit Assignment' : 'Assign Deduction')}
+                        ? (editingItem ? t('Edit Deduction') : t('Add Deduction'))
+                        : (editingItem?.id ? t('Edit Assignment') : t('Assign Deduction'))}
                     size="2xl"
                 >
                     {activeTab === 'types' ? (

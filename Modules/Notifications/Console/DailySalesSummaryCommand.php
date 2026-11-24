@@ -96,13 +96,13 @@ class DailySalesSummaryCommand extends Command
                 }
             }
             $chart = [
-                'title' => 'Sales by hour',
+                'title' => __('Sales by hour'),
                 'subtitle' => $summaryDate.' ('.$tz.')',
                 'labels' => array_map(fn ($h) => sprintf('%02d:00', $h), range(0, 23)),
                 'series' => [
-                    ['name' => 'Paid', 'color' => '#059669', 'data' => $paid],
-                    ['name' => 'Partial', 'color' => '#d97706', 'data' => $partial],
-                    ['name' => 'Due', 'color' => '#dc2626', 'data' => $due],
+                    ['name' => __('Paid'), 'color' => '#059669', 'data' => $paid],
+                    ['name' => __('Partial'), 'color' => '#d97706', 'data' => $partial],
+                    ['name' => __('Due'), 'color' => '#dc2626', 'data' => $due],
                 ],
             ];
 
@@ -200,7 +200,7 @@ class DailySalesSummaryCommand extends Command
                 'chart' => $chart,
             ]);
 
-            $this->info("Company {$companyId}: daily summary dispatched.");
+            $this->info(__('Company :id: daily summary dispatched.', ['id' => $companyId]));
         }
 
         return self::SUCCESS;

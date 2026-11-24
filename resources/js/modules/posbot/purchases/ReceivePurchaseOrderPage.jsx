@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
-    useToast, Button, FormContainer, FormSection, CartTable,
+    useToast, useT, Button, FormContainer, FormSection, CartTable,
     useCurrencyFormatter, useCompanySettings, useDateFormatter, DateChooser,
     sanitizeInteger, blockNonIntegerKeys, AsyncSelect,
 } from '../../../components/shared';
@@ -16,24 +16,24 @@ const inputCls = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:borde
 const inputClsRo = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed';
 
 const DISCOUNT_TYPE_OPTIONS = [
-    { value: 'NONE', label: 'None' },
-    { value: 'FIXED', label: 'Fixed ($)' },
-    { value: 'PERCENTAGE', label: 'Pct (%)' },
+    { value: 'NONE', label: t('None') },
+    { value: 'FIXED', label: t('Fixed ($)') },
+    { value: 'PERCENTAGE', label: t('Pct (%)') },
 ];
 
 const SHIPPING_STATUS_OPTIONS = [
-    { value: 'PENDING', label: 'Pending' },
-    { value: 'IN_TRANSIT', label: 'In Transit' },
-    { value: 'DELIVERED', label: 'Delivered' },
-    { value: 'CANCELLED', label: 'Cancelled' },
+    { value: 'PENDING', label: t('Pending') },
+    { value: 'IN_TRANSIT', label: t('In Transit') },
+    { value: 'DELIVERED', label: t('Delivered') },
+    { value: 'CANCELLED', label: t('Cancelled') },
 ];
 
 const PAYMENT_METHOD_OPTIONS = [
-    { value: 'CASH', label: 'Cash' },
-    { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
-    { value: 'CHEQUE', label: 'Cheque' },
-    { value: 'MOBILE_MONEY', label: 'Mobile Money' },
-    { value: 'CASH_UNLINKED', label: 'Cash (Unlinked)' },
+    { value: 'CASH', label: t('Cash') },
+    { value: 'BANK_TRANSFER', label: t('Bank Transfer') },
+    { value: 'CHEQUE', label: t('Cheque') },
+    { value: 'MOBILE_MONEY', label: t('Mobile Money') },
+    { value: 'CASH_UNLINKED', label: t('Cash (Unlinked)') },
 ];
 
 function calcLineDiscount(grossUnitCost, qty, discountType, discountValue) {
@@ -52,6 +52,7 @@ function calcLineDiscount(grossUnitCost, qty, discountType, discountValue) {
 
 export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, onComplete, onEdit }) {
     const toast = useToast();
+    const t = useT();
     const { formatCurrency, formatAmount, toFixed } = useCurrencyFormatter();
     const { settings, company } = useCompanySettings();
     const { toDateInputValue } = useDateFormatter();
@@ -87,7 +88,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                 await loadPO(purchaseOrderId);
             }
         } catch (err) {
-            toastLoadError(toast, err, 'Failed to load initial data');
+            toastLoadError(toast, err, t('Failed to load initial data'));
         } finally {
             setLoading(false);
         }
@@ -133,7 +134,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                 };
             }));
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load PO for receiving');
+            toast.error(err.response?.data?.message || t('Failed to load PO for receiving'));
             setPo(null);
         } finally {
             setLoading(false);
@@ -194,7 +195,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
     const cartColumns = useMemo(() => [
         {
             key: 'product_name',
-            label: 'Product',
+            label: t('Product'),
             className: 'text-left',
             cellClassName: 'text-left',
             width: '220px',
@@ -204,10 +205,10 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                     <div className="flex items-center gap-1.5">
                         <span className="text-xs text-slate-400">{row.product_sku}</span>
                         {row.lot_batch_tracking && (
-                            <span className="text-[10px] px-1 py-0.5 rounded bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400">Batch</span>
+                            <span className="text-[10px] px-1 py-0.5 rounded bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400">{t('Batch')}</span>
                         )}
                         {row.expiry_tracking && (
-                            <span className="text-[10px] px-1 py-0.5 rounded bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400">Expiry</span>
+                            <span className="text-[10px] px-1 py-0.5 rounded bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400">{t('Expiry')}</span>
                         )}
                     </div>
                 </div>
@@ -215,7 +216,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
         },
         {
             key: 'ordered_qty',
-            label: 'Ordered',
+            label: t('Ordered'),
             className: 'text-right',
             cellClassName: 'text-right',
             width: '70px',
@@ -223,7 +224,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
         },
         {
             key: 'received_qty',
-            label: 'Recd',
+            label: t('Recd'),
             className: 'text-right',
             cellClassName: 'text-right',
             width: '60px',
@@ -231,7 +232,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
         },
         {
             key: 'remaining',
-            label: 'Remaining',
+            label: t('Remaining'),
             className: 'text-right',
             cellClassName: 'text-right',
             width: '70px',
@@ -239,7 +240,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
         },
         {
             key: 'receiving_now',
-            label: 'Recv Now',
+            label: t('Recv Now'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '80px',
@@ -259,7 +260,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
         },
         {
             key: 'gross_unit_cost',
-            label: 'Gross Cost',
+            label: t('Gross Cost'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '100px',
@@ -277,7 +278,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
         },
         {
             key: 'discount',
-            label: 'Discount',
+            label: t('Discount'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '160px',
@@ -290,7 +291,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                         style={{ width: '5rem' }}
                     >
                         {DISCOUNT_TYPE_OPTIONS.map((o) => (
-                            <option key={o.value} value={o.value}>{o.label}</option>
+                            <option key={o.value} value={o.value}>{t(o.label)}</option>
                         ))}
                     </select>
                     <input
@@ -309,7 +310,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
         },
         {
             key: 'net_unit_cost',
-            label: 'Net Unit',
+            label: t('Net Unit'),
             className: 'text-right',
             cellClassName: 'text-right',
             width: '90px',
@@ -324,7 +325,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
         },
         {
             key: 'batch_no',
-            label: 'Batch #',
+            label: t('Batch #'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '100px',
@@ -337,14 +338,14 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                         onChange={(e) => updateRow('batch_no', e.target.value)}
                         disabled={!batchEnabled}
                         className={inputCls + ' text-center disabled:opacity-50'}
-                        placeholder={batchEnabled ? 'B-XXX' : 'N/A'}
+                        placeholder={batchEnabled ? 'B-XXX' : t('N/A')}
                     />
                 );
             },
         },
         {
             key: 'mfg_date',
-            label: 'MFG Date',
+            label: t('MFG Date'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '160px',
@@ -356,7 +357,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                         onChange={(val) => updateRow('mfg_date', val)}
                         disabled={!batchEnabled}
                         maxDate={receivedDate || ''}
-                        placeholder={batchEnabled ? 'Select date' : 'N/A'}
+                        placeholder={batchEnabled ? t('Select date') : t('N/A')}
                         buttonClassName={inputCls + ' text-center disabled:opacity-50'}
                     />
                 );
@@ -364,7 +365,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
         },
         {
             key: 'expiry_date',
-            label: 'Exp Date',
+            label: t('Exp Date'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '160px',
@@ -376,7 +377,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                     // Expired stock is never received — the picker floors at
                     // today (or the MFG date, whichever is later).
                     minDate={[row.mfg_date || '', todayStr].sort().pop()}
-                    placeholder={row.expiry_tracking ? 'Required' : 'N/A'}
+                    placeholder={row.expiry_tracking ? t('Required') : t('N/A')}
                     buttonClassName={inputCls + ' text-center disabled:opacity-50' + ((row.expiry_tracking && !row.expiry_date) || (row.expiry_date && row.expiry_date < todayStr) ? ' border-red-400' : '')}
                 />
             ),
@@ -385,45 +386,45 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
 
     const validate = () => {
         if (!po) {
-            toast.error('Please select a purchase order');
+            toast.error(t('Please select a purchase order'));
             return false;
         }
         if (!receivedDate) {
-            toast.error('Please select a received date');
+            toast.error(t('Please select a received date'));
             return false;
         }
         const activeRows = rows.filter((r) => (parseFloat(r.receiving_now) || 0) > 0);
         if (activeRows.length === 0) {
-            toast.error('Please enter a receiving quantity for at least one line');
+            toast.error(t('Please enter a receiving quantity for at least one line'));
             return false;
         }
         for (let i = 0; i < activeRows.length; i++) {
             const r = activeRows[i];
             const recvNow = parseFloat(r.receiving_now);
             if (recvNow > r.remaining) {
-                toast.error(`Line ${i + 1}: Cannot receive more than remaining quantity (${r.remaining})`);
+                toast.error(t('Line {n}: Cannot receive more than remaining quantity ({qty})', { n: i + 1, qty: r.remaining }));
                 return false;
             }
             if (r.expiry_tracking && !r.expiry_date) {
-                toast.error(`Line ${i + 1}: expiry date is required — this product is expiry-tracked`);
+                toast.error(t('Line {n}: expiry date is required — this product is expiry-tracked', { n: i + 1 }));
                 return false;
             }
             if (r.expiry_date && r.expiry_date < todayStr) {
-                toast.error(`Line ${i + 1}: expiry date is in the past — expired stock cannot be received`);
+                toast.error(t('Line {n}: expiry date is in the past — expired stock cannot be received', { n: i + 1 }));
                 return false;
             }
             if (r.mfg_date && r.expiry_date && r.mfg_date >= r.expiry_date) {
-                toast.error(`Line ${i + 1}: MFG date must be before expiry date`);
+                toast.error(t('Line {n}: MFG date must be before expiry date', { n: i + 1 }));
                 return false;
             }
             if (r.mfg_date && r.mfg_date > receivedDate) {
-                toast.error(`Line ${i + 1}: MFG date cannot be later than received date`);
+                toast.error(t('Line {n}: MFG date cannot be later than received date', { n: i + 1 }));
                 return false;
             }
             if (r.discount_type === 'PERCENTAGE') {
                 const dv = parseFloat(r.discount_value) || 0;
                 if (dv < 0 || dv > 100) {
-                    toast.error(`Line ${i + 1}: Percentage discount must be between 0 and 100`);
+                    toast.error(t('Line {n}: Percentage discount must be between 0 and 100', { n: i + 1 }));
                     return false;
                 }
             }
@@ -431,15 +432,15 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
         if (recordPayment) {
             const amt = parseFloat(paymentAmount);
             if (isNaN(amt) || amt <= 0) {
-                toast.error('Please enter a valid payment amount greater than 0');
+                toast.error(t('Please enter a valid payment amount greater than 0'));
                 return false;
             }
             if (amt > balanceDue + 0.01) {
-                toast.error(`Payment amount exceeds remaining balance due (${toFixed(balanceDue)})`);
+                toast.error(t('Payment amount exceeds remaining balance due ({amount})', { amount: toFixed(balanceDue) }));
                 return false;
             }
             if (!paymentDate) {
-                toast.error('Please select a payment date');
+                toast.error(t('Please select a payment date'));
                 return false;
             }
         }
@@ -486,7 +487,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
         setSaving(true);
         try {
             const res = await axios.post('api/grns', buildPayload());
-            toast.success(res.data.message || 'Goods received note created. Stock updated.');
+            toast.success(res.data.message || t('Goods received note created. Stock updated.'));
             rotateRequestId();
             if (onComplete) {
                 onComplete();
@@ -494,7 +495,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                 onCancel?.();
             }
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to create GRN');
+            toast.error(err.response?.data?.message || t('Failed to create GRN'));
         } finally {
             setSaving(false);
         }
@@ -503,25 +504,25 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
     if (loading) {
         return (
             <div className="flex items-center justify-center py-20">
-                <div className="text-slate-400 text-sm">Loading receiving page...</div>
+                <div className="text-slate-400 text-sm">{t('Loading receiving page...')}</div>
             </div>
         );
     }
 
     return (
         <FormContainer
-            title={`Goods Receiving Entry (GRN) — ${grnNumber}`}
-            description="Record incoming inventory, capture line discounts, assign batch/mfg/expiry details, and post stock updates"
+            title={t('Goods Receiving Entry (GRN) — {no}', { no: grnNumber })}
+            description={t('Record incoming inventory, capture line discounts, assign batch/mfg/expiry details, and post stock updates')}
             onBack={onCancel}
-            backLabel="Back to List"
+            backLabel={t('Back to List')}
         >
             {/* Step 1: Select Vendor & PO */}
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 mb-6">
-                <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-4">Step 1: Select Vendor & Purchase Order</h3>
+                <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-4">{t('Step 1: Select Vendor & Purchase Order')}</h3>
                 <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Truck className="w-3 h-3" /> Supplier
+                            <Truck className="w-3 h-3" /> {t('Supplier')}
                         </label>
                         {po ? (
                             <input
@@ -535,13 +536,13 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                                 onChange={(e) => loadPO(e.target.value)}
                                 className={inputCls + ' mt-1.5'}
                             >
-                                <option value="">— Select PO First —</option>
+                                <option value="">{t('— Select PO First —')}</option>
                             </select>
                         )}
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Hash className="w-3 h-3" /> PO Reference
+                            <Hash className="w-3 h-3" /> {t('PO Reference')}
                         </label>
                         <div className="mt-1.5">
                             <AsyncSelect
@@ -550,45 +551,45 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                                 endpoint="api/purchase-orders"
                                 resolveEndpoint={(id) => `api/purchase-orders/${id}`}
                                 itemLabel={(item) => item.po_number || `#${item.id}`}
-                                itemSublabel={(item) => `${item.supplier?.name || 'No supplier'} • ${item.status || ''}`}
+                                itemSublabel={(item) => `${item.supplier?.name || t('No supplier')} • ${t(item.status) || ''}`}
                                 searchParams={{ per_page: 30, status: 'ORDERED,PARTIALLY_RECEIVED' }}
-                                placeholder="Search purchase order..."
+                                placeholder={t('Search purchase order...')}
                                 inputClassName="!px-3 !py-2 text-sm"
                             />
                         </div>
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <GitBranch className="w-3 h-3" /> Branch / Location
+                            <GitBranch className="w-3 h-3" /> {t('Branch / Location')}
                         </label>
                         <input
                             value={po ? (po.branch?.name || `${companyName} (Main)`) : ''}
                             readOnly
                             className={inputClsRo + ' mt-1.5'}
-                            placeholder="— Select PO —"
+                            placeholder={t('— Select PO —')}
                         />
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <FileText className="w-3 h-3" /> Delivery Note / Invoice #
+                            <FileText className="w-3 h-3" /> {t('Delivery Note / Invoice #')}
                         </label>
                         <input
                             type="text"
                             value={supplierInvoiceNo}
                             onChange={(e) => setSupplierInvoiceNo(e.target.value)}
                             className={inputCls + ' mt-1.5'}
-                            placeholder="DN-99482"
+                            placeholder={t('DN-99482')}
                         />
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Calendar className="w-3 h-3" /> Received Date
+                            <Calendar className="w-3 h-3" /> {t('Received Date')}
                         </label>
                         <DateChooser
                             value={receivedDate}
                             onChange={(val) => setReceivedDate(val)}
                             name="received_date"
-                            placeholder="Received date"
+                            placeholder={t('Received date')}
                             buttonClassName={inputCls + ' mt-1.5'}
                         />
                     </div>
@@ -600,7 +601,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                 <div className="mb-6">
                     <div className="flex items-center justify-between mb-3">
                         <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wide flex items-center gap-1.5">
-                            <Package className="w-3.5 h-3.5" /> Step 2: Receiving Grid
+                            <Package className="w-3.5 h-3.5" /> {t('Step 2: Receiving Grid')}
                         </h3>
                         <button
                             type="button"
@@ -608,7 +609,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-lg transition"
                         >
                             <Zap className="w-4 h-4" />
-                            Fill All Remaining
+                            {t('Fill All Remaining')}
                         </button>
                     </div>
 
@@ -625,7 +626,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
             ) : (
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-12 text-center mb-6">
                     <Package className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-                    <p className="text-slate-400 text-sm">Select a Purchase Order above to load items for receiving.</p>
+                    <p className="text-slate-400 text-sm">{t('Select a Purchase Order above to load items for receiving.')}</p>
                 </div>
             )}
 
@@ -634,10 +635,10 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
                     {/* Left: Invoice Discount + Order Tax */}
                     <div className="space-y-6">
-                        <FormSection title="Invoice Discount (from PO)" icon={Percent} columns={1}>
+                        <FormSection title={t('Invoice Discount (from PO)')} icon={Percent} columns={1}>
                             <div className="grid grid-cols-2 gap-3 mt-2">
                                 <div>
-                                    <label className="text-xs text-slate-500">Discount Type</label>
+                                    <label className="text-xs text-slate-500">{t('Discount Type')}</label>
                                     <input
                                         value={(DISCOUNT_TYPE_OPTIONS.find((o) => o.value === po.invoice_discount_type)?.label || 'None')}
                                         readOnly
@@ -645,7 +646,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                                     />
                                 </div>
                                 <div>
-                                    <label className="text-xs text-slate-500">Discount Value</label>
+                                    <label className="text-xs text-slate-500">{t('Discount Value')}</label>
                                     <input
                                         value={po.invoice_discount_value ? String(po.invoice_discount_value) : '0'}
                                         readOnly
@@ -655,16 +656,16 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                             </div>
                             {parseFloat(po.invoice_discount_amount) > 0 && (
                                 <div className="mt-3 flex items-center justify-between p-3 bg-red-50 dark:bg-red-900/20 rounded-lg">
-                                    <span className="text-sm text-red-700 dark:text-red-400">Invoice Discount Amount</span>
+                                    <span className="text-sm text-red-700 dark:text-red-400">{t('Invoice Discount Amount')}</span>
                                     <span className="text-sm font-bold text-red-700 dark:text-red-400">-{formatCurrency(po.invoice_discount_amount, currencyCode)}</span>
                                 </div>
                             )}
                         </FormSection>
 
-                        <FormSection title="Order Tax (from PO)" icon={Calculator}>
+                        <FormSection title={t('Order Tax (from PO)')} icon={Calculator}>
                             <div className="space-y-3 mt-2">
                                 <div>
-                                    <label className="text-xs text-slate-500">Order Tax Rate (%)</label>
+                                    <label className="text-xs text-slate-500">{t('Order Tax Rate (%)')}</label>
                                     <input
                                         value={po.order_tax_rate ? String(po.order_tax_rate) + '%' : '0%'}
                                         readOnly
@@ -673,7 +674,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                                 </div>
                                 {parseFloat(po.order_tax_amount) > 0 && (
                                     <div className="flex items-center justify-between p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                                        <span className="text-sm text-blue-700 dark:text-blue-400">Order Tax Amount</span>
+                                        <span className="text-sm text-blue-700 dark:text-blue-400">{t('Order Tax Amount')}</span>
                                         <span className="text-sm font-bold text-blue-700 dark:text-blue-400">+{formatCurrency(po.order_tax_amount, currencyCode)}</span>
                                     </div>
                                 )}
@@ -682,42 +683,42 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                     </div>
 
                     {/* Right: Shipping Details (from PO) */}
-                    <FormSection title="Shipping Details (from PO)" icon={Truck} columns={2}>
+                    <FormSection title={t('Shipping Details (from PO)')} icon={Truck} columns={2}>
                         <div className="sm:col-span-2">
-                            <label className="text-xs text-slate-500">Shipping Address</label>
+                            <label className="text-xs text-slate-500">{t('Shipping Address')}</label>
                             <div className="mt-1 text-sm text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800 rounded-lg p-2 min-h-[40px]">
                                 {po.shipping_address || '—'}
                             </div>
                         </div>
                         <div>
-                            <label className="text-xs text-slate-500">Shipping Charges</label>
+                            <label className="text-xs text-slate-500">{t('Shipping Charges')}</label>
                             <div className="mt-1 text-sm font-medium text-slate-700 dark:text-slate-200">{formatCurrency(po.shipping_charges || 0, currencyCode)}</div>
                         </div>
                         <div>
-                            <label className="text-xs text-slate-500">Shipping Status</label>
+                            <label className="text-xs text-slate-500">{t('Shipping Status')}</label>
                             <div className="mt-1">
                                 {(() => {
                                     const ssMeta = {
-                                        PENDING: { label: 'Pending', cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' },
-                                        IN_TRANSIT: { label: 'In Transit', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-                                        DELIVERED: { label: 'Delivered', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-                                        CANCELLED: { label: 'Cancelled', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+                                        PENDING: { label: t('Pending'), cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' },
+                                        IN_TRANSIT: { label: t('In Transit'), cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+                                        DELIVERED: { label: t('Delivered'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+                                        CANCELLED: { label: t('Cancelled'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
                                     };
                                     const m = ssMeta[po.shipping_status] || { label: po.shipping_status || '—', cls: 'bg-slate-100 text-slate-600' };
-                                    return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${m.cls}`}>{m.label}</span>;
+                                    return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${m.cls}`}>{t(m.label)}</span>;
                                 })()}
                             </div>
                         </div>
                         <div>
-                            <label className="text-xs text-slate-500">Delivered To</label>
+                            <label className="text-xs text-slate-500">{t('Delivered To')}</label>
                             <div className="mt-1 text-sm text-slate-700 dark:text-slate-200">{po.delivered_to || '—'}</div>
                         </div>
                         <div>
-                            <label className="text-xs text-slate-500">Delivery Person</label>
+                            <label className="text-xs text-slate-500">{t('Delivery Person')}</label>
                             <div className="mt-1 text-sm text-slate-700 dark:text-slate-200">{po.delivery_person || '—'}</div>
                         </div>
                         <div className="sm:col-span-2">
-                            <label className="text-xs text-slate-500">Shipping Document</label>
+                            <label className="text-xs text-slate-500">{t('Shipping Document')}</label>
                             <div className="mt-1 text-sm text-slate-700 dark:text-slate-200">{po.shipping_document || '—'}</div>
                         </div>
                     </FormSection>
@@ -729,17 +730,17 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
                     {/* Left column: Notes (top) + Payment Collection (bottom) */}
                     <div className="space-y-6">
-                        <FormSection title="Notes" icon={FileText} columns={1}>
+                        <FormSection title={t('Notes')} icon={FileText} columns={1}>
                             <textarea
                                 value={notes}
                                 onChange={(e) => setNotes(e.target.value)}
                                 rows={4}
-                                placeholder="Any receiving notes, discrepancies, or vendor delivery remarks..."
+                                placeholder={t('Any receiving notes, discrepancies, or vendor delivery remarks...')}
                                 className={inputCls + ' mt-2 resize-none'}
                             />
                         </FormSection>
 
-                        <FormSection title="Payment Collection" icon={CreditCard} columns={1}>
+                        <FormSection title={t('Payment Collection')} icon={CreditCard} columns={1}>
                             <div className="space-y-3 mt-2">
                                 <label className="flex items-center gap-2 cursor-pointer">
                                     <input
@@ -748,26 +749,26 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                                         onChange={(e) => setRecordPayment(e.target.checked)}
                                         className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                                     />
-                                    <span className="text-sm text-slate-600 dark:text-slate-300">Collect payment now</span>
+                                    <span className="text-sm text-slate-600 dark:text-slate-300">{t('Collect payment now')}</span>
                                 </label>
 
                                 {recordPayment && (
                                     <>
                                         <div className="grid grid-cols-2 gap-3">
                                             <div>
-                                                <label className="text-xs text-slate-500">Method</label>
+                                                <label className="text-xs text-slate-500">{t('Method')}</label>
                                                 <select
                                                     value={paymentMethod}
                                                     onChange={(e) => setPaymentMethod(e.target.value)}
                                                     className={inputCls + ' mt-1'}
                                                 >
                                                     {PAYMENT_METHOD_OPTIONS.map((m) => (
-                                                        <option key={m.value} value={m.value}>{m.label}</option>
+                                                        <option key={m.value} value={m.value}>{t(m.label)}</option>
                                                     ))}
                                                 </select>
                                             </div>
                                             <div>
-                                                <label className="text-xs text-slate-500">Amount</label>
+                                                <label className="text-xs text-slate-500">{t('Amount')}</label>
                                                 <input
                                                     type="number"
                                                     step="0.01"
@@ -783,53 +784,53 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                                                         onClick={() => setPaymentAmount(toFixed(totals.totalNet))}
                                                         className="text-xs px-2 py-1 rounded-md bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition"
                                                     >
-                                                        Pay Receipt Value
+                                                        {t('Pay Receipt Value')}
                                                     </button>
                                                     <button
                                                         type="button"
                                                         onClick={() => setPaymentAmount(toFixed(Math.max(0, poGrandTotal - previousPayments)))}
                                                         className="text-xs px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition"
                                                     >
-                                                        Pay Full Balance
+                                                        {t('Pay Full Balance')}
                                                     </button>
                                                 </div>
                                             </div>
                                         </div>
                                         <div className="grid grid-cols-2 gap-3">
                                             <div>
-                                                <label className="text-xs text-slate-500">Reference No</label>
+                                                <label className="text-xs text-slate-500">{t('Reference No')}</label>
                                                 <input
                                                     type="text"
                                                     value={paymentRefNo}
                                                     onChange={(e) => setPaymentRefNo(e.target.value)}
                                                     className={inputCls + ' mt-1'}
-                                                    placeholder="Optional"
+                                                    placeholder={t('Optional')}
                                                 />
                                             </div>
                                             <div>
-                                                <label className="text-xs text-slate-500">Payment Date</label>
+                                                <label className="text-xs text-slate-500">{t('Payment Date')}</label>
                                                 <DateChooser
                                                     value={paymentDate}
                                                     onChange={(val) => setPaymentDate(val)}
                                                     name="payment_date"
-                                                    placeholder="Payment date"
+                                                    placeholder={t('Payment date')}
                                                     buttonClassName={inputCls + ' mt-1'}
                                                 />
                                             </div>
                                         </div>
                                         <div>
-                                            <label className="text-xs text-slate-500">Payment Notes</label>
+                                            <label className="text-xs text-slate-500">{t('Payment Notes')}</label>
                                             <input
                                                 type="text"
                                                 value={paymentNotes}
                                                 onChange={(e) => setPaymentNotes(e.target.value)}
                                                 className={inputCls + ' mt-1'}
-                                                placeholder="Optional"
+                                                placeholder={t('Optional')}
                                             />
                                         </div>
                                         {balanceDue > 0 && recordPayment && (
                                             <div className="flex items-center justify-between p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg">
-                                                <span className="text-sm text-amber-700 dark:text-amber-400">Remaining Balance Due</span>
+                                                <span className="text-sm text-amber-700 dark:text-amber-400">{t('Remaining Balance Due')}</span>
                                                 <span className="text-sm font-bold text-amber-700 dark:text-amber-400">{formatCurrency(Math.max(0, balanceDue - amountPaidNow), currencyCode)}</span>
                                             </div>
                                         )}
@@ -840,51 +841,51 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                     </div>
 
                     {/* Right column: Receiving & Payment Summary */}
-                    <FormSection title="Receiving & Payment Summary" icon={Calculator} columns={1}>
+                    <FormSection title={t('Receiving & Payment Summary')} icon={Calculator} columns={1}>
                         <div className="space-y-3 mt-2">
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Total Received Quantity</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('Total Received Quantity')}</span>
                                 <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatAmount(totals.totalRecvQty)} units</span>
                             </div>
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">This Receipt Gross Value</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('This Receipt Gross Value')}</span>
                                 <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(totals.totalGross, currencyCode)}</span>
                             </div>
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">This Receipt Discounts</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('This Receipt Discounts')}</span>
                                 <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatCurrency(totals.totalDiscount, currencyCode)}</span>
                             </div>
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">This Receipt Net Value</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('This Receipt Net Value')}</span>
                                 <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(totals.totalNet, currencyCode)}</span>
                             </div>
                             <div className="border-t border-slate-200 dark:border-slate-700 my-2 pt-2">
-                                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">PO Full Order Breakdown</p>
+                                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">{t('PO Full Order Breakdown')}</p>
                             </div>
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">PO Line Subtotal</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('PO Line Subtotal')}</span>
                                 <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency((parseFloat(po.gross_subtotal) || 0) - (parseFloat(po.discount_total) || 0) + (parseFloat(po.tax_total) || 0), currencyCode)}</span>
                             </div>
                             {parseFloat(po.invoice_discount_amount) > 0 && (
                                 <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                    <span className="text-sm text-slate-500 dark:text-slate-400">Invoice Discount</span>
+                                    <span className="text-sm text-slate-500 dark:text-slate-400">{t('Invoice Discount')}</span>
                                     <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatCurrency(po.invoice_discount_amount, currencyCode)}</span>
                                 </div>
                             )}
                             {parseFloat(po.order_tax_amount) > 0 && (
                                 <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                    <span className="text-sm text-slate-500 dark:text-slate-400">Order Tax</span>
+                                    <span className="text-sm text-slate-500 dark:text-slate-400">{t('Order Tax')}</span>
                                     <span className="text-sm font-medium text-blue-600 dark:text-blue-400">+{formatCurrency(po.order_tax_amount, currencyCode)}</span>
                                 </div>
                             )}
                             {parseFloat(po.shipping_charges) > 0 && (
                                 <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                    <span className="text-sm text-slate-500 dark:text-slate-400">Shipping Charges</span>
+                                    <span className="text-sm text-slate-500 dark:text-slate-400">{t('Shipping Charges')}</span>
                                     <span className="text-sm font-medium text-slate-700 dark:text-slate-300">+{formatCurrency(po.shipping_charges, currencyCode)}</span>
                                 </div>
                             )}
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Current Payable Total</span>
+                                <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{t('Current Payable Total')}</span>
                                 <div className="flex flex-col items-end">
                                     {poGrandTotal !== (parseFloat(po.grand_total) || 0) && (
                                         <span className="text-xs text-slate-400 line-through">{formatCurrency(po.grand_total, currencyCode)}</span>
@@ -893,29 +894,29 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                                 </div>
                             </div>
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Previous Payments Total</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('Previous Payments Total')}</span>
                                 <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(previousPayments, currencyCode)}</span>
                             </div>
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Amount Paid Today</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('Amount Paid Today')}</span>
                                 <span className="text-sm font-medium text-indigo-600 dark:text-indigo-400">{formatCurrency(amountPaidNow, currencyCode)}</span>
                             </div>
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Remaining Balance Due</span>
+                                <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{t('Remaining Balance Due')}</span>
                                 <span className="text-sm font-bold text-amber-600 dark:text-amber-400">{formatCurrency(balanceDue, currencyCode)}</span>
                             </div>
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Stock Status</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('Stock Status')}</span>
                                 <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
                                     totals.poCompletion === 'FULLY_RECEIVED'
                                         ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
                                         : 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400'
                                 }`}>
-                                    {totals.poCompletion?.replace('_', ' ') || '—'}
+                                    {totals.poCompletion ? t(totals.poCompletion.replace('_', ' ')) : '—'}
                                 </span>
                             </div>
                             <div className="flex items-center justify-between py-2">
-                                <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Payment Status</span>
+                                <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{t('Payment Status')}</span>
                                 <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
                                     paymentStatus === 'PAID'
                                         ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
@@ -923,12 +924,12 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                                             ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
                                             : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                                 }`}>
-                                    {paymentStatus.replace('_', ' ')}
+                                    {t(paymentStatus.replace('_', ' '))}
                                 </span>
                             </div>
                             <div className="flex items-center gap-2 pt-2 text-xs text-slate-400">
                                 <AlertCircle className="w-3.5 h-3.5" />
-                                <span>Net unit cost (after discounts) is used for stock valuation & batch costing</span>
+                                <span>{t('Net unit cost (after discounts) is used for stock valuation & batch costing')}</span>
                             </div>
                         </div>
                     </FormSection>
@@ -943,7 +944,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                         variant="secondary"
                         disabled={saving}
                     >
-                        Cancel
+                        {t('Cancel')}
                     </Button>
                     {canEdit && onEdit && (
                         <Button
@@ -952,7 +953,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                             disabled={saving}
                         >
                             <Pencil className="w-4 h-4 mr-1" />
-                            Edit Order
+                            {t('Edit Order')}
                         </Button>
                     )}
                     <Button
@@ -961,7 +962,7 @@ export default function ReceivePurchaseOrderPage({ purchaseOrderId, onCancel, on
                         disabled={saving}
                     >
                         <PackageCheck className="w-4 h-4 mr-1" />
-                        Process Receipt & Payment
+                        {t('Process Receipt & Payment')}
                     </Button>
                 </div>
             )}

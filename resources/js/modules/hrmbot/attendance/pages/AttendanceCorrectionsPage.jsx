@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
 import Modal from '../../../../components/shared/Modal';
-import { DataTable, useServerTable } from '../../../../components/shared';
+import { DataTable, useServerTable, useT } from '../../../../components/shared';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 import { Check, X } from 'lucide-react';
 
@@ -18,17 +18,18 @@ export default function AttendanceCorrectionsPage({ permissions = [] }) {
     const [rejectionReason, setRejectionReason] = useState('');
     const [actionLoading, setActionLoading] = useState(false);
     const toast = useToast();
+    const t = useT();
     const table = useServerTable('api/attendance/corrections', { defaultSort: 'target_date' });
 
     const handleApprove = async (item) => {
         setActionLoading(true);
         try {
             await axios.post(`api/attendance/corrections/${item.id}/approve`);
-            toast.success('Correction approved');
+            toast.success(t('Correction approved'));
             setReviewItem(null);
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to approve');
+            toast.error(err.response?.data?.message || t('Failed to approve'));
         } finally {
             setActionLoading(false);
         }
@@ -36,18 +37,18 @@ export default function AttendanceCorrectionsPage({ permissions = [] }) {
 
     const handleReject = async () => {
         if (!rejectionReason.trim()) {
-            toast.error('Please provide a rejection reason');
+            toast.error(t('Please provide a rejection reason'));
             return;
         }
         setActionLoading(true);
         try {
             await axios.post(`api/attendance/corrections/${reviewItem.id}/reject`, { rejection_reason: rejectionReason });
-            toast.success('Correction rejected');
+            toast.success(t('Correction rejected'));
             setReviewItem(null);
             setRejectionReason('');
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to reject');
+            toast.error(err.response?.data?.message || t('Failed to reject'));
         } finally {
             setActionLoading(false);
         }
@@ -58,42 +59,42 @@ export default function AttendanceCorrectionsPage({ permissions = [] }) {
     const columns = [
         {
             key: 'employee',
-            label: 'Employee',
+            label: t('Employee'),
             isTitle: true,
             render: (row) => `${row.employee?.first_name || ''} ${row.employee?.last_name || ''}`,
         },
         {
             key: 'correction_type',
-            label: 'Type',
-            render: (row) => row.correction_type?.replace(/_/g, ' '),
+            label: t('Type'),
+            render: (row) => t(row.correction_type?.replace(/_/g, ' ')),
         },
         {
             key: 'target_date',
-            label: 'Target Date',
+            label: t('Target Date'),
             render: (row) => formatDate(row.target_date) || row.target_date || '—',
         },
         {
             key: 'requested_event_type',
-            label: 'Event',
-            render: (row) => row.requested_event_type?.replace(/_/g, ' ') || '—',
+            label: t('Event'),
+            render: (row) => row.requested_event_type ? t(row.requested_event_type.replace(/_/g, ' ')) : '—',
         },
         {
             key: 'requested_time',
-            label: 'Requested Time',
+            label: t('Requested Time'),
             render: (row) => row.requested_time ? formatDateTime(row.requested_time) : '—',
         },
         {
             key: 'reason',
-            label: 'Reason',
+            label: t('Reason'),
             hideOnMobile: true,
             render: (row) => row.reason?.length > 50 ? row.reason.substring(0, 50) + '...' : row.reason,
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             render: (row) => (
                 <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${statusColors[row.status] || ''}`}>
-                    {row.status}
+                    {t(row.status)}
                 </span>
             ),
         },
@@ -102,24 +103,24 @@ export default function AttendanceCorrectionsPage({ permissions = [] }) {
     const filterConfig = [
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             options: [
-                { label: 'Pending', value: 'PENDING' },
-                { label: 'Approved', value: 'APPROVED' },
-                { label: 'Rejected', value: 'REJECTED' },
+                { label: t('Pending'), value: 'PENDING' },
+                { label: t('Approved'), value: 'APPROVED' },
+                { label: t('Rejected'), value: 'REJECTED' },
             ],
         },
     ];
 
     const rowActions = canManage ? [
-        { icon: Check, label: 'Review', onClick: (item) => setReviewItem(item), show: (row) => row.status === 'PENDING' },
+        { icon: Check, label: t('Review'), onClick: (item) => setReviewItem(item), show: (row) => row.status === 'PENDING' },
     ] : [];
 
     return (
         <div className="space-y-6">
             <div>
-                <h2 className="text-xl font-bold text-gray-800 dark:text-white">Attendance Corrections</h2>
-                <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Review and approve time correction requests.</p>
+                <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Attendance Corrections')}</h2>
+                <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Review and approve time correction requests.')}</p>
             </div>
 
             <DataTable
@@ -134,49 +135,49 @@ export default function AttendanceCorrectionsPage({ permissions = [] }) {
             />
 
             {reviewItem && (
-                <Modal isOpen={true} onClose={() => { setReviewItem(null); setRejectionReason(''); }} title="Review Correction Request" size="md">
+                <Modal isOpen={true} onClose={() => { setReviewItem(null); setRejectionReason(''); }} title={t('Review Correction Request')} size="md">
                     <div className="space-y-4">
                         <div className="space-y-2 text-sm">
                             <div className="flex justify-between">
-                                <span className="text-gray-400 dark:text-slate-500">Employee:</span>
+                                <span className="text-gray-400 dark:text-slate-500">{t('Employee:')}</span>
                                 <span className="text-gray-700 dark:text-slate-300">{reviewItem.employee?.first_name} {reviewItem.employee?.last_name}</span>
                             </div>
                             <div className="flex justify-between">
-                                <span className="text-gray-400 dark:text-slate-500">Type:</span>
-                                <span className="text-gray-700 dark:text-slate-300">{reviewItem.correction_type?.replace(/_/g, ' ')}</span>
+                                <span className="text-gray-400 dark:text-slate-500">{t('Type:')}</span>
+                                <span className="text-gray-700 dark:text-slate-300">{t(reviewItem.correction_type?.replace(/_/g, ' '))}</span>
                             </div>
                             <div className="flex justify-between">
-                                <span className="text-gray-400 dark:text-slate-500">Target Date:</span>
+                                <span className="text-gray-400 dark:text-slate-500">{t('Target Date:')}</span>
                                 <span className="text-gray-700 dark:text-slate-300">{formatDate(reviewItem.target_date) || reviewItem.target_date}</span>
                             </div>
                             <div className="flex justify-between">
-                                <span className="text-gray-400 dark:text-slate-500">Event:</span>
-                                <span className="text-gray-700 dark:text-slate-300">{reviewItem.requested_event_type?.replace(/_/g, ' ') || '—'}</span>
+                                <span className="text-gray-400 dark:text-slate-500">{t('Event:')}</span>
+                                <span className="text-gray-700 dark:text-slate-300">{reviewItem.requested_event_type ? t(reviewItem.requested_event_type.replace(/_/g, ' ')) : '—'}</span>
                             </div>
                             <div className="flex justify-between">
-                                <span className="text-gray-400 dark:text-slate-500">Requested Time:</span>
+                                <span className="text-gray-400 dark:text-slate-500">{t('Requested Time:')}</span>
                                 <span className="text-gray-700 dark:text-slate-300">{reviewItem.requested_time ? formatDateTime(reviewItem.requested_time) : '—'}</span>
                             </div>
                             {reviewItem.correction_type === 'STATUS_OVERRIDE' && (
                                 <div className="flex justify-between">
-                                    <span className="text-gray-400 dark:text-slate-500">Requested Status:</span>
-                                    <span className="text-gray-700 dark:text-slate-300">{reviewItem.requested_status?.replace(/_/g, ' ') || '—'}</span>
+                                    <span className="text-gray-400 dark:text-slate-500">{t('Requested Status:')}</span>
+                                    <span className="text-gray-700 dark:text-slate-300">{reviewItem.requested_status ? t(reviewItem.requested_status.replace(/_/g, ' ')) : '—'}</span>
                                 </div>
                             )}
                             <div>
-                                <span className="text-gray-400 dark:text-slate-500">Reason:</span>
+                                <span className="text-gray-400 dark:text-slate-500">{t('Reason:')}</span>
                                 <p className="text-gray-700 dark:text-slate-300 mt-1">{reviewItem.reason}</p>
                             </div>
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-gray-600 dark:text-slate-400 mb-1">Rejection Reason (only if rejecting)</label>
+                            <label className="block text-sm font-medium text-gray-600 dark:text-slate-400 mb-1">{t('Rejection Reason (only if rejecting)')}</label>
                             <textarea
                                 value={rejectionReason}
                                 onChange={(e) => setRejectionReason(e.target.value)}
                                 rows={3}
                                 className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-700 dark:text-slate-300 focus:ring-2 focus:ring-teal-500"
-                                placeholder="Provide a reason if rejecting..."
+                                placeholder={t('Provide a reason if rejecting...')}
                             />
                         </div>
 
@@ -186,14 +187,14 @@ export default function AttendanceCorrectionsPage({ permissions = [] }) {
                                 disabled={actionLoading}
                                 className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700 transition disabled:opacity-50"
                             >
-                                Reject
+                                {t('Reject')}
                             </button>
                             <button
                                 onClick={() => handleApprove(reviewItem)}
                                 disabled={actionLoading}
                                 className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 transition disabled:opacity-50"
                             >
-                                {actionLoading ? 'Processing...' : 'Approve'}
+                                {actionLoading ? t('Processing...') : t('Approve')}
                             </button>
                         </div>
                     </div>

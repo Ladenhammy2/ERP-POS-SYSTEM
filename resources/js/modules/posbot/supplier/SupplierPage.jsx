@@ -2,17 +2,18 @@ import React, { useMemo, useState } from 'react';
 import axios from 'axios';
 import { Building2, Pencil, Plus, Trash2, Truck, Upload, User } from 'lucide-react';
 import ImportSupplierPage from './ImportSupplierPage';
-import { useToast, DeleteConfirmation, Button, DataTable, useCurrencyFormatter, useCompanySettings, BRANCH_FILTER, useServerTable } from '../../../components/shared';
+import { useToast, useT, DeleteConfirmation, Button, DataTable, useCurrencyFormatter, useCompanySettings, BRANCH_FILTER, useServerTable } from '../../../components/shared';
 
 const TABS = [
-    { key: 'all', label: 'All Suppliers', icon: Truck, permission: 'suppliers.view' },
-    { key: 'import', label: 'Import Suppliers', icon: Upload, permission: 'suppliers.import' },
+    { key: 'all', label: t('All Suppliers'), icon: Truck, permission: 'suppliers.view' },
+    { key: 'import', label: t('Import Suppliers'), icon: Upload, permission: 'suppliers.import' },
 ];
 
 export default function SupplierPage({ initialTab = 'all', onAdd, onEdit, permissions = [] }) {
     const [activeTab, setActiveTab] = useState(initialTab);
     const [itemToDelete, setItemToDelete] = useState(null);
     const toast = useToast();
+    const t = useT();
     const { formatCurrency } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
     const currencyCode = settings?.default_currency_code || '';
@@ -36,18 +37,18 @@ export default function SupplierPage({ initialTab = 'all', onAdd, onEdit, permis
         if (!itemToDelete) return;
         try {
             await axios.delete(`api/suppliers/${itemToDelete.id}`);
-            toast.success('Supplier deleted successfully');
+            toast.success(t('Supplier deleted successfully'));
             setItemToDelete(null);
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete supplier');
+            toast.error(err.response?.data?.message || t('Failed to delete supplier'));
         }
     };
 
     const columns = [
         {
             key: 'name',
-            label: 'Supplier Name',
+            label: t('Supplier Name'),
             render: (row) => (
                 <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center flex-shrink-0">
@@ -63,24 +64,24 @@ export default function SupplierPage({ initialTab = 'all', onAdd, onEdit, permis
         },
         {
             key: 'type',
-            label: 'Type',
+            label: t('Type'),
             render: (row) => (
                 <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${row.type === 'business' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}`}>
-                    {row.type === 'business' ? 'Business' : 'Individual'}
+                    {row.type === 'business' ? t('Business') : t('Individual')}
                 </span>
             ),
         },
-        { key: 'phone', label: 'Phone', render: (row) => row.phone || '—' },
-        { key: 'email', label: 'Email', render: (row) => row.email || '—' },
-        { key: 'city', label: 'City', render: (row) => row.city || '—' },
+        { key: 'phone', label: t('Phone'), render: (row) => row.phone || '—' },
+        { key: 'email', label: t('Email'), render: (row) => row.email || '—' },
+        { key: 'city', label: t('City'), render: (row) => row.city || '—' },
         {
             key: 'lead_time_days',
-            label: 'Lead Time',
-            render: (row) => row.lead_time_days ? `${row.lead_time_days} days` : '—',
+            label: t('Lead Time'),
+            render: (row) => row.lead_time_days ? t('{n} days', { n: row.lead_time_days }) : '—',
         },
         {
             key: 'opening_balance',
-            label: 'Balance',
+            label: t('Balance'),
             render: (row) => (
                 <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
                     {formatCurrency(row.opening_balance, currencyCode)}
@@ -89,18 +90,18 @@ export default function SupplierPage({ initialTab = 'all', onAdd, onEdit, permis
         },
         {
             key: 'is_active',
-            label: 'Status',
+            label: t('Status'),
             render: (row) => (
                 <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${row.is_active ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>
-                    {row.is_active ? 'Active' : 'Inactive'}
+                    {row.is_active ? t('Active') : t('Inactive')}
                 </span>
             ),
         },
     ];
 
     const actions = [
-        { icon: Pencil, label: 'Edit', show: () => canEdit, onClick: (row) => onEdit?.(row) },
-        { icon: Trash2, label: 'Delete', show: () => canDelete, onClick: (row) => setItemToDelete(row), danger: true },
+        { icon: Pencil, label: t('Edit'), show: () => canEdit, onClick: (row) => onEdit?.(row) },
+        { icon: Trash2, label: t('Delete'), show: () => canDelete, onClick: (row) => setItemToDelete(row), danger: true },
     ];
 
     return (
@@ -109,16 +110,16 @@ export default function SupplierPage({ initialTab = 'all', onAdd, onEdit, permis
                 <div>
                     <h2 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
                         <Truck className="w-5 h-5" />
-                        Suppliers
+                        {t('Suppliers')}
                     </h2>
                     <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-                        Manage your supplier database and track payable balances.
+                        {t('Manage your supplier database and track payable balances.')}
                     </p>
                 </div>
                 {activeTab === 'all' && canCreate && (
                     <Button onClick={() => onAdd?.()} variant="primary">
                         <Plus className="w-4 h-4 mr-1" />
-                        Add Supplier
+                        {t('Add Supplier')}
                     </Button>
                 )}
             </div>
@@ -139,7 +140,7 @@ export default function SupplierPage({ initialTab = 'all', onAdd, onEdit, permis
                                 }`}
                             >
                                 <Icon className="w-4 h-4" />
-                                {tab.label}
+                                {t(tab.label)}
                             </button>
                         );
                     })}
@@ -152,24 +153,24 @@ export default function SupplierPage({ initialTab = 'all', onAdd, onEdit, permis
                         {...table.tableProps}
                         columns={columns}
                         rowActions={actions}
-                        searchPlaceholder="Search by name, code, contact..."
+                        searchPlaceholder={t('Search by name, code, contact...')}
                         permissions={permissions}
                         filters={[
                             BRANCH_FILTER,
                             {
                                 key: 'type',
-                                label: 'Type',
+                                label: t('Type'),
                                 options: [
-                                    { value: 'individual', label: 'Individual' },
-                                    { value: 'business', label: 'Business' },
+                                    { value: 'individual', label: t('Individual') },
+                                    { value: 'business', label: t('Business') },
                                 ],
                             },
                             {
                                 key: 'is_active',
-                                label: 'Status',
+                                label: t('Status'),
                                 options: [
-                                    { value: '1', label: 'Active' },
-                                    { value: '0', label: 'Inactive' },
+                                    { value: '1', label: t('Active') },
+                                    { value: '0', label: t('Inactive') },
                                 ],
                             },
                         ]}
@@ -177,8 +178,8 @@ export default function SupplierPage({ initialTab = 'all', onAdd, onEdit, permis
 
                     <DeleteConfirmation
                         isOpen={!!itemToDelete}
-                        title="Delete Supplier"
-                        message={`Are you sure you want to delete "${itemToDelete?.name}"? This action cannot be undone.`}
+                        title={t('Delete Supplier')}
+                        message={t('Are you sure you want to delete "{name}"? This action cannot be undone.', { name: itemToDelete?.name })}
                         onConfirm={handleConfirmDelete}
                         onCancel={() => setItemToDelete(null)}
                     />

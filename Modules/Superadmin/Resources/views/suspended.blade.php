@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Account Suspended — {{ config('app.name') }}</title>
+    <title>{{ __('Account Suspended') }} — {{ config('app.name') }}</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -65,13 +65,12 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
             </svg>
         </div>
-        <h1>Account Suspended</h1>
+        <h1>{{ __('Account Suspended') }}</h1>
         @if (!empty($companyName))
             <p class="company">{{ $companyName }}</p>
         @endif
         <p class="message">
-            This business account has been suspended and access is temporarily disabled.
-            If you believe this is a mistake, please contact our support team.
+            {{ __('This business account has been suspended and access is temporarily disabled. If you believe this is a mistake, please contact our support team.') }}
         </p>
 
         <div class="contacts">
@@ -92,11 +91,11 @@
                 </a>
             @endif
             @if (empty($supportEmail) && empty($supportPhone))
-                <p class="message">Contact your service provider for assistance.</p>
+                <p class="message">{{ __('Contact your service provider for assistance.') }}</p>
             @endif
         </div>
 
-        <button class="logout" onclick="logout()">Log out</button>
+        <button class="logout" onclick="logout()">{{ __('Log out') }}</button>
     </div>
 
     <script>

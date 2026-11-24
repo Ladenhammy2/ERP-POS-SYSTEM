@@ -50,7 +50,7 @@ class LifeStageController extends Controller
             return $stage;
         });
 
-        return response()->json(['message' => 'Life stage created.', 'data' => $stage], 201);
+        return response()->json(['message' => __('Life stage created.'), 'data' => $stage], 201);
     }
 
     public function update(Request $request, CrmLifeStage $lifeStage): JsonResponse
@@ -75,16 +75,16 @@ class LifeStageController extends Controller
             $this->logAudit('updated', $lifeStage, $oldValues);
         });
 
-        return response()->json(['message' => 'Life stage updated.', 'data' => $lifeStage]);
+        return response()->json(['message' => __('Life stage updated.'), 'data' => $lifeStage]);
     }
 
     public function destroy(CrmLifeStage $lifeStage): JsonResponse
     {
         if ($lifeStage->is_default) {
-            return response()->json(['message' => 'The default stage cannot be deleted.'], 422);
+            return response()->json(['message' => __('The default stage cannot be deleted.')], 422);
         }
         if ($lifeStage->contacts()->exists()) {
-            return response()->json(['message' => 'Cannot delete a stage assigned to contacts.'], 422);
+            return response()->json(['message' => __('Cannot delete a stage assigned to contacts.')], 422);
         }
 
         DB::transaction(function () use ($lifeStage) {
@@ -92,7 +92,7 @@ class LifeStageController extends Controller
             $lifeStage->delete();
         });
 
-        return response()->json(['message' => 'Life stage deleted.']);
+        return response()->json(['message' => __('Life stage deleted.')]);
     }
 
     private function logAudit(string $action, CrmLifeStage $stage, ?array $oldValues = null): void

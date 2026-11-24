@@ -139,7 +139,7 @@ class SettingController extends Controller
             NtfAudit::maskSecrets($validated)
         );
 
-        return response()->json(['message' => 'Notification settings saved.']);
+        return response()->json(['message' => __('Notification settings saved.')]);
     }
 
     /**
@@ -158,12 +158,12 @@ class SettingController extends Controller
         // arbitrary-address testing a bounded phishing relay, even at
         // 10/hour.
         if (! $user->is_superadmin && $validated['email'] !== $user->email) {
-            abort(403, 'Test emails can only go to your own address.');
+            abort(403, __('Test emails can only go to your own address.'));
         }
 
         $key = 'ntf:test:user:' . $user->id;
         if (RateLimiter::tooManyAttempts($key, 10)) {
-            return response()->json(['message' => 'Too many test emails — try again later.'], 429);
+            return response()->json(['message' => __('Too many test emails — try again later.')], 429);
         }
         RateLimiter::hit($key, 3600);
 
@@ -174,9 +174,8 @@ class SettingController extends Controller
             'channel' => 'email',
             'template_for' => '_test',
             'recipient_address' => $validated['email'],
-            'subject' => 'Test email — Notification Center',
-            'message_body' => '<p>This is a test email from the Notification Center module. '
-                .'If you received it, your mail configuration is working.</p>',
+            'subject' => __('Test email — Notification Center'),
+            'message_body' => '<p>'.__('This is a test email from the Notification Center module. If you received it, your mail configuration is working.').'</p>',
             'status' => 'queued',
             'created_by' => $user->id,
         ]);
@@ -189,8 +188,8 @@ class SettingController extends Controller
             ['status' => $log->status, 'error' => $log->error_message]);
 
         return $log->status === 'sent'
-            ? response()->json(['message' => 'Test email sent successfully.'])
-            : response()->json(['message' => 'Test email failed: '.$log->error_message], 422);
+            ? response()->json(['message' => __('Test email sent successfully.')])
+            : response()->json(['message' => __('Test email failed: :error', ['error' => $log->error_message])], 422);
     }
 
     // ─── Internals ───────────────────────────────────────────────────

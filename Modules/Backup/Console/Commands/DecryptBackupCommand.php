@@ -25,12 +25,12 @@ class DecryptBackupCommand extends Command
             : storage_path('app/backups/'.$arg);
 
         if (! is_file($src)) {
-            $this->error("File not found: {$arg}");
+            $this->error(__('File not found: :file', ['file' => $arg]));
 
             return self::FAILURE;
         }
         if (! str_ends_with($src, '.enc')) {
-            $this->warn("{$src} is not encrypted — nothing to do.");
+            $this->warn(__(':file is not encrypted — nothing to do.', ['file' => $src]));
 
             return self::FAILURE;
         }
@@ -40,13 +40,13 @@ class DecryptBackupCommand extends Command
         try {
             BackupCrypto::decryptFile($src, $out);
         } catch (\Throwable $e) {
-            $this->error("Decryption failed: {$e->getMessage()}");
+            $this->error(__('Decryption failed: :error', ['error' => $e->getMessage()]));
 
             return self::FAILURE;
         }
 
-        $this->info("Decrypted → {$out} (".number_format(filesize($out) / 1024, 1).' KB)');
-        $this->line('Next: gunzip it and import — see docs/ for the restore runbook.');
+        $this->info(__('Decrypted → :file (:size KB)', ['file' => $out, 'size' => number_format(filesize($out) / 1024, 1)]));
+        $this->line(__('Next: gunzip it and import — see docs/ for the restore runbook.'));
 
         return self::SUCCESS;
     }

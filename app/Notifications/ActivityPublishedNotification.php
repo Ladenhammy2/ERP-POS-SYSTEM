@@ -39,34 +39,34 @@ class ActivityPublishedNotification extends Notification
             ->greeting("Hello {$notifiable->name},");
 
         if ($this->promoted) {
-            $mail->line("A spot opened up — you've been moved from the waitlist to **Attending** for **{$this->activity->title}**.");
+            $mail->line(__('A spot opened up — you\'ve been moved from the waitlist to **Attending** for **:p1**.', ['p1' => $this->activity->title]));
         } elseif ($this->isReminder) {
             $when = $this->reminderType === '1h' ? 'in 1 hour' : 'in 24 hours';
-            $mail->line("This is a reminder that the activity **{$this->activity->title}** starts {$when}.");
+            $mail->line(__('This is a reminder that the activity **:p1** starts :p2.', ['p1' => $this->activity->title, 'p2' => $when]));
         } else {
-            $mail->line("A new activity has been published: **{$this->activity->title}**.");
+            $mail->line(__('A new activity has been published: **:p1**.', ['p1' => $this->activity->title]));
         }
 
-        $mail->line("**Category:** {$this->activity->category}")
-            ->line("**Start:** {$this->activity->start_datetime->format('l, F j, Y g:i A')}")
-            ->line("**End:** {$this->activity->end_datetime->format('l, F j, Y g:i A')}")
-            ->line("**Location Type:** {$this->activity->location_type}");
+        $mail->line(__('**Category:** :p1', ['p1' => $this->activity->category]))
+            ->line(__('**Start:** :p1', ['p1' => $this->activity->start_datetime->format('l, F j, Y g:i A')]))
+            ->line(__('**End:** :p1', ['p1' => $this->activity->end_datetime->format('l, F j, Y g:i A')]))
+            ->line(__('**Location Type:** :p1', ['p1' => $this->activity->location_type]));
 
         if ($this->activity->venue_address_or_link) {
-            $mail->line("**Venue/Link:** {$this->activity->venue_address_or_link}");
+            $mail->line(__('**Venue/Link:** :p1', ['p1' => $this->activity->venue_address_or_link]));
         }
 
         if ($this->activity->description) {
-            $mail->line('**Description:**')
+            $mail->line(__('**Description:**'))
                 ->line($this->activity->description);
         }
 
         if ($this->ticketHash) {
-            $mail->line("**Your Ticket Code:** `{$this->ticketHash}`")
-                ->line('Present the QR ticket from your employee portal at the check-in desk.');
+            $mail->line(__('**Your Ticket Code:** `:p1`', ['p1' => $this->ticketHash]))
+                ->line(__('Present the QR ticket from your employee portal at the check-in desk.'));
         }
 
-        return $mail->line('Please RSVP from your employee portal.');
+        return $mail->line(__('Please RSVP from your employee portal.'));
     }
 
     public function toArray(object $notifiable): array

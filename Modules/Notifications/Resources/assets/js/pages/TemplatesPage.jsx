@@ -1,24 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { ChevronDown, ChevronRight, Save, Tag } from 'lucide-react';
-import { Button, FormLabel, RichTextEditor, useToast } from '@shared';
+import { Button, FormLabel, RichTextEditor, useToast, useT } from '@shared';
 import { canImplied } from '../permissions';
 
 const inputCls = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-sm text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
 
-const AUDIENCE_LABELS = {
-    customer: 'Customer Notifications',
-    supplier: 'Supplier Notifications',
-    internal: 'Internal / Staff Notifications',
-};
 
-const CHANNELS = [
-    { key: 'email', label: 'Email', flag: 'auto_send_email', bodyField: 'email_body' },
-    { key: 'sms', label: 'SMS', flag: 'auto_send_sms', bodyField: 'sms_body' },
-    { key: 'whatsapp', label: 'WhatsApp', flag: 'auto_send_whatsapp', bodyField: 'whatsapp_body' },
-    { key: 'in_app', label: 'In-App', flag: 'auto_send_in_app', bodyField: 'in_app_body' },
-    { key: 'push', label: 'Mobile Push', flag: 'auto_send_push', bodyField: 'in_app_body' },
-];
 
 function Toggle({ checked, onChange, disabled, label }) {
     return (
@@ -38,6 +26,34 @@ function Toggle({ checked, onChange, disabled, label }) {
 
 export default function TemplatesPage({ permissions = [] }) {
     const toast = useToast();
+    const t = useT();
+    const AUDIENCE_LABELS = {
+        customer: t('Customer Notifications'),
+        supplier: t('Supplier Notifications'),
+        internal: t('Internal / Staff Notifications'),
+    };
+    const CHANNELS = [
+        { key: 'email', label: t('Email'), flag: 'auto_send_email', bodyField: 'email_body' },
+        { key: 'sms', label: t('SMS'), flag: 'auto_send_sms', bodyField: 'sms_body' },
+        { key: 'whatsapp', label: t('WhatsApp'), flag: 'auto_send_whatsapp', bodyField: 'whatsapp_body' },
+        { key: 'in_app', label: t('In-App'), flag: 'auto_send_in_app', bodyField: 'in_app_body' },
+        { key: 'push', label: t('Mobile Push'), flag: 'auto_send_push', bodyField: 'in_app_body' },
+    ];
+    const TRIGGER_LABELS = {
+        new_sale: t('New Sale'),
+        sale_payment_received: t('Sale Payment Received'),
+        sale_return: t('Sales Return'),
+        completed_sale_edited: t('Completed Sale Edited'),
+        proforma_sent: t('Proforma Sent'),
+        quotation_sent: t('Quotation Sent'),
+        statement_ledger: t('Statement Ledger'),
+        purchase_order: t('New Purchase Order'),
+        purchase_payment_paid: t('Purchase Payment Paid'),
+        low_stock_alert: t('Low Stock Alert'),
+        expiry_alert: t('Batch Expiry Alert'),
+        daily_sales_summary: t('Daily Sales Summary'),
+        security_alert: t('Security Alert'),
+    };
     const canManage = canImplied(permissions, 'notifications.manage');
     const [templates, setTemplates] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -53,7 +69,7 @@ export default function TemplatesPage({ permissions = [] }) {
             const { data } = await axios.get('notifications/api/templates');
             setTemplates(data.data || []);
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Failed to load templates');
+            toast.error(e.response?.data?.message || t('Failed to load templates'));
         } finally {
             setLoading(false);
         }
@@ -63,7 +79,7 @@ export default function TemplatesPage({ permissions = [] }) {
 
     const grouped = useMemo(() => {
         const groups = { customer: [], supplier: [], internal: [] };
-        templates.forEach((t) => (groups[t.audience] || groups.customer).push(t));
+        templates.forEach((tpl) => (groups[tpl.audience] || groups.customer).push(tpl));
         return groups;
     }, [templates]);
 
@@ -83,7 +99,7 @@ export default function TemplatesPage({ permissions = [] }) {
     };
 
     const setDraft = (key, patch) =>
-        setDrafts((d) => ({ ...d, [key]: { ...draftFor(templates.find((t) => t.template_for === key) || {}), ...d[key], ...patch } }));
+        setDrafts((d) => ({ ...d, [key]: { ...draftFor(templates.find((tpl) => tpl.template_for === key) || {}), ...d[key], ...patch } }));
 
     const insertTag = (tpl, tag) => {
         const target = lastFocus.current?.trigger === tpl.template_for ? lastFocus.current.field : 'email_body';
@@ -95,11 +111,11 @@ export default function TemplatesPage({ permissions = [] }) {
         setSaving(tpl.template_for);
         try {
             await axios.put(`notifications/api/templates/${tpl.template_for}`, draftFor(tpl));
-            toast.success(`${tpl.label} template saved`);
+            toast.success(t('{label} template saved', { label: tpl.label }));
             setDrafts((d) => { const next = { ...d }; delete next[tpl.template_for]; return next; });
             load();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Save failed');
+            toast.error(e.response?.data?.message || t('Save failed'));
         } finally {
             setSaving(null);
         }
@@ -110,7 +126,7 @@ export default function TemplatesPage({ permissions = [] }) {
     });
 
     if (loading) {
-        return <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">Loading templates…</div>;
+        return <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">{t('Loading templates…')}</div>;
     }
 
     return (
@@ -131,10 +147,10 @@ export default function TemplatesPage({ permissions = [] }) {
                                         className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
                                     >
                                         {open ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}
-                                        <span className="flex-1 font-medium text-sm text-slate-800 dark:text-slate-100">{tpl.label}</span>
-                                        {!draft.is_active && <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500">Disabled</span>}
+                                        <span className="flex-1 font-medium text-sm text-slate-800 dark:text-slate-100">{TRIGGER_LABELS[tpl.template_for] || tpl.label}</span>
+                                        {!draft.is_active && <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500">{t('Disabled')}</span>}
                                         {enabledChannels.length > 0 && (
-                                            <span className="text-xs text-slate-500 dark:text-slate-400">Auto: {enabledChannels.join(', ')}</span>
+                                            <span className="text-xs text-slate-500 dark:text-slate-400">{t('Auto:')} {enabledChannels.join(', ')}</span>
                                         )}
                                     </button>
 
@@ -145,15 +161,15 @@ export default function TemplatesPage({ permissions = [] }) {
                                                     {CHANNELS.map((c) => (
                                                         <Toggle key={c.key} disabled={!canManage} checked={draft[c.flag]}
                                                             onChange={(v) => setDraft(tpl.template_for, { [c.flag]: v })}
-                                                            label={`Auto-send ${c.label}`} />
+                                                            label={t('Auto-send {channel}', { channel: c.label })} />
                                                     ))}
                                                     <Toggle disabled={!canManage} checked={draft.is_active}
                                                         onChange={(v) => setDraft(tpl.template_for, { is_active: v })}
-                                                        label="Template active" />
+                                                        label={t('Template active')} />
                                                 </div>
 
                                                 <div>
-                                                    <FormLabel>Email Subject</FormLabel>
+                                                    <FormLabel>{t('Email Subject')}</FormLabel>
                                                     <input className={`${inputCls} mt-1.5`} disabled={!canManage}
                                                         value={draft.email_subject}
                                                         onChange={(e) => setDraft(tpl.template_for, { email_subject: e.target.value })}
@@ -161,7 +177,7 @@ export default function TemplatesPage({ permissions = [] }) {
                                                 </div>
 
                                                 <div>
-                                                    <FormLabel>Email Body (HTML)</FormLabel>
+                                                    <FormLabel>{t('Email Body (HTML)')}</FormLabel>
                                                     <div className="mt-1.5" onFocusCapture={() => { lastFocus.current = { trigger: tpl.template_for, field: 'email_body' }; }}>
                                                         <RichTextEditor value={draft.email_body} minHeight="140px"
                                                             onChange={canManage ? (v) => setDraft(tpl.template_for, { email_body: v }) : undefined} />
@@ -170,14 +186,14 @@ export default function TemplatesPage({ permissions = [] }) {
 
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                     <div>
-                                                        <FormLabel>SMS Body</FormLabel>
+                                                        <FormLabel>{t('SMS Body')}</FormLabel>
                                                         <textarea rows={3} className={`${inputCls} mt-1.5`} disabled={!canManage}
                                                             value={draft.sms_body}
                                                             onChange={(e) => setDraft(tpl.template_for, { sms_body: e.target.value })}
                                                             {...focusTracker(tpl.template_for, 'sms_body')} />
                                                     </div>
                                                     <div>
-                                                        <FormLabel>WhatsApp Body</FormLabel>
+                                                        <FormLabel>{t('WhatsApp Body')}</FormLabel>
                                                         <textarea rows={3} className={`${inputCls} mt-1.5`} disabled={!canManage}
                                                             value={draft.whatsapp_body}
                                                             onChange={(e) => setDraft(tpl.template_for, { whatsapp_body: e.target.value })}
@@ -187,14 +203,14 @@ export default function TemplatesPage({ permissions = [] }) {
 
                                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                                     <div>
-                                                        <FormLabel>In-App / Push Title</FormLabel>
+                                                        <FormLabel>{t('In-App / Push Title')}</FormLabel>
                                                         <input className={`${inputCls} mt-1.5`} disabled={!canManage}
                                                             value={draft.in_app_title}
                                                             onChange={(e) => setDraft(tpl.template_for, { in_app_title: e.target.value })}
                                                             {...focusTracker(tpl.template_for, 'in_app_title')} />
                                                     </div>
                                                     <div className="md:col-span-2">
-                                                        <FormLabel>In-App / Push Body</FormLabel>
+                                                        <FormLabel>{t('In-App / Push Body')}</FormLabel>
                                                         <textarea rows={2} className={`${inputCls} mt-1.5`} disabled={!canManage}
                                                             value={draft.in_app_body}
                                                             onChange={(e) => setDraft(tpl.template_for, { in_app_body: e.target.value })}
@@ -205,7 +221,7 @@ export default function TemplatesPage({ permissions = [] }) {
                                                 {canManage && (
                                                     <div className="flex justify-end">
                                                         <Button icon={Save} size="sm" loading={saving === tpl.template_for} onClick={() => save(tpl)}>
-                                                            Save Template
+                                                            {t('Save Template')}
                                                         </Button>
                                                     </div>
                                                 )}
@@ -214,9 +230,9 @@ export default function TemplatesPage({ permissions = [] }) {
                                             {/* Available tags */}
                                             <div className="border-l border-gray-200 dark:border-slate-700 pl-4">
                                                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
-                                                    <Tag className="w-3.5 h-3.5" /> Available Tags
+                                                    <Tag className="w-3.5 h-3.5" /> {t('Available Tags')}
                                                 </p>
-                                                <p className="text-xs text-slate-400 mb-2">Click to append to the last-focused field.</p>
+                                                <p className="text-xs text-slate-400 mb-2">{t('Click to append to the last-focused field.')}</p>
                                                 <div className="flex flex-wrap gap-1.5">
                                                     {(tpl.available_tags || []).map((tag) => (
                                                         <button key={tag} type="button" disabled={!canManage}

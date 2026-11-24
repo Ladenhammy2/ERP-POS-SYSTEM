@@ -65,13 +65,13 @@ class AllowanceController extends Controller
         ], 'name');
 
         if ($response = $this->exportTable($request, clone $query, 'allowances', [
-            ['key' => 'name', 'label' => 'Name', 'accessor' => fn ($row) => $row->name],
-            ['key' => 'code', 'label' => 'Code', 'accessor' => fn ($row) => $row->code],
-            ['key' => 'type', 'label' => 'Type', 'accessor' => fn ($row) => $row->type],
-            ['key' => 'amount', 'label' => 'Amount', 'accessor' => fn ($row) => $row->type === 'fixed' ? $row->amount : $row->percentage],
-            ['key' => 'currency_code', 'label' => 'Currency', 'accessor' => fn ($row) => $row->currency_code],
-            ['key' => 'employee_allowances_count', 'label' => 'Employees', 'accessor' => fn ($row) => $row->employee_allowances_count ?? 0],
-            ['key' => 'status', 'label' => 'Status', 'accessor' => fn ($row) => $row->status],
+            ['key' => 'name', 'label' => __('Name'), 'accessor' => fn ($row) => $row->name],
+            ['key' => 'code', 'label' => __('Code'), 'accessor' => fn ($row) => $row->code],
+            ['key' => 'type', 'label' => __('Type'), 'accessor' => fn ($row) => $row->type],
+            ['key' => 'amount', 'label' => __('Amount'), 'accessor' => fn ($row) => $row->type === 'fixed' ? $row->amount : $row->percentage],
+            ['key' => 'currency_code', 'label' => __('Currency'), 'accessor' => fn ($row) => $row->currency_code],
+            ['key' => 'employee_allowances_count', 'label' => __('Employees'), 'accessor' => fn ($row) => $row->employee_allowances_count ?? 0],
+            ['key' => 'status', 'label' => __('Status'), 'accessor' => fn ($row) => $row->status],
         ])) {
             return $response;
         }
@@ -150,7 +150,7 @@ class AllowanceController extends Controller
         $this->logAudit('created', $allowance, null, $allowance->getAttributes());
 
         return response()->json([
-            'message' => 'Allowance created successfully',
+            'message' => __('Allowance created successfully'),
             'data' => $allowance,
         ], 201);
     }
@@ -175,7 +175,7 @@ class AllowanceController extends Controller
         $this->logAudit('updated', $allowance, $oldValues, $allowance->fresh()->getAttributes());
 
         return response()->json([
-            'message' => 'Allowance updated successfully',
+            'message' => __('Allowance updated successfully'),
             'data' => $allowance->fresh(),
         ]);
     }
@@ -214,7 +214,7 @@ class AllowanceController extends Controller
             $this->payslipSyncService->syncForEmployee($employeeId);
         }
 
-        return response()->json(['message' => 'Allowance deleted successfully']);
+        return response()->json(['message' => __('Allowance deleted successfully')]);
     }
 
     /**

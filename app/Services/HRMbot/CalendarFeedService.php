@@ -68,14 +68,14 @@ class CalendarFeedService
                 ->where('start_date', '<=', $to->toDateString())->where('end_date', '>=', $from->toDateString())
                 ->get(['start_date', 'end_date'])->each(function ($l) use (&$items, $from, $to) {
                     foreach (CarbonPeriod::create(max($l->start_date, $from), min($l->end_date, $to)) as $d) {
-                        $items[] = ['layer' => 'leave', 'date' => $d->toDateString(), 'label' => 'Leave', 'detail' => 'approved'];
+                        $items[] = ['layer' => 'leave', 'date' => $d->toDateString(), 'label' => __('Leave'), 'detail' => 'approved'];
                     }
                 });
 
             // Rest days — days the employee isn't rostered (shift-aware).
             foreach (CarbonPeriod::create($from, $to) as $d) {
                 if (! $this->workingDays->isWorkingDay($emp, $d)) {
-                    $items[] = ['layer' => 'rest_day', 'date' => $d->toDateString(), 'label' => 'Rest day', 'detail' => 'not scheduled'];
+                    $items[] = ['layer' => 'rest_day', 'date' => $d->toDateString(), 'label' => __('Rest day'), 'detail' => 'not scheduled'];
                 }
             }
 
@@ -108,7 +108,7 @@ class CalendarFeedService
             ->get()->each(function ($p) use (&$items) {
                 $items[] = [
                     'layer' => 'payroll', 'date' => $p->start_date->toDateString(),
-                    'label' => 'Payroll period', 'detail' => $p->start_date->toDateString() . ' → ' . $p->end_date->toDateString(),
+                    'label' => __('Payroll period'), 'detail' => $p->start_date->toDateString() . ' → ' . $p->end_date->toDateString(),
                 ];
             });
 

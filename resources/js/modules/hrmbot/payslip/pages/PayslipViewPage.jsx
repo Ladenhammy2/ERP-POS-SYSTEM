@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
-import { useCurrencyFormatter, useLiveRefresh } from '../../../../components/shared';
+import { useCurrencyFormatter, useLiveRefresh, useT } from '../../../../components/shared';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 import Button from '../../../../components/shared/Button';
 import { ArrowLeft, Receipt } from 'lucide-react';
@@ -12,13 +12,14 @@ export default function PayslipViewPage({ payslipId, onBack }) {
     const toast = useToast();
     const { toFixed } = useCurrencyFormatter();
     const { formatDate } = useDateFormatter();
+    const t = useT();
 
     const fetchPayslip = useCallback(({ silent = false } = {}) => {
         if (!payslipId) return;
         if (!silent) setLoading(true);
         axios.get(`api/payslips/${payslipId}`)
             .then((res) => setPayslip(res.data.data))
-            .catch((err) => { if (!silent) toast.error(err.response?.data?.message || 'Failed to load payslip'); })
+            .catch((err) => { if (!silent) toast.error(err.response?.data?.message || t('Failed to load payslip')); })
             .finally(() => { if (!silent) setLoading(false); });
     }, [payslipId, toast]);
 
@@ -28,8 +29,8 @@ export default function PayslipViewPage({ payslipId, onBack }) {
     if (loading) {
         return (
             <div className="space-y-6">
-                <Button onClick={onBack} icon={ArrowLeft} variant="secondary">Back to Payslips</Button>
-                <p className="text-slate-500 dark:text-slate-400 text-sm">Loading payslip...</p>
+                <Button onClick={onBack} icon={ArrowLeft} variant="secondary">{t('Back to Payslips')}</Button>
+                <p className="text-slate-500 dark:text-slate-400 text-sm">{t('Loading payslip...')}</p>
             </div>
         );
     }
@@ -37,8 +38,8 @@ export default function PayslipViewPage({ payslipId, onBack }) {
     if (!payslip) {
         return (
             <div className="space-y-6">
-                <Button onClick={onBack} icon={ArrowLeft} variant="secondary">Back to Payslips</Button>
-                <p className="text-slate-500 dark:text-slate-400 text-sm">Payslip not found.</p>
+                <Button onClick={onBack} icon={ArrowLeft} variant="secondary">{t('Back to Payslips')}</Button>
+                <p className="text-slate-500 dark:text-slate-400 text-sm">{t('Payslip not found.')}</p>
             </div>
         );
     }
@@ -64,7 +65,7 @@ export default function PayslipViewPage({ payslipId, onBack }) {
     const renderCurrencySection = (currency, basicSalary, allowances, deductions, taxAmount, grossPay, totalDeductions, netPay) => (
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
             <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
-                <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300">Salary in {currency}</h4>
+                <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t('Salary in {currency}', { currency })}</h4>
             </div>
 
             {/* Earnings */}
@@ -72,13 +73,13 @@ export default function PayslipViewPage({ payslipId, onBack }) {
                 <table className="w-full">
                     <thead>
                         <tr className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
-                            <th className="px-4 py-2 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Earnings ({currency})</th>
-                            <th className="px-4 py-2 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Amount</th>
+                            <th className="px-4 py-2 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">{t('Earnings ({currency})', { currency })}</th>
+                            <th className="px-4 py-2 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">{t('Amount')}</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                         <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                            <td className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-300">Basic Salary</td>
+                            <td className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-300">{t('Basic Salary')}</td>
                             <td className="px-4 py-2.5 text-sm text-right text-slate-700 dark:text-slate-300">{fmt(basicSalary, currency)}</td>
                         </tr>
                         {allowances.map((item, i) => (
@@ -88,7 +89,7 @@ export default function PayslipViewPage({ payslipId, onBack }) {
                             </tr>
                         ))}
                         <tr className="font-semibold border-t border-slate-200 dark:border-slate-700">
-                            <td className="px-4 py-2.5 text-sm text-slate-800 dark:text-white">Gross Pay ({currency})</td>
+                            <td className="px-4 py-2.5 text-sm text-slate-800 dark:text-white">{t('Gross Pay ({currency})', { currency })}</td>
                             <td className="px-4 py-2.5 text-sm text-right text-slate-800 dark:text-white">{fmt(grossPay, currency)}</td>
                         </tr>
                     </tbody>
@@ -100,14 +101,14 @@ export default function PayslipViewPage({ payslipId, onBack }) {
                 <table className="w-full">
                     <thead>
                         <tr className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
-                            <th className="px-4 py-2 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Deductions ({currency})</th>
-                            <th className="px-4 py-2 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Amount</th>
+                            <th className="px-4 py-2 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">{t('Deductions ({currency})', { currency })}</th>
+                            <th className="px-4 py-2 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">{t('Amount')}</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                         {deductions.length === 0 && (
                             <tr>
-                                <td colSpan={2} className="px-4 py-3 text-center text-sm text-slate-400 dark:text-slate-500">No deductions</td>
+                                <td colSpan={2} className="px-4 py-3 text-center text-sm text-slate-400 dark:text-slate-500">{t('No deductions')}</td>
                             </tr>
                         )}
                         {deductions.map((item, i) => (
@@ -117,11 +118,11 @@ export default function PayslipViewPage({ payslipId, onBack }) {
                             </tr>
                         ))}
                         <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                            <td className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-300">Tax</td>
+                            <td className="px-4 py-2.5 text-sm text-slate-700 dark:text-slate-300">{t('Tax')}</td>
                             <td className="px-4 py-2.5 text-sm text-right text-slate-700 dark:text-slate-300">{fmt(taxAmount, currency)}</td>
                         </tr>
                         <tr className="font-semibold border-t border-slate-200 dark:border-slate-700">
-                            <td className="px-4 py-2.5 text-sm text-slate-800 dark:text-white">Total Deductions ({currency})</td>
+                            <td className="px-4 py-2.5 text-sm text-slate-800 dark:text-white">{t('Total Deductions ({currency})', { currency })}</td>
                             <td className="px-4 py-2.5 text-sm text-right text-slate-800 dark:text-white">{fmt(parseFloat(totalDeductions) + parseFloat(taxAmount), currency)}</td>
                         </tr>
                     </tbody>
@@ -131,7 +132,7 @@ export default function PayslipViewPage({ payslipId, onBack }) {
             {/* Net Pay */}
             <div className="px-4 py-3 border-t-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
                 <div className="flex justify-between items-center">
-                    <span className="font-bold text-slate-900 dark:text-white">Net Pay ({currency})</span>
+                    <span className="font-bold text-slate-900 dark:text-white">{t('Net Pay ({currency})', { currency })}</span>
                     <span className="font-bold text-lg text-indigo-600 dark:text-indigo-400">{fmt(netPay, currency)}</span>
                 </div>
             </div>
@@ -146,50 +147,50 @@ export default function PayslipViewPage({ payslipId, onBack }) {
                         <Receipt className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                     </div>
                     <div>
-                        <h2 className="text-xl font-bold text-slate-800 dark:text-white">Payslip #{payslip.payslip_number}</h2>
-                        <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Payslip details and breakdown.</p>
+                        <h2 className="text-xl font-bold text-slate-800 dark:text-white">{t('Payslip #{num}', { num: payslip.payslip_number })}</h2>
+                        <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">{t('Payslip details and breakdown.')}</p>
                     </div>
                 </div>
-                <Button onClick={onBack} icon={ArrowLeft} variant="secondary">Back to Payslips</Button>
+                <Button onClick={onBack} icon={ArrowLeft} variant="secondary">{t('Back to Payslips')}</Button>
             </div>
 
             {/* Header info */}
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                     <div>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 uppercase font-medium">Employee</p>
+                        <p className="text-xs text-slate-400 dark:text-slate-500 uppercase font-medium">{t('Employee')}</p>
                         <p className="text-sm font-medium text-slate-800 dark:text-white mt-1">
                             {payslip.employee ? `${payslip.employee.first_name} ${payslip.employee.last_name}` : '-'}
                         </p>
                     </div>
                     <div>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 uppercase font-medium">Employee #</p>
+                        <p className="text-xs text-slate-400 dark:text-slate-500 uppercase font-medium">{t('Employee #')}</p>
                         <p className="text-sm font-medium text-slate-800 dark:text-white mt-1">{payslip.employee?.employee_number || '-'}</p>
                     </div>
                     <div>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 uppercase font-medium">Department</p>
+                        <p className="text-xs text-slate-400 dark:text-slate-500 uppercase font-medium">{t('Department')}</p>
                         <p className="text-sm font-medium text-slate-800 dark:text-white mt-1">{payslip.employee?.department?.name || '-'}</p>
                     </div>
                     <div>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 uppercase font-medium">Job Title</p>
+                        <p className="text-xs text-slate-400 dark:text-slate-500 uppercase font-medium">{t('Job Title')}</p>
                         <p className="text-sm font-medium text-slate-800 dark:text-white mt-1">{payslip.employee?.job_title || '-'}</p>
                     </div>
                     <div>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 uppercase font-medium">Period</p>
+                        <p className="text-xs text-slate-400 dark:text-slate-500 uppercase font-medium">{t('Period')}</p>
                         <p className="text-sm font-medium text-slate-800 dark:text-white mt-1">{payslip.payroll_period?.name || '-'}</p>
                     </div>
                     <div>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 uppercase font-medium">Pay Date</p>
+                        <p className="text-xs text-slate-400 dark:text-slate-500 uppercase font-medium">{t('Pay Date')}</p>
                         <p className="text-sm font-medium text-slate-800 dark:text-white mt-1">{formatDate(payslip.pay_date) || payslip.pay_date || '-'}</p>
                     </div>
                     <div>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 uppercase font-medium">Payment Method</p>
-                        <p className="text-sm font-medium text-slate-800 dark:text-white mt-1 capitalize">{payslip.payment_method?.replace('_', ' ') || '-'}</p>
+                        <p className="text-xs text-slate-400 dark:text-slate-500 uppercase font-medium">{t('Payment Method')}</p>
+                        <p className="text-sm font-medium text-slate-800 dark:text-white mt-1 capitalize">{payslip.payment_method ? t(payslip.payment_method.replace('_', ' ')) : '-'}</p>
                     </div>
                     <div>
-                        <p className="text-xs text-slate-400 dark:text-slate-500 uppercase font-medium">Status</p>
+                        <p className="text-xs text-slate-400 dark:text-slate-500 uppercase font-medium">{t('Status')}</p>
                         <span className={`inline-flex mt-1 px-2 py-1 text-xs font-medium rounded-full ${statusColors[payslip.status] || statusColors.draft}`}>
-                            {payslip.status}
+                            {t(payslip.status)}
                         </span>
                     </div>
                 </div>
@@ -210,14 +211,14 @@ export default function PayslipViewPage({ payslipId, onBack }) {
             {/* Notes */}
             {payslip.notes && (
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
-                    <p className="text-xs text-slate-400 dark:text-slate-500 uppercase font-medium mb-2">Notes</p>
+                    <p className="text-xs text-slate-400 dark:text-slate-500 uppercase font-medium mb-2">{t('Notes')}</p>
                     <p className="text-sm text-slate-700 dark:text-slate-300">{payslip.notes}</p>
                 </div>
             )}
 
             {/* Meta */}
             <div className="text-xs text-slate-400 dark:text-slate-500 text-center">
-                Generated: {formatDate(payslip.generated_at) || '—'} | Payslip #: {payslip.payslip_number}
+                {t('Generated: {date} | Payslip #: {num}', { date: formatDate(payslip.generated_at) || '—', num: payslip.payslip_number })}
             </div>
         </div>
     );

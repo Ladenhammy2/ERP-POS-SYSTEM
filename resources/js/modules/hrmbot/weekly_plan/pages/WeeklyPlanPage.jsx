@@ -3,6 +3,7 @@ import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
 import Modal from '../../../../components/shared/Modal';
 import useServerTable from '../../../../components/shared/useServerTable';
+import { useT } from '../../../../components/shared';
 import { CalendarClock } from 'lucide-react';
 import WeeklyPlanTable from '../components/WeeklyPlanTable';
 
@@ -13,6 +14,7 @@ export default function WeeklyPlanPage({ permissions = [], currentUserId = null,
     const [rejectMode, setRejectMode] = useState('plan');
     const [actionLoading, setActionLoading] = useState(false);
     const toast = useToast();
+    const t = useT();
     const tabStatus = {
         plan_submitted: 'plan_pending',
         executing: 'executing',
@@ -35,30 +37,30 @@ export default function WeeklyPlanPage({ permissions = [], currentUserId = null,
     const handleDelete = async (item) => {
         try {
             await axios.delete(`api/weekly-plans/${item.id}`);
-            toast.success('Weekly plan deleted successfully');
+            toast.success(t('Weekly plan deleted successfully'));
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete');
+            toast.error(err.response?.data?.message || t('Failed to delete'));
         }
     };
 
     const handleApprovePlan = async (item) => {
         try {
             await axios.post(`api/weekly-plans/${item.id}/approve-plan`);
-            toast.success('Plan approved successfully');
+            toast.success(t('Plan approved successfully'));
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to approve plan');
+            toast.error(err.response?.data?.message || t('Failed to approve plan'));
         }
     };
 
     const handleApproveExecution = async (item) => {
         try {
             await axios.post(`api/weekly-plans/${item.id}/approve-execution`);
-            toast.success('Execution approved — plan completed');
+            toast.success(t('Execution approved — plan completed'));
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to approve execution');
+            toast.error(err.response?.data?.message || t('Failed to approve execution'));
         }
     };
 
@@ -77,10 +79,10 @@ export default function WeeklyPlanPage({ permissions = [], currentUserId = null,
     const handleSubmitReview = async (item) => {
         try {
             await axios.post(`api/weekly-plans/${item.id}/submit-review`);
-            toast.success('Plan submitted for approval');
+            toast.success(t('Plan submitted for approval'));
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to submit plan');
+            toast.error(err.response?.data?.message || t('Failed to submit plan'));
         }
     };
 
@@ -92,22 +94,22 @@ export default function WeeklyPlanPage({ permissions = [], currentUserId = null,
                 ? `api/weekly-plans/${rejecting.id}/reject-plan`
                 : `api/weekly-plans/${rejecting.id}/reject-execution`;
             await axios.post(url, { rejection_reason: rejectionReason });
-            toast.success(rejectMode === 'plan' ? 'Plan rejected' : 'Execution rejected');
+            toast.success(rejectMode === 'plan' ? t('Plan rejected') : t('Execution rejected'));
             table.refresh();
             setRejecting(null);
             setRejectionReason('');
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to reject');
+            toast.error(err.response?.data?.message || t('Failed to reject'));
         } finally {
             setActionLoading(false);
         }
     };
 
     const tabs = [
-        { key: 'all', label: 'All Plans', count: counts.all },
-        { key: 'plan_submitted', label: 'Plan Submitted', count: counts.plan_submitted },
-        { key: 'executing', label: 'Executing', count: counts.executing },
-        { key: 'plan_executed', label: 'Plan Executed', count: counts.plan_executed },
+        { key: 'all', label: t('All Plans'), count: counts.all },
+        { key: 'plan_submitted', label: t('Plan Submitted'), count: counts.plan_submitted },
+        { key: 'executing', label: t('Executing'), count: counts.executing },
+        { key: 'plan_executed', label: t('Plan Executed'), count: counts.plan_executed },
     ];
 
     return (
@@ -117,8 +119,8 @@ export default function WeeklyPlanPage({ permissions = [], currentUserId = null,
                     <CalendarClock className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Weekly Plan Management</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Review and approve employee weekly visit plans and executions.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Weekly Plan Management')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Review and approve employee weekly visit plans and executions.')}</p>
                 </div>
             </div>
 
@@ -134,7 +136,7 @@ export default function WeeklyPlanPage({ permissions = [], currentUserId = null,
                                 : 'border-transparent text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200'
                         }`}
                     >
-                        {tab.label}
+                        {t(tab.label)}
                         {tab.count > 0 && (
                             <span className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-xs font-semibold rounded-full ${
                                 activeTab === tab.key
@@ -169,31 +171,31 @@ export default function WeeklyPlanPage({ permissions = [], currentUserId = null,
                 <Modal
                     isOpen={!!rejecting}
                     onClose={() => setRejecting(null)}
-                    title={rejectMode === 'plan' ? 'Reject Plan' : 'Reject Execution'}
+                    title={rejectMode === 'plan' ? t('Reject Plan') : t('Reject Execution')}
                     size="md"
                 >
                     <div className="space-y-4">
                         <p className="text-sm text-gray-600 dark:text-slate-400">
                             {rejectMode === 'plan'
-                                ? `Rejecting plan for ${rejecting.employee?.first_name} ${rejecting.employee?.last_name}. The plan will be marked as rejected — it can be edited and resubmitted.`
-                                : `Rejecting execution for ${rejecting.employee?.first_name} ${rejecting.employee?.last_name}. The employee may re-edit and resubmit.`}
+                                ? t('Rejecting plan for {name}. The plan will be marked as rejected — it can be edited and resubmitted.', { name: `${rejecting.employee?.first_name} ${rejecting.employee?.last_name}` })
+                                : t('Rejecting execution for {name}. The employee may re-edit and resubmit.', { name: `${rejecting.employee?.first_name} ${rejecting.employee?.last_name}` })}
                         </p>
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Rejection Reason (optional)</label>
+                            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Rejection Reason (optional)')}</label>
                             <textarea
                                 value={rejectionReason}
                                 onChange={(e) => setRejectionReason(e.target.value)}
                                 rows={3}
                                 className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 outline-none"
-                                placeholder="Reason for rejection..."
+                                placeholder={t('Reason for rejection...')}
                             />
                         </div>
                         <div className="flex justify-end gap-3">
                             <button type="button" onClick={() => setRejecting(null)} className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition">
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button type="button" onClick={handleRejectSubmit} disabled={actionLoading} className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 transition">
-                                {actionLoading ? 'Rejecting...' : 'Reject'}
+                                {actionLoading ? t('Rejecting...') : t('Reject')}
                             </button>
                         </div>
                     </div>

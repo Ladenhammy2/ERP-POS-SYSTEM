@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
-import { FormContainer } from '../../../../components/shared';
+import { FormContainer, useT } from '../../../../components/shared';
 import PayslipForm from '../components/PayslipForm';
 
 export default function PayslipFormPage({ payslipId, onCancel }) {
@@ -9,6 +9,7 @@ export default function PayslipFormPage({ payslipId, onCancel }) {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const toast = useToast();
+    const t = useT();
 
     const fetchPayslip = async () => {
         if (!payslipId) return;
@@ -16,7 +17,7 @@ export default function PayslipFormPage({ payslipId, onCancel }) {
             const res = await axios.get(`api/payslips/${payslipId}/edit`);
             setPayslip(res.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load payslip');
+            toast.error(err.response?.data?.message || t('Failed to load payslip'));
         }
     };
 
@@ -35,14 +36,14 @@ export default function PayslipFormPage({ payslipId, onCancel }) {
         try {
             if (payslipId) {
                 await axios.put(`api/payslips/${payslipId}`, formData);
-                toast.success('Payslip updated successfully');
+                toast.success(t('Payslip updated successfully'));
             } else {
                 await axios.post('api/payslips', formData);
-                toast.success('Payslip created successfully');
+                toast.success(t('Payslip created successfully'));
             }
             onCancel?.();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save payslip');
+            toast.error(err.response?.data?.message || t('Failed to save payslip'));
         } finally {
             setSaving(false);
         }
@@ -50,10 +51,10 @@ export default function PayslipFormPage({ payslipId, onCancel }) {
 
     return (
         <FormContainer
-            title={payslipId ? 'Edit Payslip' : 'Add Payslip'}
-            description={payslipId ? 'Update the payslip details.' : 'Generate a new payslip for an employee.'}
+            title={payslipId ? t('Edit Payslip') : t('Add Payslip')}
+            description={payslipId ? t('Update the payslip details.') : t('Generate a new payslip for an employee.')}
             onBack={onCancel}
-            backLabel="Back to Payslips"
+            backLabel={t('Back to Payslips')}
             loading={payslipId ? (loading || !payslip) : loading}
         >
             <PayslipForm

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { useToast, Button, FormContainer, FormSection, FormLabel, useCurrencyFormatter, useCompanySettings, useLiveRefresh } from '../../../components/shared';
+import { useToast, Button, FormContainer, FormSection, FormLabel, useCurrencyFormatter, useCompanySettings, useLiveRefresh, useT } from '../../../components/shared';
 import {
     Package, ArrowLeft, Pencil, Boxes, Wrench, PackageCheck,
     Tag, Barcode, DollarSign, Percent, Layers, Truck, ShieldCheck,
@@ -8,10 +8,10 @@ import {
 } from 'lucide-react';
 
 const productTypeMeta = {
-    physical: { label: 'Physical', icon: Package, cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-    service: { label: 'Service', icon: Wrench, cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    assembly: { label: 'Assembly', icon: Boxes, cls: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400' },
-    digital: { label: 'Digital', icon: PackageCheck, cls: 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400' },
+    physical: { label: t('Physical'), icon: Package, cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+    service: { label: t('Service'), icon: Wrench, cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    assembly: { label: t('Assembly'), icon: Boxes, cls: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400' },
+    digital: { label: t('Digital'), icon: PackageCheck, cls: 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400' },
 };
 
 const taxClassLabels = {
@@ -28,13 +28,14 @@ const ageRestrictionLabels = {
 };
 
 function InfoRow({ icon: Icon, label, children }) {
+    const t = useT();
     return (
         <div className="flex items-start gap-3 py-2.5">
             <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
                 <Icon className="w-4 h-4 text-slate-400" />
             </div>
             <div className="flex-1 min-w-0">
-                <div className="text-xs text-slate-400">{label}</div>
+                <div className="text-xs text-slate-400">{t(label)}</div>
                 <div className="text-sm text-slate-700 dark:text-slate-200 mt-0.5">{children || <span className="text-slate-400">—</span>}</div>
             </div>
         </div>
@@ -42,9 +43,10 @@ function InfoRow({ icon: Icon, label, children }) {
 }
 
 function Badge({ active, label }) {
+    const t = useT();
     return (
         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${active ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-500'}`}>
-            {label}
+            {t(label)}
         </span>
     );
 }
@@ -53,6 +55,7 @@ export default function ViewProductPage({ productId, onCancel, onEdit }) {
     const [product, setProduct] = useState(null);
     const [loading, setLoading] = useState(true);
     const toast = useToast();
+    const t = useT();
     const { formatCurrency, formatAmount } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
     const currencyCode = settings?.default_currency_code || '';
@@ -64,7 +67,7 @@ export default function ViewProductPage({ productId, onCancel, onEdit }) {
             const res = await axios.get(`api/products/${productId}`);
             setProduct(res.data.data);
         } catch {
-            if (!silent) toast.error('Failed to load product data');
+            if (!silent) toast.error(t('Failed to load product data'));
         } finally {
             if (!silent) setLoading(false);
         }
@@ -76,7 +79,7 @@ export default function ViewProductPage({ productId, onCancel, onEdit }) {
     if (loading) {
         return (
             <div className="flex items-center justify-center py-20">
-                <div className="text-slate-400 text-sm">Loading product details...</div>
+                <div className="text-slate-400 text-sm">{t('Loading product details...')}</div>
             </div>
         );
     }
@@ -84,7 +87,7 @@ export default function ViewProductPage({ productId, onCancel, onEdit }) {
     if (!product) {
         return (
             <div className="flex items-center justify-center py-20">
-                <div className="text-slate-400 text-sm">Product not found.</div>
+                <div className="text-slate-400 text-sm">{t('Product not found.')}</div>
             </div>
         );
     }
@@ -94,19 +97,19 @@ export default function ViewProductPage({ productId, onCancel, onEdit }) {
 
     return (
         <FormContainer
-            title="Product Details"
+            title={t('Product Details')}
             subtitle={product.name}
             icon={Package}
             actions={
                 <div className="flex items-center gap-2">
                     <Button onClick={onCancel} variant="danger_outline">
                         <ArrowLeft className="w-4 h-4 mr-1" />
-                        Back to Products
+                        {t('Back to Products')}
                     </Button>
                     {onEdit && (
                         <Button onClick={() => onEdit(product)} variant="primary">
                             <Pencil className="w-4 h-4 mr-1" />
-                            Edit Product
+                            {t('Edit Product')}
                         </Button>
                     )}
                 </div>
@@ -129,7 +132,7 @@ export default function ViewProductPage({ productId, onCancel, onEdit }) {
                             <h2 className="text-xl font-bold text-slate-800 dark:text-white">{product.name}</h2>
                             <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${typeMeta.cls}`}>
                                 <TypeIcon className="w-3 h-3" />
-                                {typeMeta.label}
+                                {t(typeMeta.label)}
                             </span>
                             <Badge active={product.is_active} label={product.is_active ? 'Active' : 'Inactive'} />
                         </div>
@@ -142,7 +145,7 @@ export default function ViewProductPage({ productId, onCancel, onEdit }) {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Identification */}
-                <FormSection title="Identification" icon={Tag}>
+                <FormSection title={t('Identification')} icon={Tag}>
                     <div className="divide-y divide-slate-100 dark:divide-slate-800">
                         <InfoRow icon={Tag} label="SKU">{product.sku}</InfoRow>
                         <InfoRow icon={Barcode} label="Barcode">
@@ -158,7 +161,7 @@ export default function ViewProductPage({ productId, onCancel, onEdit }) {
                 </FormSection>
 
                 {/* Pricing */}
-                <FormSection title="Pricing" icon={DollarSign}>
+                <FormSection title={t('Pricing')} icon={DollarSign}>
                     <div className="divide-y divide-slate-100 dark:divide-slate-800">
                         <InfoRow icon={DollarSign} label="Cost Price">
                             {product.cost_price ? formatCurrency(product.cost_price, currencyCode) : null}
@@ -179,10 +182,10 @@ export default function ViewProductPage({ productId, onCancel, onEdit }) {
                             {product.wholesale_price ? formatCurrency(product.wholesale_price, currencyCode) : null}
                         </InfoRow>
                         <InfoRow icon={Percent} label="Tax Class">
-                            {taxClassLabels[product.tax_class] || product.tax_class}
+                            {t(taxClassLabels[product.tax_class] || product.tax_class)}
                         </InfoRow>
                         <InfoRow icon={Percent} label="Tax Rate">
-                            {product.tax_rate ? `${product.tax_rate.name} (${product.tax_rate.rate}%)` : 'None'}
+                            {product.tax_rate ? `${product.tax_rate.name} (${product.tax_rate.rate}%)` : t('None')}
                         </InfoRow>
                         <InfoRow icon={Percent} label="Tax Inclusive">
                             <Badge active={product.tax_inclusive} label={product.tax_inclusive ? 'Yes' : 'No'} />
@@ -191,7 +194,7 @@ export default function ViewProductPage({ productId, onCancel, onEdit }) {
                 </FormSection>
 
                 {/* Inventory & Stock */}
-                <FormSection title="Inventory & Stock" icon={Boxes}>
+                <FormSection title={t('Inventory & Stock')} icon={Boxes}>
                     <div className="divide-y divide-slate-100 dark:divide-slate-800">
                         <InfoRow icon={ToggleLeft} label="Track Stock">
                             <Badge active={product.track_stock} label={product.track_stock ? 'Yes' : 'No'} />
@@ -225,7 +228,7 @@ export default function ViewProductPage({ productId, onCancel, onEdit }) {
                 </FormSection>
 
                 {/* Sales & Warranty */}
-                <FormSection title="Sales & Warranty" icon={ShieldCheck}>
+                <FormSection title={t('Sales & Warranty')} icon={ShieldCheck}>
                     <div className="divide-y divide-slate-100 dark:divide-slate-800">
                         <InfoRow icon={ToggleRight} label="Sellable in POS">
                             <Badge active={product.sellable_pos} label={product.sellable_pos ? 'Yes' : 'No'} />
@@ -237,7 +240,7 @@ export default function ViewProductPage({ productId, onCancel, onEdit }) {
                             <Badge active={product.fast_key} label={product.fast_key ? 'Yes' : 'No'} />
                         </InfoRow>
                         <InfoRow icon={AlertTriangle} label="Age Restriction">
-                            {ageRestrictionLabels[product.age_restriction] || product.age_restriction}
+                            {t(ageRestrictionLabels[product.age_restriction] || product.age_restriction)}
                         </InfoRow>
                         <InfoRow icon={ShieldCheck} label="Warranty Policy">
                             {product.warrantyPolicy?.name}
@@ -248,17 +251,17 @@ export default function ViewProductPage({ productId, onCancel, onEdit }) {
 
             {/* Variants */}
             {product.has_variants && Array.isArray(product.variant_data) && product.variant_data.length > 0 && (
-                <FormSection title="Product Variants" icon={Layers}>
+                <FormSection title={t('Product Variants')} icon={Layers}>
                     <div className="overflow-x-auto mt-4">
                         <table className="w-full text-sm border border-slate-200 dark:border-slate-700 rounded-lg">
                             <thead className="bg-slate-50 dark:bg-slate-800/50">
                                 <tr>
-                                    <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">Variant</th>
-                                    <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">SKU</th>
-                                    <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">Barcode</th>
-                                    <th className="px-3 py-2 text-right font-medium text-slate-500 dark:text-slate-400">Retail Price</th>
-                                    <th className="px-3 py-2 text-right font-medium text-slate-500 dark:text-slate-400">Wholesale Price</th>
-                                    <th className="px-3 py-2 text-right font-medium text-slate-500 dark:text-slate-400">Stock</th>
+                                    <th className="px-3 py-2 text-start font-medium text-slate-500 dark:text-slate-400">{t('Variant')}</th>
+                                    <th className="px-3 py-2 text-start font-medium text-slate-500 dark:text-slate-400">{t('SKU')}</th>
+                                    <th className="px-3 py-2 text-start font-medium text-slate-500 dark:text-slate-400">{t('Barcode')}</th>
+                                    <th className="px-3 py-2 text-end font-medium text-slate-500 dark:text-slate-400">{t('Retail Price')}</th>
+                                    <th className="px-3 py-2 text-end font-medium text-slate-500 dark:text-slate-400">{t('Wholesale Price')}</th>
+                                    <th className="px-3 py-2 text-end font-medium text-slate-500 dark:text-slate-400">{t('Stock')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -269,13 +272,13 @@ export default function ViewProductPage({ productId, onCancel, onEdit }) {
                                         </td>
                                         <td className="px-3 py-2 text-slate-600 dark:text-slate-400 text-xs">{row.sku || '—'}</td>
                                         <td className="px-3 py-2 text-slate-600 dark:text-slate-400 text-xs">{row.barcode || '—'}</td>
-                                        <td className="px-3 py-2 text-right text-slate-700 dark:text-slate-300">
+                                        <td className="px-3 py-2 text-end text-slate-700 dark:text-slate-300">
                                             {row.retail_price ? formatCurrency(row.retail_price, currencyCode) : '—'}
                                         </td>
-                                        <td className="px-3 py-2 text-right text-slate-700 dark:text-slate-300">
+                                        <td className="px-3 py-2 text-end text-slate-700 dark:text-slate-300">
                                             {row.wholesale_price ? formatCurrency(row.wholesale_price, currencyCode) : '—'}
                                         </td>
-                                        <td className="px-3 py-2 text-right text-slate-700 dark:text-slate-300">
+                                        <td className="px-3 py-2 text-end text-slate-700 dark:text-slate-300">
                                             {row.stock || '0'}
                                         </td>
                                     </tr>

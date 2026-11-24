@@ -13,22 +13,23 @@ import AttendanceDevicePage from './AttendanceDevicePage';
 import AttendanceTimesheetPage from './AttendanceTimesheetPage';
 import AttendanceSyncQueuePage from './AttendanceSyncQueuePage';
 import useServerTable from '../../../../components/shared/useServerTable';
+import { useT } from '../../../../components/shared';
 
 // Each tab lists every code that can read its primary API (the page renders
 // read-only when a manage code is absent — Add/Edit/Delete stay gated inside).
 const TABS = [
-    { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, permissions: ['attendance.view', 'attendance.manage'] },
-    { key: 'events', label: 'Events Log', icon: ListChecks, permissions: ['attendance.view', 'attendance.manage'] },
-    { key: 'daily', label: 'Daily Summary', icon: CalendarDays, permissions: ['attendance.view', 'attendance.manage'] },
-    { key: 'shifts', label: 'Shift Definitions', icon: Timer, permissions: ['attendance.view', 'attendance.manage', 'attendance.shift.manage', 'attendance.assignment.manage'] },
-    { key: 'assignments', label: 'Shift Assignments', icon: UserCog, permissions: ['attendance.view', 'attendance.manage', 'attendance.assignment.manage'] },
-    { key: 'holidays', label: 'Holidays', icon: PartyPopper, permissions: ['attendance.view', 'attendance.manage', 'attendance.holiday.manage'] },
-    { key: 'exceptions', label: 'Exceptions', icon: AlertTriangle, permissions: ['attendance.exception.view', 'attendance.manage'] },
-    { key: 'corrections', label: 'Corrections', icon: Edit3, permissions: ['attendance.correction.view', 'attendance.manage'] },
-    { key: 'locations', label: 'Locations', icon: MapPin, permissions: ['attendance.view', 'attendance.manage', 'attendance.location.manage'] },
-    { key: 'devices', label: 'Devices', icon: HardDrive, permissions: ['attendance.view', 'attendance.manage', 'attendance.device.manage'] },
-    { key: 'timesheets', label: 'Timesheets', icon: FileSpreadsheet, permissions: ['attendance.timesheet.view', 'attendance.manage'] },
-    { key: 'queue', label: 'Sync Queue', icon: Inbox, permissions: ['attendance.sync', 'attendance.manage'] },
+    { key: 'dashboard', label: t('Dashboard'), icon: LayoutDashboard, permissions: ['attendance.view', 'attendance.manage'] },
+    { key: 'events', label: t('Events Log'), icon: ListChecks, permissions: ['attendance.view', 'attendance.manage'] },
+    { key: 'daily', label: t('Daily Summary'), icon: CalendarDays, permissions: ['attendance.view', 'attendance.manage'] },
+    { key: 'shifts', label: t('Shift Definitions'), icon: Timer, permissions: ['attendance.view', 'attendance.manage', 'attendance.shift.manage', 'attendance.assignment.manage'] },
+    { key: 'assignments', label: t('Shift Assignments'), icon: UserCog, permissions: ['attendance.view', 'attendance.manage', 'attendance.assignment.manage'] },
+    { key: 'holidays', label: t('Holidays'), icon: PartyPopper, permissions: ['attendance.view', 'attendance.manage', 'attendance.holiday.manage'] },
+    { key: 'exceptions', label: t('Exceptions'), icon: AlertTriangle, permissions: ['attendance.exception.view', 'attendance.manage'] },
+    { key: 'corrections', label: t('Corrections'), icon: Edit3, permissions: ['attendance.correction.view', 'attendance.manage'] },
+    { key: 'locations', label: t('Locations'), icon: MapPin, permissions: ['attendance.view', 'attendance.manage', 'attendance.location.manage'] },
+    { key: 'devices', label: t('Devices'), icon: HardDrive, permissions: ['attendance.view', 'attendance.manage', 'attendance.device.manage'] },
+    { key: 'timesheets', label: t('Timesheets'), icon: FileSpreadsheet, permissions: ['attendance.timesheet.view', 'attendance.manage'] },
+    { key: 'queue', label: t('Sync Queue'), icon: Inbox, permissions: ['attendance.sync', 'attendance.manage'] },
 ];
 
 function AttendanceEventsTab() {
@@ -50,6 +51,7 @@ function AttendanceDailyTab({ permissions }) {
 }
 
 export default function AttendancePage({ permissions = [], initialTab = 'dashboard' }) {
+    const t = useT();
     const canSee = (codes) => codes.some((p) => permissions.includes(p));
     const visibleTabs = TABS.filter((t) => canSee(t.permissions));
     const [activeTab, setActiveTab] = useState(
@@ -66,8 +68,8 @@ export default function AttendancePage({ permissions = [], initialTab = 'dashboa
                     <Clock className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Attendance</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Track time, manage shifts, and monitor attendance.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Attendance')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Track time, manage shifts, and monitor attendance.')}</p>
                 </div>
             </div>
 
@@ -87,7 +89,7 @@ export default function AttendancePage({ permissions = [], initialTab = 'dashboa
                                 }`}
                             >
                                 <Icon className="w-4 h-4" />
-                                {tab.label}
+                                {t(tab.label)}
                             </button>
                         );
                     })}

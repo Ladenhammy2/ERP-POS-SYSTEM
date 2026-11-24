@@ -115,7 +115,7 @@ final class PricingPolicy
 
         if ($violations) {
             throw new HttpResponseException(response()->json([
-                'message' => 'The pricing on this document exceeds your permission.',
+                'message' => __('The pricing on this document exceeds your permission.'),
                 'pricing_override_required' => true,
                 'violations' => $violations,
             ], 403));

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
-import { FormContainer } from '../../../../components/shared';
+import { FormContainer, useT } from '../../../../components/shared';
 import EmployeeForm from '../components/EmployeeForm';
 
 export default function EmployeeEditPage({ employeeId, onCancel }) {
@@ -9,13 +9,14 @@ export default function EmployeeEditPage({ employeeId, onCancel }) {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const toast = useToast();
+    const t = useT();
 
     const fetchEmployee = async () => {
         try {
             const res = await axios.get(`api/employees/${employeeId}`);
             setEmployee(res.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load employee');
+            toast.error(err.response?.data?.message || t('Failed to load employee'));
         }
     };
 
@@ -42,10 +43,10 @@ export default function EmployeeEditPage({ employeeId, onCancel }) {
             await axios.post(`api/employees/${employeeId}`, formData, {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
-            toast.success('Employee updated successfully');
+            toast.success(t('Employee updated successfully'));
             onCancel?.();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to update employee');
+            toast.error(err.response?.data?.message || t('Failed to update employee'));
         } finally {
             setSaving(false);
         }
@@ -53,10 +54,10 @@ export default function EmployeeEditPage({ employeeId, onCancel }) {
 
     return (
         <FormContainer
-            title="Edit Employee"
-            description="Update the employee's details."
+            title={t('Edit Employee')}
+            description={t('Update the employee\u2019s details.')}
             onBack={onCancel}
-            backLabel="Back to Employees"
+            backLabel={t('Back to Employees')}
             loading={loading || !employee}
         >
             <EmployeeForm

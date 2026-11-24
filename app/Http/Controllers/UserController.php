@@ -121,12 +121,12 @@ class UserController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'name', 'label' => 'Name', 'accessor' => fn($row) => $row->name],
-            ['name' => 'email', 'label' => 'Email', 'accessor' => fn($row) => $row->email],
-            ['name' => 'phone', 'label' => 'Phone', 'accessor' => fn($row) => $row->phone],
-            ['name' => 'department', 'label' => 'Department', 'accessor' => fn($row) => $row->department?->name],
-            ['name' => 'role', 'label' => 'Role', 'accessor' => fn($row) => $row->role],
-            ['name' => 'status', 'label' => 'Status', 'accessor' => fn($row) => $row->status],
+            ['name' => 'name', 'label' => __('Name'), 'accessor' => fn($row) => $row->name],
+            ['name' => 'email', 'label' => __('Email'), 'accessor' => fn($row) => $row->email],
+            ['name' => 'phone', 'label' => __('Phone'), 'accessor' => fn($row) => $row->phone],
+            ['name' => 'department', 'label' => __('Department'), 'accessor' => fn($row) => $row->department?->name],
+            ['name' => 'role', 'label' => __('Role'), 'accessor' => fn($row) => $row->role],
+            ['name' => 'status', 'label' => __('Status'), 'accessor' => fn($row) => $row->status],
         ];
     }
 
@@ -169,7 +169,7 @@ class UserController extends Controller
         // portal) gets no directory at all.
         $actor = Auth::user();
         if ($actor && ! $actor->isAdmin() && ! $actor->isSuperadmin() && $actor->permissionCodes() === []) {
-            return response()->json(['message' => 'You do not have permission to perform this action.'], 403);
+            return response()->json(['message' => __('You do not have permission to perform this action.')], 403);
         }
 
         // Employee forms ask for only-unlinked users (plus the user already
@@ -306,7 +306,7 @@ class UserController extends Controller
     {
         $actor = Auth::user();
         if ($actor && ! $actor->isAdmin() && ! $actor->isSuperadmin() && $actor->permissionCodes() === []) {
-            return response()->json(['message' => 'You do not have permission to perform this action.'], 403);
+            return response()->json(['message' => __('You do not have permission to perform this action.')], 403);
         }
 
         if ($deny = $this->assertUserInScope($user)) {
@@ -335,7 +335,7 @@ class UserController extends Controller
         // only the platform superadmin may edit/deactivate it (an unkillable
         // account is a liability if it's ever compromised).
         if ($user->email === 'admin@pay.com' && ! Auth::user()?->isSuperadmin()) {
-            return response()->json(['message' => 'The bootstrap admin can only be managed by the platform owner'], 403);
+            return response()->json(['message' => __('The bootstrap admin can only be managed by the platform owner')], 403);
         }
 
         if ($deny = $this->assertUserInScope($user)) {
@@ -547,7 +547,7 @@ class UserController extends Controller
     public function destroy(User $user): JsonResponse
     {
         if ($user->email === 'admin@pay.com' && ! Auth::user()?->isSuperadmin()) {
-            return response()->json(['message' => 'The bootstrap admin can only be managed by the platform owner'], 403);
+            return response()->json(['message' => __('The bootstrap admin can only be managed by the platform owner')], 403);
         }
 
         if ($deny = $this->assertUserInScope($user)) {
@@ -577,7 +577,7 @@ class UserController extends Controller
         });
 
         return response()->json([
-            'message' => 'User deleted successfully',
+            'message' => __('User deleted successfully'),
         ]);
     }
 
@@ -949,7 +949,7 @@ class UserController extends Controller
         }
 
         if (! $user->pending_role) {
-            return response()->json(['message' => 'No pending role change on this user.'], 422);
+            return response()->json(['message' => __('No pending role change on this user.')], 422);
         }
 
         if ($user->role_change_requested_by === Auth::id()) {
@@ -973,7 +973,7 @@ class UserController extends Controller
             // request loaded it.
             $locked = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             if (! $locked->pending_role) {
-                abort(422, 'No pending role change on this user.');
+                abort(422, __('No pending role change on this user.'));
             }
 
             $locked->forceFill([
@@ -990,7 +990,7 @@ class UserController extends Controller
         });
 
         return response()->json([
-            'message' => "Role \"{$role->name}\" approved and granted",
+            'message' => __("Role :name approved and granted", ['name' => $role->name]),
             'data' => $user->fresh()->load($this->scopedUserLoads()),
         ]);
     }
@@ -1010,7 +1010,7 @@ class UserController extends Controller
         }
 
         if (! $user->pending_role) {
-            return response()->json(['message' => 'No pending role change on this user.'], 422);
+            return response()->json(['message' => __('No pending role change on this user.')], 422);
         }
 
         $oldValues = $user->getAttributes();
@@ -1021,7 +1021,7 @@ class UserController extends Controller
             // have already consumed the pending grant.
             $locked = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             if (! $locked->pending_role) {
-                abort(422, 'No pending role change on this user.');
+                abort(422, __('No pending role change on this user.'));
             }
 
             $locked->forceFill([
@@ -1035,7 +1035,7 @@ class UserController extends Controller
         });
 
         return response()->json([
-            'message' => "Pending role \"{$pending}\" rejected",
+            'message' => __("Pending role :name rejected", ['name' => $pending]),
             'data' => $user->fresh()->load($this->scopedUserLoads()),
         ]);
     }
@@ -1048,7 +1048,7 @@ class UserController extends Controller
     public function unlock(User $user): JsonResponse
     {
         if ($user->email === 'admin@pay.com' && ! Auth::user()?->isSuperadmin()) {
-            return response()->json(['message' => 'The bootstrap admin can only be managed by the platform owner'], 403);
+            return response()->json(['message' => __('The bootstrap admin can only be managed by the platform owner')], 403);
         }
 
         if ($deny = $this->assertUserInScope($user)) {
@@ -1060,7 +1060,7 @@ class UserController extends Controller
         }
 
         if (! $user->locked_until || ! $user->locked_until->isFuture()) {
-            return response()->json(['message' => 'This account is not locked.'], 422);
+            return response()->json(['message' => __('This account is not locked.')], 422);
         }
 
         $oldValues = $user->getAttributes();
@@ -1071,7 +1071,7 @@ class UserController extends Controller
         });
 
         return response()->json([
-            'message' => "Account \"{$user->name}\" unlocked",
+            'message' => __("Account :name unlocked", ['name' => $user->name]),
             'data' => $user->fresh(),
         ]);
     }
@@ -1096,7 +1096,7 @@ class UserController extends Controller
             'user_agent' => request()->userAgent(),
         ]);
 
-        return response()->json(['message' => 'Forbidden: ' . $reason . '.'], 403);
+        return response()->json(['message' => __('Forbidden: ') . $reason . '.'], 403);
     }
 
     private function logAudit(string $action, ?User $user, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null): void

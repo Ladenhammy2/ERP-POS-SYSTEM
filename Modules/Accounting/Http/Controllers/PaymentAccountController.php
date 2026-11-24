@@ -84,7 +84,7 @@ class PaymentAccountController extends Controller
         return $this->post($request, $validated, 'deposit', [
             ['account_id' => (int) $validated['account_id'], 'debit' => (float) $validated['amount']],
             ['account_id' => (int) $validated['credit_account_id'], 'credit' => (float) $validated['amount']],
-        ], 'Deposit posted successfully');
+        ], __('Deposit posted successfully'));
     }
 
     /**
@@ -120,7 +120,7 @@ class PaymentAccountController extends Controller
         return $this->post($request, $validated, 'withdrawal', [
             ['account_id' => (int) $validated['debit_account_id'], 'debit' => (float) $validated['amount']],
             ['account_id' => (int) $validated['account_id'], 'credit' => (float) $validated['amount']],
-        ], 'Withdrawal posted successfully', guardBalance: true);
+        ], __('Withdrawal posted successfully'), guardBalance: true);
     }
 
     /**
@@ -213,7 +213,7 @@ class PaymentAccountController extends Controller
                     'payment_date' => optional($r->return_date)->toDateString(),
                     'branch_id' => $r->branch_id,
                     'branch_name' => $r->branch?->name,
-                    'current_account' => $defaultId ? ($accountNames[$defaultId] ?? null) : 'Suspense',
+                    'current_account' => $defaultId ? ($accountNames[$defaultId] ?? null) : __('Suspense'),
                 ]);
             });
 
@@ -358,8 +358,8 @@ class PaymentAccountController extends Controller
 
         return response()->json([
             'message' => $journal
-                ? ($accountId ? 'Payment account linked and journal reposted.' : 'Payment account cleared; journal reposted to the method default.')
-                : 'Account updated, but the journal could not be reposted (closed period?) — it is flagged in the integrity monitor.',
+                ? ($accountId ? __('Payment account linked and journal reposted.') : __('Payment account cleared; journal reposted to the method default.'))
+                : __('Account updated, but the journal could not be reposted (closed period?) — it is flagged in the integrity monitor.'),
             'data' => [
                 'source_type' => $sourceType,
                 'source_id' => $payment->id,
@@ -386,7 +386,7 @@ class PaymentAccountController extends Controller
 
         if ($existing = Idempotent::existing(Journal::class, $request)) {
             return response()->json([
-                'message' => 'Correction already posted.',
+                'message' => __('Correction already posted.'),
                 'data' => $existing->load('lines.account:id,account_number,name'),
                 'deduplicated' => true,
             ]);
@@ -415,7 +415,7 @@ class PaymentAccountController extends Controller
             ->value('id');
 
         if (! $suspenseAccountId) {
-            return response()->json(['message' => 'No suspense account found.'], 422);
+            return response()->json(['message' => __('No suspense account found.')], 422);
         }
 
         $net = (float) JournalLine::withoutGlobalScopes()
@@ -425,7 +425,7 @@ class PaymentAccountController extends Controller
             ->value('net');
 
         if (abs($net) <= 0.0001) {
-            return response()->json(['message' => 'No suspense balance to reclassify.'], 422);
+            return response()->json(['message' => __('No suspense balance to reclassify.')], 422);
         }
 
         $targetId = (int) $validated['account_id'];
@@ -472,7 +472,7 @@ class PaymentAccountController extends Controller
         );
 
         return response()->json([
-            'message' => 'Suspense reclassified and journal posted.',
+            'message' => __('Suspense reclassified and journal posted.'),
             'data' => $correction->load('lines.account:id,account_number,name'),
         ]);
     }
@@ -542,20 +542,20 @@ class PaymentAccountController extends Controller
     private function sourceLabel(string $sourceType): string
     {
         return [
-            'pos_sale' => 'POS Sale',
-            'pos_sale_payment' => 'Sale Payment',
-            'sales_return' => 'Sales Return',
-            'goods_received' => 'Goods Received',
-            'purchase_payment' => 'Purchase Payment',
-            'expense' => 'Expense Accrual',
-            'expense_payment' => 'Expense Payment',
-            'stock_adjustment' => 'Stock Adjustment',
-            'payslip_accrual' => 'Payslip Accrual',
-            'payslip_payment' => 'Payslip Payment',
-            'pos_register_movement' => 'Register Movement',
-            'pos_register_variance' => 'Register Variance',
-            'advance_salary' => 'Advance Salary',
-            'journal_reversal' => 'Journal Reversal',
+            'pos_sale' => __('POS Sale'),
+            'pos_sale_payment' => __('Sale Payment'),
+            'sales_return' => __('Sales Return'),
+            'goods_received' => __('Goods Received'),
+            'purchase_payment' => __('Purchase Payment'),
+            'expense' => __('Expense Accrual'),
+            'expense_payment' => __('Expense Payment'),
+            'stock_adjustment' => __('Stock Adjustment'),
+            'payslip_accrual' => __('Payslip Accrual'),
+            'payslip_payment' => __('Payslip Payment'),
+            'pos_register_movement' => __('Register Movement'),
+            'pos_register_variance' => __('Register Variance'),
+            'advance_salary' => __('Advance Salary'),
+            'journal_reversal' => __('Journal Reversal'),
         ][$sourceType] ?? $sourceType;
     }
 
@@ -591,12 +591,14 @@ class PaymentAccountController extends Controller
             $branchId = BranchScope::writableBranchId($request, session('current_branch_id'));
         }
         if (BranchScope::accessibleIds() !== null && $branchId === null) {
-            return response()->json(['message' => 'Select a branch before posting ' . $sourceType . 's.'], 422);
+            return response()->json(['message' => __('Select a branch before posting :what.', [
+                'what' => ['deposit' => __('deposits'), 'withdrawal' => __('withdrawals'), 'transfer' => __('transfers')][$sourceType] ?? $sourceType,
+            ])], 422);
         }
 
         if ($existing = Idempotent::existing(Journal::class, $request)) {
             return response()->json([
-                'message' => ucfirst($sourceType) . ' already saved as draft — it posts once approved',
+                'message' => __(':type already saved as draft — it posts once approved', ['type' => ucfirst($sourceType)]),
                 'data' => $existing->load('lines.account:id,account_number,name'),
                 'deduplicated' => true,
             ], 200);

@@ -24,7 +24,7 @@ class DeviceAuthMiddleware
         $apiKey = $request->header('X-Device-Key');
 
         if (!$apiKey) {
-            return response()->json(['message' => 'Missing device API key'], 401);
+            return response()->json(['message' => __('Missing device API key')], 401);
         }
 
         // Looked up by secret — company scoping doesn't apply (the api_key
@@ -35,7 +35,7 @@ class DeviceAuthMiddleware
             ->first();
 
         if (!$device) {
-            return response()->json(['message' => 'Invalid or inactive device'], 401);
+            return response()->json(['message' => __('Invalid or inactive device')], 401);
         }
 
         $request->merge(['_device_id' => $device->id, '_device_company_id' => $device->company_id]);

@@ -429,7 +429,7 @@ class OfflineSyncController extends Controller
             ? PosRegister::find($item['register_id'])
             : PosRegister::getActiveForUser($branchId ?: null);
         if (! $register) {
-            return response()->json(['message' => 'Register not found for this item.'], 422);
+            return response()->json(['message' => __('Register not found for this item.')], 422);
         }
 
         $controller = app(PosRegisterController::class);

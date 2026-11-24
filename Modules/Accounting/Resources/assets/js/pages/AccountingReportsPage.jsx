@@ -5,18 +5,8 @@ import {
     DataTable, FilterDropdown, KpiCard, AsyncSelect,
     DateRangePicker, DateChooser,
     useCurrencyFormatter, useCompanySettings, useDateFormatter, useToast,
-    useServerTable,
+    useServerTable, useT,
 } from '@shared';
-
-const REPORT_TABS = [
-    { key: 'trial_balance', label: 'Trial Balance', icon: Scale },
-    { key: 'profit_loss', label: 'Profit & Loss', icon: TrendingUp },
-    { key: 'balance_sheet', label: 'Balance Sheet', icon: Landmark },
-    { key: 'ledger', label: 'General Ledger', icon: ScrollText },
-    { key: 'ar_ageing', label: 'AR Ageing', icon: HandCoins },
-    { key: 'ap_ageing', label: 'AP Ageing', icon: Truck },
-    { key: 'cash_flow', label: 'Cash Flow', icon: Waves },
-];
 
 const TYPE_BADGE = {
     asset: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
@@ -28,6 +18,16 @@ const TYPE_BADGE = {
 
 export default function AccountingReportsPage({ permissions = [], ledgerRequest = null, onLedgerRequestHandled }) {
     const toast = useToast();
+    const t = useT();
+    const REPORT_TABS = [
+        { key: 'trial_balance', label: t('Trial Balance'), icon: Scale },
+        { key: 'profit_loss', label: t('Profit & Loss'), icon: TrendingUp },
+        { key: 'balance_sheet', label: t('Balance Sheet'), icon: Landmark },
+        { key: 'ledger', label: t('General Ledger'), icon: ScrollText },
+        { key: 'ar_ageing', label: t('AR Ageing'), icon: HandCoins },
+        { key: 'ap_ageing', label: t('AP Ageing'), icon: Truck },
+        { key: 'cash_flow', label: t('Cash Flow'), icon: Waves },
+    ];
     const { formatCurrency } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
     const { formatDate } = useDateFormatter();
@@ -123,7 +123,7 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
         }
 
         if (!req) { setLoading(false); return; }
-        req.catch(() => toast.error('Failed to load report'))
+        req.catch(() => toast.error(t('Failed to load report')))
             .finally(() => setLoading(false));
     }, [tab, from, to, asOf, branchId, ageingView, ageingContactId, cfAccountId, toast]);
 
@@ -196,7 +196,7 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
     }, [tab]);
 
     const filterConfig = useMemo(() => [
-        { key: 'branch_id', label: 'Branch', asyncOptions: { endpoint: 'api/branches/search', valueKey: 'id', labelKey: 'name' } },
+        { key: 'branch_id', label: t('Branch'), asyncOptions: { endpoint: 'api/branches/search', valueKey: 'id', labelKey: 'name' } },
     ], []);
 
     const filterValues = useMemo(() => ({ branch_id: branchId ? String(branchId) : '' }), [branchId]);
@@ -204,11 +204,11 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
     // ── columns ──────────────────────────────────────────────────────────
 
     const tbColumns = useMemo(() => [
-        { key: 'account_number', label: 'Code', sortable: true, render: (r) => <span className="font-mono whitespace-nowrap">{r.account_number}</span> },
-        { key: 'name', label: 'Account', sortable: true, render: (r) => <span className="whitespace-nowrap">{r.name}</span> },
-        { key: 'account_type', label: 'Type', className: 'text-center', render: (r) => <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium capitalize ${TYPE_BADGE[r.account_type] || ''}`}>{r.account_type}</span> },
-        { key: 'balance_debit', label: 'Debit', sortable: true, className: 'text-right', render: (r) => <span className="font-medium whitespace-nowrap">{formatCurrency(r.balance_debit, currencyCode)}</span> },
-        { key: 'balance_credit', label: 'Credit', sortable: true, className: 'text-right', render: (r) => <span className="font-medium whitespace-nowrap">{formatCurrency(r.balance_credit, currencyCode)}</span> },
+        { key: 'account_number', label: t('Code'), sortable: true, render: (r) => <span className="font-mono whitespace-nowrap">{r.account_number}</span> },
+        { key: 'name', label: t('Account'), sortable: true, render: (r) => <span className="whitespace-nowrap">{r.name}</span> },
+        { key: 'account_type', label: t('Type'), className: 'text-center', render: (r) => <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium capitalize ${TYPE_BADGE[r.account_type] || ''}`}>{t(r.account_type)}</span> },
+        { key: 'balance_debit', label: t('Debit'), sortable: true, className: 'text-right', render: (r) => <span className="font-medium whitespace-nowrap">{formatCurrency(r.balance_debit, currencyCode)}</span> },
+        { key: 'balance_credit', label: t('Credit'), sortable: true, className: 'text-right', render: (r) => <span className="font-medium whitespace-nowrap">{formatCurrency(r.balance_credit, currencyCode)}</span> },
     ], [formatCurrency, currencyCode]);
 
     const tbTotals = useMemo(() => ({
@@ -217,24 +217,24 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
     }), [tb.totals, formatCurrency, currencyCode]);
 
     const plColumns = useMemo(() => [
-        { key: 'account_number', label: 'Code', render: (r) => <span className="font-mono whitespace-nowrap">{r.account_number}</span> },
-        { key: 'name', label: 'Account', render: (r) => <span className="whitespace-nowrap">{r.name}</span> },
-        { key: 'amount', label: 'Amount', className: 'text-right', render: (r) => <span className="font-medium whitespace-nowrap">{formatCurrency(r.amount, currencyCode)}</span> },
+        { key: 'account_number', label: t('Code'), render: (r) => <span className="font-mono whitespace-nowrap">{r.account_number}</span> },
+        { key: 'name', label: t('Account'), render: (r) => <span className="whitespace-nowrap">{r.name}</span> },
+        { key: 'amount', label: t('Amount'), className: 'text-right', render: (r) => <span className="font-medium whitespace-nowrap">{formatCurrency(r.amount, currencyCode)}</span> },
     ], [formatCurrency, currencyCode]);
 
     const bsColumns = plColumns;
 
     // Running-balance statement — chronological order only, no column sorting.
     const ledgerColumns = useMemo(() => [
-        { key: 'entry_date', label: 'Date', sortable: false, format: 'date' },
-        { key: 'journal_no', label: 'Journal', sortable: false, render: (r) => <span className="font-mono whitespace-nowrap">{r.journal_no}</span> },
-        { key: 'source_type', label: 'Source', sortable: false, render: (r) => <span className="text-xs capitalize whitespace-nowrap">{(r.source_type || 'manual').replace(/_/g, ' ')}</span> },
-        { key: 'reference_number', label: 'Ref', sortable: false, render: (r) => <span className="text-xs font-mono">{r.reference_number || '—'}</span> },
-        { key: 'account', label: 'Account', sortable: false, render: (r) => <span className="text-xs whitespace-nowrap">{r.account || '—'}</span> },
-        { key: 'memo', label: 'Memo', sortable: false, render: (r) => <span className="text-xs text-slate-500">{r.memo || '—'}</span> },
-        { key: 'debit', label: 'Debit', sortable: false, className: 'text-right', render: (r) => <span className="whitespace-nowrap">{r.debit > 0 ? formatCurrency(r.debit, currencyCode) : ''}</span> },
-        { key: 'credit', label: 'Credit', sortable: false, className: 'text-right', render: (r) => <span className="whitespace-nowrap">{r.credit > 0 ? formatCurrency(r.credit, currencyCode) : ''}</span> },
-        { key: 'balance', label: 'Balance', sortable: false, className: 'text-right', render: (r) => <span className="font-medium whitespace-nowrap">{formatCurrency(r.balance, currencyCode)}</span> },
+        { key: 'entry_date', label: t('Date'), sortable: false, format: 'date' },
+        { key: 'journal_no', label: t('Journal'), sortable: false, render: (r) => <span className="font-mono whitespace-nowrap">{r.journal_no}</span> },
+        { key: 'source_type', label: t('Source'), sortable: false, render: (r) => <span className="text-xs capitalize whitespace-nowrap">{t((r.source_type || 'manual').replace(/_/g, ' '))}</span> },
+        { key: 'reference_number', label: t('Ref'), sortable: false, render: (r) => <span className="text-xs font-mono">{r.reference_number || '—'}</span> },
+        { key: 'account', label: t('Account'), sortable: false, render: (r) => <span className="text-xs whitespace-nowrap">{r.account || '—'}</span> },
+        { key: 'memo', label: t('Memo'), sortable: false, render: (r) => <span className="text-xs text-slate-500">{r.memo || '—'}</span> },
+        { key: 'debit', label: t('Debit'), sortable: false, className: 'text-right', render: (r) => <span className="whitespace-nowrap">{r.debit > 0 ? formatCurrency(r.debit, currencyCode) : ''}</span> },
+        { key: 'credit', label: t('Credit'), sortable: false, className: 'text-right', render: (r) => <span className="whitespace-nowrap">{r.credit > 0 ? formatCurrency(r.credit, currencyCode) : ''}</span> },
+        { key: 'balance', label: t('Balance'), sortable: false, className: 'text-right', render: (r) => <span className="font-medium whitespace-nowrap">{formatCurrency(r.balance, currencyCode)}</span> },
     ], [formatCurrency, currencyCode, formatDate]);
 
     // ── ageing columns ──────────────────────────────────────────────────
@@ -254,15 +254,15 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
         return [
             { key: 'contact_name', label: contactLabel, sortable: true, render: (r) => <span className="font-medium whitespace-nowrap">{r.contact_name}</span> },
             ...bucketCols,
-            { key: 'total_due', label: 'Total Due', sortable: true, className: 'text-right', render: (r) => <span className="font-semibold whitespace-nowrap">{formatCurrency(r.total_due, currencyCode)}</span> },
+            { key: 'total_due', label: t('Total Due'), sortable: true, className: 'text-right', render: (r) => <span className="font-semibold whitespace-nowrap">{formatCurrency(r.total_due, currencyCode)}</span> },
         ];
     }, [ageing?.buckets, contactLabel, formatCurrency, currencyCode]);
 
     const ageingSummaryTotals = useMemo(() => {
         if (!ageing?.totals) return null;
-        const t = { contact_name: () => 'Total', total_due: () => formatCurrency(ageing.totals.total_due, currencyCode) };
-        (ageing.buckets || []).forEach((b) => { t[`bucket_${b.key}`] = () => formatCurrency(ageing.totals[b.key] ?? 0, currencyCode); });
-        return t;
+        const totalsMap = { contact_name: () => t('Total'), total_due: () => formatCurrency(ageing.totals.total_due, currencyCode) };
+        (ageing.buckets || []).forEach((b) => { totalsMap[`bucket_${b.key}`] = () => formatCurrency(ageing.totals[b.key] ?? 0, currencyCode); });
+        return totalsMap;
     }, [ageing, formatCurrency, currencyCode]);
 
     const BUCKET_BADGE = {
@@ -274,21 +274,21 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
     };
 
     const ageingDetailColumns = useMemo(() => [
-        { key: 'doc_date', label: 'Date', sortable: true, format: 'date' },
-        { key: 'ref', label: 'Ref #', render: (r) => <span className="font-mono whitespace-nowrap">{r.ref}</span> },
+        { key: 'doc_date', label: t('Date'), sortable: true, format: 'date' },
+        { key: 'ref', label: t('Ref #'), render: (r) => <span className="font-mono whitespace-nowrap">{r.ref}</span> },
         { key: 'contact_name', label: contactLabel, sortable: true, render: (r) => <span className="whitespace-nowrap">{r.contact_name}</span> },
-        { key: 'due_date', label: 'Due Date', sortable: true, format: 'date' },
-        { key: 'days_overdue', label: 'Age', sortable: true, className: 'text-center', render: (r) => <span className="whitespace-nowrap">{r.days_overdue > 0 ? `${r.days_overdue}d` : '—'}</span> },
-        { key: 'amount', label: 'Amount', className: 'text-right', render: (r) => <span className="whitespace-nowrap">{formatCurrency(r.amount, currencyCode)}</span> },
-        { key: 'paid', label: 'Paid', className: 'text-right', render: (r) => <span className="whitespace-nowrap">{formatCurrency(r.paid, currencyCode)}</span> },
-        { key: 'balance', label: 'Balance', sortable: true, className: 'text-right', render: (r) => <span className="font-semibold whitespace-nowrap">{formatCurrency(r.balance, currencyCode)}</span> },
-        { key: 'bucket', label: 'Status', render: (r) => <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${BUCKET_BADGE[r.bucket] || ''}`}>{r.bucket_label}</span> },
+        { key: 'due_date', label: t('Due Date'), sortable: true, format: 'date' },
+        { key: 'days_overdue', label: t('Age'), sortable: true, className: 'text-center', render: (r) => <span className="whitespace-nowrap">{r.days_overdue > 0 ? t('{n}d', { n: r.days_overdue }) : '—'}</span> },
+        { key: 'amount', label: t('Amount'), className: 'text-right', render: (r) => <span className="whitespace-nowrap">{formatCurrency(r.amount, currencyCode)}</span> },
+        { key: 'paid', label: t('Paid'), className: 'text-right', render: (r) => <span className="whitespace-nowrap">{formatCurrency(r.paid, currencyCode)}</span> },
+        { key: 'balance', label: t('Balance'), sortable: true, className: 'text-right', render: (r) => <span className="font-semibold whitespace-nowrap">{formatCurrency(r.balance, currencyCode)}</span> },
+        { key: 'bucket', label: t('Status'), render: (r) => <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${BUCKET_BADGE[r.bucket] || ''}`}>{t(r.bucket_label)}</span> },
     ], [contactLabel, formatCurrency, currencyCode]);
 
     const ageingDetailTotals = useMemo(() => {
         if (!ageing?.totals) return null;
         return {
-            doc_date: () => 'Total',
+            doc_date: () => t('Total'),
             amount: () => formatCurrency(ageing.totals.amount, currencyCode),
             paid: () => formatCurrency(ageing.totals.paid, currencyCode),
             balance: () => formatCurrency(ageing.totals.balance, currencyCode),
@@ -298,19 +298,19 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
     // ── cash flow columns ───────────────────────────────────────────────
 
     const cfAccountColumns = useMemo(() => [
-        { key: 'account_number', label: 'Code', render: (r) => <span className="font-mono whitespace-nowrap">{r.account_number}</span> },
-        { key: 'name', label: 'Account', sortable: true, render: (r) => <span className="whitespace-nowrap">{r.name}</span> },
-        { key: 'opening', label: 'Opening', className: 'text-right', render: (r) => <span className="whitespace-nowrap">{formatCurrency(r.opening, currencyCode)}</span> },
-        { key: 'inflow', label: 'Money In', sortable: true, className: 'text-right', render: (r) => <span className="text-green-600 dark:text-green-400 whitespace-nowrap">{formatCurrency(r.inflow, currencyCode)}</span> },
-        { key: 'outflow', label: 'Money Out', sortable: true, className: 'text-right', render: (r) => <span className="text-red-500 whitespace-nowrap">{formatCurrency(r.outflow, currencyCode)}</span> },
-        { key: 'net', label: 'Net', sortable: true, className: 'text-right', render: (r) => <span className={`font-medium whitespace-nowrap ${r.net < 0 ? 'text-red-500' : ''}`}>{formatCurrency(r.net, currencyCode)}</span> },
-        { key: 'closing', label: 'Closing', className: 'text-right', render: (r) => <span className="font-semibold whitespace-nowrap">{formatCurrency(r.closing, currencyCode)}</span> },
+        { key: 'account_number', label: t('Code'), render: (r) => <span className="font-mono whitespace-nowrap">{r.account_number}</span> },
+        { key: 'name', label: t('Account'), sortable: true, render: (r) => <span className="whitespace-nowrap">{r.name}</span> },
+        { key: 'opening', label: t('Opening'), className: 'text-right', render: (r) => <span className="whitespace-nowrap">{formatCurrency(r.opening, currencyCode)}</span> },
+        { key: 'inflow', label: t('Money In'), sortable: true, className: 'text-right', render: (r) => <span className="text-green-600 dark:text-green-400 whitespace-nowrap">{formatCurrency(r.inflow, currencyCode)}</span> },
+        { key: 'outflow', label: t('Money Out'), sortable: true, className: 'text-right', render: (r) => <span className="text-red-500 whitespace-nowrap">{formatCurrency(r.outflow, currencyCode)}</span> },
+        { key: 'net', label: t('Net'), sortable: true, className: 'text-right', render: (r) => <span className={`font-medium whitespace-nowrap ${r.net < 0 ? 'text-red-500' : ''}`}>{formatCurrency(r.net, currencyCode)}</span> },
+        { key: 'closing', label: t('Closing'), className: 'text-right', render: (r) => <span className="font-semibold whitespace-nowrap">{formatCurrency(r.closing, currencyCode)}</span> },
     ], [formatCurrency, currencyCode]);
 
     const cfAccountTotals = useMemo(() => {
         if (!cf?.totals) return null;
         return {
-            name: () => 'Total',
+            name: () => t('Total'),
             opening: () => formatCurrency(cf.totals.opening, currencyCode),
             inflow: () => formatCurrency(cf.totals.inflow, currencyCode),
             outflow: () => formatCurrency(cf.totals.outflow, currencyCode),
@@ -320,16 +320,16 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
     }, [cf, formatCurrency, currencyCode]);
 
     const cfCategoryColumns = useMemo(() => [
-        { key: 'label', label: 'Category', sortable: true, render: (r) => <span className="whitespace-nowrap">{r.label}</span> },
-        { key: 'inflow', label: 'Money In', sortable: true, className: 'text-right', render: (r) => <span className="text-green-600 dark:text-green-400 whitespace-nowrap">{formatCurrency(r.inflow, currencyCode)}</span> },
-        { key: 'outflow', label: 'Money Out', sortable: true, className: 'text-right', render: (r) => <span className="text-red-500 whitespace-nowrap">{formatCurrency(r.outflow, currencyCode)}</span> },
-        { key: 'net', label: 'Net', sortable: true, className: 'text-right', render: (r) => <span className={`font-medium whitespace-nowrap ${r.net < 0 ? 'text-red-500' : ''}`}>{formatCurrency(r.net, currencyCode)}</span> },
+        { key: 'label', label: t('Category'), sortable: true, render: (r) => <span className="whitespace-nowrap">{r.label}</span> },
+        { key: 'inflow', label: t('Money In'), sortable: true, className: 'text-right', render: (r) => <span className="text-green-600 dark:text-green-400 whitespace-nowrap">{formatCurrency(r.inflow, currencyCode)}</span> },
+        { key: 'outflow', label: t('Money Out'), sortable: true, className: 'text-right', render: (r) => <span className="text-red-500 whitespace-nowrap">{formatCurrency(r.outflow, currencyCode)}</span> },
+        { key: 'net', label: t('Net'), sortable: true, className: 'text-right', render: (r) => <span className={`font-medium whitespace-nowrap ${r.net < 0 ? 'text-red-500' : ''}`}>{formatCurrency(r.net, currencyCode)}</span> },
     ], [formatCurrency, currencyCode]);
 
     const cfCategoryTotals = useMemo(() => {
         if (!cf?.totals) return null;
         return {
-            label: () => 'Total',
+            label: () => t('Total'),
             inflow: () => formatCurrency(cf.totals.inflow, currencyCode),
             outflow: () => formatCurrency(cf.totals.outflow, currencyCode),
             net: () => formatCurrency(cf.totals.net, currencyCode),
@@ -337,20 +337,20 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
     }, [cf, formatCurrency, currencyCode]);
 
     const cfDetailColumns = useMemo(() => [
-        { key: 'entry_date', label: 'Date', sortable: true, format: 'date' },
-        { key: 'journal_no', label: 'Journal', render: (r) => <span className="font-mono whitespace-nowrap">{r.journal_no}</span> },
-        { key: 'category', label: 'Category', sortable: true, render: (r) => <span className="text-xs whitespace-nowrap">{r.category}</span> },
-        { key: 'reference_number', label: 'Ref', render: (r) => <span className="text-xs font-mono">{r.reference_number || '—'}</span> },
-        { key: 'account', label: 'Account', render: (r) => <span className="text-xs whitespace-nowrap">{r.account}</span> },
-        { key: 'memo', label: 'Memo', render: (r) => <span className="text-xs text-slate-500">{r.memo || '—'}</span> },
-        { key: 'money_in', label: 'Money In', sortable: true, className: 'text-right', render: (r) => <span className="text-green-600 dark:text-green-400 whitespace-nowrap">{r.money_in > 0 ? formatCurrency(r.money_in, currencyCode) : ''}</span> },
-        { key: 'money_out', label: 'Money Out', sortable: true, className: 'text-right', render: (r) => <span className="text-red-500 whitespace-nowrap">{r.money_out > 0 ? formatCurrency(r.money_out, currencyCode) : ''}</span> },
+        { key: 'entry_date', label: t('Date'), sortable: true, format: 'date' },
+        { key: 'journal_no', label: t('Journal'), render: (r) => <span className="font-mono whitespace-nowrap">{r.journal_no}</span> },
+        { key: 'category', label: t('Category'), sortable: true, render: (r) => <span className="text-xs whitespace-nowrap">{r.category}</span> },
+        { key: 'reference_number', label: t('Ref'), render: (r) => <span className="text-xs font-mono">{r.reference_number || '—'}</span> },
+        { key: 'account', label: t('Account'), render: (r) => <span className="text-xs whitespace-nowrap">{r.account}</span> },
+        { key: 'memo', label: t('Memo'), render: (r) => <span className="text-xs text-slate-500">{r.memo || '—'}</span> },
+        { key: 'money_in', label: t('Money In'), sortable: true, className: 'text-right', render: (r) => <span className="text-green-600 dark:text-green-400 whitespace-nowrap">{r.money_in > 0 ? formatCurrency(r.money_in, currencyCode) : ''}</span> },
+        { key: 'money_out', label: t('Money Out'), sortable: true, className: 'text-right', render: (r) => <span className="text-red-500 whitespace-nowrap">{r.money_out > 0 ? formatCurrency(r.money_out, currencyCode) : ''}</span> },
     ], [formatCurrency, currencyCode]);
 
     const cfDetailTotals = useMemo(() => {
         if (!cf?.totals) return null;
         return {
-            journal_no: () => 'Total',
+            journal_no: () => t('Total'),
             money_in: () => formatCurrency(cf.totals.inflow, currencyCode),
             money_out: () => formatCurrency(cf.totals.outflow, currencyCode),
         };
@@ -376,7 +376,7 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
                             <td className="py-1.5 text-right font-medium">{formatCurrency(r.amount, currencyCode)}</td>
                         </tr>
                     ))}
-                    {(!rows || rows.length === 0) && <tr><td className="py-3 text-sm text-slate-400">No activity in this period.</td></tr>}
+                    {(!rows || rows.length === 0) && <tr><td className="py-3 text-sm text-slate-400">{t('No activity in this period.')}</td></tr>}
                 </tbody>
             </table>
         </div>
@@ -385,20 +385,20 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
     return (
         <div className="space-y-6">
             <div>
-                <h1 className="text-2xl font-bold text-gray-800 dark:text-white mb-1">Financial Reports</h1>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Trial balance, profit &amp; loss, balance sheet and per-account ledgers</p>
+                <h1 className="text-2xl font-bold text-gray-800 dark:text-white mb-1">{t('Financial Reports')}</h1>
+                <p className="text-sm text-slate-500 dark:text-slate-400">{t('Trial balance, profit & loss, balance sheet and per-account ledgers')}</p>
             </div>
 
             <div className="border-b border-slate-200 dark:border-slate-700">
                 <nav className="flex flex-wrap gap-1">
-                    {REPORT_TABS.map((t) => {
-                        const Icon = t.icon;
-                        const active = tab === t.key;
+                    {REPORT_TABS.map((tabDef) => {
+                        const Icon = tabDef.icon;
+                        const active = tab === tabDef.key;
                         return (
-                            <button key={t.key} onClick={() => setTab(t.key)}
+                            <button key={tabDef.key} onClick={() => setTab(tabDef.key)}
                                 className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${active ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}>
                                 <Icon className="w-4 h-4" />
-                                {t.label}
+                                {tabDef.label}
                             </button>
                         );
                     })}
@@ -411,7 +411,7 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
                         <DateRangePicker startDate={from} endDate={to} onChange={(s, e) => { setFrom(s || ''); setTo(e || ''); }} />
                     ) : (
                         <div className="flex items-center gap-2">
-                            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">As of</label>
+                            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('As of')}</label>
                             <DateChooser value={asOf} onChange={setAsOf} buttonClassName="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
                         </div>
                     )}
@@ -421,19 +421,19 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
             <FilterDropdown variant="section" storageKey={`accounting:report-filters:${tab}`} filters={filterConfig} values={filterValues} onChange={(v) => setBranchId(v.branch_id || '')} onClear={() => setBranchId('')} />
 
             {tab === 'trial_balance' && (
-                <DataTable title="Trial Balance" columns={tbColumns} data={tb.data} loading={loading} searchable exportable permissions={permissions} exportFilename="trial-balance" totals={tbTotals} showAddedOn={false} emptyMessage="No posted journal activity in this period." actions={<DateRangePicker startDate={from} endDate={to} onChange={(s, e) => { setFrom(s || ''); setTo(e || ''); }} />} />
+                <DataTable title={t('Trial Balance')} columns={tbColumns} data={tb.data} loading={loading} searchable exportable permissions={permissions} exportFilename="trial-balance" totals={tbTotals} showAddedOn={false} emptyMessage={t('No posted journal activity in this period.')} actions={<DateRangePicker startDate={from} endDate={to} onChange={(s, e) => { setFrom(s || ''); setTo(e || ''); }} />} />
             )}
 
             {tab === 'profit_loss' && pl && (
                 <div className="space-y-6">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <KpiCard title="Total Income" value={formatCurrency(pl.total_income, currencyCode)} icon={TrendingUp} color="green" />
-                        <KpiCard title="Total Expenses" value={formatCurrency(pl.total_expenses, currencyCode)} icon={Scale} color="red" />
-                        <KpiCard title="Net Profit" value={formatCurrency(pl.net_profit, currencyCode)} icon={Landmark} color={pl.net_profit >= 0 ? 'indigo' : 'red'} />
+                        <KpiCard title={t('Total Income')} value={formatCurrency(pl.total_income, currencyCode)} icon={TrendingUp} color="green" />
+                        <KpiCard title={t('Total Expenses')} value={formatCurrency(pl.total_expenses, currencyCode)} icon={Scale} color="red" />
+                        <KpiCard title={t('Net Profit')} value={formatCurrency(pl.net_profit, currencyCode)} icon={Landmark} color={pl.net_profit >= 0 ? 'indigo' : 'red'} />
                     </div>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        {plSection('Income', pl.income, pl.total_income, 'text-green-600 dark:text-green-400')}
-                        {plSection('Expenses', pl.expenses, pl.total_expenses, 'text-red-600 dark:text-red-400')}
+                        {plSection(t('Income'), pl.income, pl.total_income, 'text-green-600 dark:text-green-400')}
+                        {plSection(t('Expenses'), pl.expenses, pl.total_expenses, 'text-red-600 dark:text-red-400')}
                     </div>
                 </div>
             )}
@@ -441,17 +441,17 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
             {tab === 'balance_sheet' && bs && (
                 <div className="space-y-6">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <KpiCard title="Assets" value={formatCurrency(bs.total_assets, currencyCode)} icon={Landmark} color="blue" />
-                        <KpiCard title="Liabilities" value={formatCurrency(bs.total_liabilities, currencyCode)} icon={Scale} color="red" />
-                        <KpiCard title="Equity" value={formatCurrency(bs.total_equity, currencyCode)} icon={TrendingUp} color="purple" />
+                        <KpiCard title={t('Assets')} value={formatCurrency(bs.total_assets, currencyCode)} icon={Landmark} color="blue" />
+                        <KpiCard title={t('Liabilities')} value={formatCurrency(bs.total_liabilities, currencyCode)} icon={Scale} color="red" />
+                        <KpiCard title={t('Equity')} value={formatCurrency(bs.total_equity, currencyCode)} icon={TrendingUp} color="purple" />
                     </div>
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                        {plSection(`Assets`, bs.assets, bs.total_assets, 'text-blue-600 dark:text-blue-400')}
-                        {plSection('Liabilities', bs.liabilities, bs.total_liabilities, 'text-red-600 dark:text-red-400')}
-                        {plSection('Equity', bs.equity, bs.total_equity, 'text-purple-600 dark:text-purple-400')}
+                        {plSection(t('Assets'), bs.assets, bs.total_assets, 'text-blue-600 dark:text-blue-400')}
+                        {plSection(t('Liabilities'), bs.liabilities, bs.total_liabilities, 'text-red-600 dark:text-red-400')}
+                        {plSection(t('Equity'), bs.equity, bs.total_equity, 'text-purple-600 dark:text-purple-400')}
                     </div>
                     <div className={`text-sm font-medium ${Math.abs(bs.total_assets - bs.total_liabilities - bs.total_equity) < 0.01 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                        Assets − (Liabilities + Equity) = {formatCurrency(bs.total_assets - bs.total_liabilities - bs.total_equity, currencyCode)}
+                        {t('Assets − (Liabilities + Equity) = {amount}', { amount: formatCurrency(bs.total_assets - bs.total_liabilities - bs.total_equity, currencyCode) })}
                     </div>
                 </div>
             )}
@@ -460,13 +460,13 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
                 <div className="space-y-4">
                     {ledger?.account && (
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                            <KpiCard title={ledger.account.account_number !== '—' ? `${ledger.account.account_number} — ${ledger.account.name}` : ledger.account.name} value={ledger.account.account_type} icon={ScrollText} color="indigo" />
-                            <KpiCard title="Opening Balance" value={formatCurrency(ledger.opening_balance, currencyCode)} icon={Scale} color="blue" />
-                            <KpiCard title="Closing Balance" value={formatCurrency(ledger.closing_balance, currencyCode)} icon={Landmark} color="green" />
+                            <KpiCard title={ledger.account.account_number !== '—' ? `${ledger.account.account_number} — ${ledger.account.name}` : ledger.account.name} value={t(ledger.account.account_type)} icon={ScrollText} color="indigo" />
+                            <KpiCard title={t('Opening Balance')} value={formatCurrency(ledger.opening_balance, currencyCode)} icon={Scale} color="blue" />
+                            <KpiCard title={t('Closing Balance')} value={formatCurrency(ledger.closing_balance, currencyCode)} icon={Landmark} color="green" />
                         </div>
                     )}
                     <DataTable
-                        title="Ledger Entries"
+                        title={t('Ledger Entries')}
                         columns={ledgerColumns}
                         {...ledgerTable.tableProps}
                         searchable
@@ -474,13 +474,13 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
                         permissions={permissions}
                         exportFilename="general-ledger"
                         showAddedOn={false}
-                        emptyMessage={(ledgerAccountId || ledgerSubType) ? 'No ledger entries in this window.' : 'Select an account to view its ledger.'}
+                        emptyMessage={(ledgerAccountId || ledgerSubType) ? t('No ledger entries in this window.') : t('Select an account to view its ledger.')}
                         actions={
                             <div className="flex items-center gap-2">
                                 {ledgerSubType ? (
                                     <span className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50 dark:bg-indigo-900/30 dark:border-indigo-800 text-sm font-medium text-indigo-700 dark:text-indigo-300">
-                                        Sub-type: {ledgerSubType.name}
-                                        <button onClick={() => setLedgerSubType(null)} className="text-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-200" title="Back to account picker">×</button>
+                                        {t('Sub-type:')} {ledgerSubType.name}
+                                        <button onClick={() => setLedgerSubType(null)} className="text-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-200" title={t('Back to account picker')}>×</button>
                                     </span>
                                 ) : (
                                     <div className="w-64">
@@ -490,7 +490,7 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
                                             options={accounts}
                                             valueKey="id"
                                             itemLabel={(a) => `${a.account_number} — ${a.name}`}
-                                            placeholder="Select account"
+                                            placeholder={t('Select account')}
                                         />
                                     </div>
                                 )}
@@ -503,7 +503,7 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
 
             {(tab === 'ar_ageing' || tab === 'ap_ageing') && (
                 <DataTable
-                    title={`${isAr ? 'Accounts Receivable' : 'Accounts Payable'} Ageing — ${ageingView === 'summary' ? 'Summary' : 'Details'} (as of ${formatDate(asOf)})`}
+                    title={t('{type} Ageing — {view} (as of {date})', { type: t(isAr ? 'Accounts Receivable' : 'Accounts Payable'), view: (ageingView === 'summary' ? t('Summary') : t('Details')), date: formatDate(asOf) })}
                     columns={ageingView === 'summary' ? ageingSummaryColumns : ageingDetailColumns}
                     {...ageingTable.tableProps}
                     searchable
@@ -512,26 +512,26 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
                     exportFilename={`${isAr ? 'ar' : 'ap'}-ageing-${ageingView}`}
                     totals={ageingView === 'summary' ? ageingSummaryTotals : ageingDetailTotals}
                     showAddedOn={false}
-                    emptyMessage={`No outstanding ${isAr ? 'customer invoices' : 'supplier bills'} as of this date.`}
+                    emptyMessage={(isAr ? t('No outstanding customer invoices as of this date.') : t('No outstanding supplier bills as of this date.'))}
                     rowActions={ageingView === 'summary' ? (row) => [{
-                        label: 'View Details',
+                        label: t('View Details'),
                         icon: ScrollText,
                         onClick: () => viewDetailsForContact(row),
                     }] : undefined}
                     actions={
                         <div className="flex flex-wrap items-center gap-2">
                             <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
-                                {['summary', 'details'].map((v) => (
+                                {[['summary', t('Summary')], ['details', t('Details')]].map(([v, l]) => (
                                     <button key={v} onClick={() => setAgeingView(v)}
-                                        className={`px-3 py-2 text-xs font-medium capitalize ${ageingView === v ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-                                        {v}
+                                        className={`px-3 py-2 text-xs font-medium ${ageingView === v ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
+                                        {l}
                                     </button>
                                 ))}
                             </div>
                             {ageingContactId ? (
                                 <span className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50 dark:bg-indigo-900/30 dark:border-indigo-800 text-sm font-medium text-indigo-700 dark:text-indigo-300">
-                                    {contactLabel}: {ageingContactName || `#${ageingContactId}`}
-                                    <button onClick={() => { setAgeingContactId(''); setAgeingContactName(''); }} className="text-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-200" title="Clear filter">×</button>
+                                    {t(contactLabel)}: {ageingContactName || `#${ageingContactId}`}
+                                    <button onClick={() => { setAgeingContactId(''); setAgeingContactName(''); }} className="text-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-200" title={t('Clear filter')}>×</button>
                                 </span>
                             ) : (
                                 <div className="w-56">
@@ -542,12 +542,12 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
                                         onChange={(v, item) => { setAgeingContactId(v || ''); setAgeingContactName(item ? (item.name || '') : ''); }}
                                         valueKey="id"
                                         itemLabel={(i) => i.name}
-                                        placeholder={`Filter ${contactLabel.toLowerCase()}`}
+                                        placeholder={t('Filter {contact}', { contact: t(contactLabel) })}
                                     />
                                 </div>
                             )}
                             <div className="flex items-center gap-2">
-                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">As of</label>
+                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('As of')}</label>
                                 <DateChooser value={asOf} onChange={setAsOf} buttonClassName="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
                             </div>
                         </div>
@@ -558,15 +558,15 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
             {tab === 'cash_flow' && (
                 <div className="space-y-6">
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-                        <KpiCard title="Opening" value={formatCurrency(cf?.totals?.opening ?? 0, currencyCode)} icon={Landmark} color="blue" />
-                        <KpiCard title="Money In" value={formatCurrency(cf?.totals?.inflow ?? 0, currencyCode)} icon={TrendingUp} color="green" />
-                        <KpiCard title="Money Out" value={formatCurrency(cf?.totals?.outflow ?? 0, currencyCode)} icon={Scale} color="red" />
-                        <KpiCard title="Net Flow" value={formatCurrency(cf?.totals?.net ?? 0, currencyCode)} icon={Waves} color={(cf?.totals?.net ?? 0) >= 0 ? 'indigo' : 'red'} />
-                        <KpiCard title="Closing" value={formatCurrency(cf?.totals?.closing ?? 0, currencyCode)} icon={Landmark} color="indigo" />
+                        <KpiCard title={t('Opening')} value={formatCurrency(cf?.totals?.opening ?? 0, currencyCode)} icon={Landmark} color="blue" />
+                        <KpiCard title={t('Money In')} value={formatCurrency(cf?.totals?.inflow ?? 0, currencyCode)} icon={TrendingUp} color="green" />
+                        <KpiCard title={t('Money Out')} value={formatCurrency(cf?.totals?.outflow ?? 0, currencyCode)} icon={Scale} color="red" />
+                        <KpiCard title={t('Net Flow')} value={formatCurrency(cf?.totals?.net ?? 0, currencyCode)} icon={Waves} color={(cf?.totals?.net ?? 0) >= 0 ? 'indigo' : 'red'} />
+                        <KpiCard title={t('Closing')} value={formatCurrency(cf?.totals?.closing ?? 0, currencyCode)} icon={Landmark} color="indigo" />
                     </div>
 
                     <DataTable
-                        title={`Cash Flow — ${cfView === 'accounts' ? 'By Account' : cfView === 'categories' ? 'By Category' : 'Transactions'}`}
+                        title={t('Cash Flow — {view}', { view: t(cfView === 'accounts' ? 'By Account' : cfView === 'categories' ? 'By Category' : 'Transactions') })}
                         columns={cfView === 'accounts' ? cfAccountColumns : cfView === 'categories' ? cfCategoryColumns : cfDetailColumns}
                         {...(cfView === 'details'
                             ? cfTable.tableProps
@@ -577,11 +577,11 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
                         exportFilename={`cash-flow-${cfView}`}
                         totals={cfView === 'accounts' ? cfAccountTotals : cfView === 'categories' ? cfCategoryTotals : cfDetailTotals}
                         showAddedOn={false}
-                        emptyMessage="No cash movements in this period."
+                        emptyMessage={t('No cash movements in this period.')}
                         actions={
                             <div className="flex flex-wrap items-center gap-2">
                                 <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
-                                    {[['accounts', 'By Account'], ['categories', 'By Category'], ['details', 'Transactions']].map(([v, l]) => (
+                                    {[['accounts', t('By Account')], ['categories', t('By Category')], ['details', t('Transactions')]].map(([v, l]) => (
                                         <button key={v} onClick={() => setCfView(v)}
                                             className={`px-3 py-2 text-xs font-medium ${cfView === v ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
                                             {l}
@@ -593,7 +593,7 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
                                     onChange={(e) => setCfAccountId(e.target.value)}
                                     className="px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                 >
-                                    <option value="">All payment accounts</option>
+                                    <option value="">{t('All payment accounts')}</option>
                                     {paymentAccounts.map((a) => (
                                         <option key={a.id} value={a.id}>{a.account_number} — {a.name}</option>
                                     ))}

@@ -29,13 +29,14 @@ class AccountingPostingFailedNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage())
-            ->subject("Accounting posting failed: {$this->failure->source_type} #{$this->failure->source_id}")
-            ->greeting("Hello {$notifiable->name},")
-            ->line("A journal could not be posted for **{$this->failure->source_type} #{$this->failure->source_id}** "
-                . "(company {$this->failure->company_id}). The source record was saved, but the ledger "
-                . "is now missing its journal entry.")
-            ->line("**Error:** {$this->failure->error}")
-            ->line('Open Accounting → Integrity to review the failure and repost it once the cause is fixed.');
+            ->subject(__('Accounting posting failed: :type #:id', ['type' => $this->failure->source_type, 'id' => $this->failure->source_id]))
+            ->greeting(__('Hello :name,', ['name' => $notifiable->name]))
+            ->line(__('A journal could not be posted for **:type #:id** (company :company). The source record was saved, but the ledger is now missing its journal entry.', [
+                    'type' => $this->failure->source_type, 'id' => $this->failure->source_id,
+                    'company' => $this->failure->company_id,
+                ]))
+            ->line(__('**Error:** :error', ['error' => $this->failure->error]))
+            ->line(__('Open Accounting → Integrity to review the failure and repost it once the cause is fixed.'));
     }
 
     public function toArray(object $notifiable): array

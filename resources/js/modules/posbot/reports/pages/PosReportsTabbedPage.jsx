@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useT } from '../../../../components/shared';
 import {
     BarChart, ShoppingCart, CreditCard, Layers, Wallet, Receipt, Users, Truck,
     SlidersHorizontal, Package, PackagePlus, Boxes, ClipboardList, Scale, Lock, PackageX,
@@ -24,26 +25,27 @@ import TaxReportPage from './TaxReportPage';
 import ReportPlaceholderPage from './ReportPlaceholderPage';
 
 const TABS = [
-    { key: 'sales', label: 'Sales Report', icon: ShoppingCart, permission: 'pos_reports.sales' },
-    { key: 'purchases', label: 'Purchases Report', icon: CreditCard, permission: 'pos_reports.purchases' },
-    { key: 'batch_expiry', label: 'Batch & Expiry', icon: Layers, permission: 'pos_reports.batch_expiry' },
-    { key: 'purchase_payment', label: 'Purchase Payment', icon: Wallet, permission: 'pos_reports.purchase_payment' },
-    { key: 'sale_payment', label: 'Sale Payment', icon: Receipt, permission: 'pos_reports.sale_payment' },
-    { key: 'customer', label: 'Customer', icon: Users, permission: 'customers.reports' },
-    { key: 'supplier', label: 'Supplier', icon: Truck, permission: 'suppliers.reports' },
-    { key: 'adjustment', label: 'Adjustment Report', icon: SlidersHorizontal, permission: 'pos_reports.adjustment' },
-    { key: 'product_sale', label: 'Product Sale Report', icon: Package, permission: 'pos_reports.product_sale' },
-    { key: 'product_trend', label: 'Trending Products', icon: TrendingUp, permission: 'pos_reports.product_trend' },
-    { key: 'product_purchase', label: 'Product Purchase Report', icon: PackagePlus, permission: 'pos_reports.product_purchase' },
-    { key: 'product', label: 'Product Report', icon: ClipboardList, permission: 'pos_reports.product' },
-    { key: 'stock', label: 'Stock Report', icon: Boxes, permission: 'pos_reports.stock' },
-    { key: 'dead_stock', label: 'Dead Stock', icon: PackageX, permission: 'pos_reports.dead_stock' },
-    { key: 'profit_loss', label: 'Profit & Loss', icon: Scale, permission: 'pos_reports.profit_loss' },
-    { key: 'tax', label: 'Tax Report', icon: Percent, permission: 'pos_reports.tax' },
-    { key: 'registry', label: 'Registry Report', icon: Lock, permission: 'pos_reports.registry' },
+    { key: 'sales', label: t('Sales Report'), icon: ShoppingCart, permission: 'pos_reports.sales' },
+    { key: 'purchases', label: t('Purchases Report'), icon: CreditCard, permission: 'pos_reports.purchases' },
+    { key: 'batch_expiry', label: t('Batch & Expiry'), icon: Layers, permission: 'pos_reports.batch_expiry' },
+    { key: 'purchase_payment', label: t('Purchase Payment'), icon: Wallet, permission: 'pos_reports.purchase_payment' },
+    { key: 'sale_payment', label: t('Sale Payment'), icon: Receipt, permission: 'pos_reports.sale_payment' },
+    { key: 'customer', label: t('Customer'), icon: Users, permission: 'customers.reports' },
+    { key: 'supplier', label: t('Supplier'), icon: Truck, permission: 'suppliers.reports' },
+    { key: 'adjustment', label: t('Adjustment Report'), icon: SlidersHorizontal, permission: 'pos_reports.adjustment' },
+    { key: 'product_sale', label: t('Product Sale Report'), icon: Package, permission: 'pos_reports.product_sale' },
+    { key: 'product_trend', label: t('Trending Products'), icon: TrendingUp, permission: 'pos_reports.product_trend' },
+    { key: 'product_purchase', label: t('Product Purchase Report'), icon: PackagePlus, permission: 'pos_reports.product_purchase' },
+    { key: 'product', label: t('Product Report'), icon: ClipboardList, permission: 'pos_reports.product' },
+    { key: 'stock', label: t('Stock Report'), icon: Boxes, permission: 'pos_reports.stock' },
+    { key: 'dead_stock', label: t('Dead Stock'), icon: PackageX, permission: 'pos_reports.dead_stock' },
+    { key: 'profit_loss', label: t('Profit & Loss'), icon: Scale, permission: 'pos_reports.profit_loss' },
+    { key: 'tax', label: t('Tax Report'), icon: Percent, permission: 'pos_reports.tax' },
+    { key: 'registry', label: t('Registry Report'), icon: Lock, permission: 'pos_reports.registry' },
 ];
 
 export default function PosReportsTabbedPage({ initialTab = 'sales', onViewCustomer, onViewSupplier, permissions = [] }) {
+    const t = useT();
     const visibleTabs = useMemo(() => {
         return TABS.filter((tab) => !tab.permission || permissions.includes(tab.permission));
     }, [permissions]);
@@ -77,8 +79,8 @@ export default function PosReportsTabbedPage({ initialTab = 'sales', onViewCusto
                     <BarChart className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">POS Reports</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">View and export sales, purchases, payment, and inventory reports.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('POS Reports')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('View and export sales, purchases, payment, and inventory reports.')}</p>
                 </div>
             </div>
 
@@ -98,7 +100,7 @@ export default function PosReportsTabbedPage({ initialTab = 'sales', onViewCusto
                                 }`}
                             >
                                 <Icon className="w-4 h-4" />
-                                {tab.label}
+                                {t(tab.label)}
                             </button>
                         );
                     })}

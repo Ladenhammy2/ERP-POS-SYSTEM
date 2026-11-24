@@ -19,7 +19,7 @@ class CrmPortalAuth
         $contactId = $request->session()->get('crm_contact_id');
 
         if (! $contactId) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return response()->json(['message' => __('Unauthenticated.')], 401);
         }
 
         $login = CrmContactLogin::where('contact_id', $contactId)
@@ -29,7 +29,7 @@ class CrmPortalAuth
         if (! $login) {
             $request->session()->forget('crm_contact_id');
 
-            return response()->json(['message' => 'Portal access is disabled.'], 403);
+            return response()->json(['message' => __('Portal access is disabled.')], 403);
         }
 
         // Password was reset after this session started — kill it.
@@ -38,7 +38,7 @@ class CrmPortalAuth
             $request->session()->forget('crm_contact_id');
             $request->session()->forget('crm_portal_pwd_stamp');
 
-            return response()->json(['message' => 'Your password was changed — please log in again.'], 403);
+            return response()->json(['message' => __('Your password was changed — please log in again.')], 403);
         }
 
         $request->attributes->set('crm_contact_id', (int) $contactId);

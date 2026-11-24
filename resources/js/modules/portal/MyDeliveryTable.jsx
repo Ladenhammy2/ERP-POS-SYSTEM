@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import DataTable from '../../components/shared/DataTable';
 import DeleteConfirmation from '../../components/shared/DeleteConfirmation';
 import Button from '../../components/shared/Button';
-import { useCurrencyFormatter, useDateFormatter } from '../../components/shared';
+import { useCurrencyFormatter, useDateFormatter, useT } from '../../components/shared';
 import { StatusBadge, PriorityBadge } from '../hrmbot/delivery/components/deliveryStatus';
 import { Pencil, Trash2, Plus, Eye, Send, Ban, MapPin } from 'lucide-react';
 
 export default function MyDeliveryTable({ deliveries, onNew, onEdit, onView, onDelete, onSubmitApproval, onCancel, loading }) {
+    const t = useT();
     const [deleting, setDeleting] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
     const { formatCurrency } = useCurrencyFormatter();
@@ -26,26 +27,26 @@ export default function MyDeliveryTable({ deliveries, onNew, onEdit, onView, onD
 
     const rowActions = (row) => [
         {
-            label: 'View',
+            label: t('View'),
             icon: Eye,
             onClick: () => onView?.(row),
         },
         {
-            label: 'Submit for Approval',
+            label: t('Submit for Approval'),
             icon: Send,
             variant: 'warning',
             show: ['draft', 'rejected'].includes(row.status),
             onClick: () => onSubmitApproval?.(row),
         },
         {
-            label: 'Edit',
+            label: t('Edit'),
             icon: Pencil,
             variant: 'indigo',
             show: ['draft', 'rejected'].includes(row.status),
             onClick: () => onEdit?.(row),
         },
         {
-            label: 'Delete',
+            label: t('Delete'),
             icon: Trash2,
             variant: 'danger',
             show: ['draft', 'rejected', 'cancelled'].includes(row.status),
@@ -53,7 +54,7 @@ export default function MyDeliveryTable({ deliveries, onNew, onEdit, onView, onD
             onClick: () => requestDelete(row),
         },
         {
-            label: 'Cancel',
+            label: t('Cancel'),
             icon: Ban,
             variant: 'danger',
             show: !['delivered', 'completed', 'cancelled'].includes(row.status) && !['draft', 'rejected'].includes(row.status),
@@ -64,7 +65,7 @@ export default function MyDeliveryTable({ deliveries, onNew, onEdit, onView, onD
     const columns = [
         {
             key: 'delivery_number',
-            label: 'Delivery #',
+            label: t('Delivery #'),
             sortable: true,
             render: (row) => (
                 <div className="font-mono text-xs text-gray-700 dark:text-slate-300">{row.delivery_number}</div>
@@ -72,13 +73,13 @@ export default function MyDeliveryTable({ deliveries, onNew, onEdit, onView, onD
         },
         {
             key: 'title',
-            label: 'Title',
+            label: t('Title'),
             sortable: true,
             render: (row) => row.title || <span className="text-gray-400">—</span>,
         },
         {
             key: 'route',
-            label: 'Route',
+            label: t('Route'),
             sortable: false,
             render: (row) => (
                 <div className="text-xs text-gray-600 dark:text-slate-400 max-w-xs">
@@ -96,31 +97,31 @@ export default function MyDeliveryTable({ deliveries, onNew, onEdit, onView, onD
         },
         {
             key: 'priority',
-            label: 'Priority',
+            label: t('Priority'),
             sortable: true,
             render: (row) => <PriorityBadge value={row.priority} />,
         },
         {
             key: 'cost',
-            label: 'Cost',
+            label: t('Cost'),
             sortable: true,
             render: (row) => row.cost ? formatCurrency(row.cost, row.cost_currency) : <span className="text-gray-400">—</span>,
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => <StatusBadge status={row.status} />,
         },
         {
             key: 'requested_date',
-            label: 'Requested',
+            label: t('Requested'),
             sortable: true,
             render: (row) => formatDate(row.requested_date) || <span className="text-gray-400">—</span>,
         },
         {
             key: 'actions',
-            label: 'Actions',
+            label: t('Actions'),
             sortable: false,
             render: (row) => <DataTable.ActionMenu actions={rowActions} row={row} />,
         },
@@ -129,20 +130,20 @@ export default function MyDeliveryTable({ deliveries, onNew, onEdit, onView, onD
     return (
         <>
             <DataTable
-                title="My Deliveries"
+                title={t('My Deliveries')}
                 columns={columns}
                 data={deliveries}
                 loading={loading}
                 exportFilename="my-deliveries"
                 actions={
-                    <Button onClick={onNew} icon={Plus} variant="primary">New Delivery Request</Button>
+                    <Button onClick={onNew} icon={Plus} variant="primary">{t('New Delivery Request')}</Button>
                 }
             />
             {!!itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title="Delete delivery?"
-                    message={`Are you sure you want to delete delivery ${itemToDelete.delivery_number}?`}
+                    title={t('Delete delivery?')}
+                    message={t('Are you sure you want to delete delivery {number}?', { number: itemToDelete.delivery_number })}
                     onConfirm={handleConfirmDelete}
                     onCancel={closeConfirm}
                     loading={deleting === itemToDelete?.id}

@@ -21,18 +21,18 @@ class SupplierReportController extends Controller
     protected function detailExportColumns(): array
     {
         return [
-            ['key' => 'name', 'label' => 'Supplier'],
-            ['key' => 'code', 'label' => 'Code'],
-            ['key' => 'type', 'label' => 'Type'],
-            ['key' => 'contact_person', 'label' => 'Contact'],
-            ['key' => 'phone', 'label' => 'Phone'],
-            ['key' => 'branch.name', 'label' => 'Branch'],
-            ['label' => 'Status', 'value' => fn ($row) => ! empty($row['is_active']) ? 'Active' : 'Inactive'],
-            ['key' => 'lead_time_days', 'label' => 'Lead Time'],
+            ['key' => 'name', 'label' => __('Supplier')],
+            ['key' => 'code', 'label' => __('Code')],
+            ['key' => 'type', 'label' => __('Type')],
+            ['key' => 'contact_person', 'label' => __('Contact')],
+            ['key' => 'phone', 'label' => __('Phone')],
+            ['key' => 'branch.name', 'label' => __('Branch')],
+            ['label' => __('Status'), 'value' => fn ($row) => ! empty($row['is_active']) ? 'Active' : 'Inactive'],
+            ['key' => 'lead_time_days', 'label' => __('Lead Time')],
             ['key' => 'total_pos', 'label' => 'POs'],
-            ['key' => 'total_spend', 'label' => 'Spend', 'format' => 'money'],
-            ['key' => 'total_outstanding', 'label' => 'Outstanding', 'format' => 'money'],
-            ['key' => 'last_po_date', 'label' => 'Last PO', 'format' => 'date'],
+            ['key' => 'total_spend', 'label' => __('Spend'), 'format' => 'money'],
+            ['key' => 'total_outstanding', 'label' => __('Outstanding'), 'format' => 'money'],
+            ['key' => 'last_po_date', 'label' => __('Last PO'), 'format' => 'date'],
         ];
     }
     /**
@@ -197,8 +197,8 @@ class SupplierReportController extends Controller
 
         // Active vs inactive (pie)
         $statusDist = collect([
-            ['label' => 'Active', 'value' => (clone $query)->where('is_active', true)->count()],
-            ['label' => 'Inactive', 'value' => (clone $query)->where('is_active', false)->count()],
+            ['label' => __('Active'), 'value' => (clone $query)->where('is_active', true)->count()],
+            ['label' => __('Inactive'), 'value' => (clone $query)->where('is_active', false)->count()],
         ])->filter(fn ($r) => $r['value'] > 0)->values();
 
         // Top 5 suppliers by spend (bar)
@@ -260,12 +260,14 @@ class SupplierReportController extends Controller
         if (!$dateFrom) $dateFrom = now()->startOfYear()->toDateString();
         if (!$dateTo) $dateTo = now()->endOfYear()->toDateString();
 
+        $sqlite = DB::connection()->getDriverName() === 'sqlite';
         switch ($groupBy) {
             case 'daily': $dateFormat = '%Y-%m-%d'; break;
-            case 'weekly': $dateFormat = '%x-W%v'; break;
+            case 'weekly': $dateFormat = $sqlite ? '%Y-W%W' : '%x-W%v'; break;
             case 'yearly': $dateFormat = '%Y'; break;
             default: $dateFormat = '%Y-%m'; break;
         }
+        $periodSql = $sqlite ? "strftime('{$dateFormat}', purchase_orders.order_date)" : "DATE_FORMAT(purchase_orders.order_date, '{$dateFormat}')";
 
         $allPeriods = $this->generatePeriodRange($dateFrom, $dateTo, $groupBy);
 
@@ -279,7 +281,7 @@ class SupplierReportController extends Controller
                 ->whereIn('purchase_order_items.purchase_order_id', $poIds)
                 ->where('purchase_order_items.received_qty', '>', 0)
                 ->join('purchase_orders', 'purchase_orders.id', '=', 'purchase_order_items.purchase_order_id')
-                ->selectRaw("DATE_FORMAT(purchase_orders.order_date, '{$dateFormat}') as period")
+                ->selectRaw("{$periodSql} as period")
                 ->selectRaw('SUM(purchase_order_items.line_total * CASE WHEN purchase_order_items.received_qty >= purchase_order_items.ordered_qty THEN 1 ELSE purchase_order_items.received_qty * 1.0 / NULLIF(purchase_order_items.ordered_qty, 0) END) as total')
                 ->groupBy('period')
                 ->orderBy('period')
@@ -315,7 +317,8 @@ class SupplierReportController extends Controller
                 break;
             case 'weekly':
                 $cursor = $start->copy()->startOfWeek();
-                while ($cursor->lte($end)) { $periods[] = $cursor->format('o-\WW'); $cursor->addWeek(); }
+                $weekFormat = DB::connection()->getDriverName() === 'sqlite' ? 'Y-\WW' : 'o-\WW';
+                while ($cursor->lte($end)) { $periods[] = $cursor->format($weekFormat); $cursor->addWeek(); }
                 break;
             case 'yearly':
                 $cursor = $start->copy()->startOfYear();
@@ -494,7 +497,9 @@ class SupplierReportController extends Controller
             $payStats = $statsQuery
                 ->select('purchase_orders.supplier_id')
                 ->selectRaw('MAX(purchase_payments.payment_date) as last_payment_date')
-                ->selectRaw('AVG(DATEDIFF(purchase_payments.payment_date, purchase_orders.order_date)) as avg_days')
+                ->selectRaw(DB::connection()->getDriverName() === 'sqlite'
+                    ? 'AVG(julianday(purchase_payments.payment_date) - julianday(purchase_orders.order_date)) as avg_days'
+                    : 'AVG(DATEDIFF(purchase_payments.payment_date, purchase_orders.order_date)) as avg_days')
                 ->groupBy('purchase_orders.supplier_id')
                 ->get()
                 ->keyBy('supplier_id');

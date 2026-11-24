@@ -44,7 +44,7 @@ class DeviceEventController extends Controller
         ], $request->ip());
 
         return response()->json([
-            'message' => "Ingest completed: {$result['ingested']} ingested, {$result['rejected']} rejected",
+            'message' => __('Ingest completed: :p1 ingested, :p2 rejected', ['p1' => $result['ingested'], 'p2' => $result['rejected']]),
             ...$result,
         ]);
     }
@@ -100,12 +100,12 @@ class DeviceEventController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'name', 'label' => 'Name', 'value' => fn($row) => $row->name],
-            ['name' => 'device_type', 'label' => 'Type', 'value' => fn($row) => $row->device_type],
-            ['name' => 'serial_number', 'label' => 'Serial', 'value' => fn($row) => $row->serial_number],
-            ['name' => 'location', 'label' => 'Location', 'value' => fn($row) => $row->location?->name],
-            ['name' => 'last_seen_at', 'label' => 'Last Seen', 'value' => fn($row) => $row->last_seen_at, 'format' => 'datetime'],
-            ['name' => 'is_active', 'label' => 'Status', 'value' => fn($row) => $row->is_active ? 'Active' : 'Inactive'],
+            ['name' => 'name', 'label' => __('Name'), 'value' => fn($row) => $row->name],
+            ['name' => 'device_type', 'label' => __('Type'), 'value' => fn($row) => $row->device_type],
+            ['name' => 'serial_number', 'label' => __('Serial'), 'value' => fn($row) => $row->serial_number],
+            ['name' => 'location', 'label' => __('Location'), 'value' => fn($row) => $row->location?->name],
+            ['name' => 'last_seen_at', 'label' => __('Last Seen'), 'value' => fn($row) => $row->last_seen_at, 'format' => 'datetime'],
+            ['name' => 'is_active', 'label' => __('Status'), 'value' => fn($row) => $row->is_active ? 'Active' : 'Inactive'],
         ];
     }
 
@@ -133,7 +133,7 @@ class DeviceEventController extends Controller
         $device->load('location');
 
         return response()->json([
-            'message' => 'Device registered successfully',
+            'message' => __('Device registered successfully'),
             'data' => $device,
             // Shown once — api_key is hidden from every other response.
             'api_key' => $validated['api_key'],
@@ -152,7 +152,7 @@ class DeviceEventController extends Controller
         });
 
         return response()->json([
-            'message' => 'Device key regenerated — update the device configuration; the previous key is now invalid.',
+            'message' => __('Device key regenerated — update the device configuration; the previous key is now invalid.'),
             'api_key' => $apiKey,
         ]);
     }
@@ -177,7 +177,7 @@ class DeviceEventController extends Controller
         $attendanceDevice->load('location');
 
         return response()->json([
-            'message' => 'Device updated successfully',
+            'message' => __('Device updated successfully'),
             'data' => $attendanceDevice->fresh(),
         ]);
     }
@@ -193,14 +193,14 @@ class DeviceEventController extends Controller
                 "Deleted attendance device \"{$attendanceDevice->name}\"");
         });
 
-        return response()->json(['message' => 'Device deleted successfully']);
+        return response()->json(['message' => __('Device deleted successfully')]);
     }
 
     public function heartbeat(AttendanceDevice $attendanceDevice): JsonResponse
     {
         $attendanceDevice->update(['last_seen_at' => now()]);
 
-        return response()->json(['message' => 'Heartbeat received']);
+        return response()->json(['message' => __('Heartbeat received')]);
     }
 
     private function logAudit(string $action, ?AttendanceDevice $device, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null, ?string $description = null): void

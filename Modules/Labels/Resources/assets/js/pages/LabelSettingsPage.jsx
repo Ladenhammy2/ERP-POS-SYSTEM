@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { Plus, Pencil, Trash2, Star, ArrowLeft, Save, Settings2 } from 'lucide-react';
-import { Button, DataTable, DeleteConfirmation, FormLabel, FormSection, useToast } from '@shared';
+import { Button, DataTable, DeleteConfirmation, FormLabel, FormSection, useToast, useT } from '@shared';
 import { BARCODE_TYPES } from '../lib/barcodes';
 
 const inputCls = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-sm text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
@@ -25,6 +25,7 @@ const EMPTY_FORM = {
 
 export default function LabelSettingsPage({ permissions = [] }) {
     const toast = useToast();
+    const t = useT();
     const [settings, setSettings] = useState([]);
     const [loading, setLoading] = useState(true);
     const [view, setView] = useState('list'); // list | form
@@ -40,7 +41,7 @@ export default function LabelSettingsPage({ permissions = [] }) {
             const res = await axios.get('labels/api/settings');
             setSettings(res.data.data || []);
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Failed to load label settings');
+            toast.error(e.response?.data?.message || t('Failed to load label settings'));
         } finally {
             setLoading(false);
         }
@@ -87,16 +88,16 @@ export default function LabelSettingsPage({ permissions = [] }) {
             }
             if (editing) {
                 await axios.put(`labels/api/settings/${editing.id}`, payload);
-                toast.success('Label setting updated.');
+                toast.success(t('Label setting updated.'));
             } else {
                 await axios.post('labels/api/settings', payload);
-                toast.success('Label setting created.');
+                toast.success(t('Label setting created.'));
             }
             setView('list');
             setEditing(null);
             await load();
         } catch (e) {
-            const msg = e.response?.data?.message || 'Failed to save label setting';
+            const msg = e.response?.data?.message || t('Failed to save label setting');
             const errs = e.response?.data?.errors ? Object.values(e.response.data.errors).flat().join(' ') : '';
             toast.error(errs ? `${msg} ${errs}` : msg);
         } finally {
@@ -107,21 +108,21 @@ export default function LabelSettingsPage({ permissions = [] }) {
     const setDefault = async (row) => {
         try {
             await axios.post(`labels/api/settings/${row.id}/default`);
-            toast.success(`"${row.name}" is now the default.`);
+            toast.success(t('"{name}" is now the default.', { name: row.name }));
             load();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Failed to set default');
+            toast.error(e.response?.data?.message || t('Failed to set default'));
         }
     };
 
     const destroy = async () => {
         try {
             await axios.delete(`labels/api/settings/${deleting.id}`);
-            toast.success('Label setting deleted.');
+            toast.success(t('Label setting deleted.'));
             setDeleting(null);
             load();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Failed to delete label setting');
+            toast.error(e.response?.data?.message || t('Failed to delete label setting'));
         }
     };
 
@@ -136,52 +137,52 @@ export default function LabelSettingsPage({ permissions = [] }) {
         return (
             <div className="space-y-6">
                 <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-semibold text-gray-800 dark:text-white">{editing ? `Edit — ${editing.name}` : 'New Barcode Setting'}</h3>
+                    <h3 className="text-lg font-semibold text-gray-800 dark:text-white">{editing ? t('Edit — {name}', { name: editing.name }) : t('New Barcode Setting')}</h3>
                     <Button variant="secondary" size="sm" onClick={() => setView('list')}>
-                        <ArrowLeft className="w-4 h-4 mr-1" /> Back
+                        <ArrowLeft className="w-4 h-4 mr-1 rtl:rotate-180" /> {t('Back')}
                     </Button>
                 </div>
 
-                <FormSection title="Preset" icon={Settings2} columns={2}>
+                <FormSection title={t('Preset')} icon={Settings2} columns={2}>
                     <div>
-                        <FormLabel>Setting name</FormLabel>
-                        <input type="text" value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. 20 Labels per Sheet" className={`${inputCls} mt-1.5`} />
+                        <FormLabel>{t('Setting name')}</FormLabel>
+                        <input type="text" value={form.name} onChange={(e) => set('name', e.target.value)} placeholder={t('e.g. 20 Labels per Sheet')} className={`${inputCls} mt-1.5`} />
                     </div>
                     <div>
-                        <FormLabel>Description</FormLabel>
+                        <FormLabel>{t('Description')}</FormLabel>
                         <input type="text" value={form.description} onChange={(e) => set('description', e.target.value)} className={`${inputCls} mt-1.5`} />
                     </div>
                     <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
                         <input type="checkbox" checked={form.is_continuous} onChange={(e) => set('is_continuous', e.target.checked)} className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
-                        Continuous feed / thermal roll (no fixed sheet size)
+                        {t('Continuous feed / thermal roll (no fixed sheet size)')}
                     </label>
                     <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
                         <input type="checkbox" checked={form.is_default} onChange={(e) => set('is_default', e.target.checked)} className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
-                        Default preset
+                        {t('Default preset')}
                     </label>
                     <div>
-                        <FormLabel>Barcode type</FormLabel>
+                        <FormLabel>{t('Barcode type')}</FormLabel>
                         <select value={form.barcode_type} onChange={(e) => set('barcode_type', e.target.value)} className={`${inputCls} mt-1.5`}>
-                            {BARCODE_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                            {BARCODE_TYPES.map((bt) => <option key={bt.value} value={bt.value}>{t(bt.label)}</option>)}
                         </select>
                     </div>
                 </FormSection>
 
-                <FormSection title="Sticker & paper (inches)" icon={Settings2} columns={4}>
-                    {num('width', 'Sticker width *')}
-                    {num('height', 'Sticker height *')}
-                    {!form.is_continuous && num('paper_width', 'Paper width *')}
-                    {!form.is_continuous && num('paper_height', 'Paper height *')}
-                    {!form.is_continuous && num('stickers_in_one_row', 'Stickers per row', '1')}
-                    {!form.is_continuous && num('top_margin', 'Top margin')}
-                    {!form.is_continuous && num('left_margin', 'Left margin')}
-                    {!form.is_continuous && num('row_distance', 'Row gap')}
-                    {!form.is_continuous && num('col_distance', 'Column gap')}
+                <FormSection title={t('Sticker & paper (inches)')} icon={Settings2} columns={4}>
+                    {num('width', t('Sticker width *'))}
+                    {num('height', t('Sticker height *'))}
+                    {!form.is_continuous && num('paper_width', t('Paper width *'))}
+                    {!form.is_continuous && num('paper_height', t('Paper height *'))}
+                    {!form.is_continuous && num('stickers_in_one_row', t('Stickers per row'), '1')}
+                    {!form.is_continuous && num('top_margin', t('Top margin'))}
+                    {!form.is_continuous && num('left_margin', t('Left margin'))}
+                    {!form.is_continuous && num('row_distance', t('Row gap'))}
+                    {!form.is_continuous && num('col_distance', t('Column gap'))}
                 </FormSection>
 
                 <div className="flex justify-end">
                     <Button variant="primary" size="sm" onClick={save} disabled={saving}>
-                        <Save className="w-4 h-4 mr-1" /> {saving ? 'Saving…' : 'Save'}
+                        <Save className="w-4 h-4 mr-1" /> {saving ? t('Saving…') : t('Save')}
                     </Button>
                 </div>
             </div>
@@ -191,10 +192,10 @@ export default function LabelSettingsPage({ permissions = [] }) {
     return (
         <div className="space-y-6">
             <div className="flex items-center justify-between">
-                <p className="text-sm text-slate-500 dark:text-slate-400">Paper presets matching your sticker sheets or thermal rolls.</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">{t('Paper presets matching your sticker sheets or thermal rolls.')}</p>
                 {canManage && (
                     <Button variant="primary" size="sm" onClick={openCreate}>
-                        <Plus className="w-4 h-4 mr-1" /> New Setting
+                        <Plus className="w-4 h-4 mr-1" /> {t('New Setting')}
                     </Button>
                 )}
             </div>
@@ -202,7 +203,7 @@ export default function LabelSettingsPage({ permissions = [] }) {
             <DataTable
                 columns={[
                     {
-                        key: 'name', label: 'Name', sortable: true,
+                        key: 'name', label: t('Name'), sortable: true,
                         render: (row) => (
                             <span className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-200">
                                 {row.name}
@@ -211,43 +212,43 @@ export default function LabelSettingsPage({ permissions = [] }) {
                         ),
                     },
                     {
-                        key: 'is_continuous', label: 'Type',
+                        key: 'is_continuous', label: t('Type'),
                         render: (row) => (
                             <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${row.is_continuous ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400' : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'}`}>
-                                {row.is_continuous ? 'Continuous roll' : 'Sheet'}
+                                {row.is_continuous ? t('Continuous roll') : t('Sheet')}
                             </span>
                         ),
                     },
                     {
-                        key: 'width', label: 'Sticker',
+                        key: 'width', label: t('Sticker'),
                         render: (row) => <span className="text-slate-600 dark:text-slate-300">{row.width}" × {row.height}"</span>,
                     },
                     {
-                        key: 'paper_width', label: 'Paper',
+                        key: 'paper_width', label: t('Paper'),
                         render: (row) => <span className="text-slate-600 dark:text-slate-300">{row.is_continuous ? '—' : `${row.paper_width}" × ${row.paper_height}"`}</span>,
                     },
                     {
-                        key: 'stickers_in_one_row', label: 'Per row',
+                        key: 'stickers_in_one_row', label: t('Per row'),
                         render: (row) => <span className="text-slate-600 dark:text-slate-300">{row.is_continuous ? '—' : row.stickers_in_one_row}</span>,
                     },
-                    { key: 'barcode_type', label: 'Barcode', render: (row) => <span className="font-mono text-xs text-slate-500">{row.barcode_type}</span> },
+                    { key: 'barcode_type', label: t('Barcode'), render: (row) => <span className="font-mono text-xs text-slate-500">{row.barcode_type}</span> },
                 ]}
                 data={settings}
                 loading={loading}
                 searchable
-                emptyMessage="No label presets yet — create one to match your sticker paper."
+                emptyMessage={t('No label presets yet — create one to match your sticker paper.')}
                 rowActions={canManage ? [
-                    { label: 'Edit', icon: Pencil, onClick: openEdit },
-                    { label: 'Set Default', icon: Star, onClick: setDefault, show: (row) => !row.is_default },
-                    { label: 'Delete', icon: Trash2, danger: true, onClick: (row) => setDeleting(row) },
+                    { label: t('Edit'), icon: Pencil, onClick: openEdit },
+                    { label: t('Set Default'), icon: Star, onClick: setDefault, show: (row) => !row.is_default },
+                    { label: t('Delete'), icon: Trash2, danger: true, onClick: (row) => setDeleting(row) },
                 ] : []}
             />
 
             <DeleteConfirmation
                 isOpen={!!deleting}
-                onClose={() => setDeleting(null)}
+                onCancel={() => setDeleting(null)}
                 onConfirm={destroy}
-                itemName={deleting?.name || ''}
+                message={t('Are you sure you want to delete "{name}"? This action cannot be undone.', { name: deleting?.name })}
             />
         </div>
     );

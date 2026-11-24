@@ -19,7 +19,7 @@ class RequireSuperadminPermission
         $user = Auth::user();
 
         if (! $user) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return response()->json(['message' => __('Unauthenticated.')], 401);
         }
 
         if ($permissions === [] || $user->hasPermission($permissions)) {
@@ -27,7 +27,7 @@ class RequireSuperadminPermission
         }
 
         return response()->json([
-            'message' => 'You do not have permission to perform this action.',
+            'message' => __('You do not have permission to perform this action.'),
         ], 403);
     }
 }

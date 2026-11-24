@@ -54,7 +54,7 @@ class PosRegisterController extends Controller
 
         if ($hasBranches && $branchId === null && BranchScope::accessibleIds() !== null) {
             return response()->json([
-                'message' => 'Select a branch before opening a register.',
+                'message' => __('Select a branch before opening a register.'),
                 'branch_required' => true,
             ], 422);
         }
@@ -95,12 +95,12 @@ class PosRegisterController extends Controller
 
         if (! $register) {
             return response()->json([
-                'message' => 'You already have an open register at this location. Close it before opening a new one.',
+                'message' => __('You already have an open register at this location. Close it before opening a new one.'),
             ], 422);
         }
 
         return response()->json([
-            'message' => 'Register opened successfully',
+            'message' => __('Register opened successfully'),
             'data' => $register->load(['user:id,name', 'branch:id,name']),
         ], 201);
     }
@@ -125,11 +125,11 @@ class PosRegisterController extends Controller
     public function close(Request $request, PosRegister $posRegister): JsonResponse
     {
         if ($posRegister->status !== 'OPEN') {
-            return response()->json(['message' => 'Register is already closed.'], 422);
+            return response()->json(['message' => __('Register is already closed.')], 422);
         }
 
         if ((int) $posRegister->user_id !== Auth::id()) {
-            return response()->json(['message' => 'You can only close your own register.'], 422);
+            return response()->json(['message' => __('You can only close your own register.')], 422);
         }
 
         $validated = $request->validate([
@@ -184,11 +184,11 @@ class PosRegisterController extends Controller
         });
 
         if ($closed === 0) {
-            return response()->json(['message' => 'Register is already closed.'], 422);
+            return response()->json(['message' => __('Register is already closed.')], 422);
         }
 
         return response()->json([
-            'message' => 'Register closed successfully',
+            'message' => __('Register closed successfully'),
             'data' => $posRegister->fresh()->load(['user:id,name', 'branch:id,name']),
         ]);
     }
@@ -291,19 +291,19 @@ class PosRegisterController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'register_no', 'label' => 'Register #', 'accessor' => fn($row) => $row->register_no],
-            ['name' => 'status', 'label' => 'Status', 'accessor' => fn($row) => $row->status],
-            ['name' => 'user_name', 'label' => 'Cashier', 'accessor' => fn($row) => $row->user->name ?? ''],
-            ['name' => 'branch_name', 'label' => 'Branch', 'accessor' => fn($row) => $row->branch->name ?? ''],
-            ['name' => 'opened_at', 'label' => 'Opened', 'accessor' => fn($row) => $row->opened_at],
-            ['name' => 'closed_at', 'label' => 'Closed', 'accessor' => fn($row) => $row->closed_at],
-            ['name' => 'opening_float', 'label' => 'Opening Float', 'accessor' => fn($row) => $row->opening_float],
-            ['name' => 'total_cash_sales', 'label' => 'Cash Sales', 'accessor' => fn($row) => $row->total_cash_sales],
-            ['name' => 'total_payins', 'label' => 'Pay-ins', 'accessor' => fn($row) => $row->total_payins],
-            ['name' => 'total_payouts', 'label' => 'Payouts', 'accessor' => fn($row) => $row->total_payouts],
-            ['name' => 'expected_cash', 'label' => 'Expected Cash', 'accessor' => fn($row) => $row->expected_cash],
-            ['name' => 'closing_cash_count', 'label' => 'Counted Cash', 'accessor' => fn($row) => $row->closing_cash_count],
-            ['name' => 'variance', 'label' => 'Variance', 'accessor' => fn($row) => $row->variance],
+            ['name' => 'register_no', 'label' => __('Register #'), 'accessor' => fn($row) => $row->register_no],
+            ['name' => 'status', 'label' => __('Status'), 'accessor' => fn($row) => $row->status],
+            ['name' => 'user_name', 'label' => __('Cashier'), 'accessor' => fn($row) => $row->user->name ?? ''],
+            ['name' => 'branch_name', 'label' => __('Branch'), 'accessor' => fn($row) => $row->branch->name ?? ''],
+            ['name' => 'opened_at', 'label' => __('Opened'), 'accessor' => fn($row) => $row->opened_at],
+            ['name' => 'closed_at', 'label' => __('Closed'), 'accessor' => fn($row) => $row->closed_at],
+            ['name' => 'opening_float', 'label' => __('Opening Float'), 'accessor' => fn($row) => $row->opening_float],
+            ['name' => 'total_cash_sales', 'label' => __('Cash Sales'), 'accessor' => fn($row) => $row->total_cash_sales],
+            ['name' => 'total_payins', 'label' => __('Pay-ins'), 'accessor' => fn($row) => $row->total_payins],
+            ['name' => 'total_payouts', 'label' => __('Payouts'), 'accessor' => fn($row) => $row->total_payouts],
+            ['name' => 'expected_cash', 'label' => __('Expected Cash'), 'accessor' => fn($row) => $row->expected_cash],
+            ['name' => 'closing_cash_count', 'label' => __('Counted Cash'), 'accessor' => fn($row) => $row->closing_cash_count],
+            ['name' => 'variance', 'label' => __('Variance'), 'accessor' => fn($row) => $row->variance],
         ];
     }
 
@@ -391,11 +391,11 @@ class PosRegisterController extends Controller
     public function addMovement(Request $request, PosRegister $posRegister): JsonResponse
     {
         if ($posRegister->status !== 'OPEN') {
-            return response()->json(['message' => 'Cannot add movements to a closed register.'], 422);
+            return response()->json(['message' => __('Cannot add movements to a closed register.')], 422);
         }
 
         if ((int) $posRegister->user_id !== Auth::id()) {
-            return response()->json(['message' => 'You can only modify your own register.'], 422);
+            return response()->json(['message' => __('You can only modify your own register.')], 422);
         }
 
         if ($existing = Idempotent::existing(PosRegisterMovement::class, $request, ['register_id' => $posRegister->id])) {
@@ -416,7 +416,7 @@ class PosRegisterController extends Controller
         if ($validated['type'] === 'PAYOUT'
             && trim((string) ($validated['reason'] ?? '')) === '') {
             return response()->json([
-                'message' => 'A reason is required for cash payouts.',
+                'message' => __('A reason is required for cash payouts.'),
             ], 422);
         }
 
@@ -430,7 +430,7 @@ class PosRegisterController extends Controller
                 $expectedCash = $this->computeRegisterSummary($register)['expected_cash'];
                 if ((float) $validated['amount'] > $expectedCash + 0.0001) {
                     throw new HttpResponseException(response()->json([
-                        'message' => "Payout of {$validated['amount']} exceeds the cash currently in the drawer ({$expectedCash}).",
+                        'message' => __('Payout of :p1 exceeds the cash currently in the drawer (:p2).', ['p1' => $validated['amount'], 'p2' => $expectedCash]),
                     ], 422));
                 }
             }

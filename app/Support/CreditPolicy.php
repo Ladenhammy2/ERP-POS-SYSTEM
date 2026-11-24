@@ -61,14 +61,14 @@ class CreditPolicy
         if ($customer && ! $customer->is_active && $newBalanceDue > $previousDue + 0.0001) {
             throw new HttpResponseException(response()->json([
                 'customer_inactive' => true,
-                'message' => "Customer {$customer->name} is inactive and cannot take on new credit.",
+                'message' => __('Customer :p1 is inactive and cannot take on new credit.', ['p1' => $customer->name]),
             ], 422));
         }
 
         if (! $customerId) {
             throw new HttpResponseException(response()->json([
                 'customer_required' => true,
-                'message' => 'A customer is required for unpaid or partially paid sales.',
+                'message' => __('A customer is required for unpaid or partially paid sales.'),
             ], 422));
         }
 
@@ -88,7 +88,7 @@ class CreditPolicy
         $available = max(0.0, $limit - $outstanding);
         throw new HttpResponseException(response()->json([
             'credit_limit_exceeded' => true,
-            'message' => "Credit limit exceeded for {$customer->name}. Available credit: " . number_format($available, 2) . ".",
+            'message' => __('Credit limit exceeded for :p1. Available credit: ', ['p1' => $customer->name]) . number_format($available, 2) . ".",
             'data' => [
                 'credit_limit' => $limit,
                 'outstanding' => $outstanding,

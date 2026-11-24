@@ -101,7 +101,7 @@ class ReconciliationController extends Controller
             $branchId = BranchScope::writableBranchId($request, session('current_branch_id'));
         }
         if (BranchScope::accessibleIds() !== null && $branchId === null) {
-            return response()->json(['message' => 'Select a branch before creating a statement.'], 422);
+            return response()->json(['message' => __('Select a branch before creating a statement.')], 422);
         }
 
         $validated['branch_id'] = $branchId;
@@ -258,9 +258,9 @@ class ReconciliationController extends Controller
         }
 
         $skipped = count($errors) + count($duplicates);
-        $message = count($insert) . ' line(s) imported'
-            . (count($duplicates) ? ', ' . count($duplicates) . ' skipped as duplicate' : '')
-            . ($errors ? ', ' . count($errors) . ' failed' : '');
+        $message = __(':n line(s) imported', ['n' => count($insert)])
+            . (count($duplicates) ? __(', :n skipped as duplicate', ['n' => count($duplicates)]) : '')
+            . ($errors ? __(', :n failed', ['n' => count($errors)]) : '');
 
         return response()->json([
             'message' => $message,
@@ -283,7 +283,7 @@ class ReconciliationController extends Controller
 
         $line->delete(); // matches cascade
 
-        return response()->json(['message' => 'Line removed.']);
+        return response()->json(['message' => __('Line removed.')]);
     }
 
     /**
@@ -299,7 +299,7 @@ class ReconciliationController extends Controller
         $matched = $this->recon->autoMatch($statement);
 
         return response()->json([
-            'message' => "{$matched} line(s) auto-matched",
+            'message' => __(':n line(s) auto-matched', ['n' => $matched]),
             'matched' => $matched,
         ]);
     }
@@ -324,7 +324,7 @@ class ReconciliationController extends Controller
         $line = $statement->lines()->findOrFail($validated['recon_line_id']);
         $count = $this->recon->attachMatches($statement, $line, $validated['journal_line_ids']);
 
-        return response()->json(['message' => "{$count} journal line(s) matched."]);
+        return response()->json(['message' => __(':n journal line(s) matched.', ['n' => $count])]);
     }
 
     /** Detach one match (match_id) or every match on the line. */
@@ -344,7 +344,7 @@ class ReconciliationController extends Controller
         $line = $statement->lines()->findOrFail($validated['recon_line_id']);
         $this->recon->detach($line, $validated['match_id'] ?? null);
 
-        return response()->json(['message' => 'Match removed.']);
+        return response()->json(['message' => __('Match removed.')]);
     }
 
     /**
@@ -383,7 +383,7 @@ class ReconciliationController extends Controller
         ]);
 
         return response()->json([
-            'message' => "Line booked as draft {$journal->journal_no} — it posts once approved in Journals.",
+            'message' => __('Line booked as draft :no — it posts once approved in Journals.', ['no' => $journal->journal_no]),
             'data' => ['journal_id' => $journal->id, 'journal_no' => $journal->journal_no],
         ], 201);
     }
@@ -397,7 +397,7 @@ class ReconciliationController extends Controller
 
         $this->recon->unbook($line);
 
-        return response()->json(['message' => 'Write-off discarded — line is open again.']);
+        return response()->json(['message' => __('Write-off discarded — line is open again.')]);
     }
 
     /**
@@ -419,7 +419,7 @@ class ReconciliationController extends Controller
         $unresolved = $lines->reject(fn (ReconLine $l) => $l->isResolved());
         if ($unresolved->isNotEmpty()) {
             return response()->json([
-                'message' => $unresolved->count() . ' statement line(s) still unresolved — match them to journal lines or write them off first.',
+                'message' => __(':n statement line(s) still unresolved — match them to journal lines or write them off first.', ['n' => $unresolved->count()]),
                 'unresolved_ids' => $unresolved->pluck('id'),
             ], 422);
         }
@@ -429,8 +429,7 @@ class ReconciliationController extends Controller
 
         if (abs($expected - $closing) > ReconciliationService::TIE_TOLERANCE) {
             return response()->json([
-                'message' => "Statement doesn't tie: opening + lines = {$expected}, closing = {$closing}. "
-                    . 'Import missing lines or fix wrong amounts first.',
+                'message' => __("Statement doesn't tie: opening + lines = :expected, closing = :closing. Import missing lines or fix wrong amounts first.", ['expected' => $expected, 'closing' => $closing]),
             ], 422);
         }
 
@@ -448,7 +447,7 @@ class ReconciliationController extends Controller
         ]);
 
         return response()->json([
-            'message' => 'Statement confirmed — every line is resolved and the balance ties.',
+            'message' => __('Statement confirmed — every line is resolved and the balance ties.'),
             'data' => $statement->fresh(),
         ]);
     }
@@ -469,7 +468,7 @@ class ReconciliationController extends Controller
         ]);
         $statement->delete(); // lines + matches cascade
 
-        return response()->json(['message' => 'Statement deleted.']);
+        return response()->json(['message' => __('Statement deleted.')]);
     }
 
     /**

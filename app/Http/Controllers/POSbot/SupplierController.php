@@ -110,16 +110,16 @@ class SupplierController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'name', 'label' => 'Name', 'accessor' => fn($row) => $row->name],
-            ['name' => 'code', 'label' => 'Code', 'accessor' => fn($row) => $row->code],
-            ['name' => 'type', 'label' => 'Type', 'accessor' => fn($row) => $row->type],
-            ['name' => 'contact_person', 'label' => 'Contact Person', 'accessor' => fn($row) => $row->contact_person],
-            ['name' => 'phone', 'label' => 'Phone', 'accessor' => fn($row) => $row->phone],
-            ['name' => 'email', 'label' => 'Email', 'accessor' => fn($row) => $row->email],
-            ['name' => 'city', 'label' => 'City', 'accessor' => fn($row) => $row->city],
-            ['name' => 'opening_balance', 'label' => 'Opening Balance', 'accessor' => fn($row) => $row->opening_balance],
-            ['name' => 'is_active', 'label' => 'Status', 'accessor' => fn($row) => $row->is_active ? 'Active' : 'Inactive'],
-            ['name' => 'created_at', 'label' => 'Added On', 'accessor' => fn($row) => $row->created_at],
+            ['name' => 'name', 'label' => __('Name'), 'accessor' => fn($row) => $row->name],
+            ['name' => 'code', 'label' => __('Code'), 'accessor' => fn($row) => $row->code],
+            ['name' => 'type', 'label' => __('Type'), 'accessor' => fn($row) => $row->type],
+            ['name' => 'contact_person', 'label' => __('Contact Person'), 'accessor' => fn($row) => $row->contact_person],
+            ['name' => 'phone', 'label' => __('Phone'), 'accessor' => fn($row) => $row->phone],
+            ['name' => 'email', 'label' => __('Email'), 'accessor' => fn($row) => $row->email],
+            ['name' => 'city', 'label' => __('City'), 'accessor' => fn($row) => $row->city],
+            ['name' => 'opening_balance', 'label' => __('Opening Balance'), 'accessor' => fn($row) => $row->opening_balance],
+            ['name' => 'is_active', 'label' => __('Status'), 'accessor' => fn($row) => $row->is_active ? 'Active' : 'Inactive'],
+            ['name' => 'created_at', 'label' => __('Added On'), 'accessor' => fn($row) => $row->created_at],
         ];
     }
 
@@ -218,7 +218,7 @@ class SupplierController extends Controller
         });
 
         return response()->json([
-            'message' => 'Supplier created successfully',
+            'message' => __('Supplier created successfully'),
             'data' => $supplier,
         ], 201);
     }
@@ -266,7 +266,7 @@ class SupplierController extends Controller
         });
 
         return response()->json([
-            'message' => 'Supplier updated successfully',
+            'message' => __('Supplier updated successfully'),
             'data' => $supplier->fresh(),
         ]);
     }
@@ -301,7 +301,7 @@ class SupplierController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $name);
         });
 
-        return response()->json(['message' => 'Supplier deleted successfully']);
+        return response()->json(['message' => __('Supplier deleted successfully')]);
     }
 
     private function generateSupplierCode(): string

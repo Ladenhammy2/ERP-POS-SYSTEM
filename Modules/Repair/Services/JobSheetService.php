@@ -36,7 +36,7 @@ class JobSheetService
             // A job can't be born closed or released — that would skip
             // billing entirely. Terminal statuses are reached via changeStatus.
             if ($statusId && RepStatus::withoutGlobalScopes()->whereKey($statusId)->value('is_terminal')) {
-                self::deny('A new job sheet cannot start in a closed status.', 422);
+                self::deny(__('A new job sheet cannot start in a closed status.'), 422);
             }
 
             self::assertSerialAllowed($data['serial_imei'] ?? null);
@@ -126,7 +126,7 @@ class JobSheetService
                 ->where('company_id', $jobSheet->company_id)
                 ->whereKey($jobSheet->id)->lockForUpdate()->first();
             if (! $locked || $locked->trashed()) {
-                self::deny('This job sheet no longer exists.', 404);
+                self::deny(__('This job sheet no longer exists.'), 404);
             }
             $jobSheet->setRawAttributes($locked->getAttributes(), true);
 
@@ -146,18 +146,18 @@ class JobSheetService
             // Closed jobs stay closed — reopening a delivered/cancelled job
             // would let it be re-billed or re-released.
             if ($current?->is_terminal && ! $user?->hasPermission('repair.manage')) {
-                self::deny("Job {$jobSheet->job_sheet_no} is closed ({$current->name}). Only a repair manager can reopen it.", 403);
+                self::deny(__('Job :no is closed (:status). Only a repair manager can reopen it.', ['no' => $jobSheet->job_sheet_no, 'status' => $current->name]), 403);
             }
 
             // Closing/cancelling/releasing is a managed act; status-only
             // holders (technicians) move work between in-progress statuses.
             if ($to->is_terminal && ! $user?->hasPermission('repair.job_sheets.manage')) {
-                self::deny("Setting \"{$to->name}\" requires the repair.job_sheets.manage permission.", 403);
+                self::deny(__('Setting ":status" requires the repair.job_sheets.manage permission.', ['status' => $to->name]), 403);
             }
 
             // Closing with customer money still held would strand it.
             if ($to->is_terminal && ($held = RepairDepositService::heldBalance($jobSheet)) > 0.0001) {
-                self::deny("Job {$jobSheet->job_sheet_no} still holds a deposit balance of ".number_format($held, 2).' — apply it to the invoice or refund it before closing.', 422, ['deposit_held' => true]);
+                self::deny(__('Job :no still holds a deposit balance of :amount — apply it to the invoice or refund it before closing.', ['no' => $jobSheet->job_sheet_no, 'amount' => number_format($held, 2)]), 422, ['deposit_held' => true]);
             }
 
             // Release = the device leaves the counter. Without a fully paid
@@ -172,12 +172,12 @@ class JobSheetService
                 if ($sale === null || $outstanding > 0.0001) {
                     if (! $user?->hasPermission('repair.release_unpaid')) {
                         self::deny($sale === null
-                            ? "Job {$jobSheet->job_sheet_no} has no invoice — bill it before releasing the device."
-                            : "Invoice {$sale->invoice_no} still owes ".number_format($outstanding, 2).' — collect payment before releasing the device.',
+                            ? __('Job :no has no invoice — bill it before releasing the device.', ['no' => $jobSheet->job_sheet_no])
+                            : __('Invoice :invoice still owes :amount — collect payment before releasing the device.', ['invoice' => $sale->invoice_no, 'amount' => number_format($outstanding, 2)]),
                             422, ['payment_required' => true]);
                     }
                     if (mb_strlen((string) $note) < 5) {
-                        self::deny('Releasing an unpaid repair requires a note explaining why (min. 5 characters).', 422, ['note_required' => true]);
+                        self::deny(__('Releasing an unpaid repair requires a note explaining why (min. 5 characters).'), 422, ['note_required' => true]);
                     }
 
                     \App\Models\HRMbot\AuditLog::create([
@@ -256,7 +256,7 @@ class JobSheetService
 
         $flag = RepImeiFlag::where('serial_imei', $normalized)->first();
         if ($flag) {
-            self::deny("This device (…".mb_substr($normalized, -4).") is flagged and cannot be accepted: {$flag->reason}", 422, ['imei_flagged' => true]);
+            self::deny(__('This device (…:serial) is flagged and cannot be accepted: :reason', ['serial' => mb_substr($normalized, -4), 'reason' => $flag->reason]), 422, ['imei_flagged' => true]);
         }
     }
 
@@ -280,7 +280,7 @@ class JobSheetService
             ->whereDoesntHave('status', fn ($q) => $q->where('is_terminal', true))
             ->first();
 
-        return $other ? "serial …".mb_substr(RepairSerial::normalize($serial), -4)." is also open on {$other->job_sheet_no}" : null;
+        return $other ? __('serial …:serial is also open on :job', ['serial' => mb_substr(RepairSerial::normalize($serial), -4), 'job' => $other->job_sheet_no]) : null;
     }
 
     private static function deny(string $message, int $status, array $extra = []): never

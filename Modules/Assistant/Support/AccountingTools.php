@@ -131,11 +131,11 @@ trait AccountingTools
         }
 
         return [
-            'summary' => $rows->count() . ' posting mapping(s): ' . $rows->map(fn ($r) => "{$r->key} → " . ($r->account ? "{$r->account->account_number} {$r->account->name}" : 'unmapped'))->implode(', '),
+            'summary' => $rows->count() . ' posting mapping(s): ' . $rows->map(fn ($r) => "{$this->accMappingLabel($r->key)} → " . ($r->account ? "{$r->account->account_number} {$r->account->name}" : 'unmapped'))->implode(', '),
             'table' => [
                 'headers' => ['Posting event', 'Account', 'Type', 'Status'],
                 'rows' => $rows->map(fn ($r) => [
-                    $r->key,
+                    $this->accMappingLabel($r->key),
                     $r->account ? "{$r->account->account_number} {$r->account->name}" : '— unmapped —',
                     $r->account ? ucfirst((string) $r->account->account_type) : '—',
                     $r->account ? ($r->account->is_active ? 'Active' : 'Inactive') : '—',
@@ -143,8 +143,8 @@ trait AccountingTools
             ],
             'actions' => [['type' => 'navigate', 'label' => 'Open Accounting', 'page' => 'accounting']],
             'data' => $rows->map(fn ($r) => [
-                'key' => $r->key,
-                'account' => $r->account ? ['number' => $r->account->account_number, 'name' => $r->account->name, 'type' => $r->account->account_type] : null,
+                'posting_event' => $this->accMappingLabel($r->key),
+                'account' => $r->account ? ['number' => $r->account->account_number, 'name' => $r->account->name, 'type' => ucfirst((string) $r->account->account_type)] : null,
             ])->all(),
         ];
     }
@@ -175,23 +175,24 @@ trait AccountingTools
         $loyaltyEnabled = self::moduleEnabled('LoyaltyPromotions');
         $accountName = $account ? "{$account->account_number} {$account->name}" : 'UNMAPPED (posts to the 5999 suspense account)';
 
+        $keyLabel = $this->accMappingLabel($key);
         $summary = $dedicated
-            ? "Loyalty point redemptions debit \"{$accountName}\" via the sale.loyalty_expense mapping — " . number_format($posted ?? 0, 2) . " posted from POS sales so far (sales record " . number_format($loyaltyTotal, 2) . " in loyalty discounts). Promotion and ordinary discounts stay on the sale.discounts account separately."
-            : "This company has NO sale.loyalty_expense mapping, so loyalty point redemptions debit \"{$accountName}\" together with ordinary and promotion discounts ({$key} → contra-revenue). Split them by mapping sale.loyalty_expense to a dedicated account under Accounting → Settings → Account Mappings (accounting.mappings). Posted so far: " . number_format($posted ?? 0, 2) . "; sales record " . number_format($loyaltyTotal, 2) . " loyalty discounts + " . number_format($promoTotal, 2) . " promotion discounts.";
+            ? "Loyalty point redemptions debit \"{$accountName}\" via the dedicated loyalty-expense posting — " . number_format($posted ?? 0, 2) . " posted from POS sales so far (sales record " . number_format($loyaltyTotal, 2) . " in loyalty discounts). Promotion and ordinary discounts stay on the shared sales-discounts account separately."
+            : "This company has NO dedicated loyalty-expense posting configured, so loyalty point redemptions debit \"{$accountName}\" together with ordinary and promotion discounts ({$keyLabel} → contra-revenue). Split them by pointing the loyalty-expense posting at its own account under Accounting → Settings → Account Mappings (accounting.mappings permission). Posted so far: " . number_format($posted ?? 0, 2) . "; sales record " . number_format($loyaltyTotal, 2) . " loyalty discounts + " . number_format($promoTotal, 2) . " promotion discounts.";
 
         return [
             'summary' => $summary . ($loyaltyEnabled ? '' : ' (The LoyaltyPromotions module is currently disabled for this company.)'),
             'table' => [
-                'headers' => ['Discount kind', 'Posting key', 'Account', 'Where'],
+                'headers' => ['Discount kind', 'Posting event', 'Account', 'Where'],
                 'rows' => [
-                    ['Loyalty points redemption', $key, $accountName, $dedicated ? 'Dedicated account' : 'Shared with other discounts'],
-                    ['Ordinary + promotion discounts', 'sale.discounts', $this->accountLabel('sale.discounts'), 'Contra-revenue'],
+                    ['Loyalty points redemption', $keyLabel, $accountName, $dedicated ? 'Dedicated account' : 'Shared with other discounts'],
+                    ['Ordinary + promotion discounts', 'sale discounts', $this->accountLabel('sale.discounts'), 'Contra-revenue'],
                     ['Customer points wallets', '—', 'Not a CoA entry', 'Loyalty & Promos → Accounts tab (operational balances, not the ledger)'],
                 ],
             ],
             'actions' => [['type' => 'navigate', 'label' => 'Open Accounting', 'page' => 'accounting']],
             'data' => [
-                'resolved_key' => $key,
+                'posting_event' => $keyLabel,
                 'dedicated_mapping' => $dedicated,
                 'account' => $account ? ['number' => $account->account_number, 'name' => $account->name, 'type' => $account->account_type, 'active' => (bool) $account->is_active] : null,
                 'loyalty_discounts_recorded' => $loyaltyTotal,
@@ -233,15 +234,15 @@ trait AccountingTools
         }
 
         return [
-            'summary' => $rows->count() . ' journal(s): ' . $rows->map(fn ($j) => "{$j->journal_no} ({$j->source_type}, {$j->status})")->implode(', '),
+            'summary' => $rows->count() . ' journal(s): ' . $rows->map(fn ($j) => "{$j->journal_no} ({$this->accSourceLabel($j->source_type)}, {$this->posLabel($j->status)})")->implode(', '),
             'table' => [
                 'headers' => ['Journal', 'Date', 'Reference', 'Source', 'Status', 'Debit', 'Lines'],
                 'rows' => $rows->map(fn ($j) => [
                     $j->journal_no,
                     optional($j->entry_date)->toDateString(),
                     $j->reference_number ?: '—',
-                    $j->source_type ?: 'manual',
-                    $j->status,
+                    $this->accSourceLabel($j->source_type),
+                    $this->posLabel($j->status),
                     number_format((float) $j->lines->sum('debit'), 2),
                     $j->lines->map(fn ($l) => trim(($l->account ? $l->account->account_number . ' ' : '') . ($l->debit > 0 ? 'Dr ' . number_format((float) $l->debit, 2) : 'Cr ' . number_format((float) $l->credit, 2))))->implode(' · '),
                 ])->all(),
@@ -249,7 +250,7 @@ trait AccountingTools
             'actions' => [['type' => 'navigate', 'label' => 'Open Accounting', 'page' => 'accounting']],
             'data' => $rows->map(fn ($j) => [
                 'journal_no' => $j->journal_no, 'date' => optional($j->entry_date)->toDateString(),
-                'reference' => $j->reference_number, 'source' => $j->source_type, 'status' => $j->status,
+                'reference' => $j->reference_number, 'source' => $this->accSourceLabel($j->source_type), 'status' => $this->posLabel($j->status),
                 'lines' => $j->lines->map(fn ($l) => ['account' => $l->account?->account_number, 'name' => $l->account?->name, 'debit' => (float) $l->debit, 'credit' => (float) $l->credit])->all(),
             ])->all(),
         ];
@@ -260,5 +261,23 @@ trait AccountingTools
         $account = AccountMapping::query()->where('key', $key)->first()?->account;
 
         return $account ? "{$account->account_number} {$account->name}" : 'unmapped → 5999 suspense';
+    }
+
+    /**
+     * Internal posting-map key (sale.discounts, tender.bank_transfer,
+     * sale.loyalty_expense) → English phrase. A curated map for the known
+     * keys; anything new de-dots generically so a key never reaches the
+     * user verbatim.
+     */
+    private function accMappingLabel(string $key): string
+    {
+        $known = [
+            'sale.loyalty_expense' => 'loyalty-expense posting',
+            'sale.discounts' => 'sales discounts',
+        ];
+        if (isset($known[$key])) {
+            return $known[$key];
+        }
+        return strtolower(str_replace(['.', '_'], ' ', $key));
     }
 }

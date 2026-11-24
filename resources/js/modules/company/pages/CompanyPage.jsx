@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { useToast, Button, DataTable, useLiveRefresh } from '../../../components/shared';
+import { useToast, Button, DataTable, useLiveRefresh, useT } from '../../../components/shared';
 import { Plus, Pencil, Trash2, Building2, AlertTriangle } from 'lucide-react';
 
 export default function CompanyPage({ onAdd, onEdit, user, permissions = [] }) {
@@ -10,6 +10,7 @@ export default function CompanyPage({ onAdd, onEdit, user, permissions = [] }) {
     const [confirmName, setConfirmName] = useState('');
     const [deleting, setDeleting] = useState(false);
     const toast = useToast();
+    const t = useT();
 
     // Creating/deleting businesses is platform-owner territory —
     // `companies.create`/`companies.delete` are platform-reserved codes,
@@ -30,7 +31,7 @@ export default function CompanyPage({ onAdd, onEdit, user, permissions = [] }) {
             const res = await axios.get('api/companies');
             setCompanies(res.data.data);
         } catch (err) {
-            if (!silent) toast.error(err.response?.data?.message || 'Failed to load companies');
+            if (!silent) toast.error(err.response?.data?.message || t('Failed to load companies'));
         } finally {
             if (!silent) setLoading(false);
         }
@@ -49,33 +50,33 @@ export default function CompanyPage({ onAdd, onEdit, user, permissions = [] }) {
         setDeleting(true);
         try {
             await axios.delete(`api/companies/${itemToDelete.id}`);
-            toast.success('Company deleted successfully');
+            toast.success(t('Company deleted successfully'));
             setItemToDelete(null);
             await fetchCompanies();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete company');
+            toast.error(err.response?.data?.message || t('Failed to delete company'));
         } finally {
             setDeleting(false);
         }
     };
 
     const columns = [
-        { key: 'name', label: 'Name' },
-        { key: 'email', label: 'Email' },
-        { key: 'phone', label: 'Phone' },
-        { key: 'country', label: 'Country' },
-        { key: 'is_active', label: 'Status', render: (row) => (
+        { key: 'name', label: t('Name') },
+        { key: 'email', label: t('Email') },
+        { key: 'phone', label: t('Phone') },
+        { key: 'country', label: t('Country') },
+        { key: 'is_active', label: t('Status'), render: (row) => (
             <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${row.is_active ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>
-                {row.is_active ? 'Active' : 'Suspended'}
+                {row.is_active ? t('Active') : t('Suspended')}
             </span>
         )},
     ];
 
     const actions = [
-        { icon: Pencil, label: 'Edit', onClick: (row) => onEdit?.(row), show: canEdit },
+        { icon: Pencil, label: t('Edit'), onClick: (row) => onEdit?.(row), show: canEdit },
         ...(canManage ? [{
             icon: Trash2,
-            label: (row) => (row.is_current ? 'Current company' : 'Delete'),
+            label: (row) => (row.is_current ? t('Current company') : t('Delete')),
             onClick: (row) => openDelete(row),
             danger: true,
             // You can't raze the building you're standing in — the server
@@ -100,14 +101,14 @@ export default function CompanyPage({ onAdd, onEdit, user, permissions = [] }) {
                 <div>
                     <h2 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
                         <Building2 className="w-5 h-5" />
-                        Companies
+                        {t('Companies')}
                     </h2>
-                    <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Manage your tenant businesses.</p>
+                    <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">{t('Manage your tenant businesses.')}</p>
                 </div>
                 {canManage && (
                     <Button onClick={() => onAdd?.()} variant="primary">
                         <Plus className="w-4 h-4 mr-1" />
-                        Add Company
+                        {t('Add Company')}
                     </Button>
                 )}
             </div>
@@ -122,16 +123,13 @@ export default function CompanyPage({ onAdd, onEdit, user, permissions = [] }) {
                                 <AlertTriangle className="w-6 h-6" />
                             </div>
                             <div className="flex-1">
-                                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Delete Company</h3>
+                                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{t('Delete Company')}</h3>
                                 <p className="text-sm text-gray-500 dark:text-slate-400 mt-2">
-                                    Deleting <span className="font-semibold">"{itemToDelete.name}"</span> removes the
-                                    <span className="font-semibold"> entire business</span> — every branch, employee,
-                                    sale, purchase and record under it. This cannot be undone.
+                                    {t('Deleting "{name}" removes the entire business — every branch, employee, sale, purchase and record under it. This cannot be undone.', { name: itemToDelete.name })}
                                 </p>
                                 {refEntries.length > 0 && (
                                     <p className="text-xs text-red-600 dark:text-red-400 mt-2">
-                                        This will permanently delete:{' '}
-                                        {refEntries.map(([key, label]) => `${refs[key]} ${label}`).join(', ')}.
+                                        {t('This will permanently delete: {list}.', { list: refEntries.map(([key, label]) => `${refs[key]} ${t(label)}`).join(', ') })}
                                     </p>
                                 )}
                             </div>
@@ -139,7 +137,7 @@ export default function CompanyPage({ onAdd, onEdit, user, permissions = [] }) {
 
                         <div className="mt-4">
                             <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
-                                Type <span className="font-mono font-semibold">{itemToDelete.name}</span> to confirm
+                                {t('Type {name} to confirm', { name: itemToDelete.name })}
                             </label>
                             <input
                                 type="text"
@@ -158,7 +156,7 @@ export default function CompanyPage({ onAdd, onEdit, user, permissions = [] }) {
                                 disabled={deleting}
                                 className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50 transition"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 type="button"
@@ -166,7 +164,7 @@ export default function CompanyPage({ onAdd, onEdit, user, permissions = [] }) {
                                 disabled={deleting || confirmName !== itemToDelete.name}
                                 className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 transition"
                             >
-                                {deleting ? 'Deleting...' : 'Delete Company'}
+                                {deleting ? t('Deleting...') : t('Delete Company')}
                             </button>
                         </div>
                     </div>

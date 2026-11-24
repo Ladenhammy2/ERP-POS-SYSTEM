@@ -159,10 +159,10 @@ class LeaveRequestController extends Controller
                 'total_days' => (float) (clone $requestQuery)->sum('total_days'),
                 'type_distribution' => $typeDistribution,
                 'status_distribution' => [
-                    ['label' => 'Pending', 'value' => (int) ($statusCounts['pending'] ?? 0)],
-                    ['label' => 'Approved', 'value' => (int) ($statusCounts['approved'] ?? 0)],
-                    ['label' => 'Rejected', 'value' => (int) ($statusCounts['rejected'] ?? 0)],
-                    ['label' => 'Cancelled', 'value' => (int) ($statusCounts['cancelled'] ?? 0)],
+                    ['label' => __('Pending'), 'value' => (int) ($statusCounts['pending'] ?? 0)],
+                    ['label' => __('Approved'), 'value' => (int) ($statusCounts['approved'] ?? 0)],
+                    ['label' => __('Rejected'), 'value' => (int) ($statusCounts['rejected'] ?? 0)],
+                    ['label' => __('Cancelled'), 'value' => (int) ($statusCounts['cancelled'] ?? 0)],
                 ],
                 'monthly_trend' => [[
                     'name' => 'Leave Requests',
@@ -176,15 +176,15 @@ class LeaveRequestController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'employee', 'label' => 'Employee', 'value' => fn($row) => $row->employee?->name],
-            ['name' => 'employee_number', 'label' => 'Employee #', 'value' => fn($row) => $row->employee?->employee_number],
-            ['name' => 'leave_type', 'label' => 'Leave Type', 'value' => fn($row) => $row->leaveType?->name],
-            ['name' => 'start_date', 'label' => 'Start Date', 'value' => fn($row) => $row->start_date, 'format' => 'date'],
-            ['name' => 'end_date', 'label' => 'End Date', 'value' => fn($row) => $row->end_date, 'format' => 'date'],
-            ['name' => 'total_days', 'label' => 'Days', 'value' => fn($row) => $row->total_days],
-            ['name' => 'status', 'label' => 'Status', 'value' => fn($row) => $row->status],
-            ['name' => 'approved_by', 'label' => 'Approved By', 'value' => fn($row) => $row->approver?->name],
-            ['name' => 'reason', 'label' => 'Reason', 'value' => fn($row) => $row->reason],
+            ['name' => 'employee', 'label' => __('Employee'), 'value' => fn($row) => $row->employee?->name],
+            ['name' => 'employee_number', 'label' => __('Employee #'), 'value' => fn($row) => $row->employee?->employee_number],
+            ['name' => 'leave_type', 'label' => __('Leave Type'), 'value' => fn($row) => $row->leaveType?->name],
+            ['name' => 'start_date', 'label' => __('Start Date'), 'value' => fn($row) => $row->start_date, 'format' => 'date'],
+            ['name' => 'end_date', 'label' => __('End Date'), 'value' => fn($row) => $row->end_date, 'format' => 'date'],
+            ['name' => 'total_days', 'label' => __('Days'), 'value' => fn($row) => $row->total_days],
+            ['name' => 'status', 'label' => __('Status'), 'value' => fn($row) => $row->status],
+            ['name' => 'approved_by', 'label' => __('Approved By'), 'value' => fn($row) => $row->approver?->name],
+            ['name' => 'reason', 'label' => __('Reason'), 'value' => fn($row) => $row->reason],
         ];
     }
 
@@ -207,7 +207,7 @@ class LeaveRequestController extends Controller
 
         if ($dayPart !== 'full' && !$startDate->isSameDay($endDate)) {
             return response()->json([
-                'message' => 'A half-day request must be a single date.',
+                'message' => __('A half-day request must be a single date.'),
             ], 422);
         }
 
@@ -248,7 +248,7 @@ class LeaveRequestController extends Controller
         $leaveType = LeaveType::findOrFail($validated['leave_type_id']);
         if ($leaveType->status !== 'active') {
             return response()->json([
-                'message' => "Leave type \"{$leaveType->name}\" is inactive and cannot be requested.",
+                'message' => __('Leave type :name is inactive and cannot be requested.', ['name' => $leaveType->name]),
             ], 422);
         }
 
@@ -260,7 +260,7 @@ class LeaveRequestController extends Controller
         // half of a single working day.
         if ($dayPart !== 'full' && !$startDate->isSameDay($endDate)) {
             return response()->json([
-                'message' => 'A half-day request must be a single date — set Start and End to the same day.',
+                'message' => __('A half-day request must be a single date — set Start and End to the same day.'),
             ], 422);
         }
 
@@ -271,7 +271,7 @@ class LeaveRequestController extends Controller
         $segments = $this->workingDays->splitByYear($employee, $startDate, $endDate);
         if (empty($segments)) {
             return response()->json([
-                'message' => 'The selected date range contains no working days for this employee.',
+                'message' => __('The selected date range contains no working days for this employee.'),
             ], 422);
         }
 
@@ -358,7 +358,7 @@ class LeaveRequestController extends Controller
     {
         if ($leaveRequest->status !== 'pending') {
             return response()->json([
-                'message' => 'Only pending leave requests can be edited.',
+                'message' => __('Only pending leave requests can be edited.'),
             ], 403);
         }
 
@@ -373,7 +373,7 @@ class LeaveRequestController extends Controller
             $leaveType = LeaveType::findOrFail($validated['leave_type_id']);
             if ($leaveType->status !== 'active') {
                 return response()->json([
-                    'message' => "Leave type \"{$leaveType->name}\" is inactive and cannot be requested.",
+                    'message' => __('Leave type :name is inactive and cannot be requested.', ['name' => $leaveType->name]),
                 ], 422);
             }
         }
@@ -387,13 +387,13 @@ class LeaveRequestController extends Controller
         // orphan the second year's balance attribution.
         if ($startDate->year !== $endDate->year) {
             return response()->json([
-                'message' => 'A leave request cannot span two leave years — edit it back within one year or file the other year\'s portion as a separate request.',
+                'message' => __("A leave request cannot span two leave years — edit it back within one year or file the other year's portion as a separate request."),
             ], 422);
         }
 
         if ($dayPart !== 'full' && !$startDate->isSameDay($endDate)) {
             return response()->json([
-                'message' => 'A half-day request must be a single date — set Start and End to the same day.',
+                'message' => __('A half-day request must be a single date — set Start and End to the same day.'),
             ], 422);
         }
 
@@ -404,7 +404,7 @@ class LeaveRequestController extends Controller
 
         if ($totalDays <= 0) {
             return response()->json([
-                'message' => 'The selected date range contains no working days for this employee.',
+                'message' => __('The selected date range contains no working days for this employee.'),
             ], 422);
         }
 
@@ -465,7 +465,7 @@ class LeaveRequestController extends Controller
         $this->logAudit('updated', $leaveRequest, $oldValues, $leaveRequest->fresh()->getAttributes());
 
         return response()->json([
-            'message' => 'Leave request updated successfully',
+            'message' => __('Leave request updated successfully'),
             'data' => $leaveRequest->fresh(),
         ]);
     }
@@ -474,7 +474,7 @@ class LeaveRequestController extends Controller
     {
         if ($leaveRequest->status === 'approved') {
             return response()->json([
-                'message' => 'Cannot delete an approved leave request.',
+                'message' => __('Cannot delete an approved leave request.'),
             ], 403);
         }
 
@@ -489,21 +489,21 @@ class LeaveRequestController extends Controller
             $this->logAudit('deleted', $leaveRequest, $oldValues, null, $employeeName);
         });
 
-        return response()->json(['message' => 'Leave request deleted successfully']);
+        return response()->json(['message' => __('Leave request deleted successfully')]);
     }
 
     public function approve(Request $request, LeaveRequest $leaveRequest): JsonResponse
     {
         if ($leaveRequest->status !== 'pending') {
             return response()->json([
-                'message' => 'Only pending leave requests can be approved.',
+                'message' => __('Only pending leave requests can be approved.'),
             ], 403);
         }
 
         // Maker-checker: a requester can never decide their own leave.
         if ($leaveRequest->employee?->user_id && (int) $leaveRequest->employee->user_id === (int) Auth::id()) {
             return response()->json([
-                'message' => 'You cannot approve your own leave request.',
+                'message' => __('You cannot approve your own leave request.'),
             ], 422);
         }
 
@@ -570,7 +570,7 @@ class LeaveRequestController extends Controller
         $this->payslipSyncService->syncForEmployee((int) $leaveRequest->employee_id);
 
         return response()->json([
-            'message' => 'Leave request approved successfully',
+            'message' => __('Leave request approved successfully'),
             'data' => $leaveRequest->fresh(),
         ]);
     }
@@ -585,14 +585,14 @@ class LeaveRequestController extends Controller
     {
         if ($leaveRequest->status !== 'approved') {
             return response()->json([
-                'message' => 'Only approved leave requests can be cancelled.',
+                'message' => __('Only approved leave requests can be cancelled.'),
             ], 403);
         }
 
         // Maker-checker: reversing an approval is a decision step too.
         if ($leaveRequest->employee?->user_id && (int) $leaveRequest->employee->user_id === (int) Auth::id()) {
             return response()->json([
-                'message' => 'You cannot cancel your own approved leave through this action — ask a different approver.',
+                'message' => __('You cannot cancel your own approved leave through this action — ask a different approver.'),
             ], 422);
         }
 
@@ -621,7 +621,7 @@ class LeaveRequestController extends Controller
         $leaveRequest->load(['employee.department', 'leaveType', 'approver']);
 
         return response()->json([
-            'message' => 'Leave request cancelled — the days were returned to the balance.',
+            'message' => __('Leave request cancelled — the days were returned to the balance.'),
             'data' => $leaveRequest->fresh(),
         ]);
     }
@@ -630,14 +630,14 @@ class LeaveRequestController extends Controller
     {
         if ($leaveRequest->status !== 'pending') {
             return response()->json([
-                'message' => 'Only pending leave requests can be rejected.',
+                'message' => __('Only pending leave requests can be rejected.'),
             ], 403);
         }
 
         // Maker-checker: a requester can never decide their own leave.
         if ($leaveRequest->employee?->user_id && (int) $leaveRequest->employee->user_id === (int) Auth::id()) {
             return response()->json([
-                'message' => 'You cannot reject your own leave request.',
+                'message' => __('You cannot reject your own leave request.'),
             ], 422);
         }
 
@@ -661,7 +661,7 @@ class LeaveRequestController extends Controller
         $leaveRequest->load(['employee.department', 'leaveType', 'approver']);
 
         return response()->json([
-            'message' => 'Leave request rejected',
+            'message' => __('Leave request rejected'),
             'data' => $leaveRequest->fresh(),
         ]);
     }

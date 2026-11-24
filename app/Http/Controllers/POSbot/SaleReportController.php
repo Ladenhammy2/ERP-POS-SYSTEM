@@ -26,17 +26,17 @@ class SaleReportController extends Controller
     protected function detailExportColumns(): array
     {
         return [
-            ['key' => 'invoice_no', 'label' => 'Invoice No'],
-            ['key' => 'sale_date', 'label' => 'Date', 'format' => 'date'],
-            ['key' => 'customer.name', 'label' => 'Customer'],
-            ['key' => 'sales_person.name', 'label' => 'Sales Person'],
-            ['key' => 'branch.name', 'label' => 'Branch'],
-            ['key' => 'status', 'label' => 'Status'],
-            ['key' => 'payment_status', 'label' => 'Payment Status'],
-            ['key' => 'total_discount', 'label' => 'Discount', 'format' => 'money'],
-            ['key' => 'grand_total', 'label' => 'Total', 'format' => 'money'],
-            ['key' => 'amount_paid', 'label' => 'Paid', 'format' => 'money'],
-            ['key' => 'balance_due', 'label' => 'Balance', 'format' => 'money'],
+            ['key' => 'invoice_no', 'label' => __('Invoice No')],
+            ['key' => 'sale_date', 'label' => __('Date'), 'format' => 'date'],
+            ['key' => 'customer.name', 'label' => __('Customer')],
+            ['key' => 'sales_person.name', 'label' => __('Sales Person')],
+            ['key' => 'branch.name', 'label' => __('Branch')],
+            ['key' => 'status', 'label' => __('Status')],
+            ['key' => 'payment_status', 'label' => __('Payment Status')],
+            ['key' => 'total_discount', 'label' => __('Discount'), 'format' => 'money'],
+            ['key' => 'grand_total', 'label' => __('Total'), 'format' => 'money'],
+            ['key' => 'amount_paid', 'label' => __('Paid'), 'format' => 'money'],
+            ['key' => 'balance_due', 'label' => __('Balance'), 'format' => 'money'],
         ];
     }
     /**
@@ -325,13 +325,15 @@ class SaleReportController extends Controller
             $dateTo = now()->endOfYear()->toDateString();
         }
 
-        // Determine the date format and grouping expression
+        // Determine the date format and grouping expression. DATE_FORMAT is
+        // MySQL-only — SQLite (tests) gets the strftime equivalent.
+        $sqlite = DB::connection()->getDriverName() === 'sqlite';
         switch ($groupBy) {
             case 'daily':
                 $dateFormat = '%Y-%m-%d';
                 break;
             case 'weekly':
-                $dateFormat = '%x-W%v';
+                $dateFormat = $sqlite ? '%Y-W%W' : '%x-W%v';
                 break;
             case 'yearly':
                 $dateFormat = '%Y';
@@ -341,6 +343,9 @@ class SaleReportController extends Controller
                 $dateFormat = '%Y-%m';
                 break;
         }
+        $periodSql = fn (string $column) => $sqlite
+            ? "strftime('{$dateFormat}', {$column})"
+            : "DATE_FORMAT({$column}, '{$dateFormat}')";
 
         // Generate the full list of periods between dateFrom and dateTo
         // so the x-axis always shows every interval (e.g. Jan–Dec).
@@ -350,7 +355,7 @@ class SaleReportController extends Controller
         // collections — the period loop below fills every slot with 0 anyway.
         $saleTrend = Sale::query()
             ->whereIn('id', clone $saleIds)
-            ->selectRaw("DATE_FORMAT(sale_date, '{$dateFormat}') as period")
+            ->selectRaw("{$periodSql('sale_date')} as period")
             ->selectRaw('SUM(grand_total) as revenue')
             ->selectRaw('SUM(amount_paid) as collected')
             ->groupBy('period')
@@ -362,7 +367,7 @@ class SaleReportController extends Controller
         $itemTrend = $this->applyProductFilters($request, SaleItem::query())
             ->whereIn('sale_id', clone $saleIds)
             ->join('sales', 'sale_items.sale_id', '=', 'sales.id')->whereNull('sales.deleted_at')
-            ->selectRaw("DATE_FORMAT(sales.sale_date, '{$dateFormat}') as period")
+            ->selectRaw("{$periodSql('sales.sale_date')} as period")
             ->selectRaw('SUM(sale_items.quantity * sale_items.unit_cost) as cogs')
             ->selectRaw('SUM(sale_items.net_base - ' . InvoiceDiscount::saleItemShareSql() . ') as net_revenue')
             ->groupBy('period')
@@ -377,7 +382,7 @@ class SaleReportController extends Controller
             })
             ->join('sales_returns', 'sales_return_items.sales_return_id', '=', 'sales_returns.id')->whereNull('sales_returns.deleted_at')
             ->join('sales', 'sales_returns.original_sale_id', '=', 'sales.id')->whereNull('sales.deleted_at')
-            ->selectRaw("DATE_FORMAT(sales.sale_date, '{$dateFormat}') as period")
+            ->selectRaw("{$periodSql('sales.sale_date')} as period")
             ->selectRaw('SUM(sales_return_items.quantity * sales_return_items.unit_cost) as return_cogs')
             ->selectRaw('SUM(sales_return_items.net_base) as return_net_revenue')
             ->groupBy('period')
@@ -444,8 +449,9 @@ class SaleReportController extends Controller
                 break;
             case 'weekly':
                 $cursor = $start->copy()->startOfWeek();
+                $weekFormat = DB::connection()->getDriverName() === 'sqlite' ? 'Y-\WW' : 'o-\WW';
                 while ($cursor->lte($end)) {
-                    $periods[] = $cursor->format('o-\WW');
+                    $periods[] = $cursor->format($weekFormat);
                     $cursor->addWeek();
                 }
                 break;

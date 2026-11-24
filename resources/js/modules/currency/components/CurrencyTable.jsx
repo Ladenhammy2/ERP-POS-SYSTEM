@@ -3,8 +3,10 @@ import DataTable from '../../../components/shared/DataTable';
 import DeleteConfirmation from '../../../components/shared/DeleteConfirmation';
 import Button from '../../../components/shared/Button';
 import { Pencil, Trash2, Plus } from 'lucide-react';
+import { useT } from '../../../components/shared';
 
 export default function CurrencyTable({ currencies, onAdd, onEdit, onDelete, loading, permissions = [], user = null }) {
+    const t = useT();
     const [deleting, setDeleting] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
 
@@ -29,13 +31,13 @@ export default function CurrencyTable({ currencies, onAdd, onEdit, onDelete, loa
     };
 
     const columns = [
-        { key: 'code', label: 'Code', sortable: true },
-        { key: 'name', label: 'Name', sortable: true },
-        { key: 'symbol', label: 'Symbol', sortable: false },
-        { key: 'country', label: 'Country / Region', sortable: true },
+        { key: 'code', label: t('Code'), sortable: true },
+        { key: 'name', label: t('Name'), sortable: true },
+        { key: 'symbol', label: t('Symbol'), sortable: false },
+        { key: 'country', label: t('Country / Region'), sortable: true },
         {
             key: 'is_active',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => (
                 <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
@@ -43,21 +45,21 @@ export default function CurrencyTable({ currencies, onAdd, onEdit, onDelete, loa
                         ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
                         : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
                 }`}>
-                    {row.is_active ? 'Active' : 'Inactive'}
+                    {row.is_active ? t('Active') : t('Inactive')}
                 </span>
             ),
         },
         ...(canManage ? [{
             key: 'actions',
-            label: 'Actions',
+            label: t('Actions'),
             sortable: false,
             render: (row) => (
                 <DataTable.ActionMenu
                     actions={[
-                        { label: 'Edit', icon: Pencil, variant: 'indigo', onClick: () => onEdit?.(row) },
+                        { label: t('Edit'), icon: Pencil, variant: 'indigo', onClick: () => onEdit?.(row) },
                         (row.references_count > 0
-                            ? { label: `Delete — in use (${row.references_count})`, icon: Trash2, danger: true, disabled: true, onClick: () => {} }
-                            : { label: 'Delete', icon: Trash2, danger: true, disabled: deleting === row.id, onClick: () => requestDelete(row) }),
+                            ? { label: t('Delete — in use ({n})', { n: row.references_count }), icon: Trash2, danger: true, disabled: true, onClick: () => {} }
+                            : { label: t('Delete'), icon: Trash2, danger: true, disabled: deleting === row.id, onClick: () => requestDelete(row) }),
                     ]}
                 />
             ),
@@ -67,7 +69,7 @@ export default function CurrencyTable({ currencies, onAdd, onEdit, onDelete, loa
     return (
         <>
             <DataTable
-                title="Currencies"
+                title={t('Currencies')}
                 columns={columns}
                 data={currencies}
                 loading={loading}
@@ -76,7 +78,7 @@ export default function CurrencyTable({ currencies, onAdd, onEdit, onDelete, loa
                 actions={
                     canManage && (
                         <Button onClick={onAdd} icon={Plus} variant="primary">
-                            Add Currency
+                            {t('Add Currency')}
                         </Button>
                     )
                 }
@@ -84,8 +86,8 @@ export default function CurrencyTable({ currencies, onAdd, onEdit, onDelete, loa
             {!!itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title={`Delete ${itemToDelete.name}?`}
-                    message={`Are you sure you want to delete ${itemToDelete.name} (${itemToDelete.code})? This action cannot be undone.`}
+                    title={t('Delete {name}?', { name: itemToDelete.name })}
+                    message={t('Are you sure you want to delete {name} ({code})? This action cannot be undone.', { name: itemToDelete.name, code: itemToDelete.code })}
                     onConfirm={handleConfirmDelete}
                     onCancel={closeConfirm}
                     loading={deleting === itemToDelete?.id}

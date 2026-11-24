@@ -89,7 +89,7 @@ class OpeningStockController extends Controller
             \App\Support\BranchScope::assertCanAccess($branchId);
         } elseif (\App\Support\BranchScope::accessibleIds() !== null) {
             return response()->json([
-                'message' => 'Select a branch before posting opening stock.',
+                'message' => __('Select a branch before posting opening stock.'),
                 'branch_required' => true,
             ], 422);
         }
@@ -183,7 +183,7 @@ class OpeningStockController extends Controller
     public function update(Request $request, OpeningStockHeader $openingStockHeader): JsonResponse
     {
         if ($openingStockHeader->status === 'posted') {
-            return response()->json(['message' => 'Posted opening stock cannot be edited'], 422);
+            return response()->json(['message' => __('Posted opening stock cannot be edited')], 422);
         }
 
         $validated = $request->validate([
@@ -221,7 +221,7 @@ class OpeningStockController extends Controller
             \App\Support\BranchScope::assertCanAccess($branchId);
         } elseif (\App\Support\BranchScope::accessibleIds() !== null) {
             return response()->json([
-                'message' => 'Select a branch before posting opening stock.',
+                'message' => __('Select a branch before posting opening stock.'),
                 'branch_required' => true,
             ], 422);
         }
@@ -313,7 +313,7 @@ class OpeningStockController extends Controller
     public function destroy(OpeningStockHeader $openingStockHeader): JsonResponse
     {
         if ($openingStockHeader->status === 'posted') {
-            return response()->json(['message' => 'Posted opening stock cannot be deleted'], 422);
+            return response()->json(['message' => __('Posted opening stock cannot be deleted')], 422);
         }
 
         // Soft delete — drafts land in the Recycle Bin like every other
@@ -324,7 +324,7 @@ class OpeningStockController extends Controller
             $this->logAudit('deleted', $openingStockHeader);
         });
 
-        return response()->json(['message' => 'Opening stock draft deleted successfully']);
+        return response()->json(['message' => __('Opening stock draft deleted successfully')]);
     }
 
     public function nextReference(): JsonResponse

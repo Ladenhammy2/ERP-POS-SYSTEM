@@ -92,7 +92,7 @@ class TaxRateController extends Controller
         });
 
         return response()->json([
-            'message' => 'Tax rate created successfully',
+            'message' => __('Tax rate created successfully'),
             'data' => $this->serialize($rate->fresh('subTaxes')),
         ], 201);
     }
@@ -120,7 +120,7 @@ class TaxRateController extends Controller
         // group — that would create nested composition.
         if (($validated['is_group'] ?? false) && $taxRate->parentGroups()->exists()) {
             return response()->json([
-                'message' => 'This rate is a component of a tax group and cannot become a group itself.',
+                'message' => __('This rate is a component of a tax group and cannot become a group itself.'),
             ], 422);
         }
 
@@ -138,7 +138,7 @@ class TaxRateController extends Controller
         });
 
         return response()->json([
-            'message' => 'Tax rate updated successfully',
+            'message' => __('Tax rate updated successfully'),
             'data' => $this->serialize($fresh),
         ]);
     }
@@ -155,7 +155,7 @@ class TaxRateController extends Controller
         // component of an existing group so group math stays intact.
         if ($taxRate->parentGroups()->exists()) {
             return response()->json([
-                'message' => 'This rate is a component of a tax group. Remove it from the group first.',
+                'message' => __('This rate is a component of a tax group. Remove it from the group first.'),
             ], 422);
         }
 
@@ -165,7 +165,7 @@ class TaxRateController extends Controller
         // detached by design: snapshots must never block retirement.
         if ($taxRate->products()->withTrashed()->exists()) {
             return response()->json([
-                'message' => 'Cannot delete a tax rate that is in use by products. Reassign products or deactivate the rate instead.',
+                'message' => __('Cannot delete a tax rate that is in use by products. Reassign products or deactivate the rate instead.'),
             ], 422);
         }
 
@@ -175,7 +175,7 @@ class TaxRateController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $name);
         });
 
-        return response()->json(['message' => 'Tax rate deleted successfully']);
+        return response()->json(['message' => __('Tax rate deleted successfully')]);
     }
 
     /**

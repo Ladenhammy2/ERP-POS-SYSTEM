@@ -87,14 +87,14 @@ class AttendanceOfflineQueueController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'employee', 'label' => 'Employee', 'value' => fn($row) => $row->employee?->name],
-            ['name' => 'employee_number', 'label' => 'Employee #', 'value' => fn($row) => $row->employee?->employee_number],
-            ['name' => 'event_type', 'label' => 'Event', 'value' => fn($row) => $row->payload['event_type'] ?? null],
-            ['name' => 'client_timestamp', 'label' => 'Client Time', 'value' => fn($row) => $row->client_timestamp, 'format' => 'datetime'],
-            ['name' => 'signature_verified', 'label' => 'Signature', 'value' => fn($row) => $row->signature_verified ? 'Verified' : 'Unverified'],
-            ['name' => 'sync_status', 'label' => 'Status', 'value' => fn($row) => $row->sync_status],
-            ['name' => 'rejection_reason', 'label' => 'Rejection Reason', 'value' => fn($row) => $row->rejection_reason],
-            ['name' => 'created_at', 'label' => 'Received', 'value' => fn($row) => $row->created_at, 'format' => 'datetime'],
+            ['name' => 'employee', 'label' => __('Employee'), 'value' => fn($row) => $row->employee?->name],
+            ['name' => 'employee_number', 'label' => __('Employee #'), 'value' => fn($row) => $row->employee?->employee_number],
+            ['name' => 'event_type', 'label' => __('Event'), 'value' => fn($row) => $row->payload['event_type'] ?? null],
+            ['name' => 'client_timestamp', 'label' => __('Client Time'), 'value' => fn($row) => $row->client_timestamp, 'format' => 'datetime'],
+            ['name' => 'signature_verified', 'label' => __('Signature'), 'value' => fn($row) => $row->signature_verified ? 'Verified' : 'Unverified'],
+            ['name' => 'sync_status', 'label' => __('Status'), 'value' => fn($row) => $row->sync_status],
+            ['name' => 'rejection_reason', 'label' => __('Rejection Reason'), 'value' => fn($row) => $row->rejection_reason],
+            ['name' => 'created_at', 'label' => __('Received'), 'value' => fn($row) => $row->created_at, 'format' => 'datetime'],
         ];
     }
 }

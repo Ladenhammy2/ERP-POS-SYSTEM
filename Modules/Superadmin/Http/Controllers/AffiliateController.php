@@ -60,7 +60,7 @@ class AffiliateController extends Controller
             "Affiliate \"{$affiliate->code}\" created for user #{$affiliate->user_id} at {$affiliate->commission_rate}%",
             null, $affiliate->only(['user_id', 'code', 'commission_rate', 'is_active']));
 
-        return response()->json(['message' => 'Affiliate created', 'data' => $affiliate], 201);
+        return response()->json(['message' => __('Affiliate created'), 'data' => $affiliate], 201);
     }
 
     public function update(Request $request, SaAffiliate $affiliate): JsonResponse
@@ -76,7 +76,7 @@ class AffiliateController extends Controller
             "Affiliate \"{$affiliate->code}\" updated", $before,
             $affiliate->fresh()->only(['code', 'commission_rate', 'is_active']));
 
-        return response()->json(['message' => 'Affiliate updated', 'data' => $affiliate]);
+        return response()->json(['message' => __('Affiliate updated'), 'data' => $affiliate]);
     }
 
     public function markPaid(SaCommission $commission): JsonResponse
@@ -94,6 +94,6 @@ class AffiliateController extends Controller
             "Commission #{$commission->id} ({$commission->amount}) marked paid for affiliate {$affiliateCode}",
             ['status' => 'pending'], ['status' => 'paid', 'paid_at' => now()->toDateTimeString()]);
 
-        return response()->json(['message' => 'Commission marked as paid.']);
+        return response()->json(['message' => __('Commission marked as paid.')]);
     }
 }

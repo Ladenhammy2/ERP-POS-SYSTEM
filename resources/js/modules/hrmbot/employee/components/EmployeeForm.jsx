@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import Button from '../../../../components/shared/Button';
-import { FormSection, FormLabel, AsyncSelect, DateChooser } from '../../../../components/shared';
+import { FormSection, FormLabel, AsyncSelect, DateChooser, useT } from '../../../../components/shared';
 
 const genders = ['male', 'female', 'other'];
+const GENDER_LABELS = { male: 'Male', female: 'Female', other: 'Other' };
+const employmentTypeLabels = { full_time: 'Full Time', part_time: 'Part Time', contract: 'Contract', intern: 'Intern' };
 const employmentTypes = ['full_time', 'part_time', 'contract', 'intern'];
 const statuses = ['active', 'inactive'];
 
 export default function EmployeeForm({ employee, departments, onSubmit, onCancel, loading }) {
+    const t = useT();
     const [form, setForm] = useState({
         employee_number: '',
         first_name: '',
@@ -124,67 +127,67 @@ export default function EmployeeForm({ employee, departments, onSubmit, onCancel
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
-            <FormSection title="Personal Details">
+            <FormSection title={t('Personal Details')}>
                 <div className="sm:col-span-2 flex items-center gap-4">
                     <div className="flex-shrink-0">
                         {profilePicturePreview ? (
                             <img
                                 src={profilePicturePreview}
-                                alt="Profile"
+                                alt={t('Profile')}
                                 className="w-20 h-20 rounded-full object-cover border-2 border-slate-200 dark:border-slate-700"
                             />
                         ) : (
                             <div className="w-20 h-20 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-400 text-xs">
-                                No Photo
+                                {t('No Photo')}
                             </div>
                         )}
                     </div>
                     <div className="flex-1">
-                        <FormLabel className={labelClass}>Profile Picture</FormLabel>
+                        <FormLabel className={labelClass}>{t('Profile Picture')}</FormLabel>
                         <input
                             type="file"
                             accept="image/*"
                             onChange={handleProfilePictureChange}
                             className="w-full text-sm text-slate-700 dark:text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 dark:file:bg-indigo-900 dark:file:text-indigo-300 cursor-pointer"
                         />
-                        <p className="text-xs text-slate-400 mt-1">Max 2MB. JPG, PNG, GIF.</p>
+                        <p className="text-xs text-slate-400 mt-1">{t('Max 2MB. JPG, PNG, GIF.')}</p>
                     </div>
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Employee Number</FormLabel>
+                    <FormLabel className={labelClass}>{t('Employee Number')}</FormLabel>
                     <input name="employee_number" required value={form.employee_number} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Email</FormLabel>
+                    <FormLabel className={labelClass}>{t('Email')}</FormLabel>
                     <input name="email" type="email" required value={form.email} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>First Name</FormLabel>
+                    <FormLabel className={labelClass}>{t('First Name')}</FormLabel>
                     <input name="first_name" required value={form.first_name} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Middle Name</FormLabel>
+                    <FormLabel className={labelClass}>{t('Middle Name')}</FormLabel>
                     <input name="middle_name" value={form.middle_name} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Last Name</FormLabel>
+                    <FormLabel className={labelClass}>{t('Last Name')}</FormLabel>
                     <input name="last_name" required value={form.last_name} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Phone</FormLabel>
+                    <FormLabel className={labelClass}>{t('Phone')}</FormLabel>
                     <input name="phone" value={form.phone} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Gender</FormLabel>
+                    <FormLabel className={labelClass}>{t('Gender')}</FormLabel>
                     <select name="gender" value={form.gender} onChange={handleChange} className={inputClass}>
-                        <option value="">Select gender</option>
+                        <option value="">{t('Select gender')}</option>
                         {genders.map((g) => (
-                            <option key={g} value={g}>{g}</option>
+                            <option key={g} value={g}>{t(GENDER_LABELS[g] || g)}</option>
                         ))}
                     </select>
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Date of Birth</FormLabel>
+                    <FormLabel className={labelClass}>{t('Date of Birth')}</FormLabel>
                     <DateChooser
                         name="date_of_birth"
                         value={form.date_of_birth}
@@ -193,26 +196,26 @@ export default function EmployeeForm({ employee, departments, onSubmit, onCancel
                     />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>National ID</FormLabel>
+                    <FormLabel className={labelClass}>{t('National ID')}</FormLabel>
                     <input name="national_id" value={form.national_id} onChange={handleChange} className={inputClass} />
                 </div>
                 <div className="sm:col-span-2">
-                    <FormLabel className={labelClass}>Address</FormLabel>
+                    <FormLabel className={labelClass}>{t('Address')}</FormLabel>
                     <textarea name="address" rows={2} value={form.address} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Emergency Contact Name</FormLabel>
+                    <FormLabel className={labelClass}>{t('Emergency Contact Name')}</FormLabel>
                     <input name="emergency_contact_name" value={form.emergency_contact_name} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Emergency Contact Phone</FormLabel>
+                    <FormLabel className={labelClass}>{t('Emergency Contact Phone')}</FormLabel>
                     <input name="emergency_contact_phone" value={form.emergency_contact_phone} onChange={handleChange} className={inputClass} />
                 </div>
             </FormSection>
 
-            <FormSection title="Job Details">
+            <FormSection title={t('Job Details')}>
                 <div>
-                    <FormLabel className={labelClass}>Department</FormLabel>
+                    <FormLabel className={labelClass}>{t('Department')}</FormLabel>
                     <AsyncSelect
                         value={form.department_id}
                         onChange={(val) => setForm((prev) => ({ ...prev, department_id: val }))}
@@ -221,12 +224,12 @@ export default function EmployeeForm({ employee, departments, onSubmit, onCancel
                         valueKey="id"
                         itemLabel={(d) => d.name || `#${d.id}`}
                         itemSublabel={(d) => d.code || null}
-                        placeholder="Select department"
+                        placeholder={t('Select department')}
                     />
                 </div>
                 {branches.length > 0 && (
                     <div>
-                        <FormLabel className={labelClass}>Branch</FormLabel>
+                        <FormLabel className={labelClass}>{t('Branch')}</FormLabel>
                         <AsyncSelect
                             value={form.branch_id}
                             onChange={(val) => setForm((prev) => ({ ...prev, branch_id: val }))}
@@ -235,16 +238,16 @@ export default function EmployeeForm({ employee, departments, onSubmit, onCancel
                             valueKey="id"
                             itemLabel={(b) => b.name || `#${b.id}`}
                             itemSublabel={(b) => b.code || null}
-                            placeholder="Select branch"
+                            placeholder={t('Select branch')}
                         />
                     </div>
                 )}
                 <div>
-                    <FormLabel className={labelClass}>Job Title</FormLabel>
+                    <FormLabel className={labelClass}>{t('Job Title')}</FormLabel>
                     <input name="job_title" required value={form.job_title} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Date of Hire</FormLabel>
+                    <FormLabel className={labelClass}>{t('Date of Hire')}</FormLabel>
                     <DateChooser
                         name="date_of_hire"
                         value={form.date_of_hire}
@@ -253,23 +256,23 @@ export default function EmployeeForm({ employee, departments, onSubmit, onCancel
                     />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Employment Type</FormLabel>
+                    <FormLabel className={labelClass}>{t('Employment Type')}</FormLabel>
                     <select name="employment_type" value={form.employment_type} onChange={handleChange} className={inputClass}>
-                        {employmentTypes.map((t) => (
-                            <option key={t} value={t}>{t.replace('_', ' ')}</option>
+                        {employmentTypes.map((tp) => (
+                            <option key={tp} value={tp}>{t(employmentTypeLabels[tp] || tp)}</option>
                         ))}
                     </select>
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Status</FormLabel>
+                    <FormLabel className={labelClass}>{t('Status')}</FormLabel>
                     <select name="status" value={form.status} onChange={handleChange} className={inputClass}>
                         {statuses.map((s) => (
-                            <option key={s} value={s}>{s}</option>
+                            <option key={s} value={s}>{t(s)}</option>
                         ))}
                     </select>
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Linked User Account</FormLabel>
+                    <FormLabel className={labelClass}>{t('Linked User Account')}</FormLabel>
                     <AsyncSelect
                         value={form.user_id}
                         onChange={(val) => setForm((prev) => ({ ...prev, user_id: val }))}
@@ -279,14 +282,14 @@ export default function EmployeeForm({ employee, departments, onSubmit, onCancel
                         itemLabel={(u) => u.name || `#${u.id}`}
                         itemSublabel={(u) => u.email || null}
                         searchParams={{ unlinked_only: 1, current_employee_id: employee?.id || 0 }}
-                        placeholder="Link a login (optional)"
+                        placeholder={t('Link a login (optional)')}
                     />
                 </div>
             </FormSection>
 
-            <FormSection title="Salary Details">
+            <FormSection title={t('Salary Details')}>
                 <div>
-                    <FormLabel className={labelClass}>Primary Salary</FormLabel>
+                    <FormLabel className={labelClass}>{t('Primary Salary')}</FormLabel>
                     <input name="salary_1" type="number" step="0.01" min="0" required value={form.salary_1} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
@@ -299,7 +302,7 @@ export default function EmployeeForm({ employee, departments, onSubmit, onCancel
                         valueKey="code"
                         itemLabel={(c) => c.code || `#${c.id}`}
                         itemSublabel={(c) => c.name || null}
-                        placeholder="Select currency"
+                        placeholder={t('Select currency')}
                         required
                     />
                 </div>
@@ -318,32 +321,32 @@ export default function EmployeeForm({ employee, departments, onSubmit, onCancel
                         valueKey="code"
                         itemLabel={(c) => c.code || `#${c.id}`}
                         itemSublabel={(c) => c.name || null}
-                        placeholder="Select currency"
+                        placeholder={t('Select currency')}
                     />
                 </div>
             </FormSection>
 
-            <FormSection title="Bank & Tax Details">
+            <FormSection title={t('Bank & Tax Details')}>
                 <div>
-                    <FormLabel className={labelClass}>Bank Name</FormLabel>
+                    <FormLabel className={labelClass}>{t('Bank Name')}</FormLabel>
                     <input name="bank_name" value={form.bank_name} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Bank Account</FormLabel>
+                    <FormLabel className={labelClass}>{t('Bank Account')}</FormLabel>
                     <input name="bank_account" value={form.bank_account} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Tax ID</FormLabel>
+                    <FormLabel className={labelClass}>{t('Tax ID')}</FormLabel>
                     <input name="tax_id" value={form.tax_id} onChange={handleChange} className={inputClass} />
                 </div>
             </FormSection>
 
             <div className="flex justify-end gap-3 pt-2">
                 <Button type="button" variant="danger_outline" onClick={onCancel}>
-                    Cancel
+                    {t('Cancel')}
                 </Button>
                 <Button type="submit" variant="primary" disabled={loading}>
-                    {loading ? 'Saving...' : employee ? 'Update Employee' : 'Create Employee'}
+                    {loading ? t('Saving...') : employee ? t('Update Employee') : t('Create Employee')}
                 </Button>
             </div>
         </form>

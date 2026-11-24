@@ -1,3 +1,5 @@
+import { t as tr } from './translate';
+
 /**
  * Offline POS — client-rendered receipt.
  *
@@ -58,18 +60,18 @@ export function offlineReceiptHtml(display, opts = {}) {
         ${opts.cashier ? `<div class="c">Cashier: ${esc(opts.cashier)}</div>` : ''}
         <hr><table>${rows}</table><hr>
         <table>
-            <tr><td>Subtotal</td><td></td><td class="amt">${money(t.subtotal, cur)}</td></tr>
-            ${Number(t.discount) ? `<tr><td>Discount</td><td></td><td class="amt">-${money(t.discount, cur)}</td></tr>` : ''}
+            <tr><td>${tr('Subtotal')}</td><td></td><td class="amt">${money(t.subtotal, cur)}</td></tr>
+            ${Number(t.discount) ? `<tr><td>${tr('Discount')}</td><td></td><td class="amt">-${money(t.discount, cur)}</td></tr>` : ''}
             ${(display?.applied_promotions || []).map((p) => `<tr><td>Promo: ${esc(p.name)}${p.code ? ` (${esc(p.code)})` : ''}</td><td></td><td class="amt">-${money(p.amount, cur)}</td></tr>`).join('')}
-            ${Number(t.points) ? `<tr><td>Points Redeemed</td><td></td><td class="amt">-${money(t.points, cur)}</td></tr>` : ''}
+            ${Number(t.points) ? `<tr><td>${tr('Points Redeemed')}</td><td></td><td class="amt">-${money(t.points, cur)}</td></tr>` : ''}
             ${Number(t.tax) ? `<tr><td>Tax</td><td></td><td class="amt">${money(t.tax, cur)}</td></tr>` : ''}
-            <tr class="total"><td>TOTAL</td><td></td><td class="amt">${money(t.grand, cur)}</td></tr>
+            <tr class="total"><td>${tr('TOTAL')}</td><td></td><td class="amt">${money(t.grand, cur)}</td></tr>
             ${display?.payment ? `<tr><td>${esc(display.payment.method || 'PAID')}</td><td></td><td class="amt">${money(display.payment.amount, cur)}</td></tr>` : ''}
         </table>
         ${display?.loyalty && (display.loyalty.points_earned || display.loyalty.points_redeemed) ? `<hr><table>
-            ${display.loyalty.points_earned ? `<tr><td>Points Earned</td><td></td><td class="amt">+${esc(display.loyalty.points_earned)}</td></tr>` : ''}
-            ${display.loyalty.points_redeemed ? `<tr><td>Points Redeemed</td><td></td><td class="amt">-${esc(display.loyalty.points_redeemed)}</td></tr>` : ''}
-            ${display.loyalty.new_balance != null ? `<tr><td>Points Balance</td><td></td><td class="amt">${esc(display.loyalty.new_balance)}</td></tr>` : ''}
+            ${display.loyalty.points_earned ? `<tr><td>${tr('Points Earned')}</td><td></td><td class="amt">+${esc(display.loyalty.points_earned)}</td></tr>` : ''}
+            ${display.loyalty.points_redeemed ? `<tr><td>${tr('Points Redeemed')}</td><td></td><td class="amt">-${esc(display.loyalty.points_redeemed)}</td></tr>` : ''}
+            ${display.loyalty.new_balance != null ? `<tr><td>${tr('Points Balance')}</td><td></td><td class="amt">${esc(display.loyalty.new_balance)}</td></tr>` : ''}
         </table>` : ''}
         <hr>
         <div class="c">Thank you!</div>

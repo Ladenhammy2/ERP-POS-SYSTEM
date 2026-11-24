@@ -39,7 +39,7 @@ class EnforceUserScope
             }
 
             return response()->json([
-                'message' => 'Your account has been deactivated.',
+                'message' => __('Your account has been deactivated.'),
                 'code' => 'account_deactivated',
             ], 403);
         }
@@ -78,7 +78,7 @@ class EnforceUserScope
                 Session::forget('current_branch_id');
 
                 if ($request->expectsJson()) {
-                    return response()->json(['message' => 'Access denied to this company'], 403);
+                    return response()->json(['message' => __('Access denied to this company')], 403);
                 }
             }
         }
@@ -115,7 +115,7 @@ class EnforceUserScope
 
             if ($request->expectsJson()) {
                 return response()->json([
-                    'message' => 'This business has been suspended.',
+                    'message' => __('This business has been suspended.'),
                     'code' => 'company_suspended',
                 ], 403);
             }

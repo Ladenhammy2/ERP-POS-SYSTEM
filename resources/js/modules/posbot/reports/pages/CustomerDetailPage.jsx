@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
     DataTable, useCurrencyFormatter, useCompanySettings, useDateFormatter,
-    useColumnPresets, useToast, KpiCard, useLiveRefresh,
+    useColumnPresets, useToast, KpiCard, useLiveRefresh, useT,
 } from '../../../../components/shared';
 import {
     ArrowLeft, ShoppingCart, CreditCard, RotateCcw, Users, DollarSign,
@@ -31,14 +31,15 @@ const PAYMENT_METHOD_LABELS = {
 };
 
 const TABS = [
-    { key: 'sales', label: 'Sales Orders', icon: ShoppingCart },
-    { key: 'payments', label: 'Sales Payments', icon: CreditCard },
-    { key: 'returns', label: 'Sales Returns', icon: RotateCcw },
-    { key: 'ledger', label: 'Ledger', icon: BookOpen },
+    { key: 'sales', label: t('Sales Orders'), icon: ShoppingCart },
+    { key: 'payments', label: t('Sales Payments'), icon: CreditCard },
+    { key: 'returns', label: t('Sales Returns'), icon: RotateCcw },
+    { key: 'ledger', label: t('Ledger'), icon: BookOpen },
 ];
 
 export default function CustomerDetailPage({ customerId, onCancel, permissions = [] }) {
     const toast = useToast();
+    const t = useT();
     const { formatCurrency } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
     const { formatDate } = useDateFormatter();
@@ -53,7 +54,7 @@ export default function CustomerDetailPage({ customerId, onCancel, permissions =
         if (!silent) setLoading(true);
         axios.get(`api/customer-reports/${customerId}/transactions`)
             .then((res) => setData(res.data.data))
-            .catch(() => { if (!silent) toast.error('Failed to load customer transactions'); })
+            .catch(() => { if (!silent) toast.error(t('Failed to load customer transactions')); })
             .finally(() => { if (!silent) setLoading(false); });
     }, [customerId, toast]);
 
@@ -68,53 +69,53 @@ export default function CustomerDetailPage({ customerId, onCancel, permissions =
 
     // --- Columns ---
     const salesColumns = useMemo(() => [
-        { key: 'invoice_no', label: 'Invoice #', sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.invoice_no}</span> },
-        { key: 'sale_date', label: 'Sale Date', sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.sale_date)}</span>, exportValue: (row) => formatDate(row.sale_date) },
-        { key: 'branch', label: 'Branch', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.branch || '—'}</span> },
-        { key: 'sales_person', label: 'Sales Person', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.sales_person || '—'}</span> },
-        { key: 'items_count', label: 'Items', sortable: true, className: 'text-center' },
+        { key: 'invoice_no', label: t('Invoice #'), sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.invoice_no}</span> },
+        { key: 'sale_date', label: t('Sale Date'), sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.sale_date)}</span>, exportValue: (row) => formatDate(row.sale_date) },
+        { key: 'branch', label: t('Branch'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.branch || '—'}</span> },
+        { key: 'sales_person', label: t('Sales Person'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.sales_person || '—'}</span> },
+        { key: 'items_count', label: t('Items'), sortable: true, className: 'text-center' },
         grandTotalColumn(),
         cashPaidColumn(),
         balanceDueColumn(),
         {
-            key: 'payment_status', label: 'Payment', sortable: true,
-            render: (row) => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${PAYMENT_STATUS_BADGE[row.payment_status] || PAYMENT_STATUS_BADGE.UNPAID}`}>{(row.payment_status || '').replace(/_/g, ' ')}</span>,
+            key: 'payment_status', label: t('Payment'), sortable: true,
+            render: (row) => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${PAYMENT_STATUS_BADGE[row.payment_status] || PAYMENT_STATUS_BADGE.UNPAID}`}>{t((row.payment_status || '').replace(/_/g, ' '))}</span>,
         },
         {
-            key: 'status', label: 'Status', sortable: true,
-            render: (row) => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_BADGE[row.status] || STATUS_BADGE.DRAFT}`}>{row.status}</span>,
+            key: 'status', label: t('Status'), sortable: true,
+            render: (row) => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_BADGE[row.status] || STATUS_BADGE.DRAFT}`}>{t(row.status)}</span>,
         },
     ], [formatDate, grandTotalColumn, cashPaidColumn, balanceDueColumn]);
 
     const paymentColumns = useMemo(() => [
-        { key: 'payment_no', label: 'Payment #', sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.payment_no}</span> },
-        { key: 'invoice_no', label: 'Invoice #', sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.invoice_no || '—'}</span> },
-        { key: 'payment_date', label: 'Date', sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.payment_date)}</span>, exportValue: (row) => formatDate(row.payment_date) },
-        { key: 'payment_method', label: 'Method', sortable: true, render: (row) => <span className="whitespace-nowrap">{PAYMENT_METHOD_LABELS[row.payment_method] || row.payment_method}</span> },
-        { key: 'reference_no', label: 'Reference', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.reference_no || '—'}</span> },
-        { key: 'branch', label: 'Branch', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.branch || '—'}</span> },
-        { key: 'created_by', label: 'Received By', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.created_by || '—'}</span> },
-        { key: 'collected_by', label: 'Collected By', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.collected_by || '—'}</span> },
+        { key: 'payment_no', label: t('Payment #'), sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.payment_no}</span> },
+        { key: 'invoice_no', label: t('Invoice #'), sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.invoice_no || '—'}</span> },
+        { key: 'payment_date', label: t('Date'), sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.payment_date)}</span>, exportValue: (row) => formatDate(row.payment_date) },
+        { key: 'payment_method', label: t('Method'), sortable: true, render: (row) => <span className="whitespace-nowrap">{t(PAYMENT_METHOD_LABELS[row.payment_method] || row.payment_method)}</span> },
+        { key: 'reference_no', label: t('Reference'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.reference_no || '—'}</span> },
+        { key: 'branch', label: t('Branch'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.branch || '—'}</span> },
+        { key: 'created_by', label: t('Received By'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.created_by || '—'}</span> },
+        { key: 'collected_by', label: t('Collected By'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.collected_by || '—'}</span> },
         {
-            key: 'amount', label: 'Amount', sortable: true, className: 'text-right',
+            key: 'amount', label: t('Amount'), sortable: true, className: 'text-right',
             render: (row) => <span className="font-medium text-green-600 dark:text-green-400 whitespace-nowrap">{formatCurrency(row.amount, currencyCode)}</span>,
             exportValue: (row) => row.amount,
         },
     ], [formatCurrency, formatDate, currencyCode]);
 
     const returnColumns = useMemo(() => [
-        { key: 'return_no', label: 'Return #', sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.return_no || row.invoice_no || '—'}</span> },
-        { key: 'return_date', label: 'Return Date', sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.return_date || row.sale_date)}</span> },
-        { key: 'reason', label: 'Reason', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.reason || '—'}</span> },
-        { key: 'branch', label: 'Branch', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.branch?.name || row.branch_name || '—'}</span> },
+        { key: 'return_no', label: t('Return #'), sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.return_no || row.invoice_no || '—'}</span> },
+        { key: 'return_date', label: t('Return Date'), sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.return_date || row.sale_date)}</span> },
+        { key: 'reason', label: t('Reason'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.reason || '—'}</span> },
+        { key: 'branch', label: t('Branch'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.branch?.name || row.branch_name || '—'}</span> },
         {
-            key: 'grand_total', label: 'Return Amount', sortable: true, className: 'text-right',
+            key: 'grand_total', label: t('Return Amount'), sortable: true, className: 'text-right',
             render: (row) => <span className="font-medium text-red-600 dark:text-red-400 whitespace-nowrap">{formatCurrency(row.grand_total || row.total || 0, currencyCode)}</span>,
             exportValue: (row) => row.grand_total || row.total || 0,
         },
         {
-            key: 'status', label: 'Status', sortable: true,
-            render: (row) => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_BADGE[row.status] || 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}`}>{row.status || 'COMPLETED'}</span>,
+            key: 'status', label: t('Status'), sortable: true,
+            render: (row) => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_BADGE[row.status] || 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}`}>{t(row.status || 'COMPLETED')}</span>,
         },
     ], [formatCurrency, formatDate, currencyCode]);
 
@@ -137,7 +138,7 @@ export default function CustomerDetailPage({ customerId, onCancel, permissions =
     if (loading) {
         return (
             <div className="flex items-center justify-center py-20">
-                <div className="text-slate-400 text-sm">Loading customer details...</div>
+                <div className="text-slate-400 text-sm">{t('Loading customer details...')}</div>
             </div>
         );
     }
@@ -151,7 +152,7 @@ export default function CustomerDetailPage({ customerId, onCancel, permissions =
                     className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
                 >
                     <ArrowLeft className="w-4 h-4" />
-                    Back to Reports
+                    {t('Back to Reports')}
                 </button>
                 <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
@@ -159,10 +160,10 @@ export default function CustomerDetailPage({ customerId, onCancel, permissions =
                     </div>
                     <div>
                         <h2 className="text-xl font-bold text-gray-800 dark:text-white">
-                            {customer?.name || 'Customer'}
+                            {customer?.name || t('Customer')}
                         </h2>
                         <p className="text-sm text-slate-500 dark:text-slate-400">
-                            {customer?.code ? `Code: ${customer.code}` : ''}
+                            {customer?.code ? `${t('Code')}: ${customer.code}` : ''}
                             {customer?.phone ? ` • ${customer.phone}` : ''}
                             {customer?.type ? ` • ${customer.type}` : ''}
                         </p>
@@ -172,17 +173,17 @@ export default function CustomerDetailPage({ customerId, onCancel, permissions =
 
             {/* KPI Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <KpiCard title="Total Orders" value={totals?.total_orders?.toLocaleString() ?? '0'} icon={ShoppingCart} color="blue" />
-                <KpiCard title="Total Revenue" value={totals ? formatCurrency(totals.total_revenue, currencyCode) : '—'} icon={DollarSign} color="indigo" />
-                <KpiCard title="Total Paid" value={totals ? formatCurrency(totals.total_paid, currencyCode) : '—'} icon={Wallet} color="green" />
-                <KpiCard title="Outstanding" value={totals ? formatCurrency(totals.total_outstanding, currencyCode) : '—'} icon={AlertCircle} color={totals?.total_outstanding > 0 ? 'red' : 'slate'} />
+                <KpiCard title={t('Total Orders')} value={totals?.total_orders?.toLocaleString() ?? '0'} icon={ShoppingCart} color="blue" />
+                <KpiCard title={t('Total Revenue')} value={totals ? formatCurrency(totals.total_revenue, currencyCode) : '—'} icon={DollarSign} color="indigo" />
+                <KpiCard title={t('Total Paid')} value={totals ? formatCurrency(totals.total_paid, currencyCode) : '—'} icon={Wallet} color="green" />
+                <KpiCard title={t('Outstanding')} value={totals ? formatCurrency(totals.total_outstanding, currencyCode) : '—'} icon={AlertCircle} color={totals?.total_outstanding > 0 ? 'red' : 'slate'} />
             </div>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <KpiCard title="Payments Count" value={totals?.total_payments?.toLocaleString() ?? '0'} icon={CreditCard} color="purple" />
-                <KpiCard title="Payments Amount" value={totals ? formatCurrency(totals.total_payment_amount, currencyCode) : '—'} icon={Receipt} color="green" />
-                <KpiCard title="Returns Count" value={totals?.total_returns?.toLocaleString() ?? '0'} icon={RotateCcw} color="amber" />
-                <KpiCard title="Returns Amount" value={totals ? formatCurrency(totals.total_return_amount, currencyCode) : '—'} icon={RotateCcw} color="red" />
+                <KpiCard title={t('Payments Count')} value={totals?.total_payments?.toLocaleString() ?? '0'} icon={CreditCard} color="purple" />
+                <KpiCard title={t('Payments Amount')} value={totals ? formatCurrency(totals.total_payment_amount, currencyCode) : '—'} icon={Receipt} color="green" />
+                <KpiCard title={t('Returns Count')} value={totals?.total_returns?.toLocaleString() ?? '0'} icon={RotateCcw} color="amber" />
+                <KpiCard title={t('Returns Amount')} value={totals ? formatCurrency(totals.total_return_amount, currencyCode) : '—'} icon={RotateCcw} color="red" />
             </div>
 
             {/* Tabbed Tables */}
@@ -200,7 +201,7 @@ export default function CustomerDetailPage({ customerId, onCancel, permissions =
                                     className={`inline-flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${isActiveTab ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}
                                 >
                                     <Icon className="w-4 h-4" />
-                                    {tab.label}
+                                    {t(tab.label)}
                                     {count !== null && (
                                         <span className={`ml-1 px-1.5 py-0.5 rounded-full text-xs ${isActiveTab ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>{count}</span>
                                     )}
@@ -213,13 +214,13 @@ export default function CustomerDetailPage({ customerId, onCancel, permissions =
                     {activeTab === 'sales' && (
                         <DataTable
                             card={false}
-                            title="Sales Orders"
+                            title={t('Sales Orders')}
                             columns={salesColumns}
                             data={sales}
                             searchable
                             exportable
                             exportFilename={`customer-${customer?.code || customerId}-sales`}
-                            emptyMessage="No sales orders found for this customer."
+                            emptyMessage={t('No sales orders found for this customer.')}
                             totals={salesTotals}
                             permissions={permissions}
                             showAddedOn={false}
@@ -228,13 +229,13 @@ export default function CustomerDetailPage({ customerId, onCancel, permissions =
                     {activeTab === 'payments' && (
                         <DataTable
                             card={false}
-                            title="Sales Payments"
+                            title={t('Sales Payments')}
                             columns={paymentColumns}
                             data={payments}
                             searchable
                             exportable
                             exportFilename={`customer-${customer?.code || customerId}-payments`}
-                            emptyMessage="No payments found for this customer."
+                            emptyMessage={t('No payments found for this customer.')}
                             totals={paymentTotals}
                             permissions={permissions}
                             showAddedOn={false}
@@ -243,13 +244,13 @@ export default function CustomerDetailPage({ customerId, onCancel, permissions =
                     {activeTab === 'returns' && (
                         <DataTable
                             card={false}
-                            title="Sales Returns"
+                            title={t('Sales Returns')}
                             columns={returnColumns}
                             data={returns}
                             searchable
                             exportable
                             exportFilename={`customer-${customer?.code || customerId}-returns`}
-                            emptyMessage="No sale returns found for this customer. Sale returns will appear here once the returns module is configured."
+                            emptyMessage={t('No sale returns found for this customer. Sale returns will appear here once the returns module is configured.')}
                             totals={returnTotals}
                             permissions={permissions}
                             showAddedOn={false}

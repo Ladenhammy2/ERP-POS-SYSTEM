@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import axios from 'axios';
 import {
     useToast, DataTable, useCurrencyFormatter, useCompanySettings,
-    useDateFormatter, DateRangePicker, DeleteConfirmation, useServerTable,
+    useDateFormatter, DateRangePicker, DeleteConfirmation, useServerTable, useT,
     ADDED_BY_FILTER, BRANCH_FILTER,
 } from '../../../components/shared';
 import { Eye, Trash2 } from 'lucide-react';
@@ -11,6 +11,7 @@ export default function GoodsReceivedNotesPage({ onView, permissions = [] }) {
     const [dateRange, setDateRange] = useState({ start: '', end: '' });
     const [itemToDelete, setItemToDelete] = useState(null);
     const toast = useToast();
+    const t = useT();
     const { formatCurrency } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
     const { formatDate } = useDateFormatter();
@@ -32,7 +33,7 @@ export default function GoodsReceivedNotesPage({ onView, permissions = [] }) {
     const columns = useMemo(() => [
         {
             key: 'grn_number',
-            label: 'GRN Number',
+            label: t('GRN Number'),
             sortable: true,
             render: (row) => (
                 <span className="font-medium text-indigo-600 dark:text-indigo-400">{row.grn_number}</span>
@@ -41,7 +42,7 @@ export default function GoodsReceivedNotesPage({ onView, permissions = [] }) {
         },
         {
             key: 'po_number',
-            label: 'PO Reference',
+            label: t('PO Reference'),
             sortable: true,
             render: (row) => (
                 <span className="text-sm text-slate-600 dark:text-slate-400">{row.purchase_order?.po_number || '—'}</span>
@@ -50,7 +51,7 @@ export default function GoodsReceivedNotesPage({ onView, permissions = [] }) {
         },
         {
             key: 'supplier',
-            label: 'Supplier',
+            label: t('Supplier'),
             sortable: true,
             render: (row) => (
                 <div className="flex flex-col">
@@ -62,7 +63,7 @@ export default function GoodsReceivedNotesPage({ onView, permissions = [] }) {
         },
         {
             key: 'supplier_invoice_no',
-            label: 'Invoice #',
+            label: t('Invoice #'),
             sortable: false,
             render: (row) => (
                 <span className="text-xs text-slate-600 dark:text-slate-400">{row.supplier_invoice_no || '—'}</span>
@@ -71,7 +72,7 @@ export default function GoodsReceivedNotesPage({ onView, permissions = [] }) {
         },
         {
             key: 'received_date',
-            label: 'Received Date',
+            label: t('Received Date'),
             sortable: true,
             render: (row) => (
                 <span className="text-xs text-slate-600 dark:text-slate-400">{formatDate(row.received_date)}</span>
@@ -80,7 +81,7 @@ export default function GoodsReceivedNotesPage({ onView, permissions = [] }) {
         },
         {
             key: 'total_net_amount',
-            label: 'Net Amount',
+            label: t('Net Amount'),
             sortable: true,
             className: 'text-right',
             render: (row) => (
@@ -93,19 +94,19 @@ export default function GoodsReceivedNotesPage({ onView, permissions = [] }) {
     ], [formatCurrency, currencyCode, formatDate]);
 
     const rowActions = useMemo(() => [
-        { icon: Eye, label: 'View', onClick: (row) => onView?.(row) },
-        { icon: Trash2, label: 'Delete', onClick: (row) => setItemToDelete(row) },
+        { icon: Eye, label: t('View'), onClick: (row) => onView?.(row) },
+        { icon: Trash2, label: t('Delete'), onClick: (row) => setItemToDelete(row) },
     ], [onView]);
 
     const handleDelete = async () => {
         if (!itemToDelete) return;
         try {
             await axios.delete(`api/grns/${itemToDelete.id}`);
-            toast.success('Goods received note deleted. Stock reversed.');
+            toast.success(t('Goods received note deleted. Stock reversed.'));
             setItemToDelete(null);
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete GRN');
+            toast.error(err.response?.data?.message || t('Failed to delete GRN'));
             setItemToDelete(null);
         }
     };
@@ -121,30 +122,30 @@ export default function GoodsReceivedNotesPage({ onView, permissions = [] }) {
     return (
         <div className="space-y-6">
             <div>
-                <h2 className="text-xl font-bold text-gray-800 dark:text-white">Goods Received Notes</h2>
-                <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">View all goods received notes and stock receipt history.</p>
+                <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Goods Received Notes')}</h2>
+                <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('View all goods received notes and stock receipt history.')}</p>
             </div>
 
             <DataTable
                 {...table.tableProps}
-                title="All GRNs"
+                title={t('All GRNs')}
                 columns={columns}
-                searchPlaceholder="Search GRN number, invoice, or supplier..."
+                searchPlaceholder={t('Search GRN number, invoice, or supplier...')}
                 permissions={permissions}
                 filters={[BRANCH_FILTER, ADDED_BY_FILTER]}
                 rowActions={rowActions}
                 actions={dataTableActions}
                 showAddedOn={false}
-                emptyMessage="No goods received notes found."
+                emptyMessage={t('No goods received notes found.')}
             />
 
             <DeleteConfirmation
                 isOpen={!!itemToDelete}
                 onCancel={() => setItemToDelete(null)}
                 onConfirm={handleDelete}
-                title="Delete GRN"
-                message={`Are you sure you want to delete GRN "${itemToDelete?.grn_number}"? This will reverse all stock movements and recalculate the purchase order status.`}
-                confirmText="Delete"
+                title={t('Delete GRN')}
+                message={t('Are you sure you want to delete GRN "{no}"? This will reverse all stock movements and recalculate the purchase order status.', { no: itemToDelete?.grn_number })}
+                confirmText={t('Delete')}
             />
         </div>
     );

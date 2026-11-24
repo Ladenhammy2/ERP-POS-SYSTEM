@@ -1,5 +1,6 @@
 import React from 'react';
 import { LayoutDashboard, ShoppingCart, ReceiptText, CreditCard, Menu } from 'lucide-react';
+import { useT } from './LocaleProvider';
 
 /**
  * Bottom tab bar shown on <lg screens. Primary destinations are permission-
@@ -7,18 +8,19 @@ import { LayoutDashboard, ShoppingCart, ReceiptText, CreditCard, Menu } from 'lu
  * The POS tab sits in the center as a raised circular action button.
  */
 export default function MobileTabBar({ activeKey, onNavigate, onToggleMobileSidebar, permissions = [], posButtonKey = null }) {
+    const t = useT();
     const tabs = [
-        { label: 'Home', icon: LayoutDashboard, key: 'home', active: activeKey === 'home' },
+        { label: t('Home'), icon: LayoutDashboard, key: 'home', active: activeKey === 'home' },
         permissions.includes('sales.manage') || permissions.includes('sales.view')
-            ? { label: 'Sales', icon: ReceiptText, key: 'pos.sales', active: activeKey === 'pos.sales' }
+            ? { label: t('Sales'), icon: ReceiptText, key: 'pos.sales', active: activeKey === 'pos.sales' }
             : null,
         posButtonKey && permissions.includes('pos_terminal.view')
-            ? { label: 'POS', icon: ShoppingCart, key: posButtonKey, active: activeKey === posButtonKey, center: true }
+            ? { label: t('POS'), icon: ShoppingCart, key: posButtonKey, active: activeKey === posButtonKey, center: true }
             : null,
         permissions.includes('purchases.manage') || permissions.includes('purchases.view')
-            ? { label: 'Purchases', icon: CreditCard, key: 'pos.purchases', active: activeKey === 'pos.purchases' }
+            ? { label: t('Purchases'), icon: CreditCard, key: 'pos.purchases', active: activeKey === 'pos.purchases' }
             : null,
-        { label: 'Menu', icon: Menu, active: false, onPress: () => onToggleMobileSidebar?.() },
+        { label: t('Menu'), icon: Menu, active: false, onPress: () => onToggleMobileSidebar?.() },
     ].filter(Boolean);
 
     return (
@@ -33,7 +35,7 @@ export default function MobileTabBar({ activeKey, onNavigate, onToggleMobileSide
                                 type="button"
                                 onClick={() => (tab.onPress ? tab.onPress() : onNavigate?.(tab.key))}
                                 className="flex-1 flex flex-col items-center justify-start min-h-[56px] transition"
-                                aria-label={tab.label}
+                                aria-label={t(tab.label)}
                             >
                                 <span className={`-mt-5 w-12 h-12 rounded-full flex items-center justify-center shadow-lg shadow-indigo-600/30 border-4 border-gray-50 dark:border-slate-950 transition ${
                                     tab.active
@@ -45,7 +47,7 @@ export default function MobileTabBar({ activeKey, onNavigate, onToggleMobileSide
                                 <span className={`text-[10px] font-medium mt-0.5 ${
                                     tab.active ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-slate-400'
                                 }`}>
-                                    {tab.label}
+                                    {t(tab.label)}
                                 </span>
                             </button>
                         );
@@ -62,7 +64,7 @@ export default function MobileTabBar({ activeKey, onNavigate, onToggleMobileSide
                             }`}
                         >
                             <Icon className="w-5 h-5" />
-                            <span className="text-[10px] font-medium">{tab.label}</span>
+                            <span className="text-[10px] font-medium">{t(tab.label)}</span>
                         </button>
                     );
                 })}

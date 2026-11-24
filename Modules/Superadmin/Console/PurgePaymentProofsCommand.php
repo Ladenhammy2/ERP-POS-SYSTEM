@@ -58,7 +58,7 @@ class PurgePaymentProofsCommand extends Command
             }
         }
 
-        $this->info("Purged {$deleted} payment-proof file(s).");
+        $this->info(__('Purged :count payment-proof file(s).', ['count' => $deleted]));
 
         return self::SUCCESS;
     }

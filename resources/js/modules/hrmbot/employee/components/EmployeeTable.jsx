@@ -2,29 +2,30 @@ import React, { useState } from 'react';
 import DataTable from '../../../../components/shared/DataTable';
 import DeleteConfirmation from '../../../../components/shared/DeleteConfirmation';
 import Button from '../../../../components/shared/Button';
-import { useCurrencyFormatter } from '../../../../components/shared';
+import { useCurrencyFormatter, useT } from '../../../../components/shared';
 import { Pencil, Trash2, Plus } from 'lucide-react';
 
 export default function EmployeeTable({ tableProps, onEdit, onDelete, onAdd, permissions = [] }) {
     const [deleting, setDeleting] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
     const { toFixed } = useCurrencyFormatter();
+    const t = useT();
 
 
     const columns = [
-        { label: 'Employee #', key: 'employee_number' },
-        { label: 'Name', key: 'name' },
-        { label: 'Email', key: 'email' },
-        { label: 'Department', key: 'department' },
-        { label: 'Job Title', key: 'job_title' },
-        { label: 'Status', key: 'status' },
-        { label: 'Salary 1', key: 'salary_1' },
-        { label: 'Salary 2', key: 'salary_2' },
-        { label: 'Actions', key: 'actions', sortable: false, render: (row) => (
+        { label: t('Employee #'), key: 'employee_number' },
+        { label: t('Name'), key: 'name' },
+        { label: t('Email'), key: 'email' },
+        { label: t('Department'), key: 'department' },
+        { label: t('Job Title'), key: 'job_title' },
+        { label: t('Status'), key: 'status' },
+        { label: t('Salary 1'), key: 'salary_1' },
+        { label: t('Salary 2'), key: 'salary_2' },
+        { label: t('Actions'), key: 'actions', sortable: false, render: (row) => (
             <DataTable.ActionMenu
                 actions={[
-                    permissions.includes('employee.edit') && { label: 'Edit', icon: Pencil, variant: 'indigo', onClick: () => onEdit?.(row) },
-                    permissions.includes('employee.delete') && { label: 'Delete', icon: Trash2, danger: true, disabled: deleting === row.id, onClick: () => requestDelete(row) },
+                    permissions.includes('employee.edit') && { label: t('Edit'), icon: Pencil, variant: 'indigo', onClick: () => onEdit?.(row) },
+                    permissions.includes('employee.delete') && { label: t('Delete'), icon: Trash2, danger: true, disabled: deleting === row.id, onClick: () => requestDelete(row) },
                 ]}
             />
         ) },
@@ -57,7 +58,7 @@ export default function EmployeeTable({ tableProps, onEdit, onDelete, onAdd, per
     return (
         <>
             <DataTable
-                title="Employees"
+                title={t('Employees')}
                 columns={columns}
                 {...tableProps}
                 data={data}
@@ -67,7 +68,7 @@ export default function EmployeeTable({ tableProps, onEdit, onDelete, onAdd, per
                 filters={[
                     {
                         key: 'department_id',
-                        label: 'Department',
+                        label: t('Department'),
                         asyncOptions: {
                             endpoint: 'api/departments/search',
                             valueKey: 'id',
@@ -78,27 +79,27 @@ export default function EmployeeTable({ tableProps, onEdit, onDelete, onAdd, per
                     },
                     {
                         key: 'employment_type',
-                        label: 'Type',
+                        label: t('Type'),
                         options: [
-                            { value: 'full_time', label: 'Full Time' },
-                            { value: 'part_time', label: 'Part Time' },
-                            { value: 'contract', label: 'Contract' },
-                            { value: 'intern', label: 'Intern' },
+                            { value: 'full_time', label: t('Full Time') },
+                            { value: 'part_time', label: t('Part Time') },
+                            { value: 'contract', label: t('Contract') },
+                            { value: 'intern', label: t('Intern') },
                         ],
                     },
                     {
                         key: 'status',
-                        label: 'Status',
+                        label: t('Status'),
                         options: [
-                            { value: 'active', label: 'Active' },
-                            { value: 'inactive', label: 'Inactive' },
+                            { value: 'active', label: t('Active') },
+                            { value: 'inactive', label: t('Inactive') },
                         ],
                     },
                 ]}
                 actions={
                     permissions.includes('employee.create') && (
                         <Button onClick={onAdd} icon={Plus} variant="primary">
-                            Add Employee
+                            {t('Add Employee')}
                         </Button>
                     )
                 }
@@ -106,8 +107,8 @@ export default function EmployeeTable({ tableProps, onEdit, onDelete, onAdd, per
             {!!itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title={`Delete ${itemToDelete.first_name} ${itemToDelete.last_name}?`}
-                    message="Are you sure you want to delete this employee? This action cannot be undone."
+                    title={t('Delete {name}?', { name: `${itemToDelete.first_name} ${itemToDelete.last_name}` })}
+                    message={t('Are you sure you want to delete this employee? This action cannot be undone.')}
                     onConfirm={handleConfirmDelete}
                     onCancel={closeConfirm}
                     loading={deleting === itemToDelete?.id}

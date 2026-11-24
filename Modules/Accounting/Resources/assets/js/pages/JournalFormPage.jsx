@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import axios from 'axios';
 import { ArrowLeft, Plus, Trash2, Scale } from 'lucide-react';
-import { Button, FormLabel, AsyncSelect, DateChooser, useCurrencyFormatter, useCompanySettings, useToast, useIdempotentSubmit } from '@shared';
+import { Button, FormLabel, AsyncSelect, DateChooser, useCurrencyFormatter, useCompanySettings, useToast, useIdempotentSubmit, useT } from '@shared';
 
 const newLine = () => ({ account_id: '', debit: '', credit: '', memo: '' });
 
 export default function JournalFormPage({ accounts = [], onBack, onPosted }) {
     const toast = useToast();
+    const t = useT();
     const { formatCurrency } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
     const currencyCode = settings?.default_currency_code || '';
@@ -83,11 +84,11 @@ export default function JournalFormPage({ accounts = [], onBack, onPosted }) {
                         memo: l.memo || null,
                     })),
             });
-            toast.success(res.data.message || 'Journal saved as draft');
+            toast.success(res.data.message || t('Journal saved as draft'));
             rotateRequestId();
             onPosted?.();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save journal');
+            toast.error(err.response?.data?.message || t('Failed to save journal'));
         } finally {
             setSaving(false);
         }
@@ -97,44 +98,44 @@ export default function JournalFormPage({ accounts = [], onBack, onPosted }) {
         <div className="space-y-6">
             <div className="flex items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-800 dark:text-white mb-1">New Journal Entry</h1>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">Manual adjustment — saved as a draft and posted to the ledger once a second user approves it</p>
+                    <h1 className="text-2xl font-bold text-gray-800 dark:text-white mb-1">{t('New Journal Entry')}</h1>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{t('Manual adjustment — saved as a draft and posted to the ledger once a second user approves it')}</p>
                 </div>
-                <Button variant="secondary" icon={ArrowLeft} onClick={onBack}>Back</Button>
+                <Button variant="secondary" icon={ArrowLeft} onClick={onBack}>{t('Back')}</Button>
             </div>
 
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 space-y-5">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                        <FormLabel required>Entry Date</FormLabel>
+                        <FormLabel required>{t('Entry Date')}</FormLabel>
                         <DateChooser value={entryDate} onChange={setEntryDate} buttonClassName="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
                     </div>
                     <div>
-                        <FormLabel>Reference</FormLabel>
-                        <input value={reference} onChange={(e) => setReference(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" placeholder="e.g. JV-001" />
+                        <FormLabel>{t('Reference')}</FormLabel>
+                        <input value={reference} onChange={(e) => setReference(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" placeholder={t('e.g. JV-001')} />
                     </div>
                     <div>
-                        <FormLabel>Memo</FormLabel>
-                        <input value={memo} onChange={(e) => setMemo(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" placeholder="Optional description" />
+                        <FormLabel>{t('Memo')}</FormLabel>
+                        <input value={memo} onChange={(e) => setMemo(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" placeholder={t('Optional description')} />
                     </div>
                 </div>
 
                 <div>
-                    <FormLabel>Foreign currency details — fill only if the source document was not in {currencyCode || 'the company currency'}</FormLabel>
+                    <FormLabel>{t('Foreign currency details — fill only if the source document was not in {cur}', { cur: currencyCode || t('the company currency') })}</FormLabel>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-1">
                         <input
                             value={fxCurrency}
                             onChange={(e) => setFxCurrency(e.target.value.toUpperCase().slice(0, 3))}
                             maxLength={3}
                             className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
-                            placeholder="Currency code (e.g. EUR)"
+                            placeholder={t('Currency code (e.g. EUR)')}
                         />
                         <input
                             type="number" min="0" step="any"
                             value={fxRate}
                             onChange={(e) => setFxRate(e.target.value)}
                             className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
-                            placeholder={`Rate: 1 unit = x ${currencyCode || 'base'}`}
+                            placeholder={t('Rate: 1 unit = x {cur}', { cur: currencyCode || t('base') })}
                             disabled={!fxCurrency}
                         />
                         <input
@@ -142,28 +143,28 @@ export default function JournalFormPage({ accounts = [], onBack, onPosted }) {
                             value={fxAmount}
                             onChange={(e) => setFxAmount(e.target.value)}
                             className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
-                            placeholder="Document total in that currency"
+                            placeholder={t('Document total in that currency')}
                             disabled={!fxCurrency}
                         />
                     </div>
                     {fxCurrency && !fxValid && (
-                        <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">Rate and document total are required once a currency is set.</p>
+                        <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">{t('Rate and document total are required once a currency is set.')}</p>
                     )}
                 </div>
 
                 <div>
                     <div className="flex items-center justify-between mb-2">
-                        <FormLabel required>Lines</FormLabel>
-                        <Button size="sm" variant="outline" icon={Plus} onClick={() => setLines([...lines, newLine()])}>Add Line</Button>
+                        <FormLabel required>{t('Lines')}</FormLabel>
+                        <Button size="sm" variant="outline" icon={Plus} onClick={() => setLines([...lines, newLine()])}>{t('Add Line')}</Button>
                     </div>
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm">
                             <thead>
                                 <tr className="text-left text-xs uppercase text-slate-400 border-b border-slate-200 dark:border-slate-700">
-                                    <th className="py-2 pr-3 w-[40%]">Account</th>
-                                    <th className="py-2 pr-3">Memo</th>
-                                    <th className="py-2 pr-3 w-36 text-right">Debit</th>
-                                    <th className="py-2 pr-3 w-36 text-right">Credit</th>
+                                    <th className="py-2 pr-3 w-[40%]">{t('Account')}</th>
+                                    <th className="py-2 pr-3">{t('Memo')}</th>
+                                    <th className="py-2 pr-3 w-36 text-right">{t('Debit')}</th>
+                                    <th className="py-2 pr-3 w-36 text-right">{t('Credit')}</th>
                                     <th className="py-2 w-10"></th>
                                 </tr>
                             </thead>
@@ -177,17 +178,17 @@ export default function JournalFormPage({ accounts = [], onBack, onPosted }) {
                                                 options={accounts}
                                                 valueKey="id"
                                                 itemLabel={(a) => `${a.account_number} — ${a.name}`}
-                                                placeholder="Select account"
+                                                placeholder={t('Select account')}
                                             />
                                             {line.account_id && (
                                                 <div className={`mt-1 text-xs ${overdrawn.has(String(line.account_id)) ? 'text-red-500 font-medium' : 'text-slate-400'}`}>
-                                                    Available: {formatCurrency(accountById.get(String(line.account_id))?.current_balance ?? 0, currencyCode)}
-                                                    {overdrawn.has(String(line.account_id)) && ' — this entry exceeds the balance'}
+                                                    {t('Available:')} {formatCurrency(accountById.get(String(line.account_id))?.current_balance ?? 0, currencyCode)}
+                                                    {overdrawn.has(String(line.account_id)) && ` — ${t('this entry exceeds the balance')}`}
                                                 </div>
                                             )}
                                         </td>
                                         <td className="py-2 pr-3">
-                                            <input value={line.memo} onChange={(e) => updateLine(i, { memo: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" placeholder="Optional" />
+                                            <input value={line.memo} onChange={(e) => updateLine(i, { memo: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" placeholder={t('Optional')} />
                                         </td>
                                         <td className="py-2 pr-3">
                                             <input
@@ -218,7 +219,7 @@ export default function JournalFormPage({ accounts = [], onBack, onPosted }) {
                                     <td className="py-3" colSpan={2}>
                                         <span className={`inline-flex items-center gap-2 text-sm ${balanced ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
                                             <Scale className="w-4 h-4" />
-                                            {balanced ? 'Balanced' : `Out of balance by ${formatCurrency(difference, currencyCode)}`}
+                                            {balanced ? t('Balanced') : t('Out of balance by {amount}', { amount: formatCurrency(difference, currencyCode) })}
                                         </span>
                                     </td>
                                     <td className="py-3 text-right">{formatCurrency(totals.debit, currencyCode)}</td>
@@ -231,8 +232,8 @@ export default function JournalFormPage({ accounts = [], onBack, onPosted }) {
                 </div>
 
                 <div className="flex justify-end gap-2 pt-2">
-                    <Button variant="secondary" onClick={onBack}>Cancel</Button>
-                    <Button onClick={submit} loading={saving} disabled={!valid}>Save as Draft</Button>
+                    <Button variant="secondary" onClick={onBack}>{t('Cancel')}</Button>
+                    <Button onClick={submit} loading={saving} disabled={!valid}>{t('Save as Draft')}</Button>
                 </div>
             </div>
         </div>

@@ -60,7 +60,7 @@ class CommunicatorController extends Controller
             ]);
 
         return response()->json([
-            'message' => "Message queued to {$sent} business owner(s).",
+            'message' => __('Message queued to :n business owner(s).', ['n' => $sent]),
             'recipients' => $sent,
         ]);
     }

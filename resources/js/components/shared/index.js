@@ -1,3 +1,5 @@
+export { LocaleProvider, useLocale, useT, T } from './LocaleProvider';
+export { translate, toArabicDigits, toLatinDigits } from '../../lib/translate';
 export { default as Button } from './Button';
 export { default as KpiCard } from './KpiCard';
 export { default as DataTable } from './DataTable';

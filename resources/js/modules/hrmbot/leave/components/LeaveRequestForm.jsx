@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
-import { FormLabel, FormSection, AsyncSelect, DateChooser } from '../../../../components/shared';
+import { FormLabel, FormSection, AsyncSelect, DateChooser, useT } from '../../../../components/shared';
 
 const inputClass = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
 
 export default function LeaveRequestForm({ request, employees, onSubmit, onCancel, loading }) {
+    const t = useT();
     const [form, setForm] = useState({
         employee_id: '',
         leave_type_id: '',
@@ -120,9 +121,9 @@ export default function LeaveRequestForm({ request, employees, onSubmit, onCance
 
     return (
         <form onSubmit={handleSubmit} className="space-y-4">
-            <FormSection title="Request Details" columns={2}>
+            <FormSection title={t('Request Details')} columns={2}>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Employee</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Employee')}</FormLabel>
                     <AsyncSelect
                         value={form.employee_id}
                         onChange={(val) => setForm((p) => ({ ...p, employee_id: val }))}
@@ -131,11 +132,11 @@ export default function LeaveRequestForm({ request, employees, onSubmit, onCance
                         valueKey="id"
                         itemLabel={(emp) => `${emp.first_name || ''} ${emp.last_name || ''}`.trim() || `#${emp.id}`}
                         itemSublabel={(emp) => emp.employee_code || emp.employee_number || emp.email || null}
-                        placeholder="Select employee"
+                        placeholder={t('Select employee')}
                     />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Leave Type</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Leave Type')}</FormLabel>
                     <AsyncSelect
                         value={form.leave_type_id}
                         onChange={(val) => setForm((prev) => ({ ...prev, leave_type_id: val }))}
@@ -144,11 +145,11 @@ export default function LeaveRequestForm({ request, employees, onSubmit, onCance
                         valueKey="id"
                         itemLabel={(lt) => lt.name || `#${lt.id}`}
                         itemSublabel={(lt) => lt.code || null}
-                        placeholder="Select leave type"
+                        placeholder={t('Select leave type')}
                     />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Start Date</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Start Date')}</FormLabel>
                     <DateChooser
                         name="start_date"
                         value={form.start_date}
@@ -158,7 +159,7 @@ export default function LeaveRequestForm({ request, employees, onSubmit, onCance
                     />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">End Date</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('End Date')}</FormLabel>
                     <DateChooser
                         name="end_date"
                         value={form.end_date}
@@ -170,11 +171,11 @@ export default function LeaveRequestForm({ request, employees, onSubmit, onCance
                 </div>
                 {form.start_date && form.start_date === form.end_date && (
                     <div>
-                        <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Day Part</FormLabel>
+                        <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Day Part')}</FormLabel>
                         <select name="day_part" value={form.day_part} onChange={handleChange} className={inputClass}>
-                            <option value="full">Full day</option>
-                            <option value="first_half">First half (morning)</option>
-                            <option value="second_half">Second half (afternoon)</option>
+                            <option value="full">{t('Full day')}</option>
+                            <option value="first_half">{t('First half (morning)')}</option>
+                            <option value="second_half">{t('Second half (afternoon)')}</option>
                         </select>
                     </div>
                 )}
@@ -182,7 +183,7 @@ export default function LeaveRequestForm({ request, employees, onSubmit, onCance
 
             {spansTwoYears && (
                 <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-3 text-sm text-amber-700 dark:text-amber-300">
-                    This request spans two leave years — it will be split into separate year-segment requests, each drawing from its own year's balance.
+                    {t('This request spans two leave years — it will be split into separate year-segment requests, each drawing from its own year\'s balance.')}
                 </div>
             )}
 
@@ -190,39 +191,39 @@ export default function LeaveRequestForm({ request, employees, onSubmit, onCance
             {form.employee_id && form.leave_type_id && (
                 <div className="rounded-lg border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/50 p-4">
                     {balancesLoading ? (
-                        <p className="text-sm text-gray-500 dark:text-slate-400">Loading balance...</p>
+                        <p className="text-sm text-gray-500 dark:text-slate-400">{t('Loading balance...')}</p>
                     ) : !selectedBalance ? (
                         <p className="text-sm text-red-600 dark:text-red-400">
-                            No leave balance allocated for this leave type in {selectedYear}. A balance must be allocated before submitting a request.
+                            {t('No leave balance allocated for this leave type in {year}. A balance must be allocated before submitting a request.', { year: selectedYear })}
                         </p>
                     ) : (
                         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                             <div>
-                                <div className="text-xs text-gray-500 dark:text-slate-400">Allocated</div>
+                                <div className="text-xs text-gray-500 dark:text-slate-400">{t('Allocated')}</div>
                                 <div className="text-sm font-semibold text-gray-800 dark:text-slate-200">
                                     {parseFloat(selectedBalance.allocated_days || 0).toFixed(1)}
                                 </div>
                             </div>
                             <div>
-                                <div className="text-xs text-gray-500 dark:text-slate-400">Carried Fwd</div>
+                                <div className="text-xs text-gray-500 dark:text-slate-400">{t('Carried Fwd')}</div>
                                 <div className="text-sm font-semibold text-gray-800 dark:text-slate-200">
                                     {parseFloat(selectedBalance.carried_forward_days || 0).toFixed(1)}
                                 </div>
                             </div>
                             <div>
-                                <div className="text-xs text-gray-500 dark:text-slate-400">Used</div>
+                                <div className="text-xs text-gray-500 dark:text-slate-400">{t('Used')}</div>
                                 <div className="text-sm font-semibold text-gray-800 dark:text-slate-200">
                                     {parseFloat(selectedBalance.used_days || 0).toFixed(1)}
                                 </div>
                             </div>
                             <div>
-                                <div className="text-xs text-gray-500 dark:text-slate-400">Pending</div>
+                                <div className="text-xs text-gray-500 dark:text-slate-400">{t('Pending')}</div>
                                 <div className="text-sm font-semibold text-amber-600 dark:text-amber-400">
                                     {parseFloat(selectedBalance.pending_days || 0).toFixed(1)}
                                 </div>
                             </div>
                             <div>
-                                <div className="text-xs text-gray-500 dark:text-slate-400">Available</div>
+                                <div className="text-xs text-gray-500 dark:text-slate-400">{t('Available')}</div>
                                 <div className={`text-sm font-bold ${availableDays < 0 ? 'text-red-600 dark:text-red-400' : 'text-indigo-600 dark:text-indigo-400'}`}>
                                     {availableDays !== null ? availableDays.toFixed(1) : '—'}
                                 </div>
@@ -234,41 +235,41 @@ export default function LeaveRequestForm({ request, employees, onSubmit, onCance
 
             {calendarDays > 0 && (
                 <div className={`rounded-lg p-3 text-center ${exceedsAvailable || totalDays <= 0 ? 'bg-red-50 dark:bg-red-900/20' : 'bg-indigo-50 dark:bg-indigo-900/20'}`}>
-                    <span className="text-sm text-gray-600 dark:text-slate-400">Total Leave Days: </span>
+                    <span className="text-sm text-gray-600 dark:text-slate-400">{t('Total Leave Days:')} </span>
                     <span className={`text-lg font-bold ${exceedsAvailable ? 'text-red-600 dark:text-red-400' : 'text-indigo-600 dark:text-indigo-400'}`}>{totalDays}</span>
                     {calendarDays > totalDays && (
-                        <span className="text-xs text-gray-500 dark:text-slate-400"> working days ({calendarDays} calendar days)</span>
+                        <span className="text-xs text-gray-500 dark:text-slate-400">{t('working days ({n} calendar days)', { n: calendarDays })}</span>
                     )}
                     {totalDays === 0 && calendarDays > 0 && (
                         <span className="block text-xs text-red-600 dark:text-red-400 mt-1">
-                            The selected range contains no working days for this employee.
+                            {t('The selected range contains no working days for this employee.')}
                         </span>
                     )}
                     {exceedsAvailable && (
                         <span className="block text-xs text-red-600 dark:text-red-400 mt-1">
-                            Requested days exceed available balance ({availableDays?.toFixed(1)} days). The request will be rejected.
+                            {t('Requested days exceed available balance ({n} days). The request will be rejected.', { n: availableDays?.toFixed(1) })}
                         </span>
                     )}
                 </div>
             )}
 
-            <FormSection title="Additional Information" columns={1}>
+            <FormSection title={t('Additional Information')} columns={1}>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Reason</FormLabel>
-                    <textarea name="reason" value={form.reason} onChange={handleChange} rows={2} className={inputClass} placeholder="Reason for leave..." />
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Reason')}</FormLabel>
+                    <textarea name="reason" value={form.reason} onChange={handleChange} rows={2} className={inputClass} placeholder={t('Reason for leave...')} />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Notes</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Notes')}</FormLabel>
                     <textarea name="notes" value={form.notes} onChange={handleChange} rows={2} className={inputClass} />
                 </div>
             </FormSection>
 
             <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={onCancel} className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition">
-                    Cancel
+                    {t('Cancel')}
                 </button>
                 <button type="submit" disabled={loading || exceedsAvailable || (calendarDays > 0 && totalDays <= 0) || (form.employee_id && form.leave_type_id && !selectedBalance)} className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition">
-                    {loading ? 'Saving...' : request ? 'Update Leave Request' : 'Create Leave Request'}
+                    {loading ? t('Saving...') : request ? t('Update Leave Request') : t('Create Leave Request')}
                 </button>
             </div>
         </form>

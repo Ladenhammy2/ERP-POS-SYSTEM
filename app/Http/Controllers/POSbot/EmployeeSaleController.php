@@ -20,15 +20,15 @@ class EmployeeSaleController extends Controller
     protected function saleExportColumns(): array
     {
         return [
-            ['key' => 'invoice_no', 'label' => 'Invoice No'],
-            ['key' => 'sale_date', 'label' => 'Date', 'format' => 'date'],
-            ['key' => 'customer.name', 'label' => 'Customer'],
-            ['key' => 'payment_status', 'label' => 'Payment Status'],
-            ['key' => 'status', 'label' => 'Status'],
-            ['key' => 'grand_total', 'label' => 'Total', 'format' => 'money'],
-            ['key' => 'amount_paid', 'label' => 'Paid', 'format' => 'money'],
+            ['key' => 'invoice_no', 'label' => __('Invoice No')],
+            ['key' => 'sale_date', 'label' => __('Date'), 'format' => 'date'],
+            ['key' => 'customer.name', 'label' => __('Customer')],
+            ['key' => 'payment_status', 'label' => __('Payment Status')],
+            ['key' => 'status', 'label' => __('Status')],
+            ['key' => 'grand_total', 'label' => __('Total'), 'format' => 'money'],
+            ['key' => 'amount_paid', 'label' => __('Paid'), 'format' => 'money'],
             ['key' => 'balance_due', 'label' => 'Due', 'format' => 'money'],
-            ['key' => 'created_at', 'label' => 'Added On', 'format' => 'datetime'],
+            ['key' => 'created_at', 'label' => __('Added On'), 'format' => 'datetime'],
         ];
     }
 
@@ -142,7 +142,7 @@ class EmployeeSaleController extends Controller
             ->first();
 
         if (!$sale) {
-            return response()->json(['message' => 'Sale not found.'], 404);
+            return response()->json(['message' => __('Sale not found.')], 404);
         }
 
         return response()->json(['data' => $sale]);
@@ -157,7 +157,7 @@ class EmployeeSaleController extends Controller
             ->first();
 
         if (!$sale) {
-            return response()->json(['message' => 'Sale not found.'], 404);
+            return response()->json(['message' => __('Sale not found.')], 404);
         }
 
         $sale->load([

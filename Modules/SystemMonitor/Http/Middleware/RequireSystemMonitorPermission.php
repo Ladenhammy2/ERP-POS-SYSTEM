@@ -23,7 +23,7 @@ class RequireSystemMonitorPermission
         $user = Auth::user();
 
         if (! $user) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return response()->json(['message' => __('Unauthenticated.')], 401);
         }
 
         // Package gating is enforced server-side, not just on the nav
@@ -38,7 +38,7 @@ class RequireSystemMonitorPermission
             );
             if (! in_array('SystemMonitor', $enabled, true)) {
                 return response()->json([
-                    'message' => 'The System Monitor module is not enabled for this company.',
+                    'message' => __('The System Monitor module is not enabled for this company.'),
                 ], 403);
             }
         }
@@ -48,7 +48,7 @@ class RequireSystemMonitorPermission
         }
 
         return response()->json([
-            'message' => 'You do not have permission to perform this action.',
+            'message' => __('You do not have permission to perform this action.'),
         ], 403);
     }
 }

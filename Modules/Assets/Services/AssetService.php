@@ -34,7 +34,7 @@ class AssetService
             'allocation' => ['allocation_prefix', 'ast_allocations', 'allocation_code'],
             'revocation' => ['revocation_prefix', 'ast_allocations', 'revoke_code'],
             'maintenance' => ['maintenance_prefix', 'ast_maintenances', 'maintenance_code'],
-            default => throw new \InvalidArgumentException("Unknown code kind: {$kind}"),
+            default => throw new \InvalidArgumentException(__('Unknown code kind: :kind', ['kind' => $kind])),
         };
 
         $prefix = AssetSetting::get($prefixKey, match ($kind) {
@@ -59,13 +59,13 @@ class AssetService
     public function allocate(Asset $asset, int $receiverId, int $qty, string $date, ?string $reason, ?int $createdBy): AssetAllocation
     {
         if (! $asset->is_allocatable) {
-            throw new \DomainException('This asset is not allocatable.');
+            throw new \DomainException(__('This asset is not allocatable.'));
         }
         if ($asset->status === Asset::STATUS_MAINTENANCE) {
-            throw new \DomainException('Asset is under maintenance.');
+            throw new \DomainException(__('Asset is under maintenance.'));
         }
         if ($qty < 1 || $qty > $asset->availableQuantity()) {
-            throw new \DomainException("Only {$asset->availableQuantity()} unit(s) available for allocation.");
+            throw new \DomainException(__('Only :qty unit(s) available for allocation.', ['qty' => $asset->availableQuantity()]));
         }
 
         return DB::transaction(function () use ($asset, $receiverId, $qty, $date, $reason, $createdBy) {
@@ -94,7 +94,7 @@ class AssetService
     public function revoke(AssetAllocation $allocation, ?string $reason, string $date, ?int $revokedBy): AssetAllocation
     {
         if ($allocation->status !== 'active') {
-            throw new \DomainException('Allocation is already revoked.');
+            throw new \DomainException(__('Allocation is already revoked.'));
         }
 
         return DB::transaction(function () use ($allocation, $reason, $date, $revokedBy) {
@@ -120,10 +120,10 @@ class AssetService
     public function sendToMaintenance(Asset $asset, array $data, ?int $createdBy): AssetMaintenance
     {
         if ($asset->status === Asset::STATUS_MAINTENANCE) {
-            throw new \DomainException('Asset is already under maintenance.');
+            throw new \DomainException(__('Asset is already under maintenance.'));
         }
         if ($asset->status === Asset::STATUS_ALLOCATED) {
-            throw new \DomainException('Revoke the active allocation before sending to maintenance.');
+            throw new \DomainException(__('Revoke the active allocation before sending to maintenance.'));
         }
 
         return DB::transaction(function () use ($asset, $data, $createdBy) {

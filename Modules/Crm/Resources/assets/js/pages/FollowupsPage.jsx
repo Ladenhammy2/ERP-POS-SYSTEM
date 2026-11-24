@@ -4,7 +4,7 @@ import { Plus, CheckCircle2, XCircle, Pencil, Trash2, FileText, CalendarClock, S
 import {
     DataTable, Modal, Button, DeleteConfirmation, FilterDropdown,
     DateRangePicker, useToast, fetchAllPages, useServerTable, useDateFormatter, FormLabel, FormSection, AsyncSelect,
-    BRANCH_FILTER, useIdempotentSubmit,
+    BRANCH_FILTER, useIdempotentSubmit, useT,
 } from '@shared';
 import { canImplied } from '../permissions';
 
@@ -17,12 +17,6 @@ const STATUS_BADGE = {
     overdue: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
 };
 
-const TYPE_LABEL = {
-    lead_followup: 'Lead',
-    customer_followup: 'Customer',
-    invoice_followup: 'Invoice',
-};
-
 const EMPTY_FORM = {
     contact_id: '', sale_id: '', category_id: '', title: '', description: '',
     start_datetime: '', end_datetime: '', type: 'lead_followup',
@@ -31,6 +25,14 @@ const EMPTY_FORM = {
 
 export default function FollowupsPage({ permissions = [] }) {
     const toast = useToast();
+    const t = useT();
+    const TYPE_LABEL = {
+        lead_followup: t('Lead'), customer_followup: t('Customer'), invoice_followup: t('Invoice'),
+    };
+    const STATUS_LABELS = {
+        scheduled: t('Scheduled'), completed: t('Completed'),
+        cancelled: t('Cancelled'), overdue: t('Overdue'),
+    };
     const { formatDateTime } = useDateFormatter();
     const canManage = canImplied(permissions, 'crm.followups.manage');
 
@@ -86,16 +88,16 @@ export default function FollowupsPage({ permissions = [] }) {
         try {
             if (editing) {
                 await axios.put(`crm/api/followups/${editing.id}`, payload);
-                toast.success('Follow-up updated');
+                toast.success(t('Follow-up updated'));
             } else {
                 const res = await axios.post('crm/api/followups', { ...payload, client_request_id: requestId() });
-                toast.success(res.data.message || 'Follow-up created');
+                toast.success(res.data.message || t('Follow-up created'));
                 rotateRequestId();
             }
             setFormOpen(false);
             followupsTable.refresh();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Failed to save follow-up');
+            toast.error(e.response?.data?.message || t('Failed to save follow-up'));
         } finally {
             setSaving(false);
         }
@@ -104,88 +106,88 @@ export default function FollowupsPage({ permissions = [] }) {
     const setStatus = async (followup, status) => {
         try {
             await axios.put(`crm/api/followups/${followup.id}/status`, { status });
-            toast.success(`Marked ${status}`);
+            toast.success(t('Marked {status}', { status }));
             followupsTable.refresh();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Failed to update status');
+            toast.error(e.response?.data?.message || t('Failed to update status'));
         }
     };
 
     const destroy = async () => {
         try {
             await axios.delete(`crm/api/followups/${deleting.id}`);
-            toast.success('Follow-up deleted');
+            toast.success(t('Follow-up deleted'));
             setDeleting(null);
             followupsTable.refresh();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Delete failed');
+            toast.error(e.response?.data?.message || t('Delete failed'));
         }
     };
 
     const contactName = (c) => c ? (`${c.first_name || ''} ${c.last_name || ''}`.trim() || c.company_name || `#${c.id}`) : '—';
 
     const columns = useMemo(() => [
-        { key: 'title', label: 'Title', render: (r) => <span className="font-medium whitespace-nowrap">{r.title}</span> },
-        { key: 'contact', label: 'Contact', render: (r) => <span className="text-xs whitespace-nowrap">{contactName(r.contact)}</span> },
-        { key: 'type', label: 'Type', sortable: true, render: (r) => <span className="text-xs whitespace-nowrap">{TYPE_LABEL[r.type] || r.type}</span> },
-        { key: 'category', label: 'Category', render: (r) => r.category ? (
+        { key: 'title', label: t('Title'), render: (r) => <span className="font-medium whitespace-nowrap">{r.title}</span> },
+        { key: 'contact', label: t('Contact'), render: (r) => <span className="text-xs whitespace-nowrap">{contactName(r.contact)}</span> },
+        { key: 'type', label: t('Type'), sortable: true, render: (r) => <span className="text-xs whitespace-nowrap">{TYPE_LABEL[r.type] || r.type}</span> },
+        { key: 'category', label: t('Category'), render: (r) => r.category ? (
             <span className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap">
                 <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: r.category.color_code || '#94a3b8' }} />
                 {r.category.name}
             </span>
         ) : <span className="text-xs text-slate-400">—</span> },
-        { key: 'start_datetime', label: 'Start', sortable: true, render: (r) => <span className="text-xs whitespace-nowrap">{formatDateTime(r.start_datetime)}</span> },
-        { key: 'end_datetime', label: 'End', render: (r) => <span className="text-xs whitespace-nowrap">{r.end_datetime ? formatDateTime(r.end_datetime) : '—'}</span> },
-        { key: 'sale', label: 'Invoice', render: (r) => <span className="text-xs font-mono whitespace-nowrap">{r.sale?.invoice_no || '—'}</span> },
-        { key: 'assignee', label: 'Assigned', render: (r) => <span className="text-xs whitespace-nowrap">{r.assignee?.name || '—'}</span> },
-        { key: 'status', label: 'Status', sortable: true, className: 'text-center', render: (r) => (
-            <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium capitalize ${STATUS_BADGE[r.status] || ''}`}>{r.status}</span>
+        { key: 'start_datetime', label: t('Start'), sortable: true, render: (r) => <span className="text-xs whitespace-nowrap">{formatDateTime(r.start_datetime)}</span> },
+        { key: 'end_datetime', label: t('End'), render: (r) => <span className="text-xs whitespace-nowrap">{r.end_datetime ? formatDateTime(r.end_datetime) : '—'}</span> },
+        { key: 'sale', label: t('Invoice'), render: (r) => <span className="text-xs font-mono whitespace-nowrap">{r.sale?.invoice_no || '—'}</span> },
+        { key: 'assignee', label: t('Assigned'), render: (r) => <span className="text-xs whitespace-nowrap">{r.assignee?.name || '—'}</span> },
+        { key: 'status', label: t('Status'), sortable: true, className: 'text-center', render: (r) => (
+            <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium capitalize ${STATUS_BADGE[r.status] || ''}`}>{STATUS_LABELS[r.status] || r.status}</span>
         ) },
-    ], [formatDateTime]);
+    ], [formatDateTime, t]);
 
     const rowActions = useMemo(() => canManage ? [
-        { label: 'Mark Completed', icon: CheckCircle2, show: (r) => ['scheduled', 'overdue'].includes(r.status), onClick: (r) => setStatus(r, 'completed') },
-        { label: 'Cancel', icon: XCircle, show: (r) => ['scheduled', 'overdue'].includes(r.status), onClick: (r) => setStatus(r, 'cancelled') },
-        { label: 'Edit', icon: Pencil, onClick: (r) => openForm(r) },
-        { label: 'Delete', icon: Trash2, danger: true, onClick: (r) => setDeleting(r) },
-    ] : [], [canManage]);
+        { label: t('Mark Completed'), icon: CheckCircle2, show: (r) => ['scheduled', 'overdue'].includes(r.status), onClick: (r) => setStatus(r, 'completed') },
+        { label: t('Cancel'), icon: XCircle, show: (r) => ['scheduled', 'overdue'].includes(r.status), onClick: (r) => setStatus(r, 'cancelled') },
+        { label: t('Edit'), icon: Pencil, onClick: (r) => openForm(r) },
+        { label: t('Delete'), icon: Trash2, danger: true, onClick: (r) => setDeleting(r) },
+    ] : [], [canManage, t]);
 
     const filterConfig = useMemo(() => [
         BRANCH_FILTER,
-        { key: 'status', label: 'Status', options: [
-            { value: 'scheduled', label: 'Scheduled' }, { value: 'completed', label: 'Completed' },
-            { value: 'cancelled', label: 'Cancelled' }, { value: 'overdue', label: 'Overdue' },
+        { key: 'status', label: t('Status'), options: [
+            { value: 'scheduled', label: t('Scheduled') }, { value: 'completed', label: t('Completed') },
+            { value: 'cancelled', label: t('Cancelled') }, { value: 'overdue', label: t('Overdue') },
         ] },
-        { key: 'type', label: 'Type', options: [
-            { value: 'lead_followup', label: 'Lead Follow-up' },
-            { value: 'customer_followup', label: 'Customer Follow-up' },
-            { value: 'invoice_followup', label: 'Invoice Follow-up' },
+        { key: 'type', label: t('Type'), options: [
+            { value: 'lead_followup', label: t('Lead Follow-up') },
+            { value: 'customer_followup', label: t('Customer Follow-up') },
+            { value: 'invoice_followup', label: t('Invoice Follow-up') },
         ] },
-        { key: 'category_id', label: 'Category', options: (meta.categories || []).map((c) => ({ value: String(c.id), label: c.name })) },
-        { key: 'assigned_to', label: 'Assigned To', options: (meta.users || []).map((u) => ({ value: String(u.id), label: u.name })) },
+        { key: 'category_id', label: t('Category'), options: (meta.categories || []).map((c) => ({ value: String(c.id), label: c.name })) },
+        { key: 'assigned_to', label: t('Assigned To'), options: (meta.users || []).map((u) => ({ value: String(u.id), label: u.name })) },
     ], [meta]);
 
     return (
         <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-800 dark:text-white mb-1">Follow-ups</h1>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">Scheduled activities against leads, customers and overdue invoices</p>
+                    <h1 className="text-2xl font-bold text-gray-800 dark:text-white mb-1">{t('Follow-ups')}</h1>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{t('Scheduled activities against leads, customers and overdue invoices')}</p>
                 </div>
-                {canManage && <Button icon={Plus} onClick={() => openForm()}>New Follow-up</Button>}
+                {canManage && <Button icon={Plus} onClick={() => openForm()}>{t('New Follow-up')}</Button>}
             </div>
 
             <FilterDropdown variant="section" storageKey="crm:followup-filters" filters={filterConfig} values={followupsTable.filterValues} onChange={followupsTable.onFilterChange} onClear={() => followupsTable.onFilterChange({})} />
 
             <DataTable
-                title="Follow-ups"
+                title={t('Follow-ups')}
                 columns={columns}
                 {...followupsTable.tableProps}
                 searchable
                 exportable
                 permissions={permissions}
                 exportFilename="crm-followups"
-                emptyMessage="No follow-ups scheduled."
+                emptyMessage={t('No follow-ups scheduled.')}
                 rowActions={rowActions}
                 showAddedOn={false}
                 actions={
@@ -197,11 +199,11 @@ export default function FollowupsPage({ permissions = [] }) {
                 }
             />
 
-            <Modal isOpen={formOpen} onClose={() => setFormOpen(false)} title={editing ? 'Edit Follow-up' : 'New Follow-up'} size="lg">
+            <Modal isOpen={formOpen} onClose={() => setFormOpen(false)} title={editing ? t('Edit Follow-up') : t('New Follow-up')} size="lg">
                 <div className="space-y-6">
-                    <FormSection title="Follow-up Details" icon={FileText}>
+                    <FormSection title={t('Follow-up Details')} icon={FileText}>
                         <div className="sm:col-span-2">
-                            <FormLabel>Contact *</FormLabel>
+                            <FormLabel>{t('Contact')} *</FormLabel>
                             <div className="mt-1.5">
                                 <AsyncSelect
                                     options={contacts}
@@ -209,91 +211,91 @@ export default function FollowupsPage({ permissions = [] }) {
                                     onChange={(v) => setForm({ ...form, contact_id: v })}
                                     itemLabel={contactName}
                                     itemSublabel={(c) => c.company_name || null}
-                                    placeholder="Search contact"
+                                    placeholder={t('Search contact')}
                                     dropdownFixed
                                 />
                             </div>
                         </div>
                         <div className="sm:col-span-2">
-                            <FormLabel>Title *</FormLabel>
+                            <FormLabel>{t('Title')} *</FormLabel>
                             <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
                                 className={`${inputCls} mt-1.5`} />
                         </div>
                         <div>
-                            <FormLabel>Type *</FormLabel>
+                            <FormLabel>{t('Type')} *</FormLabel>
                             <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}
                                 className={`${inputCls} mt-1.5`}>
-                                {Object.entries(TYPE_LABEL).map(([v, l]) => <option key={v} value={v}>{l} Follow-up</option>)}
+                                {Object.entries(TYPE_LABEL).map(([v, l]) => <option key={v} value={v}>{t('{label} Follow-up', { label: l })}</option>)}
                             </select>
                         </div>
                         <div>
-                            <FormLabel>Category</FormLabel>
+                            <FormLabel>{t('Category')}</FormLabel>
                             <div className="mt-1.5">
                                 <AsyncSelect
                                     options={meta.categories || []}
                                     value={form.category_id}
                                     onChange={(v) => setForm({ ...form, category_id: v })}
-                                    placeholder="Select category"
+                                    placeholder={t('Select category')}
                                     dropdownFixed
                                 />
                             </div>
                         </div>
                     </FormSection>
 
-                    <FormSection title="Schedule" icon={CalendarClock}>
+                    <FormSection title={t('Schedule')} icon={CalendarClock}>
                         <div>
-                            <FormLabel>Start *</FormLabel>
+                            <FormLabel>{t('Start')} *</FormLabel>
                             <input type="datetime-local" value={form.start_datetime} onChange={(e) => setForm({ ...form, start_datetime: e.target.value })}
                                 className={`${inputCls} mt-1.5`} />
                         </div>
                         <div>
-                            <FormLabel>End</FormLabel>
+                            <FormLabel>{t('End')}</FormLabel>
                             <input type="datetime-local" value={form.end_datetime} onChange={(e) => setForm({ ...form, end_datetime: e.target.value })}
                                 className={`${inputCls} mt-1.5`} />
                         </div>
                         <div>
-                            <FormLabel>Assigned To</FormLabel>
+                            <FormLabel>{t('Assigned To')}</FormLabel>
                             <div className="mt-1.5">
                                 <AsyncSelect
                                     options={meta.users || []}
                                     value={form.assigned_to}
                                     onChange={(v) => setForm({ ...form, assigned_to: v })}
-                                    placeholder="Me"
+                                    placeholder={t('Me')}
                                     dropdownFixed
                                 />
                             </div>
                         </div>
                     </FormSection>
 
-                    <FormSection title="Notes" icon={StickyNote} columns={1}>
+                    <FormSection title={t('Notes')} icon={StickyNote} columns={1}>
                         <div>
-                            <FormLabel>Description</FormLabel>
+                            <FormLabel>{t('Description')}</FormLabel>
                             <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3}
                                 className={`${inputCls} mt-1.5`} />
                         </div>
                     </FormSection>
 
                     {!editing && (
-                        <FormSection title="Recurrence" icon={Repeat}>
+                        <FormSection title={t('Recurrence')} icon={Repeat}>
                             <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300 sm:col-span-2">
                                 <input type="checkbox" checked={form.is_recurring} onChange={(e) => setForm({ ...form, is_recurring: e.target.checked })} />
-                                Recurring
+                                {t('Recurring')}
                             </label>
                             {form.is_recurring && (
                                 <>
                                     <div>
-                                        <FormLabel>Every</FormLabel>
+                                        <FormLabel>{t('Every')}</FormLabel>
                                         <input type="number" min="1" max="365" value={form.recurrence_interval} onChange={(e) => setForm({ ...form, recurrence_interval: e.target.value })}
                                             className={`${inputCls} mt-1.5`} />
                                     </div>
                                     <div>
-                                        <FormLabel>Unit</FormLabel>
+                                        <FormLabel>{t('Unit')}</FormLabel>
                                         <select value={form.recurrence_type} onChange={(e) => setForm({ ...form, recurrence_type: e.target.value })}
                                             className={`${inputCls} mt-1.5`}>
                                             <option value="">—</option>
-                                            <option value="days">Days</option>
-                                            <option value="weeks">Weeks</option>
-                                            <option value="months">Months</option>
+                                            <option value="days">{t('Days')}</option>
+                                            <option value="weeks">{t('Weeks')}</option>
+                                            <option value="months">{t('Months')}</option>
                                         </select>
                                     </div>
                                 </>
@@ -302,9 +304,9 @@ export default function FollowupsPage({ permissions = [] }) {
                     )}
 
                     <div className="flex justify-end gap-2">
-                        <Button variant="danger_outline" size="sm" onClick={() => setFormOpen(false)}>Cancel</Button>
+                        <Button variant="danger_outline" size="sm" onClick={() => setFormOpen(false)}>{t('Cancel')}</Button>
                         <Button variant="primary" size="sm" onClick={save} disabled={saving}>
-                            {saving ? 'Saving…' : editing ? 'Update Follow-up' : 'Create Follow-up'}
+                            {saving ? t('Saving…') : editing ? t('Update Follow-up') : t('Create Follow-up')}
                         </Button>
                     </div>
                 </div>

@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import { printUrl } from '../../../lib/printDoc';
 import {
-    useToast, DataTable, useCurrencyFormatter, useCompanySettings,
+    useToast, useT, DataTable, useCurrencyFormatter, useCompanySettings,
     useDateFormatter, DeleteConfirmation, Modal, Button, DateRangePicker, sanitizeInteger, blockNonIntegerKeys,
     ADDED_BY_FILTER, BRANCH_FILTER, useServerTable,
 } from '../../../components/shared';
@@ -11,11 +11,11 @@ import {
 } from 'lucide-react';
 
 const STATUS_META = {
-    DRAFT: { label: 'Draft', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    IN_TRANSIT: { label: 'In Transit', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-    COMPLETED: { label: 'Completed', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    PARTIALLY_RECEIVED: { label: 'Partial', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    CANCELLED: { label: 'Cancelled', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    DRAFT: { label: t('Draft'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    IN_TRANSIT: { label: t('In Transit'), cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+    COMPLETED: { label: t('Completed'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    PARTIALLY_RECEIVED: { label: t('Partial'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    CANCELLED: { label: t('Cancelled'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
 };
 
 const STATUS_OPTIONS = Object.entries(STATUS_META).map(([value, meta]) => ({ value, label: meta.label }));
@@ -29,11 +29,12 @@ export default function StockTransfersPage({ onAdd, onView, onEdit, permissions 
     const [cancelTransfer, setCancelTransfer] = useState(null);
     const [cancelling, setCancelling] = useState(false);
     const toast = useToast();
+    const t = useT();
     const { formatCurrency, toFixed } = useCurrencyFormatter();
     const { settings, company } = useCompanySettings();
     const { formatDate } = useDateFormatter();
     const currencyCode = settings?.default_currency_code || '';
-    const companyName = company?.name || 'Main Company';
+    const companyName = company?.name || t('Main Company');
 
     const canView = permissions.includes('stock_transfer.view');
     const canCreate = permissions.includes('stock_transfer.create');
@@ -64,11 +65,11 @@ export default function StockTransfersPage({ onAdd, onView, onEdit, permissions 
         if (!itemToDelete) return;
         try {
             await axios.delete(`api/stock-transfers/${itemToDelete.id}`);
-            toast.success('Stock transfer deleted successfully.');
+            toast.success(t('Stock transfer deleted successfully.'));
             setItemToDelete(null);
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete transfer');
+            toast.error(err.response?.data?.message || t('Failed to delete transfer'));
             setItemToDelete(null);
         }
     };
@@ -91,11 +92,11 @@ export default function StockTransfersPage({ onAdd, onView, onEdit, permissions 
                 quantity_received: parseFloat(qty) || 0,
             }));
             const res = await axios.post(`api/stock-transfers/${receiveTransfer.id}/receive`, { items });
-            toast.success(res.data.message || 'Transfer received successfully');
+            toast.success(res.data.message || t('Transfer received successfully'));
             setReceiveTransfer(null);
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to receive transfer');
+            toast.error(err.response?.data?.message || t('Failed to receive transfer'));
         } finally {
             setReceiving(false);
         }
@@ -106,11 +107,11 @@ export default function StockTransfersPage({ onAdd, onView, onEdit, permissions 
         setCancelling(true);
         try {
             const res = await axios.post(`api/stock-transfers/${cancelTransfer.id}/cancel`);
-            toast.success(res.data.message || 'Transfer cancelled');
+            toast.success(res.data.message || t('Transfer cancelled'));
             setCancelTransfer(null);
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to cancel transfer');
+            toast.error(err.response?.data?.message || t('Failed to cancel transfer'));
         } finally {
             setCancelling(false);
         }
@@ -119,7 +120,7 @@ export default function StockTransfersPage({ onAdd, onView, onEdit, permissions 
     const tableFilters = useMemo(() => [
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             options: STATUS_OPTIONS,
             accessor: (row) => row.status,
         },
@@ -138,13 +139,13 @@ export default function StockTransfersPage({ onAdd, onView, onEdit, permissions 
     const columns = useMemo(() => [
         {
             key: 'transfer_number',
-            label: 'Transfer #',
+            label: t('Transfer #'),
             sortable: true,
             render: (row) => <span className="font-mono text-xs font-medium text-slate-700 dark:text-slate-200">{row.transfer_number}</span>,
         },
         {
             key: 'branch',
-            label: 'Branch',
+            label: t('Branch'),
             sortable: false,
             hideOnMobile: true,
             exportValue: (row) => row.branch?.name || companyName,
@@ -154,7 +155,7 @@ export default function StockTransfersPage({ onAdd, onView, onEdit, permissions 
         },
         {
             key: 'source_branch',
-            label: 'From',
+            label: t('From'),
             sortable: true,
             exportValue: (row) => row.source_branch?.name || 'N/A',
             render: (row) => (
@@ -172,14 +173,14 @@ export default function StockTransfersPage({ onAdd, onView, onEdit, permissions 
         },
         {
             key: 'dispatch_date',
-            label: 'Dispatch Date',
+            label: t('Dispatch Date'),
             sortable: true,
             render: (row) => <span className="text-sm text-slate-600 dark:text-slate-300">{formatDate(row.dispatch_date)}</span>,
             exportValue: (row) => formatDate(row.dispatch_date),
         },
         {
             key: 'total_quantity',
-            label: 'Total Qty',
+            label: t('Total Qty'),
             sortable: true,
             className: 'text-right',
             exportValue: (row) => toFixed(row.total_quantity),
@@ -187,7 +188,7 @@ export default function StockTransfersPage({ onAdd, onView, onEdit, permissions 
         },
         {
             key: 'total_value',
-            label: 'Total Value',
+            label: t('Total Value'),
             sortable: true,
             className: 'text-right',
             exportValue: (row) => toFixed(row.total_value),
@@ -195,13 +196,13 @@ export default function StockTransfersPage({ onAdd, onView, onEdit, permissions 
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => {
                 const meta = STATUS_META[row.status] || STATUS_META.DRAFT;
                 return (
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${meta.cls}`}>
-                        {meta.label}
+                        {t(meta.label)}
                     </span>
                 );
             },
@@ -215,40 +216,40 @@ export default function StockTransfersPage({ onAdd, onView, onEdit, permissions 
 
     const rowActions = [
         {
-            label: 'View',
+            label: t('View'),
             icon: Eye,
             show: () => canView,
             onClick: (row) => onView?.(row),
         },
         {
-            label: 'Edit',
+            label: t('Edit'),
             icon: Pencil,
             variant: 'indigo',
             show: (row) => canEdit && row.status === 'DRAFT',
             onClick: (row) => onEdit?.(row),
         },
         {
-            label: 'Print Waybill',
+            label: t('Print Waybill'),
             icon: Printer,
             show: () => canPrint,
             onClick: (row) => printPdf(`api/stock-transfers/${row.id}/pdf`),
         },
         {
-            label: 'Receive Stock',
+            label: t('Receive Stock'),
             icon: PackageCheck,
             variant: 'indigo',
             show: (row) => canReceive && row.status === 'IN_TRANSIT',
             onClick: (row) => handleOpenReceive(row),
         },
         {
-            label: 'Cancel',
+            label: t('Cancel'),
             icon: XCircle,
             danger: true,
             show: (row) => canCancel && (row.status === 'DRAFT' || row.status === 'IN_TRANSIT'),
             onClick: (row) => setCancelTransfer(row),
         },
         {
-            label: 'Delete',
+            label: t('Delete'),
             icon: Trash2,
             danger: true,
             show: (row) => canDelete && row.status === 'DRAFT',
@@ -262,9 +263,9 @@ export default function StockTransfersPage({ onAdd, onView, onEdit, permissions 
                 <div>
                     <h2 className="text-xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
                         <ArrowLeftRight className="w-5 h-5 text-indigo-500" />
-                        Stock Transfers
+                        {t('Stock Transfers')}
                     </h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Transfer physical inventory between company branches and locations.</p>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Transfer physical inventory between company branches and locations.')}</p>
                 </div>
                 {canCreate && (
                     <button
@@ -272,29 +273,29 @@ export default function StockTransfersPage({ onAdd, onView, onEdit, permissions 
                         className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition shadow-sm"
                     >
                         <Plus className="w-4 h-4" />
-                        New Transfer
+                        {t('New Transfer')}
                     </button>
                 )}
             </div>
 
             <DataTable
                 {...table.tableProps}
-                title="All Stock Transfers"
+                title={t('All Stock Transfers')}
                 columns={columns}
-                searchPlaceholder="Search transfer # or branch..."
+                searchPlaceholder={t('Search transfer # or branch...')}
                 permissions={permissions}
                 filters={tableFilters}
                 rowActions={rowActions}
                 totals={totals}
-                emptyMessage="No stock transfers found. Click 'New Transfer' to create one."
+                emptyMessage={t('No stock transfers found. Click \'New Transfer\' to create one.')}
                 actions={dataTableActions}
             />
 
             {itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title="Delete Stock Transfer"
-                    message={`Are you sure you want to delete draft transfer "${itemToDelete.transfer_number}"? This action cannot be undone.`}
+                    title={t('Delete Stock Transfer')}
+                    message={t('Are you sure you want to delete draft transfer "{no}"? This action cannot be undone.', { no: itemToDelete.transfer_number })}
                     onConfirm={handleDelete}
                     onCancel={() => setItemToDelete(null)}
                 />
@@ -303,31 +304,31 @@ export default function StockTransfersPage({ onAdd, onView, onEdit, permissions 
             <Modal
                 isOpen={!!cancelTransfer}
                 onClose={() => setCancelTransfer(null)}
-                title={`Cancel Transfer — ${cancelTransfer?.transfer_number || ''}`}
+                title={t('Cancel Transfer — {no}', { no: cancelTransfer?.transfer_number || '' })}
                 size="md"
                 footer={
                     <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-                        <Button variant="danger_outline" onClick={() => setCancelTransfer(null)}>Close</Button>
+                        <Button variant="danger_outline" onClick={() => setCancelTransfer(null)}>{t('Close')}</Button>
                         <Button variant="danger" onClick={handleCancel} disabled={cancelling}>
-                            {cancelling ? 'Cancelling...' : 'Cancel Transfer'}
+                            {cancelling ? t('Cancelling...') : t('Cancel Transfer')}
                         </Button>
                     </div>
                 }
             >
                 <div className="space-y-4">
                     <div className="text-sm text-slate-600 dark:text-slate-300">
-                        <p>Cancelling this transfer will:</p>
+                        <p>{t('Cancelling this transfer will:')}</p>
                         <ul className="list-disc list-inside mt-2 space-y-1 text-xs">
                             {cancelTransfer?.status === 'IN_TRANSIT' && (
-                                <li><strong>Reverse all source stock deductions</strong> and restore inventory at the source branch</li>
+                                <li><strong>{t('Reverse all source stock deductions')}</strong> {t('and restore inventory at the source branch')}</li>
                             )}
-                            <li>Mark this transfer as <strong>CANCELLED</strong></li>
-                            <li>The transfer will remain in records for audit purposes</li>
+                            <li>{t('Mark this transfer as {status}', { status: t('CANCELLED') })}</li>
+                            <li>{t('The transfer will remain in records for audit purposes')}</li>
                         </ul>
                     </div>
                     <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
                         <p className="text-xs text-amber-700 dark:text-amber-500">
-                            This action cannot be undone.
+                            {t('This action cannot be undone.')}
                         </p>
                     </div>
                 </div>
@@ -336,29 +337,29 @@ export default function StockTransfersPage({ onAdd, onView, onEdit, permissions 
             <Modal
                 isOpen={!!receiveTransfer}
                 onClose={() => setReceiveTransfer(null)}
-                title={`Receive Stock — ${receiveTransfer?.transfer_number || ''}`}
+                title={t('Receive Stock — {no}', { no: receiveTransfer?.transfer_number || '' })}
                 size="lg"
                 footer={
                     <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-                        <Button variant="danger_outline" onClick={() => setReceiveTransfer(null)}>Cancel</Button>
+                        <Button variant="danger_outline" onClick={() => setReceiveTransfer(null)}>{t('Cancel')}</Button>
                         <Button variant="primary" onClick={handleReceive} disabled={receiving}>
-                            {receiving ? 'Receiving...' : 'Confirm Receipt'}
+                            {receiving ? t('Receiving...') : t('Confirm Receipt')}
                         </Button>
                     </div>
                 }
             >
                 <div className="space-y-4">
                     <div className="text-sm text-slate-600 dark:text-slate-300 mb-3">
-                        Verify the received quantities for each item. You may adjust quantities if there was transit damage or shortfall.
+                        {t('Verify the received quantities for each item. You may adjust quantities if there was transit damage or shortfall.')}
                     </div>
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm">
                             <thead className="bg-slate-50 dark:bg-slate-800/50">
                                 <tr>
-                                    <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">Product</th>
-                                    <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">Batch</th>
-                                    <th className="px-3 py-2 text-right font-medium text-slate-500 dark:text-slate-400">Transferred</th>
-                                    <th className="px-3 py-2 text-right font-medium text-slate-500 dark:text-slate-400">Received</th>
+                                    <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">{t('Product')}</th>
+                                    <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">{t('Batch')}</th>
+                                    <th className="px-3 py-2 text-right font-medium text-slate-500 dark:text-slate-400">{t('Transferred')}</th>
+                                    <th className="px-3 py-2 text-right font-medium text-slate-500 dark:text-slate-400">{t('Received')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -368,12 +369,12 @@ export default function StockTransfersPage({ onAdd, onView, onEdit, permissions 
                                             <div className="flex flex-col">
                                                 <span className="font-medium text-slate-700 dark:text-slate-200">{item.product?.name || 'N/A'}</span>
                                                 {item.product?.sku && (
-                                                    <span className="text-xs text-slate-400">SKU: {item.product.sku}</span>
+                                                    <span className="text-xs text-slate-400">{t('SKU: {sku}', { sku: item.product.sku })}</span>
                                                 )}
                                             </div>
                                         </td>
                                         <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300 text-xs">
-                                            {item.batch_number || 'N/A'}
+                                            {item.batch_number || t('N/A')}
                                         </td>
                                         <td className="px-3 py-2.5 text-right text-slate-600 dark:text-slate-300">
                                             {toFixed(item.quantity_transferred)}

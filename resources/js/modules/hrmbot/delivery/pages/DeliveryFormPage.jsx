@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
-import { FormContainer } from '../../../../components/shared';
+import { FormContainer, useT } from '../../../../components/shared';
 import DeliveryForm from '../components/DeliveryForm';
 
 export default function DeliveryFormPage({ deliveryId, onCancel, currentUser }) {
@@ -9,6 +9,7 @@ export default function DeliveryFormPage({ deliveryId, onCancel, currentUser }) 
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const toast = useToast();
+    const t = useT();
 
     const fetchDelivery = async () => {
         if (!deliveryId) return;
@@ -16,7 +17,7 @@ export default function DeliveryFormPage({ deliveryId, onCancel, currentUser }) 
             const res = await axios.get(`api/deliveries/${deliveryId}`);
             setDelivery(res.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load delivery');
+            toast.error(err.response?.data?.message || t('Failed to load delivery'));
         }
     };
 
@@ -35,14 +36,14 @@ export default function DeliveryFormPage({ deliveryId, onCancel, currentUser }) 
         try {
             if (deliveryId) {
                 await axios.put(`api/deliveries/${deliveryId}`, formData);
-                toast.success('Delivery updated successfully');
+                toast.success(t('Delivery updated successfully'));
             } else {
                 await axios.post('api/deliveries', formData);
-                toast.success('Delivery created successfully');
+                toast.success(t('Delivery created successfully'));
             }
             onCancel?.();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save');
+            toast.error(err.response?.data?.message || t('Failed to save'));
         } finally {
             setSaving(false);
         }
@@ -50,10 +51,10 @@ export default function DeliveryFormPage({ deliveryId, onCancel, currentUser }) 
 
     return (
         <FormContainer
-            title={deliveryId ? 'Edit Delivery' : 'New Delivery'}
-            description={deliveryId ? 'Update the delivery details.' : 'Create a new delivery request for an employee.'}
+            title={deliveryId ? t('Edit Delivery') : t('New Delivery')}
+            description={deliveryId ? t('Update the delivery details.') : t('Create a new delivery request for an employee.')}
             onBack={onCancel}
-            backLabel="Back to Deliveries"
+            backLabel={t('Back to Deliveries')}
             loading={deliveryId ? (loading || !delivery) : loading}
         >
             <DeliveryForm

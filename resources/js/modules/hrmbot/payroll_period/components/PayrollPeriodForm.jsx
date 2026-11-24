@@ -1,7 +1,8 @@
 import React from 'react';
-import { FormLabel, DateChooser } from '../../../../components/shared';
+import { FormLabel, DateChooser, useT } from '../../../../components/shared';
 
 export default function PayrollPeriodForm({ period, onSubmit, onCancel, loading }) {
+    const t = useT();
     const [form, setForm] = React.useState({
         name: '',
         start_date: '',
@@ -35,7 +36,7 @@ export default function PayrollPeriodForm({ period, onSubmit, onCancel, loading 
     return (
         <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-                <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Name</FormLabel>
+                <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Name')}</FormLabel>
                 <input
                     name="name"
                     type="text"
@@ -48,7 +49,7 @@ export default function PayrollPeriodForm({ period, onSubmit, onCancel, loading 
 
             <div className="grid grid-cols-2 gap-4">
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Start Date</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Start Date')}</FormLabel>
                     <DateChooser
                         name="start_date"
                         value={form.start_date}
@@ -59,7 +60,7 @@ export default function PayrollPeriodForm({ period, onSubmit, onCancel, loading 
                 </div>
 
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">End Date</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('End Date')}</FormLabel>
                     <DateChooser
                         name="end_date"
                         value={form.end_date}
@@ -72,15 +73,15 @@ export default function PayrollPeriodForm({ period, onSubmit, onCancel, loading 
             </div>
 
             <div>
-                <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Status</FormLabel>
+                <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Status')}</FormLabel>
                 <select
                     name="status"
                     value={form.status}
                     onChange={handleChange}
                     className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
                 >
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
+                    <option value="active">{t('Active')}</option>
+                    <option value="inactive">{t('Inactive')}</option>
                 </select>
             </div>
 
@@ -90,14 +91,14 @@ export default function PayrollPeriodForm({ period, onSubmit, onCancel, loading 
                     onClick={onCancel}
                     className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition"
                 >
-                    Cancel
+                    {t('Cancel')}
                 </button>
                 <button
                     type="submit"
                     disabled={loading}
                     className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition"
                 >
-                    {loading ? 'Saving...' : period ? 'Update Payroll Period' : 'Create Payroll Period'}
+                    {loading ? t('Saving...') : period ? t('Update Payroll Period') : t('Create Payroll Period')}
                 </button>
             </div>
         </form>

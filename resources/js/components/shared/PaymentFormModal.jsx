@@ -3,6 +3,7 @@ import axios from 'axios';
 import { X, Building2, User, FileText, Calendar, Hash, CreditCard, Receipt, Save, Wallet } from 'lucide-react';
 import { useCurrencyFormatter, useDateFormatter, DateChooser } from './index';
 import { useEnabledModules } from '../../navigation/enabledModules';
+import { useT } from './LocaleProvider';
 
 const PAYMENT_METHOD_LABELS = {
     CASH: 'Cash',
@@ -13,9 +14,9 @@ const PAYMENT_METHOD_LABELS = {
 };
 
 const PAYMENT_STATUS_META = {
-    UNPAID: { label: 'Unpaid', cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' },
-    PARTIALLY_PAID: { label: 'Partially Paid', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    PAID: { label: 'Paid', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    UNPAID: { label: t('Unpaid'), cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' },
+    PARTIALLY_PAID: { label: t('Partially Paid'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    PAID: { label: t('Paid'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
 };
 
 const inputCls = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500';
@@ -65,6 +66,7 @@ export default function PaymentFormModal({
 }) {
     const { formatCurrency } = useCurrencyFormatter();
     const { formatDate } = useDateFormatter();
+    const t = useT();
     const [form, setForm] = useState({
         payment_date: '',
         amount: '',
@@ -131,7 +133,7 @@ export default function PaymentFormModal({
     } = config;
 
     const party = doc?.[partyField];
-    const partyName = party?.name || `Walk-in ${partyLabel}`;
+    const partyName = party?.name || t('Walk-in {party}', { party: t(partyLabel) });
     const docNumber = doc?.[documentNumberField] || '—';
     const docDate = doc?.[dateField];
     const branch = branchField ? doc?.[branchField] : null;
@@ -172,12 +174,12 @@ export default function PaymentFormModal({
                 <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
                     <div className="flex items-center gap-2">
                         <Receipt className="w-5 h-5 text-indigo-500" />
-                        <h3 className="text-lg font-semibold text-slate-800 dark:text-white">{title}</h3>
+                        <h3 className="text-lg font-semibold text-slate-800 dark:text-white">{t(title)}</h3>
                     </div>
                     <button
                         onClick={onClose}
                         className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                        aria-label="Close"
+                        aria-label={t('Close')}
                     >
                         <X className="w-5 h-5" />
                     </button>
@@ -206,10 +208,10 @@ export default function PaymentFormModal({
                                 )}
                                 <div className="flex flex-col mt-1">
                                     {company?.phone && (
-                                        <span className="text-xs text-slate-400">Phone: {company.phone}</span>
+                                        <span className="text-xs text-slate-400">{t('Phone: {v}', { v: company.phone })}</span>
                                     )}
                                     {company?.email && (
-                                        <span className="text-xs text-slate-400">Email: {company.email}</span>
+                                        <span className="text-xs text-slate-400">{t('Email: {v}', { v: company.email })}</span>
                                     )}
                                 </div>
                             </div>
@@ -219,12 +221,12 @@ export default function PaymentFormModal({
                         <div className="text-right">
                             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400">
                                 <FileText className="w-3.5 h-3.5" />
-                                {documentLabel}
+                                {t(documentLabel)}
                             </span>
                             <p className="text-base font-bold text-slate-800 dark:text-white mt-1.5 font-mono">{docNumber}</p>
                             {paymentStatusMeta && (
                                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium mt-1 ${paymentStatusMeta.cls}`}>
-                                    {paymentStatusMeta.label}
+                                    {t(paymentStatusMeta.label)}
                                 </span>
                             )}
                         </div>
@@ -236,18 +238,18 @@ export default function PaymentFormModal({
                         <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4">
                             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 uppercase mb-2.5">
                                 <User className="w-3.5 h-3.5" />
-                                {partyLabel}
+                                {t(partyLabel)}
                             </div>
                             <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{partyName}</p>
                             <div className="mt-1.5 space-y-0.5">
                                 {party?.code && (
-                                    <p className="text-xs text-slate-400">Code: {party.code}</p>
+                                    <p className="text-xs text-slate-400">{t('Code: {v}', { v: party.code })}</p>
                                 )}
                                 {party?.phone && (
-                                    <p className="text-xs text-slate-400">Phone: {party.phone}</p>
+                                    <p className="text-xs text-slate-400">{t('Phone: {v}', { v: party.phone })}</p>
                                 )}
                                 {party?.email && (
-                                    <p className="text-xs text-slate-400">Email: {party.email}</p>
+                                    <p className="text-xs text-slate-400">{t('Email: {v}', { v: party.email })}</p>
                                 )}
                                 {party?.address && (
                                     <p className="text-xs text-slate-400">{party.address}</p>
@@ -259,32 +261,32 @@ export default function PaymentFormModal({
                         <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4">
                             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 uppercase mb-2.5">
                                 <FileText className="w-3.5 h-3.5" />
-                                {documentLabel} Details
+                                {t('{document} Details', { document: t(documentLabel) })}
                             </div>
                             <div className="space-y-1.5">
                                 <div className="flex items-center justify-between text-sm">
                                     <span className="text-slate-400 flex items-center gap-1.5">
                                         <Hash className="w-3.5 h-3.5" />
-                                        {documentLabel} #
+                                        {t('{document} #', { document: t(documentLabel) })}
                                     </span>
                                     <span className="font-mono text-xs font-medium text-slate-700 dark:text-slate-200">{docNumber}</span>
                                 </div>
                                 <div className="flex items-center justify-between text-sm">
                                     <span className="text-slate-400 flex items-center gap-1.5">
                                         <Calendar className="w-3.5 h-3.5" />
-                                        {dateLabel}
+                                        {t(dateLabel)}
                                     </span>
                                     <span className="text-slate-700 dark:text-slate-200">{docDate ? formatDate(docDate) : '—'}</span>
                                 </div>
                                 {branch && (
                                     <div className="flex items-center justify-between text-sm">
-                                        <span className="text-slate-400">Branch</span>
+                                        <span className="text-slate-400">{t('Branch')}</span>
                                         <span className="text-slate-700 dark:text-slate-200">{branch.name || branch.code || '—'}</span>
                                     </div>
                                 )}
                                 {doc?.creator?.name && (
                                     <div className="flex items-center justify-between text-sm">
-                                        <span className="text-slate-400">Created By</span>
+                                        <span className="text-slate-400">{t('Created By')}</span>
                                         <span className="text-slate-700 dark:text-slate-200">{doc.creator.name}</span>
                                     </div>
                                 )}
@@ -296,19 +298,19 @@ export default function PaymentFormModal({
                     {summary && (
                         <div className="grid grid-cols-3 gap-3">
                             <div className="rounded-lg bg-slate-50 dark:bg-slate-800 p-3 text-center">
-                                <p className="text-xs text-slate-400 mb-1">Grand Total</p>
+                                <p className="text-xs text-slate-400 mb-1">{t('Grand Total')}</p>
                                 <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
                                     {formatCurrency(summary.grand_total, currencyCode)}
                                 </p>
                             </div>
                             <div className="rounded-lg bg-green-50 dark:bg-green-900/20 p-3 text-center">
-                                <p className="text-xs text-green-500 dark:text-green-400 mb-1">Total Paid</p>
+                                <p className="text-xs text-green-500 dark:text-green-400 mb-1">{t('Total Paid')}</p>
                                 <p className="text-sm font-bold text-green-600 dark:text-green-400">
                                     {formatCurrency(totalPaidDisplay, currencyCode)}
                                 </p>
                             </div>
                             <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 p-3 text-center">
-                                <p className="text-xs text-amber-500 dark:text-amber-400 mb-1">Balance Due</p>
+                                <p className="text-xs text-amber-500 dark:text-amber-400 mb-1">{t('Balance Due')}</p>
                                 <p className="text-sm font-bold text-amber-600 dark:text-amber-400">
                                     {formatCurrency(summary.balance_due, currencyCode)}
                                 </p>
@@ -320,22 +322,22 @@ export default function PaymentFormModal({
                     <div>
                         <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-400 uppercase mb-2.5">
                             <CreditCard className="w-3.5 h-3.5" />
-                            Payment Details
+                            {t('Payment Details')}
                         </div>
 
                         <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Payment Date</label>
+                                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Payment Date')}</label>
                                     <DateChooser
                                         value={form.payment_date}
                                         onChange={(val) => setForm((d) => ({ ...d, payment_date: val }))}
-                                        placeholder="Select payment date"
+                                        placeholder={t('Select payment date')}
                                         buttonClassName={inputCls}
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Amount</label>
+                                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Amount')}</label>
                                     <input
                                         type="number"
                                         step="0.01"
@@ -349,40 +351,39 @@ export default function PaymentFormModal({
                             </div>
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Payment Method</label>
+                                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Payment Method')}</label>
                                     <select
                                         value={form.payment_method}
                                         onChange={(e) => setForm((d) => ({ ...d, payment_method: e.target.value, payment_account_id: paymentMethodDefaults[e.target.value] ?? '' }))}
                                         className={inputCls}
                                     >
-                                        <option value="CASH">Cash</option>
-                                        <option value="BANK_TRANSFER">Bank Transfer</option>
-                                        <option value="CHEQUE">Cheque</option>
-                                        <option value="MOBILE_MONEY">Mobile Money</option>
-                                        <option value="CASH_UNLINKED">Cash (Unlinked)</option>
+                                        <option value="CASH">{t('Cash')}</option>
+                                        <option value="BANK_TRANSFER">{t('Bank Transfer')}</option>
+                                        <option value="CHEQUE">{t('Cheque')}</option>
+                                        <option value="MOBILE_MONEY">{t('Mobile Money')}</option>
+                                        <option value="CASH_UNLINKED">{t('Cash (Unlinked)')}</option>
                                         {partyField === 'customer' && party?.id && (
-                                            <option value="STORE_CREDIT">Store Credit</option>
+                                            <option value="STORE_CREDIT">{t('Store Credit')}</option>
                                         )}
                                     </select>
                                 </div>
                                 {form.payment_method === 'STORE_CREDIT' && (
                                 <div className="col-span-2 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-900/20 px-3 py-2 text-xs text-indigo-700 dark:text-indigo-300">
-                                    Redeems held store credit — balance: {formatCurrency(party?.credit_balance ?? 0, currencyCode)}.
-                                    No cash enters a drawer.
+                                    {t('Redeems held store credit — balance: {amount}. No cash enters a drawer.', { amount: formatCurrency(party?.credit_balance ?? 0, currencyCode) })}
                                 </div>
                                 )}
                                 {accountingEnabled && form.payment_method !== 'STORE_CREDIT' && (
                                 <div>
                                     <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
-                                        <Wallet className="w-3 h-3 inline mr-1 -mt-0.5" />
-                                        Payment Account
+                                        <Wallet className="w-3 h-3 inline me-1 -mt-0.5" />
+                                        {t('Payment Account')}
                                     </label>
                                     <select
                                         value={form.payment_account_id}
                                         onChange={set('payment_account_id')}
                                         className={inputCls}
                                     >
-                                        <option value="">None — link later</option>
+                                        <option value="">{t('None — link later')}</option>
                                         {paymentAccounts.map((a) => (
                                             <option key={a.id} value={a.id}>{a.account_number} — {a.name}</option>
                                         ))}
@@ -390,24 +391,24 @@ export default function PaymentFormModal({
                                 </div>
                                 )}
                                 <div>
-                                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Reference No</label>
+                                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Reference No')}</label>
                                     <input
                                         type="text"
                                         value={form.reference_no}
                                         onChange={set('reference_no')}
                                         className={inputCls}
-                                        placeholder="Optional"
+                                        placeholder={t('Optional')}
                                     />
                                 </div>
                                 {showCollectedBy && (
                                 <div>
-                                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Collected By</label>
+                                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Collected By')}</label>
                                     <select
                                         value={form.collected_by}
                                         onChange={set('collected_by')}
                                         className={inputCls}
                                     >
-                                        <option value="">Me (current user)</option>
+                                        <option value="">{t('Me (current user)')}</option>
                                         {collectorUsers.map((u) => (
                                             <option key={u.id} value={u.id}>{u.name}</option>
                                         ))}
@@ -417,20 +418,20 @@ export default function PaymentFormModal({
                             </div>
                             {changeDue > 0 && (
                                 <div className="flex items-center justify-between p-2.5 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg">
-                                    <span className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">Change Due</span>
+                                    <span className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">{t('Change Due')}</span>
                                     <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
                                         {formatCurrency(changeDue, currencyCode)}
                                     </span>
                                 </div>
                             )}
                             <div>
-                                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Notes</label>
+                                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Notes')}</label>
                                 <textarea
                                     value={form.notes}
                                     onChange={set('notes')}
                                     className={inputCls}
                                     rows={2}
-                                    placeholder="Optional"
+                                    placeholder={t('Optional')}
                                 />
                             </div>
                         </div>
@@ -443,7 +444,7 @@ export default function PaymentFormModal({
                         onClick={onClose}
                         className="px-4 py-2 rounded-lg text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 transition"
                     >
-                        Cancel
+                        {t('Cancel')}
                     </button>
                     <button
                         onClick={handleSave}
@@ -451,7 +452,7 @@ export default function PaymentFormModal({
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 transition"
                     >
                         <Save className="w-4 h-4" />
-                        {saving ? 'Saving...' : 'Record Payment'}
+                        {saving ? t('Saving...') : t('Record Payment')}
                     </button>
                 </div>
             </div>

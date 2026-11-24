@@ -42,12 +42,12 @@ class CustomerImportController extends Controller
             $summary = $this->service->preview($rows);
         } catch (\Throwable $e) {
             return response()->json([
-                'message' => 'Failed to read the uploaded file: ' . $e->getMessage(),
+                'message' => __('Failed to read the uploaded file: ') . $e->getMessage(),
             ], 422);
         }
 
         return response()->json([
-            'message' => 'Preview completed',
+            'message' => __('Preview completed'),
             'summary' => $summary,
         ]);
     }
@@ -59,7 +59,7 @@ class CustomerImportController extends Controller
             $summary = $this->service->import($rows, $request->skipErrors());
         } catch (\Throwable $e) {
             return response()->json([
-                'message' => 'Failed to read the uploaded file: ' . $e->getMessage(),
+                'message' => __('Failed to read the uploaded file: ') . $e->getMessage(),
             ], 422);
         }
 

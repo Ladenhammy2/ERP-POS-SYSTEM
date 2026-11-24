@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { DataTable, Modal, useCurrencyFormatter } from '../../components/shared';
+import { DataTable, Modal, useCurrencyFormatter, useT } from '../../components/shared';
 import { Eye } from 'lucide-react';
 
 export default function MyPayslips() {
@@ -9,6 +9,7 @@ export default function MyPayslips() {
     const [viewing, setViewing] = useState(null);
     const [viewLoading, setViewLoading] = useState(false);
     const { formatAmount } = useCurrencyFormatter();
+    const t = useT();
 
     useEffect(() => {
         axios.get('api/self/payslips')
@@ -35,7 +36,7 @@ export default function MyPayslips() {
 
     const rowActions = [
         {
-            label: 'View Details',
+            label: t('View Details'),
             icon: Eye,
             disabled: viewLoading,
             onClick: (row) => handleView(row),
@@ -43,11 +44,11 @@ export default function MyPayslips() {
     ];
 
     const columns = [
-        { key: 'payroll_period', label: 'Period', sortable: true, render: (row) => row.payroll_period?.name || 'N/A' },
-        { key: 'pay_date', label: 'Pay Date', sortable: true },
+        { key: 'payroll_period', label: t('Period'), sortable: true, render: (row) => row.payroll_period?.name || t('N/A') },
+        { key: 'pay_date', label: t('Pay Date'), sortable: true },
         {
             key: 'gross_pay',
-            label: 'Gross Pay',
+            label: t('Gross Pay'),
             sortable: true,
             render: (row) => (
                 <div className="flex flex-col">
@@ -60,7 +61,7 @@ export default function MyPayslips() {
         },
         {
             key: 'total_allowances',
-            label: 'Allowances',
+            label: t('Allowances'),
             sortable: true,
             render: (row) => (
                 <div className="flex flex-col">
@@ -73,7 +74,7 @@ export default function MyPayslips() {
         },
         {
             key: 'total_deductions',
-            label: 'Deductions',
+            label: t('Deductions'),
             sortable: true,
             render: (row) => (
                 <div className="flex flex-col">
@@ -86,7 +87,7 @@ export default function MyPayslips() {
         },
         {
             key: 'net_pay',
-            label: 'Net Pay',
+            label: t('Net Pay'),
             sortable: true,
             render: (row) => (
                 <div className="flex flex-col">
@@ -99,17 +100,17 @@ export default function MyPayslips() {
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => (
                 <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${row.status === 'paid' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'}`}>
-                    {row.status}
+                    {t(row.status)}
                 </span>
             ),
         },
         {
             key: 'actions',
-            label: 'Action',
+            label: t('Action'),
             sortable: false,
             render: (row) => <DataTable.ActionMenu actions={rowActions} row={row} buttonLabel="Action" />,
         },
@@ -118,12 +119,12 @@ export default function MyPayslips() {
     return (
         <div className="space-y-6">
             <div>
-                <h2 className="text-xl font-bold text-gray-800 dark:text-white">My Payslips</h2>
-                <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">View your payslip history and details.</p>
+                <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('My Payslips')}</h2>
+                <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('View your payslip history and details.')}</p>
             </div>
 
             <DataTable
-                title="Payslip History"
+                title={t('Payslip History')}
                 columns={columns}
                 data={payslips}
                 loading={loading}
@@ -132,16 +133,16 @@ export default function MyPayslips() {
 
             {/* Payslip Detail Modal */}
             {viewing && (
-                <Modal isOpen={!!viewing} onClose={() => setViewing(null)} title={`Payslip - ${viewing.payroll_period?.name || 'Details'}`} size="lg">
+                <Modal isOpen={!!viewing} onClose={() => setViewing(null)} title={t('Payslip - {period}', { period: viewing.payroll_period?.name || t('Details') })} size="lg">
                     <div className="space-y-4">
                         {/* Summary */}
                         <div className="grid grid-cols-2 gap-4">
                             <div className="bg-gray-50 dark:bg-slate-800/50 rounded-lg p-4">
-                                <p className="text-xs text-gray-500 dark:text-slate-400">Pay Date</p>
+                                <p className="text-xs text-gray-500 dark:text-slate-400">{t('Pay Date')}</p>
                                 <p className="text-sm font-medium text-gray-800 dark:text-slate-200">{viewing.pay_date || '-'}</p>
                             </div>
                             <div className="bg-gray-50 dark:bg-slate-800/50 rounded-lg p-4">
-                                <p className="text-xs text-gray-500 dark:text-slate-400">Payslip Number</p>
+                                <p className="text-xs text-gray-500 dark:text-slate-400">{t('Payslip Number')}</p>
                                 <p className="text-sm font-medium text-gray-800 dark:text-slate-200">{viewing.payslip_number || '-'}</p>
                             </div>
                         </div>
@@ -149,10 +150,10 @@ export default function MyPayslips() {
                         {/* Earnings & Deductions */}
                         <div className="grid grid-cols-2 gap-4">
                             <div>
-                                <h4 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">Earnings {hasCurrency2(viewing) && <span className="text-xs text-gray-400">({viewing.currency_code} / {viewing.currency_code_2})</span>}</h4>
+                                <h4 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">{t('Earnings')} {hasCurrency2(viewing) && <span className="text-xs text-gray-400">({viewing.currency_code} / {viewing.currency_code_2})</span>}</h4>
                                 <div className="space-y-2">
                                     <div className="flex justify-between text-sm">
-                                        <span className="text-gray-600 dark:text-slate-400">Basic Salary</span>
+                                        <span className="text-gray-600 dark:text-slate-400">{t('Basic Salary')}</span>
                                         <div className="flex flex-col items-end">
                                             <span className="font-medium text-gray-800 dark:text-slate-200">{fmt(viewing.basic_salary)} {viewing.currency_code}</span>
                                             {hasCurrency2(viewing) && (
@@ -167,7 +168,7 @@ export default function MyPayslips() {
                                         </div>
                                     ))}
                                     <div className="flex justify-between text-sm pt-2 border-t border-gray-200 dark:border-slate-700">
-                                        <span className="font-semibold text-gray-700 dark:text-slate-300">Gross Pay</span>
+                                        <span className="font-semibold text-gray-700 dark:text-slate-300">{t('Gross Pay')}</span>
                                         <div className="flex flex-col items-end">
                                             <span className="font-bold text-green-600 dark:text-green-400">{fmt(viewing.gross_pay)} {viewing.currency_code}</span>
                                             {hasCurrency2(viewing) && (
@@ -178,7 +179,7 @@ export default function MyPayslips() {
                                 </div>
                             </div>
                             <div>
-                                <h4 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">Deductions {hasCurrency2(viewing) && <span className="text-xs text-gray-400">({viewing.currency_code} / {viewing.currency_code_2})</span>}</h4>
+                                <h4 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">{t('Deductions')} {hasCurrency2(viewing) && <span className="text-xs text-gray-400">({viewing.currency_code} / {viewing.currency_code_2})</span>}</h4>
                                 <div className="space-y-2">
                                     {viewing.items?.filter((i) => i.type === 'deduction').map((item) => (
                                         <div key={item.id} className="flex justify-between text-sm">
@@ -188,7 +189,7 @@ export default function MyPayslips() {
                                     ))}
                                     {(viewing.tax_amount > 0 || (hasCurrency2(viewing) && viewing.tax_amount_2 > 0)) && (
                                         <div className="flex justify-between text-sm">
-                                            <span className="text-gray-600 dark:text-slate-400">Tax</span>
+                                            <span className="text-gray-600 dark:text-slate-400">{t('Tax')}</span>
                                             <div className="flex flex-col items-end">
                                                 {viewing.tax_amount > 0 && (
                                                     <span className="font-medium text-red-600 dark:text-red-400">{fmt(viewing.tax_amount)} {viewing.currency_code}</span>
@@ -200,7 +201,7 @@ export default function MyPayslips() {
                                         </div>
                                     )}
                                     <div className="flex justify-between text-sm pt-2 border-t border-gray-200 dark:border-slate-700">
-                                        <span className="font-semibold text-gray-700 dark:text-slate-300">Total Deductions</span>
+                                        <span className="font-semibold text-gray-700 dark:text-slate-300">{t('Total Deductions')}</span>
                                         <div className="flex flex-col items-end">
                                             <span className="font-bold text-red-600 dark:text-red-400">{fmt(viewing.total_deductions)} {viewing.currency_code}</span>
                                             {hasCurrency2(viewing) && (
@@ -214,7 +215,7 @@ export default function MyPayslips() {
 
                         {/* Net Pay */}
                         <div className="bg-indigo-50 dark:bg-indigo-900/20 rounded-lg p-4 flex justify-between items-center">
-                            <span className="text-sm font-semibold text-gray-700 dark:text-slate-300">Net Pay</span>
+                            <span className="text-sm font-semibold text-gray-700 dark:text-slate-300">{t('Net Pay')}</span>
                             <div className="flex flex-col items-end">
                                 <span className="text-xl font-bold text-indigo-600 dark:text-indigo-400">{fmt(viewing.net_pay)} {viewing.currency_code}</span>
                                 {hasCurrency2(viewing) && (

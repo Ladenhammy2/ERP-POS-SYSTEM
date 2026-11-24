@@ -49,7 +49,7 @@ class ForcePasswordChange
         }
 
         return response()->json([
-            'message' => 'You must change your password before continuing.',
+            'message' => __('You must change your password before continuing.'),
             'code' => 'password_change_required',
         ], 403);
     }

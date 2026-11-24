@@ -48,7 +48,7 @@ class EmployeeSelfServiceController extends Controller
         // Inactive (terminated) employees lose ALL portal access even while
         // their user account stays active — no payslip reads, no writes.
         if ($employee && $employee->status !== 'active') {
-            abort(403, 'Your employee account is inactive.');
+            abort(403, __('Your employee account is inactive.'));
         }
 
         return $employee;
@@ -77,7 +77,7 @@ class EmployeeSelfServiceController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $employee->load(['department', 'user']);
@@ -89,7 +89,7 @@ class EmployeeSelfServiceController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $payslips = Payslip::withoutGlobalScope('branch')->where('employee_id', $employee->id)
@@ -107,7 +107,7 @@ class EmployeeSelfServiceController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $payslip = Payslip::withoutGlobalScope('branch')->where('employee_id', $employee->id)
@@ -117,7 +117,7 @@ class EmployeeSelfServiceController extends Controller
             ->first();
 
         if (!$payslip) {
-            return response()->json(['message' => 'Payslip not found.'], 404);
+            return response()->json(['message' => __('Payslip not found.')], 404);
         }
 
         return response()->json(['data' => $payslip]);
@@ -127,7 +127,7 @@ class EmployeeSelfServiceController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $balances = LeaveBalance::withoutGlobalScope('branch')->where('employee_id', $employee->id)
@@ -142,7 +142,7 @@ class EmployeeSelfServiceController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $request->validate([
@@ -169,7 +169,7 @@ class EmployeeSelfServiceController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $validated = $request->validate([
@@ -186,7 +186,7 @@ class EmployeeSelfServiceController extends Controller
 
         if ($dayPart !== 'full' && !$startDate->isSameDay($endDate)) {
             return response()->json([
-                'message' => 'A half-day request must be a single date.',
+                'message' => __('A half-day request must be a single date.'),
             ], 422);
         }
 
@@ -204,7 +204,7 @@ class EmployeeSelfServiceController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $validated = $request->validate([
@@ -233,7 +233,7 @@ class EmployeeSelfServiceController extends Controller
         $leaveType = LeaveType::findOrFail($validated['leave_type_id']);
         if ($leaveType->status !== 'active') {
             return response()->json([
-                'message' => "Leave type \"{$leaveType->name}\" is inactive and cannot be requested.",
+                'message' => __('Leave type :name is inactive and cannot be requested.', ['name' => $leaveType->name]),
             ], 422);
         }
 
@@ -242,7 +242,7 @@ class EmployeeSelfServiceController extends Controller
 
         if ($dayPart !== 'full' && !$startDate->isSameDay($endDate)) {
             return response()->json([
-                'message' => 'A half-day request must be a single date — set Start and End to the same day.',
+                'message' => __('A half-day request must be a single date — set Start and End to the same day.'),
             ], 422);
         }
 
@@ -251,7 +251,7 @@ class EmployeeSelfServiceController extends Controller
         $segments = $this->workingDays->splitByYear($employee, $startDate, $endDate);
         if (empty($segments)) {
             return response()->json([
-                'message' => 'The selected date range contains no working days for your schedule.',
+                'message' => __('The selected date range contains no working days for your schedule.'),
             ], 422);
         }
 
@@ -343,7 +343,7 @@ class EmployeeSelfServiceController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $allowances = EmployeeAllowance::withoutGlobalScope('branch')->where('employee_id', $employee->id)
@@ -358,7 +358,7 @@ class EmployeeSelfServiceController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $deductions = EmployeeDeduction::withoutGlobalScope('branch')->where('employee_id', $employee->id)
@@ -433,7 +433,7 @@ class EmployeeSelfServiceController extends Controller
             ->first();
 
         if (!$meeting) {
-            return response()->json(['message' => 'Meeting not found.'], 404);
+            return response()->json(['message' => __('Meeting not found.')], 404);
         }
 
         return response()->json([
@@ -460,11 +460,11 @@ class EmployeeSelfServiceController extends Controller
             ->first();
 
         if (!$meeting) {
-            return response()->json(['message' => 'You are not an attendee of this meeting.'], 403);
+            return response()->json(['message' => __('You are not an attendee of this meeting.')], 403);
         }
 
         if (in_array($meeting->status, ['cancelled', 'completed'], true)) {
-            return response()->json(['message' => "Cannot respond to a {$meeting->status} meeting."], 422);
+            return response()->json(['message' => __('Cannot respond to a :p1 meeting.', ['p1' => $meeting->status])], 422);
         }
 
         $oldStatus = $meeting->attendees()->where('users.id', $userId)->first()?->pivot?->rsvp_status;
@@ -493,7 +493,7 @@ class EmployeeSelfServiceController extends Controller
         });
 
         return response()->json([
-            'message' => 'RSVP updated successfully',
+            'message' => __('RSVP updated successfully'),
             'data' => $meeting->attendees()->where('users.id', $userId)->first()?->pivot,
         ]);
     }
@@ -502,7 +502,7 @@ class EmployeeSelfServiceController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $requests = AdvanceSalaryRequest::withoutGlobalScope('branch')->where('employee_id', $employee->id)
@@ -516,7 +516,7 @@ class EmployeeSelfServiceController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $validated = $request->validate([
@@ -532,7 +532,7 @@ class EmployeeSelfServiceController extends Controller
         $requestedMonth = Carbon::createFromFormat('Y-m', $validated['requested_month'])->startOfMonth();
         if ($requestedMonth->lt(now()->startOfMonth()) || $requestedMonth->gt(now()->addMonths(AdvanceSalaryService::REQUEST_MONTH_WINDOW)->startOfMonth())) {
             return response()->json([
-                'message' => 'requested_month must be the current month or one of the next three.',
+                'message' => __('requested_month must be the current month or one of the next three.'),
             ], 422);
         }
 
@@ -551,7 +551,7 @@ class EmployeeSelfServiceController extends Controller
 
         if ($existing) {
             return response()->json([
-                'message' => 'You already have a pending advance salary request for this month.',
+                'message' => __('You already have a pending advance salary request for this month.'),
             ], 422);
         }
 
@@ -605,7 +605,7 @@ class EmployeeSelfServiceController extends Controller
         });
 
         return response()->json([
-            'message' => 'Advance salary request submitted successfully',
+            'message' => __('Advance salary request submitted successfully'),
             'data' => $advanceRequest,
         ], 201);
     }
@@ -697,11 +697,11 @@ class EmployeeSelfServiceController extends Controller
         abort_unless($activity->isAudienceMember(Auth::user()), 404);
 
         if (!in_array($activity->status, ['Published', 'Ongoing'], true)) {
-            return response()->json(['message' => 'RSVPs are only open for published activities.'], 422);
+            return response()->json(['message' => __('RSVPs are only open for published activities.')], 422);
         }
 
         if ($activity->rsvp_deadline && now()->gt($activity->rsvp_deadline)) {
-            return response()->json(['message' => 'The RSVP deadline for this activity has passed.'], 422);
+            return response()->json(['message' => __('The RSVP deadline for this activity has passed.')], 422);
         }
 
         $validated = $request->validate([
@@ -810,7 +810,7 @@ class EmployeeSelfServiceController extends Controller
         ));
 
         return response()->json([
-            'message' => 'RSVP updated successfully',
+            'message' => __('RSVP updated successfully'),
             'data' => $participant->fresh(['user']),
         ]);
     }
@@ -824,7 +824,7 @@ class EmployeeSelfServiceController extends Controller
         abort_unless($activity->isAudienceMember(Auth::user()), 404);
 
         if ($activity->status !== 'Completed') {
-            return response()->json(['message' => 'Feedback can only be submitted for completed activities.'], 422);
+            return response()->json(['message' => __('Feedback can only be submitted for completed activities.')], 422);
         }
 
         $validated = $request->validate([
@@ -839,7 +839,7 @@ class EmployeeSelfServiceController extends Controller
 
         $existing = $activity->feedback()->withoutGlobalScope('branch')->where('user_id', $userId)->first();
         if ($existing) {
-            return response()->json(['message' => 'You have already submitted feedback for this activity.'], 422);
+            return response()->json(['message' => __('You have already submitted feedback for this activity.')], 422);
         }
 
         $feedback = \Illuminate\Support\Facades\DB::transaction(function () use ($activity, $userId, $validated) {
@@ -874,7 +874,7 @@ class EmployeeSelfServiceController extends Controller
         });
 
         return response()->json([
-            'message' => 'Feedback submitted successfully',
+            'message' => __('Feedback submitted successfully'),
             'data' => $feedback,
         ], 201);
     }
@@ -888,13 +888,13 @@ class EmployeeSelfServiceController extends Controller
         abort_unless($activity->isAudienceMember(Auth::user()), 404);
 
         if (!in_array($activity->status, ['Published', 'Ongoing'], true)) {
-            return response()->json(['message' => 'Media uploads are only open for published activities.'], 422);
+            return response()->json(['message' => __('Media uploads are only open for published activities.')], 422);
         }
 
         // Per-user per-activity quota — 50MB files multiply fast without it.
         $alreadyUploaded = $activity->media()->where('uploader_id', Auth::id())->count();
         if ($alreadyUploaded >= 10) {
-            return response()->json(['message' => 'Upload limit reached for this activity (10 files per person).'], 422);
+            return response()->json(['message' => __('Upload limit reached for this activity (10 files per person).')], 422);
         }
 
         $validated = $request->validate([
@@ -953,7 +953,7 @@ class EmployeeSelfServiceController extends Controller
         }
 
         return response()->json([
-            'message' => 'Media uploaded successfully',
+            'message' => __('Media uploaded successfully'),
             'data' => $media->fresh(['uploader']),
         ], 201);
     }

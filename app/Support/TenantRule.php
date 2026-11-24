@@ -136,7 +136,7 @@ class TenantRule
 
         if ($inactive !== []) {
             throw new HttpResponseException(response()->json([
-                'message' => 'Inactive records cannot be used: ' . implode(', ', $inactive),
+                'message' => __('Inactive records cannot be used: ') . implode(', ', $inactive),
             ], 422));
         }
     }

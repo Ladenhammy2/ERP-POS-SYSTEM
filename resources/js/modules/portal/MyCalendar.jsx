@@ -1,5 +1,6 @@
 import React from 'react';
 import { LeaveCalendar } from '../../components/shared';
+import { t } from '@app/lib/translate';
 
 export default function MyCalendar() {
     return (

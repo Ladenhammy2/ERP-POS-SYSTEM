@@ -26,12 +26,12 @@ class LogController extends Controller
     protected function indexExportColumns(): array
     {
         return [
-            ['key' => 'created_at', 'label' => 'Date', 'format' => 'datetime'],
-            ['key' => 'channel', 'label' => 'Channel'],
-            ['key' => 'template_for', 'label' => 'Trigger'],
-            ['label' => 'Recipient', 'value' => fn ($row) => $row->recipient_name ?: $row->recipient_address],
-            ['key' => 'subject', 'label' => 'Subject'],
-            ['key' => 'status', 'label' => 'Status'],
+            ['key' => 'created_at', 'label' => __('Date'), 'format' => 'datetime'],
+            ['key' => 'channel', 'label' => __('Channel')],
+            ['key' => 'template_for', 'label' => __('Trigger')],
+            ['label' => __('Recipient'), 'value' => fn ($row) => $row->recipient_name ?: $row->recipient_address],
+            ['key' => 'subject', 'label' => __('Subject')],
+            ['key' => 'status', 'label' => __('Status')],
         ];
     }
 
@@ -103,33 +103,32 @@ class LogController extends Controller
         // slice, so it's 403 just like a foreign branch's row.
         abort_if($accessible !== null
             && ! in_array($log->branch_id, $accessible, true), 403,
-            'You do not have access to this notification.');
+            __('You do not have access to this notification.'));
 
         // NTF-04 — an in-flight row already has a delivery claimant;
         // re-queueing it would let a second job deliver the same message.
         if (in_array($log->status, ['queued', 'sending'], true)) {
             return response()->json([
-                'message' => 'This notification is already queued for delivery — wait for the attempt to finish.',
+                'message' => __('This notification is already queued for delivery — wait for the attempt to finish.'),
             ], 422);
         }
 
         if ($log->status === 'sent'
             && $log->created_at->gt(now()->subHours(self::RESEND_COOLDOWN_HOURS))) {
             return response()->json([
-                'message' => 'This notification was delivered less than ' . self::RESEND_COOLDOWN_HOURS
-                    . ' hours ago — resend is only for failed or stale deliveries.',
+                'message' => __('This notification was delivered less than :hours hours ago — resend is only for failed or stale deliveries.', ['hours' => self::RESEND_COOLDOWN_HOURS]),
             ], 422);
         }
 
         if ((int) $log->resend_count >= self::MAX_RESENDS) {
             return response()->json([
-                'message' => 'Resend limit reached (' . self::MAX_RESENDS . ') — investigate the delivery failure instead.',
+                'message' => __('Resend limit reached (:max) — investigate the delivery failure instead.', ['max' => self::MAX_RESENDS]),
             ], 422);
         }
 
         $key = 'ntf:resend:user:' . $request->user()->id;
         if (RateLimiter::tooManyAttempts($key, 30)) {
-            return response()->json(['message' => 'Too many resends — try again later.'], 429);
+            return response()->json(['message' => __('Too many resends — try again later.')], 429);
         }
         RateLimiter::hit($key, 3600);
 
@@ -146,6 +145,6 @@ class LogController extends Controller
             ['channel' => $log->channel, 'recipient' => $log->recipient_address],
             $log->branch_id);
 
-        return response()->json(['message' => 'Notification re-queued.']);
+        return response()->json(['message' => __('Notification re-queued.')]);
     }
 }

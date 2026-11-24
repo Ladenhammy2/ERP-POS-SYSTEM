@@ -87,16 +87,16 @@ class AttendanceTimesheetController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'employee', 'label' => 'Employee', 'value' => fn($row) => $row->employee?->name],
-            ['name' => 'employee_number', 'label' => 'Employee #', 'value' => fn($row) => $row->employee?->employee_number],
-            ['name' => 'period_start', 'label' => 'Period Start', 'value' => fn($row) => $row->period_start, 'format' => 'date'],
-            ['name' => 'period_end', 'label' => 'Period End', 'value' => fn($row) => $row->period_end, 'format' => 'date'],
-            ['name' => 'total_worked_minutes', 'label' => 'Worked Minutes', 'value' => fn($row) => $row->total_worked_minutes],
-            ['name' => 'total_overtime_minutes', 'label' => 'Overtime Minutes', 'value' => fn($row) => $row->total_overtime_minutes],
-            ['name' => 'days_present', 'label' => 'Present', 'value' => fn($row) => $row->days_present],
-            ['name' => 'days_absent', 'label' => 'Absent', 'value' => fn($row) => $row->days_absent],
-            ['name' => 'days_on_leave', 'label' => 'On Leave', 'value' => fn($row) => $row->days_on_leave],
-            ['name' => 'lock_status', 'label' => 'Status', 'value' => fn($row) => $row->lock_status],
+            ['name' => 'employee', 'label' => __('Employee'), 'value' => fn($row) => $row->employee?->name],
+            ['name' => 'employee_number', 'label' => __('Employee #'), 'value' => fn($row) => $row->employee?->employee_number],
+            ['name' => 'period_start', 'label' => __('Period Start'), 'value' => fn($row) => $row->period_start, 'format' => 'date'],
+            ['name' => 'period_end', 'label' => __('Period End'), 'value' => fn($row) => $row->period_end, 'format' => 'date'],
+            ['name' => 'total_worked_minutes', 'label' => __('Worked Minutes'), 'value' => fn($row) => $row->total_worked_minutes],
+            ['name' => 'total_overtime_minutes', 'label' => __('Overtime Minutes'), 'value' => fn($row) => $row->total_overtime_minutes],
+            ['name' => 'days_present', 'label' => __('Present'), 'value' => fn($row) => $row->days_present],
+            ['name' => 'days_absent', 'label' => __('Absent'), 'value' => fn($row) => $row->days_absent],
+            ['name' => 'days_on_leave', 'label' => __('On Leave'), 'value' => fn($row) => $row->days_on_leave],
+            ['name' => 'lock_status', 'label' => __('Status'), 'value' => fn($row) => $row->lock_status],
         ];
     }
 
@@ -159,7 +159,7 @@ class AttendanceTimesheetController extends Controller
     public function lock(Request $request, AttendanceTimesheet $attendanceTimesheet): JsonResponse
     {
         if ($attendanceTimesheet->lock_status === 'LOCKED') {
-            return response()->json(['message' => 'Timesheet is already locked.'], 422);
+            return response()->json(['message' => __('Timesheet is already locked.')], 422);
         }
 
         DB::transaction(function () use ($attendanceTimesheet) {
@@ -173,7 +173,7 @@ class AttendanceTimesheetController extends Controller
         });
 
         return response()->json([
-            'message' => 'Timesheet locked successfully',
+            'message' => __('Timesheet locked successfully'),
             'data' => $attendanceTimesheet->fresh(['employee.department', 'locker']),
         ]);
     }
@@ -181,7 +181,7 @@ class AttendanceTimesheetController extends Controller
     public function unlock(Request $request, AttendanceTimesheet $attendanceTimesheet): JsonResponse
     {
         if ($attendanceTimesheet->lock_status !== 'LOCKED') {
-            return response()->json(['message' => 'Timesheet is not locked.'], 422);
+            return response()->json(['message' => __('Timesheet is not locked.')], 422);
         }
 
         DB::transaction(function () use ($attendanceTimesheet) {
@@ -195,7 +195,7 @@ class AttendanceTimesheetController extends Controller
         });
 
         return response()->json([
-            'message' => 'Timesheet unlocked successfully',
+            'message' => __('Timesheet unlocked successfully'),
             'data' => $attendanceTimesheet->fresh(['employee.department', 'locker']),
         ]);
     }

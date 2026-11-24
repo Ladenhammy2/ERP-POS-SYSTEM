@@ -4,14 +4,15 @@ import TemplatesPage from './TemplatesPage';
 import SettingsPage from './SettingsPage';
 import LogsPage from './LogsPage';
 import { canImplied } from '../permissions';
-
-const TABS = [
-    { key: 'templates', label: 'Templates', icon: FileText, permission: 'notifications.center' },
-    { key: 'settings', label: 'Settings', icon: Settings, permission: 'notifications.center' },
-    { key: 'logs', label: 'Delivery Logs', icon: ScrollText, permission: 'notifications.logs' },
-];
+import { useT } from '@shared';
 
 export default function NotificationsTabbedPage({ permissions = [] }) {
+    const t = useT();
+    const TABS = [
+        { key: 'templates', label: t('Templates'), icon: FileText, permission: 'notifications.center' },
+        { key: 'settings', label: t('Settings'), icon: Settings, permission: 'notifications.center' },
+        { key: 'logs', label: t('Delivery Logs'), icon: ScrollText, permission: 'notifications.logs' },
+    ];
     const visibleTabs = useMemo(() => {
         return TABS.filter((tab) => !tab.permission || canImplied(permissions, tab.permission));
     }, [permissions]);
@@ -44,8 +45,8 @@ export default function NotificationsTabbedPage({ permissions = [] }) {
                     <Bell className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Notification Center</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Templates, gateway settings and delivery logs for automated messaging.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Notification Center')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Templates, gateway settings and delivery logs for automated messaging.')}</p>
                 </div>
             </div>
 

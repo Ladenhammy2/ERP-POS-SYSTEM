@@ -70,7 +70,7 @@ class RegistrationController extends Controller
         // carrier-grade NAT pools sharing one egress IP.
         if (RateLimiter::tooManyAttempts('register-code-ip:'.$request->ip(), 25)) {
             return response()->json([
-                'message' => 'Too many verification requests today. Please try again tomorrow.',
+                'message' => __('Too many verification requests today. Please try again tomorrow.'),
             ], 429);
         }
         RateLimiter::hit('register-code-ip:'.$request->ip(), 86400);
@@ -80,17 +80,17 @@ class RegistrationController extends Controller
                 RateLimiter::hit('register-notice:'.$email, 86400);
                 SendEmail::dispatch(
                     $email,
-                    'Sign-in attempt notice — '.config('app.name'),
-                    "Hi,\n\n"
-                        ."Someone just tried to register a new business with this email address.\n"
-                        ."If that was you, sign in instead — this address already has an account.\n"
-                        ."If it wasn't you, no action is needed; nothing was created.\n\n"
-                        ."— The ".config('app.name')." team"
+                    __('Sign-in attempt notice — :app', ['app' => config('app.name')]),
+                    __('Hi,')."\n\n"
+                        .__('Someone just tried to register a new business with this email address.')."\n"
+                        .__('If that was you, sign in instead — this address already has an account.')."\n"
+                        .__("If it wasn't you, no action is needed; nothing was created.")."\n\n"
+                        ."— ".__('The :app team', ['app' => config('app.name')])
                 );
             }
 
             return response()->json([
-                'message' => 'If that address can receive mail, a verification code is on its way.',
+                'message' => __('If that address can receive mail, a verification code is on its way.'),
             ]);
         }
 
@@ -104,7 +104,7 @@ class RegistrationController extends Controller
             && ($existing['expires'] ?? 0) > time()
             && time() - ($existing['created'] ?? 0) < 120) {
             return response()->json([
-                'message' => 'If that address can receive mail, a verification code is on its way.',
+                'message' => __('If that address can receive mail, a verification code is on its way.'),
             ]);
         }
 
@@ -114,7 +114,7 @@ class RegistrationController extends Controller
         if (RateLimiter::tooManyAttempts('register-code-daily:'.$email, 6)
             || RateLimiter::tooManyAttempts('register-code:'.$email, 3)) {
             return response()->json([
-                'message' => 'Please wait before requesting another code.',
+                'message' => __('Please wait before requesting another code.'),
             ], 429);
         }
         RateLimiter::hit('register-code-daily:'.$email, 86400);
@@ -136,29 +136,33 @@ class RegistrationController extends Controller
 
         $appName = config('app.name');
         $appNameHtml = e($appName);
+        $hiLine = e(__('Hi,'));
+        $codeIntro = e(__('Enter this code to verify your email address and continue your business registration:'));
+        $codeExpiry = e(__('This code expires in 10 minutes. If you did not sign up, you can ignore this message.'));
+        $teamLine = '&mdash; '.e(__('The :app team', ['app' => $appName]));
         $html = <<<HTML
         <!DOCTYPE html>
         <html><body style="margin:0;padding:24px;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;">
           <div style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;padding:32px;">
             <p style="margin:0 0 20px;font-size:18px;font-weight:bold;color:#1f2937;">{$appNameHtml}</p>
-            <p style="margin:0 0 12px;color:#374151;">Hi,</p>
-            <p style="margin:0 0 24px;color:#374151;">Enter this code to verify your email address and continue your business registration:</p>
+            <p style="margin:0 0 12px;color:#374151;">{$hiLine}</p>
+            <p style="margin:0 0 24px;color:#374151;">{$codeIntro}</p>
             <p style="margin:0 0 24px;text-align:center;font-size:34px;font-weight:bold;letter-spacing:10px;color:#1f2937;">{$code}</p>
-            <p style="margin:0 0 8px;color:#6b7280;font-size:13px;">This code expires in 10 minutes. If you did not sign up, you can ignore this message.</p>
-            <p style="margin:0;color:#6b7280;font-size:13px;">&mdash; The {$appNameHtml} team</p>
+            <p style="margin:0 0 8px;color:#6b7280;font-size:13px;">{$codeExpiry}</p>
+            <p style="margin:0;color:#6b7280;font-size:13px;">{$teamLine}</p>
           </div>
         </body></html>
         HTML;
 
         SendEmail::dispatch(
             $email,
-            'Your verification code — '.$appName,
-            "Hi,\n\nEnter this code to verify your email address and continue your business registration: {$code}\n\nThis code expires in 10 minutes.\n\n— The {$appName} team",
+            __('Your verification code — :app', ['app' => $appName]),
+            __('Hi,')."\n\n".__('Enter this code to verify your email address and continue your business registration: :code', ['code' => $code])."\n\n".__('This code expires in 10 minutes.')."\n\n— ".__('The :app team', ['app' => $appName]),
             $html
         );
 
         return response()->json([
-            'message' => 'If that address can receive mail, a verification code is on its way.',
+            'message' => __('If that address can receive mail, a verification code is on its way.'),
         ]);
     }
 
@@ -197,7 +201,7 @@ class RegistrationController extends Controller
             }
 
             return response()->json([
-                'message' => 'That code is invalid or expired — request a new one.',
+                'message' => __('That code is invalid or expired — request a new one.'),
                 'errors' => ['code' => ['That code is invalid or expired — request a new one.']],
             ], 422);
         }
@@ -207,7 +211,7 @@ class RegistrationController extends Controller
         Cache::put('reg-token:'.$token, $email, 3600);
 
         return response()->json([
-            'message' => 'Email verified.',
+            'message' => __('Email verified.'),
             'verification_token' => $token,
         ]);
     }
@@ -287,7 +291,7 @@ class RegistrationController extends Controller
         // identity-level bound — one account per inbox, IP-independent.
         if (RateLimiter::tooManyAttempts('register-daily:'.$request->ip(), 20)) {
             return response()->json([
-                'message' => 'Too many registration attempts today. Please try again tomorrow.',
+                'message' => __('Too many registration attempts today. Please try again tomorrow.'),
             ], 429);
         }
         RateLimiter::hit('register-daily:'.$request->ip(), 86400);
@@ -303,17 +307,17 @@ class RegistrationController extends Controller
                 RateLimiter::hit('register-notice:'.$email, 86400);
                 SendEmail::dispatch(
                     $email,
-                    'Sign-in attempt notice — '.config('app.name'),
-                    "Hi,\n\n"
-                        ."Someone just tried to register a new business with this email address.\n"
-                        ."If that was you, sign in instead — this address already has an account.\n"
-                        ."If it wasn't you, no action is needed; nothing was created.\n\n"
-                        ."— The ".config('app.name')." team"
+                    __('Sign-in attempt notice — :app', ['app' => config('app.name')]),
+                    __('Hi,')."\n\n"
+                        .__('Someone just tried to register a new business with this email address.')."\n"
+                        .__('If that was you, sign in instead — this address already has an account.')."\n"
+                        .__("If it wasn't you, no action is needed; nothing was created.")."\n\n"
+                        ."— ".__('The :app team', ['app' => config('app.name')])
                 );
             }
 
             return response()->json([
-                'message' => 'Business registered — check your inbox for the activation link (expires in 10 minutes).',
+                'message' => __('Business registered — check your inbox for the activation link (expires in 10 minutes).'),
                 'activation_required' => true,
                 'trial' => $package->trial_days,
             ], 201);
@@ -325,8 +329,8 @@ class RegistrationController extends Controller
         $tokenEmail = Cache::pull('reg-token:'.$validated['verification_token']);
         if (! is_string($tokenEmail) || ! hash_equals($tokenEmail, $email)) {
             return response()->json([
-                'message' => 'Verify your email address first.',
-                'errors' => ['email' => ['Please verify this email address — request a new code.']],
+                'message' => __('Verify your email address first.'),
+                'errors' => ['email' => [__('Please verify this email address — request a new code.')]],
             ], 422);
         }
 
@@ -504,7 +508,7 @@ class RegistrationController extends Controller
             }
 
             return response()->json([
-                'message' => 'Business registered — check your inbox for the activation link (expires in 10 minutes).',
+                'message' => __('Business registered — check your inbox for the activation link (expires in 10 minutes).'),
                 'activation_required' => true,
                 'trial' => $package->trial_days,
             ], 201);
@@ -522,17 +526,17 @@ class RegistrationController extends Controller
 
         SendEmail::dispatch(
             $user->email,
-            'Welcome to '.config('app.name'),
-            "Hi {$user->name},\n\n"
-                ."Your business \"{$company->name}\" is ready.\n\n"
-                ."Sign in: ".url('/login')."\n"
-                ."Login email: {$user->email}\n\n"
-                .($package ? "Plan: {$package->name}".($package->trial_days ? " ({$package->trial_days}-day free trial)" : '')."\n\n" : '')
-                ."— The ".config('app.name')." team"
+            __('Welcome to :app', ['app' => config('app.name')]),
+            __('Hi :name,', ['name' => $user->name])."\n\n"
+                .__('Your business ":company" is ready.', ['company' => $company->name])."\n\n"
+                .__('Sign in: :url', ['url' => url('/login')])."\n"
+                .__('Login email: :email', ['email' => $user->email])."\n\n"
+                .($package ? __('Plan: :name:trial', ['name' => $package->name, 'trial' => $package->trial_days ? __(' (:days-day free trial)', ['days' => $package->trial_days]) : ''])."\n\n" : '')
+                ."— ".__('The :app team', ['app' => config('app.name')])
         );
 
         return response()->json([
-            'message' => 'Business registered — check your inbox for the activation link (expires in 10 minutes).',
+            'message' => __('Business registered — check your inbox for the activation link (expires in 10 minutes).'),
             'activation_required' => true,
             'trial' => $package->trial_days,
         ], 201);

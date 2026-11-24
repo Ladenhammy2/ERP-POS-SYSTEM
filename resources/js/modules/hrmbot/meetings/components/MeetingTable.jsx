@@ -6,10 +6,12 @@ import { useDateFormatter } from '../../../../components/shared/useDateFormatter
 import { USER_FILTER } from '../../../../components/shared';
 import { Pencil, Trash2, Plus, Eye, PauseCircle, PlayCircle, CheckCircle2, XCircle } from 'lucide-react';
 import { StatusBadge, TypeBadge } from './meetingStatus';
+import { useT } from '../../../../components/shared';
 
 const TRANSITIONABLE = ['scheduled', 'started', 'postponed'];
 
 export default function MeetingTable({ table, onEdit, onDelete, onAdd, onView, onTransition, permissions = [] }) {
+    const t = useT();
     const { formatDateWithDay, formatWallTime } = useDateFormatter();
     const [itemToDelete, setItemToDelete] = useState(null);
     const [itemToCancel, setItemToCancel] = useState(null);
@@ -35,39 +37,39 @@ export default function MeetingTable({ table, onEdit, onDelete, onAdd, onView, o
 
     const rowActions = [
         {
-            label: 'View',
+            label: t('View'),
             icon: Eye,
             onClick: (row) => onView?.(row),
         },
         {
-            label: 'Edit',
+            label: t('Edit'),
             icon: Pencil,
             show: canEdit,
             onClick: (row) => onEdit?.(row),
         },
         {
-            label: 'Postpone',
+            label: t('Postpone'),
             icon: PauseCircle,
             show: canEdit,
             disabled: (row) => row.status !== 'scheduled',
             onClick: (row) => onTransition?.(row, 'postpone'),
         },
         {
-            label: 'Resume',
+            label: t('Resume'),
             icon: PlayCircle,
             show: canEdit,
             disabled: (row) => row.status !== 'postponed',
             onClick: (row) => onTransition?.(row, 'resume'),
         },
         {
-            label: 'Mark Completed',
+            label: t('Mark Completed'),
             icon: CheckCircle2,
             show: canEdit,
             disabled: (row) => !TRANSITIONABLE.includes(row.status),
             onClick: (row) => onTransition?.(row, 'complete'),
         },
         {
-            label: 'Cancel Meeting',
+            label: t('Cancel Meeting'),
             icon: XCircle,
             danger: true,
             show: canEdit,
@@ -75,7 +77,7 @@ export default function MeetingTable({ table, onEdit, onDelete, onAdd, onView, o
             onClick: (row) => setItemToCancel(row),
         },
         {
-            label: 'Delete',
+            label: t('Delete'),
             icon: Trash2,
             danger: true,
             show: permissions.includes('meetings.delete'),
@@ -87,7 +89,7 @@ export default function MeetingTable({ table, onEdit, onDelete, onAdd, onView, o
     const columns = [
         {
             key: 'title',
-            label: 'Title',
+            label: t('Title'),
             sortable: true,
             render: (row) => (
                 <div>
@@ -100,7 +102,7 @@ export default function MeetingTable({ table, onEdit, onDelete, onAdd, onView, o
         },
         {
             key: 'meeting_date',
-            label: 'Date',
+            label: t('Date'),
             sortable: true,
             render: (row) => (
                 <div className="text-sm">
@@ -111,13 +113,13 @@ export default function MeetingTable({ table, onEdit, onDelete, onAdd, onView, o
         },
         {
             key: 'type',
-            label: 'Type',
+            label: t('Type'),
             sortable: true,
             render: (row) => <TypeBadge type={row.type} />,
         },
         {
             key: 'organizer',
-            label: 'Organizer',
+            label: t('Organizer'),
             sortable: false,
             render: (row) => (
                 <span className="text-sm text-gray-700 dark:text-slate-300">
@@ -127,7 +129,7 @@ export default function MeetingTable({ table, onEdit, onDelete, onAdd, onView, o
         },
         {
             key: 'location',
-            label: 'Location / Link',
+            label: t('Location / Link'),
             sortable: false,
             render: (row) => (
                 <div className="text-sm">
@@ -145,13 +147,13 @@ export default function MeetingTable({ table, onEdit, onDelete, onAdd, onView, o
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => <StatusBadge status={row.status} />,
         },
         {
             key: 'actions',
-            label: 'Actions',
+            label: t('Actions'),
             sortable: false,
             render: (row) => <DataTable.ActionMenu actions={rowActions} row={row} />,
         },
@@ -160,21 +162,21 @@ export default function MeetingTable({ table, onEdit, onDelete, onAdd, onView, o
     return (
         <>
             <DataTable
-                title="Meetings"
+                title={t('Meetings')}
                 columns={columns}
                 {...table.tableProps}
                 searchable
                 exportFilename="meetings"
                 filters={[
-                    { key: 'status', label: 'Status', options: ['scheduled', 'completed', 'cancelled', 'postponed'].map((value) => ({ label: value, value })) },
-                    { key: 'type', label: 'Type', options: ['physical', 'virtual', 'hybrid'].map((value) => ({ label: value, value })) },
-                    { ...USER_FILTER, key: 'organizer_user_id', label: 'Organizer' },
+                    { key: 'status', label: t('Status'), options: ['scheduled', 'completed', 'cancelled', 'postponed'].map((value) => ({ label: t(value), value })) },
+                    { key: 'type', label: t('Type'), options: ['physical', 'virtual', 'hybrid'].map((value) => ({ label: t(value), value })) },
+                    { ...USER_FILTER, key: 'organizer_user_id', label: t('Organizer') },
                 ]}
-                emptyMessage="No meetings scheduled yet."
+                emptyMessage={t('No meetings scheduled yet.')}
                 actions={
                     permissions.includes('meetings.create') && (
                         <Button onClick={onAdd} icon={Plus} variant="primary">
-                            Add Meeting
+                            {t('Add Meeting')}
                         </Button>
                     )
                 }
@@ -182,8 +184,8 @@ export default function MeetingTable({ table, onEdit, onDelete, onAdd, onView, o
             {!!itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title={`Delete "${itemToDelete.title}"?`}
-                    message="Are you sure you want to delete this meeting? This action cannot be undone."
+                    title={t('Delete "{name}"?', { name: itemToDelete.title })}
+                    message={t('Are you sure you want to delete this meeting? This action cannot be undone.')}
                     onConfirm={handleConfirmDelete}
                     onCancel={() => setItemToDelete(null)}
                     loading={deleting === itemToDelete?.id}
@@ -192,8 +194,8 @@ export default function MeetingTable({ table, onEdit, onDelete, onAdd, onView, o
             {!!itemToCancel && (
                 <DeleteConfirmation
                     isOpen={!!itemToCancel}
-                    title={`Cancel "${itemToCancel.title}"?`}
-                    message="Cancel this meeting? It will be marked as cancelled and will no longer start automatically."
+                    title={t('Cancel "{name}"?', { name: itemToCancel.title })}
+                    message={t('Cancel this meeting? It will be marked as cancelled and will no longer start automatically.')}
                     onConfirm={handleConfirmCancel}
                     onCancel={() => setItemToCancel(null)}
                     loading={deleting === itemToCancel?.id}

@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
     DataTable, DateRangePicker, FilterDropdown, KpiCard, LineChart, BarChart,
-    useCurrencyFormatter, useCompanySettings, useDateFormatter, useToast, useServerTable,
+    useCurrencyFormatter, useCompanySettings, useDateFormatter, useToast, useT, useServerTable,
     BRANCH_FILTER,
 } from '../../../../components/shared';
 import {
@@ -12,6 +12,7 @@ import {
 
 export default function ProfitLossReportPage({ permissions = [] }) {
     const toast = useToast();
+    const t = useT();
     const { formatCurrency, formatAmount } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
     const { formatDate } = useDateFormatter();
@@ -53,13 +54,13 @@ export default function ProfitLossReportPage({ permissions = [] }) {
         setLoadingSummary(true);
         axios.get('api/profit-loss-reports/summary', { params })
             .then((res) => setSummary(res.data.data))
-            .catch(() => toast.error('Failed to load P&L summary'))
+            .catch(() => toast.error(t('Failed to load P&L summary')))
             .finally(() => setLoadingSummary(false));
 
         setLoadingCharts(true);
         axios.get('api/profit-loss-reports/charts', { params })
             .then((res) => setCharts(res.data.data))
-            .catch(() => toast.error('Failed to load chart data'))
+            .catch(() => toast.error(t('Failed to load chart data')))
             .finally(() => setLoadingCharts(false));
 
         setLoadingBreakdown(true);
@@ -68,13 +69,13 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                 setExpenseBreakdown(res.data.data?.rows || []);
                 setExpenseTotal(res.data.data?.total || 0);
             })
-            .catch(() => toast.error('Failed to load expense breakdown'))
+            .catch(() => toast.error(t('Failed to load expense breakdown')))
             .finally(() => setLoadingBreakdown(false));
 
         setLoadingBranch(true);
         axios.get('api/profit-loss-reports/branch-comparison', { params })
             .then((res) => setBranchComparison(res.data.data?.rows || []))
-            .catch(() => toast.error('Failed to load branch comparison'))
+            .catch(() => toast.error(t('Failed to load branch comparison')))
             .finally(() => setLoadingBranch(false));
     }, [buildParams, toast]);
 
@@ -129,7 +130,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
             className={`flex items-center justify-between py-2 ${isSubtotal ? 'border-t-2 border-slate-300 dark:border-slate-600 mt-2 pt-3 font-bold' : 'border-b border-slate-100 dark:border-slate-800'}`}
         >
             <span className={`text-sm ${isSubtotal ? 'text-gray-900 dark:text-white font-bold' : 'text-slate-600 dark:text-slate-400'}`}>
-                {item.label}
+                {t(item.label)}
             </span>
             <span className={`text-sm tabular-nums ${isSubtotal ? 'text-gray-900 dark:text-white font-bold' : (item.value < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-700 dark:text-slate-300')}`}>
                 {renderMoney(Math.abs(item.value))}
@@ -153,7 +154,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                             onClick={clearFilters}
                             className="text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 underline"
                         >
-                            Clear filters
+                            {t('Clear filters')}
                         </button>
                     )}
                 </div>
@@ -171,32 +172,32 @@ export default function ProfitLossReportPage({ permissions = [] }) {
             {/* KPI Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <KpiCard
-                    title="Net Revenue"
+                    title={t('Net Revenue')}
                     value={renderMoney(summary?.revenue_subtotal)}
-                    subtitle={`${summary?.sales_count || 0} sales`}
+                    subtitle={t('{count} sales', { count: summary?.sales_count || 0 })}
                     icon={DollarSign}
                     color="indigo"
                     loading={loadingSummary}
                 />
                 <KpiCard
-                    title="Gross Profit"
+                    title={t('Gross Profit')}
                     value={renderMoney(summary?.gross_profit)}
-                    subtitle={`${summary?.gross_profit_margin || 0}% margin`}
+                    subtitle={t('{pct}% margin', { pct: summary?.gross_profit_margin || 0 })}
                     icon={TrendingUp}
                     color="green"
                     loading={loadingSummary}
                 />
                 <KpiCard
-                    title="Operating Expenses"
+                    title={t('Operating Expenses')}
                     value={renderMoney(summary?.total_operating_expenses)}
                     icon={Wallet}
                     color="amber"
                     loading={loadingSummary}
                 />
                 <KpiCard
-                    title="Net Profit"
+                    title={t('Net Profit')}
                     value={renderMoney(summary?.net_profit)}
-                    subtitle={`${summary?.net_profit_margin || 0}% margin`}
+                    subtitle={t('{pct}% margin', { pct: summary?.net_profit_margin || 0 })}
                     icon={Scale}
                     color={summary?.net_profit >= 0 ? 'green' : 'red'}
                     loading={loadingSummary}
@@ -206,33 +207,33 @@ export default function ProfitLossReportPage({ permissions = [] }) {
             {/* Stock Valuation KPI Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <KpiCard
-                    title="Opening Stock (Purchase)"
+                    title={t('Opening Stock (Purchase)')}
                     value={renderMoney(summary?.opening_stock_purchase)}
-                    subtitle="At cost price"
+                    subtitle={t('At cost price')}
                     icon={Package}
                     color="blue"
                     loading={loadingSummary}
                 />
                 <KpiCard
-                    title="Opening Stock (Sales)"
+                    title={t('Opening Stock (Sales)')}
                     value={renderMoney(summary?.opening_stock_sales)}
-                    subtitle="At selling price"
+                    subtitle={t('At selling price')}
                     icon={Package}
                     color="cyan"
                     loading={loadingSummary}
                 />
                 <KpiCard
-                    title="Closing Stock (Purchase)"
+                    title={t('Closing Stock (Purchase)')}
                     value={renderMoney(summary?.closing_stock_purchase)}
-                    subtitle="At cost price"
+                    subtitle={t('At cost price')}
                     icon={Boxes}
                     color="blue"
                     loading={loadingSummary}
                 />
                 <KpiCard
-                    title="Closing Stock (Sales)"
+                    title={t('Closing Stock (Sales)')}
                     value={renderMoney(summary?.closing_stock_sales)}
-                    subtitle="At selling price"
+                    subtitle={t('At selling price')}
                     icon={Boxes}
                     color="cyan"
                     loading={loadingSummary}
@@ -247,39 +248,39 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
                             <Scale className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                         </div>
-                        <h3 className="text-sm font-semibold text-gray-800 dark:text-white">Profit & Loss Statement</h3>
+                        <h3 className="text-sm font-semibold text-gray-800 dark:text-white">{t('Profit & Loss Statement')}</h3>
                     </div>
 
                     {loadingSummary ? (
-                        <div className="flex items-center justify-center text-sm text-slate-400 py-12">Loading...</div>
+                        <div className="flex items-center justify-center text-sm text-slate-400 py-12">{t('Loading...')}</div>
                     ) : summary ? (
                         <div className="space-y-1">
                             {/* Revenue Section */}
-                            <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Revenue</div>
+                            <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">{t('Revenue')}</div>
                             {summary.revenue?.map((item) => renderLine(item))}
-                            {renderLine({ label: 'Net Revenue', value: summary.revenue_subtotal }, true)}
+                            {renderLine({ label: t('Net Revenue'), value: summary.revenue_subtotal }, true)}
 
                             {/* COGS Section */}
-                            <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mt-4 mb-1">Cost of Goods Sold</div>
+                            <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mt-4 mb-1">{t('Cost of Goods Sold')}</div>
                             {summary.cogs?.map((item) => renderLine(item))}
-                            {renderLine({ label: 'Total COGS', value: summary.total_cogs }, true)}
+                            {renderLine({ label: t('Total COGS'), value: summary.total_cogs }, true)}
 
                             {/* Gross Profit */}
                             <div className="flex items-center justify-between py-3 mt-3 border-t-2 border-b-2 border-indigo-200 dark:border-indigo-800">
-                                <span className="text-sm font-bold text-indigo-600 dark:text-indigo-400">Gross Profit</span>
+                                <span className="text-sm font-bold text-indigo-600 dark:text-indigo-400">{t('Gross Profit')}</span>
                                 <span className="text-sm font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
                                     {renderMoney(summary.gross_profit)}
                                 </span>
                             </div>
 
                             {/* Operating Expenses Section */}
-                            <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mt-4 mb-1">Operating Expenses</div>
+                            <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mt-4 mb-1">{t('Operating Expenses')}</div>
                             {summary.operating_expenses?.length > 0 ? (
                                 summary.operating_expenses.map((item) => renderLine(item))
                             ) : (
-                                <div className="text-sm text-slate-400 py-2">No operating expenses recorded.</div>
+                                <div className="text-sm text-slate-400 py-2">{t('No operating expenses recorded.')}</div>
                             )}
-                            {renderLine({ label: 'Total Operating Expenses', value: summary.total_operating_expenses }, true)}
+                            {renderLine({ label: t('Total Operating Expenses'), value: summary.total_operating_expenses }, true)}
 
                             {/* Net Profit */}
                             <div className={`flex items-center justify-between py-3 mt-4 border-t-2 border-b-2 ${summary.net_profit >= 0 ? 'border-green-200 dark:border-green-800' : 'border-red-200 dark:border-red-800'}`}>
@@ -292,14 +293,14 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                             </div>
 
                             {/* Inventory Valuation Section */}
-                            <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mt-4 mb-1">Inventory Valuation</div>
-                            {renderLine({ label: 'Opening Stock (Purchase Price)', value: summary.opening_stock_purchase })}
-                            {renderLine({ label: 'Opening Stock (Sales Price)', value: summary.opening_stock_sales })}
-                            {renderLine({ label: 'Closing Stock (Purchase Price)', value: summary.closing_stock_purchase })}
-                            {renderLine({ label: 'Closing Stock (Sales Price)', value: summary.closing_stock_sales })}
+                            <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mt-4 mb-1">{t('Inventory Valuation')}</div>
+                            {renderLine({ label: t('Opening Stock (Purchase Price)'), value: summary.opening_stock_purchase })}
+                            {renderLine({ label: t('Opening Stock (Sales Price)'), value: summary.opening_stock_sales })}
+                            {renderLine({ label: t('Closing Stock (Purchase Price)'), value: summary.closing_stock_purchase })}
+                            {renderLine({ label: t('Closing Stock (Sales Price)'), value: summary.closing_stock_sales })}
                         </div>
                     ) : (
-                        <div className="flex items-center justify-center text-sm text-slate-400 py-12">No data available.</div>
+                        <div className="flex items-center justify-center text-sm text-slate-400 py-12">{t('No data available.')}</div>
                     )}
                 </div>
 
@@ -309,14 +310,14 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
                             <BarChart3 className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                         </div>
-                        <h3 className="text-sm font-semibold text-gray-800 dark:text-white">P&L Trend</h3>
+                        <h3 className="text-sm font-semibold text-gray-800 dark:text-white">{t('P&L Trend')}</h3>
                     </div>
                     {loadingCharts ? (
-                        <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>Loading...</div>
+                        <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>{t('Loading...')}</div>
                     ) : chartData.length > 0 ? (
                         <LineChart data={chartData} height={350} />
                     ) : (
-                        <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>No chart data available.</div>
+                        <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>{t('No chart data available.')}</div>
                     )}
                 </div>
             </div>
@@ -328,7 +329,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
                             <Wallet className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                         </div>
-                        <h3 className="text-sm font-semibold text-gray-800 dark:text-white">Expense Breakdown by Category</h3>
+                        <h3 className="text-sm font-semibold text-gray-800 dark:text-white">{t('Expense Breakdown by Category')}</h3>
                     </div>
                     {expenseTotal > 0 && (
                         <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
@@ -345,31 +346,31 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                     permissions={permissions}
                     exportFilename="expense-breakdown"
                     showAddedOn={false}
-                    emptyMessage="No expenses recorded for this period."
+                    emptyMessage={t('No expenses recorded for this period.')}
                     columns={[
                         {
                             key: 'category',
-                            label: 'Category',
+                            label: t('Category'),
                             sortable: true,
                             render: (row) => <span className="font-medium text-gray-800 dark:text-slate-200">{row.category}</span>,
                         },
                         {
                             key: 'type',
-                            label: 'Type',
+                            label: t('Type'),
                             sortable: true,
                             render: (row) => (
                                 <span className={`inline-block px-2 py-0.5 text-xs font-medium rounded capitalize ${
                                     row.type === 'payroll' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300'
                                     : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                                 }`}>
-                                    {row.type}
+                                    {t(row.type)}
                                 </span>
                             ),
                             exportValue: (row) => row.type,
                         },
                         {
                             key: 'count',
-                            label: 'Transactions',
+                            label: t('Transactions'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => <span className="text-slate-500 dark:text-slate-400">{row.count}</span>,
@@ -377,7 +378,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         },
                         {
                             key: 'amount',
-                            label: 'Amount',
+                            label: t('Amount'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => <span className="font-medium text-gray-800 dark:text-slate-200">{renderMoney(row.amount)}</span>,
@@ -416,7 +417,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
                             <Building2 className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                         </div>
-                        <h3 className="text-sm font-semibold text-gray-800 dark:text-white">Branch Comparison</h3>
+                        <h3 className="text-sm font-semibold text-gray-800 dark:text-white">{t('Branch Comparison')}</h3>
                     </div>
                 </div>
                 <DataTable
@@ -428,17 +429,17 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                     permissions={permissions}
                     exportFilename="branch-pl-comparison"
                     showAddedOn={false}
-                    emptyMessage="No branch data available."
+                    emptyMessage={t('No branch data available.')}
                     columns={[
                         {
                             key: 'branch',
-                            label: 'Branch',
+                            label: t('Branch'),
                             sortable: true,
                             render: (row) => <span className="font-medium text-gray-800 dark:text-slate-200">{row.branch}</span>,
                         },
                         {
                             key: 'net_revenue',
-                            label: 'Net Revenue',
+                            label: t('Net Revenue'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => <span className="text-slate-700 dark:text-slate-300">{renderMoney(row.net_revenue)}</span>,
@@ -446,7 +447,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         },
                         {
                             key: 'cogs',
-                            label: 'COGS',
+                            label: t('COGS'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => <span className="text-red-600 dark:text-red-400">{renderMoney(row.cogs)}</span>,
@@ -454,7 +455,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         },
                         {
                             key: 'gross_profit',
-                            label: 'Gross Profit',
+                            label: t('Gross Profit'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => <span className={`font-medium ${row.gross_profit >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>{renderMoney(row.gross_profit)}</span>,
@@ -462,7 +463,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         },
                         {
                             key: 'operating_expenses',
-                            label: 'Operating Expenses',
+                            label: t('Operating Expenses'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => <span className="text-amber-600 dark:text-amber-400">{renderMoney(row.operating_expenses)}</span>,
@@ -470,7 +471,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         },
                         {
                             key: 'net_profit',
-                            label: 'Net Profit',
+                            label: t('Net Profit'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => (
@@ -482,7 +483,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         },
                         {
                             key: 'margin',
-                            label: 'Margin %',
+                            label: t('Margin %'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => (
@@ -506,7 +507,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
                             <Package className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                         </div>
-                        <h3 className="text-sm font-semibold text-gray-800 dark:text-white">Stock Valuation Detail</h3>
+                        <h3 className="text-sm font-semibold text-gray-800 dark:text-white">{t('Stock Valuation Detail')}</h3>
                     </div>
                     {stockValuationTotals && (
                         <div className="flex items-center gap-3 text-xs">
@@ -533,11 +534,11 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                     permissions={permissions}
                     exportFilename="stock-valuation"
                     showAddedOn={false}
-                    emptyMessage="No stock data available for this period."
+                    emptyMessage={t('No stock data available for this period.')}
                     columns={[
                         {
                             key: 'product_name',
-                            label: 'Product',
+                            label: t('Product'),
                             sortable: true,
                             render: (row) => (
                                 <div>
@@ -551,7 +552,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         },
                         {
                             key: 'opening_qty',
-                            label: 'Opening Qty',
+                            label: t('Opening Qty'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => <span className="text-slate-600 dark:text-slate-400">{row.opening_qty}</span>,
@@ -559,7 +560,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         },
                         {
                             key: 'closing_qty',
-                            label: 'Closing Qty',
+                            label: t('Closing Qty'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => <span className="text-slate-600 dark:text-slate-400">{row.closing_qty}</span>,
@@ -567,7 +568,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         },
                         {
                             key: 'cost_price',
-                            label: 'Cost Price',
+                            label: t('Cost Price'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => <span className="text-slate-600 dark:text-slate-400">{renderMoney(row.cost_price)}</span>,
@@ -575,7 +576,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         },
                         {
                             key: 'selling_price',
-                            label: 'Selling Price',
+                            label: t('Selling Price'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => <span className="text-slate-600 dark:text-slate-400">{renderMoney(row.selling_price)}</span>,
@@ -583,7 +584,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         },
                         {
                             key: 'opening_value_purchase',
-                            label: 'Opening (Purchase)',
+                            label: t('Opening (Purchase)'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => <span className="font-medium text-blue-600 dark:text-blue-400">{renderMoney(row.opening_value_purchase)}</span>,
@@ -591,7 +592,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         },
                         {
                             key: 'opening_value_sales',
-                            label: 'Opening (Sales)',
+                            label: t('Opening (Sales)'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => <span className="font-medium text-cyan-600 dark:text-cyan-400">{renderMoney(row.opening_value_sales)}</span>,
@@ -599,7 +600,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         },
                         {
                             key: 'closing_value_purchase',
-                            label: 'Closing (Purchase)',
+                            label: t('Closing (Purchase)'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => <span className="font-medium text-blue-600 dark:text-blue-400">{renderMoney(row.closing_value_purchase)}</span>,
@@ -607,7 +608,7 @@ export default function ProfitLossReportPage({ permissions = [] }) {
                         },
                         {
                             key: 'closing_value_sales',
-                            label: 'Closing (Sales)',
+                            label: t('Closing (Sales)'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => <span className="font-medium text-cyan-600 dark:text-cyan-400">{renderMoney(row.closing_value_sales)}</span>,

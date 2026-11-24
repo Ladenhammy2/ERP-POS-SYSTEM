@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { FormContainer, FormLabel, Button } from '../../../../components/shared';
+import { FormContainer, FormLabel, Button, useT } from '../../../../components/shared';
 
 export default function ShiftDefinitionForm({ shift = null, onSubmit, onCancel, loading = false }) {
+    const t = useT();
     const [form, setForm] = useState({
         name: shift?.name || '',
         start_time: shift?.start_time || '09:00',
@@ -25,20 +26,20 @@ export default function ShiftDefinitionForm({ shift = null, onSubmit, onCancel, 
         <form onSubmit={handleSubmit} className="space-y-4">
             <FormContainer>
                 <div>
-                    <FormLabel required>Shift Name</FormLabel>
+                    <FormLabel required>{t('Shift Name')}</FormLabel>
                     <input
                         type="text"
                         value={form.name}
                         onChange={(e) => handleChange('name', e.target.value)}
                         required
                         className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-700 dark:text-slate-300 focus:ring-2 focus:ring-teal-500 focus:border-transparent"
-                        placeholder="e.g. Morning Shift"
+                        placeholder={t('e.g. Morning Shift')}
                     />
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                     <div>
-                        <FormLabel required>Start Time</FormLabel>
+                        <FormLabel required>{t('Start Time')}</FormLabel>
                         <input
                             type="time"
                             value={form.start_time}
@@ -48,7 +49,7 @@ export default function ShiftDefinitionForm({ shift = null, onSubmit, onCancel, 
                         />
                     </div>
                     <div>
-                        <FormLabel required>End Time</FormLabel>
+                        <FormLabel required>{t('End Time')}</FormLabel>
                         <input
                             type="time"
                             value={form.end_time}
@@ -61,7 +62,7 @@ export default function ShiftDefinitionForm({ shift = null, onSubmit, onCancel, 
 
                 <div className="grid grid-cols-2 gap-4">
                     <div>
-                        <FormLabel>Grace Minutes</FormLabel>
+                        <FormLabel>{t('Grace Minutes')}</FormLabel>
                         <input
                             type="number"
                             value={form.grace_minutes}
@@ -72,7 +73,7 @@ export default function ShiftDefinitionForm({ shift = null, onSubmit, onCancel, 
                         />
                     </div>
                     <div>
-                        <FormLabel>Break Duration (min)</FormLabel>
+                        <FormLabel>{t('Break Duration (min)')}</FormLabel>
                         <input
                             type="number"
                             value={form.break_duration_minutes}
@@ -92,7 +93,7 @@ export default function ShiftDefinitionForm({ shift = null, onSubmit, onCancel, 
                             onChange={(e) => handleChange('crosses_midnight', e.target.checked)}
                             className="w-4 h-4 rounded text-teal-600 focus:ring-teal-500"
                         />
-                        Crosses midnight
+                        {t('Crosses midnight')}
                     </label>
                     <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-slate-400">
                         <input
@@ -101,14 +102,14 @@ export default function ShiftDefinitionForm({ shift = null, onSubmit, onCancel, 
                             onChange={(e) => handleChange('is_active', e.target.checked)}
                             className="w-4 h-4 rounded text-teal-600 focus:ring-teal-500"
                         />
-                        Active
+                        {t('Active')}
                     </label>
                 </div>
             </FormContainer>
 
             <div className="flex justify-end gap-3 pt-2">
-                <Button variant="danger_outline" onClick={onCancel} type="button">Cancel</Button>
-                <Button variant="primary" type="submit" disabled={loading}>{loading ? 'Saving...' : shift ? 'Update Shift Definition' : 'Create Shift Definition'}</Button>
+                <Button variant="danger_outline" onClick={onCancel} type="button">{t('Cancel')}</Button>
+                <Button variant="primary" type="submit" disabled={loading}>{loading ? t('Saving...') : shift ? t('Update Shift Definition') : t('Create Shift Definition')}</Button>
             </div>
         </form>
     );

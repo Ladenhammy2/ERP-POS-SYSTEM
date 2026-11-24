@@ -92,7 +92,7 @@ class AccountingPoster
             ->value('branch_id');
 
         if ($accountBranch !== null && (int) $accountBranch !== (int) $subjectBranch) {
-            abort(422, 'That payment account belongs to a different branch.');
+            abort(422, __('That payment account belongs to a different branch.'));
         }
     }
 

@@ -88,13 +88,13 @@ class MeetingController extends Controller
         $query->orderBy('start_time');
 
         if ($response = $this->exportTable($request, clone $query, 'meetings', [
-            ['key' => 'title', 'label' => 'Title', 'accessor' => fn ($row) => $row->title],
-            ['key' => 'meeting_date', 'label' => 'Date', 'accessor' => fn ($row) => $row->meeting_date?->format('Y-m-d')],
-            ['key' => 'time', 'label' => 'Time', 'accessor' => fn ($row) => substr((string) $row->start_time, 0, 5).' - '.substr((string) $row->end_time, 0, 5)],
-            ['key' => 'type', 'label' => 'Type', 'accessor' => fn ($row) => $row->type],
-            ['key' => 'organizer', 'label' => 'Organizer', 'accessor' => fn ($row) => $row->organizer->name ?? ''],
-            ['key' => 'location', 'label' => 'Location', 'accessor' => fn ($row) => $row->type === 'virtual' ? $row->meeting_link : $row->location],
-            ['key' => 'status', 'label' => 'Status', 'accessor' => fn ($row) => $row->status],
+            ['key' => 'title', 'label' => __('Title'), 'accessor' => fn ($row) => $row->title],
+            ['key' => 'meeting_date', 'label' => __('Date'), 'accessor' => fn ($row) => $row->meeting_date?->format('Y-m-d')],
+            ['key' => 'time', 'label' => __('Time'), 'accessor' => fn ($row) => substr((string) $row->start_time, 0, 5).' - '.substr((string) $row->end_time, 0, 5)],
+            ['key' => 'type', 'label' => __('Type'), 'accessor' => fn ($row) => $row->type],
+            ['key' => 'organizer', 'label' => __('Organizer'), 'accessor' => fn ($row) => $row->organizer->name ?? ''],
+            ['key' => 'location', 'label' => __('Location'), 'accessor' => fn ($row) => $row->type === 'virtual' ? $row->meeting_link : $row->location],
+            ['key' => 'status', 'label' => __('Status'), 'accessor' => fn ($row) => $row->status],
         ])) {
             return $response;
         }
@@ -153,7 +153,7 @@ class MeetingController extends Controller
             $existing = Meeting::where('client_request_id', $validated['client_request_id'])->first();
             if ($existing) {
                 return response()->json([
-                    'message' => 'Meeting already created',
+                    'message' => __('Meeting already created'),
                     'data' => $existing->load(['organizer', 'creator', 'updater', 'attendees']),
                     'idempotent_replay' => true,
                 ]);
@@ -205,7 +205,7 @@ class MeetingController extends Controller
         $meeting->load(['organizer', 'creator', 'updater', 'attendees']);
 
         return response()->json([
-            'message' => 'Meeting created successfully',
+            'message' => __('Meeting created successfully'),
             'data' => $meeting,
             'conflicts' => $conflicts,
         ], 201);
@@ -319,7 +319,7 @@ class MeetingController extends Controller
         }
 
         return response()->json([
-            'message' => 'Meeting updated successfully',
+            'message' => __('Meeting updated successfully'),
             'data' => $meeting->fresh(['organizer', 'creator', 'updater', 'attendees']),
             'conflicts' => $conflicts,
         ]);
@@ -329,7 +329,7 @@ class MeetingController extends Controller
     {
         $this->guardPrivateMeeting($meeting);
         if ($meeting->status !== 'scheduled') {
-            return response()->json(['message' => 'Only a scheduled meeting can be postponed.'], 422);
+            return response()->json(['message' => __('Only a scheduled meeting can be postponed.')], 422);
         }
 
         DB::transaction(function () use ($meeting) {
@@ -340,20 +340,20 @@ class MeetingController extends Controller
 
         $this->notifyChange($meeting, 'postponed');
 
-        return response()->json(['message' => 'Meeting postponed', 'data' => $meeting->fresh(['organizer', 'creator', 'updater', 'attendees'])]);
+        return response()->json(['message' => __('Meeting postponed'), 'data' => $meeting->fresh(['organizer', 'creator', 'updater', 'attendees'])]);
     }
 
     public function resume(Meeting $meeting): JsonResponse
     {
         $this->guardPrivateMeeting($meeting);
         if ($meeting->status !== 'postponed') {
-            return response()->json(['message' => 'Only a postponed meeting can be resumed.'], 422);
+            return response()->json(['message' => __('Only a postponed meeting can be resumed.')], 422);
         }
 
         $startDateTime = Carbon::parse("{$meeting->getRawOriginal('meeting_date')} {$meeting->start_time}", $this->companyTz());
         if ($startDateTime->isPast()) {
             return response()->json([
-                'message' => 'This meeting\'s scheduled time has passed. Edit the date and time to a future slot before resuming.',
+                'message' => __("This meeting's scheduled time has passed. Edit the date and time to a future slot before resuming."),
             ], 422);
         }
 
@@ -365,14 +365,14 @@ class MeetingController extends Controller
 
         $this->notifyChange($meeting, 'resumed');
 
-        return response()->json(['message' => 'Meeting resumed — it is scheduled again', 'data' => $meeting->fresh(['organizer', 'creator', 'updater', 'attendees'])]);
+        return response()->json(['message' => __('Meeting resumed — it is scheduled again'), 'data' => $meeting->fresh(['organizer', 'creator', 'updater', 'attendees'])]);
     }
 
     public function cancel(Request $request, Meeting $meeting): JsonResponse
     {
         $this->guardPrivateMeeting($meeting);
         if (in_array($meeting->status, ['completed', 'cancelled'], true)) {
-            return response()->json(['message' => "A {$meeting->status} meeting cannot be cancelled."], 422);
+            return response()->json(['message' => __('A :p1 meeting cannot be cancelled.', ['p1' => $meeting->status])], 422);
         }
 
         $validated = $request->validate([
@@ -391,14 +391,14 @@ class MeetingController extends Controller
 
         $this->notifyChange($meeting, 'cancelled');
 
-        return response()->json(['message' => 'Meeting cancelled', 'data' => $meeting->fresh(['organizer', 'creator', 'updater', 'attendees'])]);
+        return response()->json(['message' => __('Meeting cancelled'), 'data' => $meeting->fresh(['organizer', 'creator', 'updater', 'attendees'])]);
     }
 
     public function complete(Meeting $meeting): JsonResponse
     {
         $this->guardPrivateMeeting($meeting);
         if (in_array($meeting->status, ['completed', 'cancelled'], true)) {
-            return response()->json(['message' => "A {$meeting->status} meeting cannot be marked completed."], 422);
+            return response()->json(['message' => __('A :p1 meeting cannot be marked completed.', ['p1' => $meeting->status])], 422);
         }
 
         DB::transaction(function () use ($meeting) {
@@ -409,7 +409,7 @@ class MeetingController extends Controller
 
         $this->notifyChange($meeting, 'completed');
 
-        return response()->json(['message' => 'Meeting marked completed', 'data' => $meeting->fresh(['organizer', 'creator', 'updater', 'attendees'])]);
+        return response()->json(['message' => __('Meeting marked completed'), 'data' => $meeting->fresh(['organizer', 'creator', 'updater', 'attendees'])]);
     }
 
     public function destroy(Meeting $meeting): JsonResponse
@@ -423,7 +423,7 @@ class MeetingController extends Controller
         $this->logAudit('deleted', null, $oldValues, null, $meetingTitle);
 
         return response()->json([
-            'message' => 'Meeting deleted successfully',
+            'message' => __('Meeting deleted successfully'),
         ]);
     }
 
@@ -513,7 +513,7 @@ class MeetingController extends Controller
         $maxDay = (int) ($policy['max_invitations_per_day'] ?? self::MAX_INVITATIONS_PER_DAY);
         if ($eventAttendees > $maxEvent) {
             return response()->json([
-                'message' => "A meeting can have at most {$maxEvent} attendees.",
+                'message' => __('A meeting can have at most :p1 attendees.', ['p1' => $maxEvent]),
                 'errors' => ['attendee_ids' => ['Too many attendees.']],
             ], 422);
         }
@@ -524,7 +524,7 @@ class MeetingController extends Controller
             ->count();
         if ($sentToday + $newInvites > $maxDay) {
             return response()->json([
-                'message' => "Daily invitation limit reached ({$maxDay}). Try again tomorrow.",
+                'message' => __('Daily invitation limit reached (:p1). Try again tomorrow.', ['p1' => $maxDay]),
             ], 422);
         }
         return null;
@@ -553,7 +553,7 @@ class MeetingController extends Controller
 
         if ($startDateTime->isPast()) {
             return response()->json([
-                'message' => 'The meeting date and time cannot be in the past. Please select a future date and time.',
+                'message' => __('The meeting date and time cannot be in the past. Please select a future date and time.'),
                 'errors' => [
                     'meeting_date' => ['The meeting date and time must be in the future.'],
                     'start_time' => ['The start time must be in the future.'],
@@ -583,7 +583,7 @@ class MeetingController extends Controller
         }
 
         return response()->json([
-            'message' => 'The selected organizer is not assigned to the current company.',
+            'message' => __('The selected organizer is not assigned to the current company.'),
         ], 422);
     }
 
@@ -593,13 +593,13 @@ class MeetingController extends Controller
 
         if ($type === 'virtual' && empty($validated['meeting_link'])) {
             return response()->json([
-                'message' => 'A meeting link is required for virtual meetings.',
+                'message' => __('A meeting link is required for virtual meetings.'),
             ], 422);
         }
 
         if ($type === 'physical' && empty($validated['location'])) {
             return response()->json([
-                'message' => 'A location is required for physical meetings.',
+                'message' => __('A location is required for physical meetings.'),
             ], 422);
         }
 

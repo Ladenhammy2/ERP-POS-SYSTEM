@@ -137,8 +137,8 @@ class AllowanceReportController extends Controller
             'by_type' => $perCurrency($byType, 'name'),
             'by_dept' => $perCurrency($byDept, 'dept'),
             'taxable_pie' => [
-                ['label' => 'Taxable', 'value' => (int) ($taxablePie->get(1, 0))],
-                ['label' => 'Non-Taxable', 'value' => (int) ($taxablePie->get(0, 0))],
+                ['label' => __('Taxable'), 'value' => (int) ($taxablePie->get(1, 0))],
+                ['label' => __('Non-Taxable'), 'value' => (int) ($taxablePie->get(0, 0))],
             ],
         ]]);
     }
@@ -297,15 +297,15 @@ class AllowanceReportController extends Controller
         ];
 
         if ($response = $this->exportTable($request, clone $query, 'allowance_assignments', [
-            ['key' => 'employee_name', 'label' => 'Employee', 'accessor' => fn ($row) => $mapRow($row)['employee_name']],
-            ['key' => 'department', 'label' => 'Department', 'accessor' => fn ($row) => $mapRow($row)['department']],
-            ['key' => 'allowance_name', 'label' => 'Allowance', 'accessor' => fn ($row) => $mapRow($row)['allowance_name']],
-            ['key' => 'allowance_type', 'label' => 'Type', 'accessor' => fn ($row) => $mapRow($row)['allowance_type']],
-            ['key' => 'amount', 'label' => 'Amount', 'accessor' => fn ($row) => $mapRow($row)['amount']],
-            ['key' => 'currency_code', 'label' => 'Currency', 'accessor' => fn ($row) => $mapRow($row)['currency_code']],
-            ['key' => 'start_date', 'label' => 'Start', 'accessor' => fn ($row) => $mapRow($row)['start_date']],
+            ['key' => 'employee_name', 'label' => __('Employee'), 'accessor' => fn ($row) => $mapRow($row)['employee_name']],
+            ['key' => 'department', 'label' => __('Department'), 'accessor' => fn ($row) => $mapRow($row)['department']],
+            ['key' => 'allowance_name', 'label' => __('Allowance'), 'accessor' => fn ($row) => $mapRow($row)['allowance_name']],
+            ['key' => 'allowance_type', 'label' => __('Type'), 'accessor' => fn ($row) => $mapRow($row)['allowance_type']],
+            ['key' => 'amount', 'label' => __('Amount'), 'accessor' => fn ($row) => $mapRow($row)['amount']],
+            ['key' => 'currency_code', 'label' => __('Currency'), 'accessor' => fn ($row) => $mapRow($row)['currency_code']],
+            ['key' => 'start_date', 'label' => __('Start'), 'accessor' => fn ($row) => $mapRow($row)['start_date']],
             ['key' => 'end_date', 'label' => 'End', 'accessor' => fn ($row) => $mapRow($row)['end_date']],
-            ['key' => 'status', 'label' => 'Status', 'accessor' => fn ($row) => $mapRow($row)['status']],
+            ['key' => 'status', 'label' => __('Status'), 'accessor' => fn ($row) => $mapRow($row)['status']],
         ])) {
             return $response;
         }
@@ -372,13 +372,13 @@ class AllowanceReportController extends Controller
         ];
 
         if ($response = $this->exportTable($request, clone $query, 'allowance_payslip_execution', [
-            ['key' => 'employee_name', 'label' => 'Employee', 'accessor' => fn ($row) => $mapRow($row)['employee_name']],
-            ['key' => 'payslip_number', 'label' => 'Payslip #', 'accessor' => fn ($row) => $row->payslip_number],
-            ['key' => 'period_name', 'label' => 'Payroll Period', 'accessor' => fn ($row) => $row->period_name],
-            ['key' => 'allowance_name', 'label' => 'Allowance', 'accessor' => fn ($row) => $row->name],
-            ['key' => 'amount', 'label' => 'Amount', 'accessor' => fn ($row) => $row->amount],
-            ['key' => 'currency_code', 'label' => 'Currency', 'accessor' => fn ($row) => $row->currency_code],
-            ['key' => 'pay_date', 'label' => 'Pay Date', 'accessor' => fn ($row) => $mapRow($row)['pay_date']],
+            ['key' => 'employee_name', 'label' => __('Employee'), 'accessor' => fn ($row) => $mapRow($row)['employee_name']],
+            ['key' => 'payslip_number', 'label' => __('Payslip #'), 'accessor' => fn ($row) => $row->payslip_number],
+            ['key' => 'period_name', 'label' => __('Payroll Period'), 'accessor' => fn ($row) => $row->period_name],
+            ['key' => 'allowance_name', 'label' => __('Allowance'), 'accessor' => fn ($row) => $row->name],
+            ['key' => 'amount', 'label' => __('Amount'), 'accessor' => fn ($row) => $row->amount],
+            ['key' => 'currency_code', 'label' => __('Currency'), 'accessor' => fn ($row) => $row->currency_code],
+            ['key' => 'pay_date', 'label' => __('Pay Date'), 'accessor' => fn ($row) => $mapRow($row)['pay_date']],
         ])) {
             return $response;
         }

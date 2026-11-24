@@ -32,7 +32,7 @@ class ContactController extends Controller
     {
         // Honeypot: invisible to humans, irresistible to form-fillers.
         if ($request->filled('website')) {
-            return response()->json(['message' => 'Your message has been sent.']);
+            return response()->json(['message' => __('Your message has been sent.')]);
         }
 
         $validated = $request->validate([
@@ -45,21 +45,21 @@ class ContactController extends Controller
 
         $recipient = SaSetting::get('support_email') ?: config('mail.from.address');
         if (!$recipient) {
-            return response()->json(['message' => 'The contact form is not configured yet.'], 503);
+            return response()->json(['message' => __('The contact form is not configured yet.')], 503);
         }
 
-        $subject = 'Website inquiry' . (!empty($validated['subject']) ? ': ' . $validated['subject'] : '') . ' — ' . $validated['name'];
+        $subject = __('Website inquiry') . (!empty($validated['subject']) ? ': ' . $validated['subject'] : '') . ' — ' . $validated['name'];
 
-        $body = "New message from the Sehacore landing page\n"
+        $body = __('New message from the landing page')."\n"
             . "----------------------------------------\n"
-            . "Name:  {$validated['name']}\n"
-            . "Email: {$validated['email']}\n"
-            . "Phone: " . ($validated['phone'] ?? '—') . "\n"
+            . __('Name:')."  {$validated['name']}\n"
+            . __('Email:')." {$validated['email']}\n"
+            . __('Phone:')." " . ($validated['phone'] ?? '—') . "\n"
             . "----------------------------------------\n\n"
             . $validated['message'] . "\n";
 
         SendEmail::dispatch($recipient, $subject, $body);
 
-        return response()->json(['message' => 'Your message has been sent — we will get back to you shortly.']);
+        return response()->json(['message' => __('Your message has been sent — we will get back to you shortly.')]);
     }
 }

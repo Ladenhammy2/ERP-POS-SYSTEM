@@ -263,7 +263,7 @@
         <table class="header-table">
             <tr>
                 <td>
-                    <div class="title">DELIVERY NOTE</div>
+                    <div class="title">{{ __('DELIVERY NOTE') }}</div>
                     <div class="company-name">{{ $displayCompanyName }}</div>
                     <div class="company-details">
                         @if($companyLocation){{ $companyLocation }}<br>@endif
@@ -273,7 +273,7 @@
                     @if($logoBase64)
                         <img src="data:{{ $logoMime ?? 'image/png' }};base64,{{ $logoBase64 }}" alt="Company Logo" class="logo">
                     @else
-                        <div class="logo-placeholder">LOGO</div>
+                        <div class="logo-placeholder">{{ __('LOGO') }}</div>
                     @endif
                 </td>
             </tr>
@@ -284,14 +284,14 @@
         <table class="info-table">
             <tr>
                 <td class="info-col">
-                    <div class="section-title">Deliver To</div>
+                    <div class="section-title">{{ __('Deliver To') }}</div>
                     <div class="section-text">
                         {{ $sale->delivered_to ?: ($sale->customer?->name ?? 'Walk-in Customer') }}<br>
                         {{ $deliveryAddress ?: 'No delivery address provided.' }}
                     </div>
                 </td>
                 <td class="info-col">
-                    <div class="section-title">Ship To</div>
+                    <div class="section-title">{{ __('Ship To') }}</div>
                     <div class="section-text">
                         {{ $sale->customer?->name ?? 'Walk-in Customer' }}<br>
                         {{ $shippingAddress ?: ($deliveryAddress ?: 'No shipping address provided.') }}
@@ -304,7 +304,7 @@
                             <td class="meta-value">{{ $sale->invoice_no }}</td>
                         </tr>
                         <tr>
-                            <td class="meta-label">Delivery Date</td>
+                            <td class="meta-label">{{ __('Delivery Date') }}</td>
                             <td class="meta-value">{{ $sale->sale_date?->format($dateFormat) ?: '—' }}</td>
                         </tr>
                         <tr>
@@ -312,7 +312,7 @@
                             <td class="meta-value">{{ $sale->shipping_document ?: '—' }}</td>
                         </tr>
                         <tr>
-                            <td class="meta-label">Due Date</td>
+                            <td class="meta-label">{{ __('Due Date') }}</td>
                             <td class="meta-value">{{ $dueDate?->format($dateFormat) ?: '—' }}</td>
                         </tr>
                     </table>
@@ -324,9 +324,9 @@
             <thead>
                 <tr>
                     <th style="width: 10%;">Qty</th>
-                    <th style="width: 48%;">Description</th>
-                    <th style="width: 20%;" class="right">Unit Price</th>
-                    <th style="width: 22%;" class="right">Amount</th>
+                    <th style="width: 48%;">{{ __('Description') }}</th>
+                    <th style="width: 20%;" class="right">{{ __('Unit Price') }}</th>
+                    <th style="width: 22%;" class="right">{{ __('Amount') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -344,13 +344,13 @@
         <table class="bottom-table">
             <tr>
                 <td class="signature-cell">
-                    <div class="signature-line">Signature</div>
+                    <div class="signature-line">{{ __('Signature') }}</div>
                 </td>
                 <td class="summary-cell">
                     <div class="summary-wrap">
                         <table class="summary-table">
                             <tr>
-                                <td class="summary-label">Sub-Total</td>
+                                <td class="summary-label">{{ __('Sub-Total') }}</td>
                                 <td class="summary-value">{{ $fmt($sale->gross_subtotal) }}</td>
                             </tr>
                             <tr>
@@ -358,7 +358,7 @@
                                 <td class="summary-value">{{ $fmt($totalTax) }}</td>
                             </tr>
                             <tr class="summary-accent summary-total">
-                                <td class="summary-label">TOTAL</td>
+                                <td class="summary-label">{{ __('TOTAL') }}</td>
                                 <td class="summary-value">{{ $fmt($sale->grand_total) }}</td>
                             </tr>
                         </table>
@@ -368,7 +368,7 @@
         </table>
 
         <div class="terms">
-            <div class="thanks">THANK YOU...</div>
+            <div class="thanks">{{ __('THANK YOU...') }}</div>
             <div class="terms-title">TERMS &amp; CONDITIONS</div>
             <div class="terms-text">
                 {{ $termsDescription }}<br>

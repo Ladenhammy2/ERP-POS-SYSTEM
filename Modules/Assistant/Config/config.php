@@ -37,7 +37,7 @@ return [
     // curated, permission-checked tools in Support\ToolCatalog.
     'max_tool_rounds' => 5,   // chained tool calls per question
     'max_tool_calls' => 5,    // total tool executions per message (cost control)
-    'max_tokens' => 1500,     // cap answer length + cost per model reply
+    'max_tokens' => (int) env('ASSISTANT_MAX_TOKENS', 4096), // cap answer length + cost; must leave room for big tool-call args
     'max_rows' => 30,         // rows a single tool result may return
     'question_max' => 2000,   // chars
 ];

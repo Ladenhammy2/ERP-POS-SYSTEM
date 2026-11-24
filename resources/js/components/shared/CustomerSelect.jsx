@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import { User, UserPlus, X } from 'lucide-react';
 import { useToast } from './ToastProvider';
+import { useT } from './LocaleProvider';
 import AsyncSelect, { invalidateCache } from './AsyncSelect';
 
 const inputClass = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
@@ -11,6 +12,7 @@ const CUSTOMER_ENDPOINT = 'api/customers/search';
 // ─── Quick Add Customer Modal ─────────────────────────────────────────
 function QuickAddCustomerModal({ isOpen, onClose, initialName, onCreated }) {
     const toast = useToast();
+    const t = useT();
     const [form, setForm] = useState({ name: '', phone: '', email: '' });
     const [saving, setSaving] = useState(false);
     const nameRef = useRef(null);
@@ -25,7 +27,7 @@ function QuickAddCustomerModal({ isOpen, onClose, initialName, onCreated }) {
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!form.name.trim()) {
-            toast.error('Customer name is required');
+            toast.error(t('Customer name is required'));
             return;
         }
         setSaving(true);
@@ -37,12 +39,12 @@ function QuickAddCustomerModal({ isOpen, onClose, initialName, onCreated }) {
                 type: 'individual',
                 is_active: true,
             });
-            toast.success('Customer created successfully');
+            toast.success(t('Customer created successfully'));
             invalidateCache(CUSTOMER_ENDPOINT);
             onCreated?.(res.data.data);
             onClose?.();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to create customer');
+            toast.error(err.response?.data?.message || t('Failed to create customer'));
         } finally {
             setSaving(false);
         }
@@ -61,8 +63,8 @@ function QuickAddCustomerModal({ isOpen, onClose, initialName, onCreated }) {
                         <UserPlus className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                     </div>
                     <div className="flex-1">
-                        <h3 className="text-lg font-semibold text-slate-800 dark:text-white">Add New Customer</h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">A customer code will be generated automatically.</p>
+                        <h3 className="text-lg font-semibold text-slate-800 dark:text-white">{t('Add New Customer')}</h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{t('A customer code will be generated automatically.')}</p>
                     </div>
                     <button
                         type="button"
@@ -76,7 +78,7 @@ function QuickAddCustomerModal({ isOpen, onClose, initialName, onCreated }) {
                 <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
                     <div>
                         <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
-                            Customer Name <span className="text-red-500">*</span>
+                            {t('Customer Name')} <span className="text-red-500">*</span>
                         </label>
                         <input
                             ref={nameRef}
@@ -84,28 +86,28 @@ function QuickAddCustomerModal({ isOpen, onClose, initialName, onCreated }) {
                             value={form.name}
                             onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
                             className={inputClass}
-                            placeholder="Enter customer name"
+                            placeholder={t('Enter customer name')}
                             required
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Phone</label>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Phone')}</label>
                         <input
                             type="tel"
                             value={form.phone}
                             onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
                             className={inputClass}
-                            placeholder="Enter phone number"
+                            placeholder={t('Enter phone number')}
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Email</label>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Email')}</label>
                         <input
                             type="email"
                             value={form.email}
                             onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
                             className={inputClass}
-                            placeholder="Enter email address"
+                            placeholder={t('Enter email address')}
                         />
                     </div>
                     <div className="flex justify-end gap-3 pt-2">
@@ -114,7 +116,7 @@ function QuickAddCustomerModal({ isOpen, onClose, initialName, onCreated }) {
                             onClick={onClose}
                             className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition"
                         >
-                            Cancel
+                            {t('Cancel')}
                         </button>
                         <button
                             type="submit"
@@ -124,11 +126,11 @@ function QuickAddCustomerModal({ isOpen, onClose, initialName, onCreated }) {
                             {saving ? (
                                 <>
                                     <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                    Saving...
+                                    {t('Saving...')}
                                 </>
                             ) : (
                                 <>
-                                    <UserPlus className="w-4 h-4" /> Add Customer
+                                    <UserPlus className="w-4 h-4" /> {t('Add Customer')}
                                 </>
                             )}
                         </button>

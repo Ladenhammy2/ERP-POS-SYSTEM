@@ -37,15 +37,15 @@ class JournalController extends Controller
     protected function indexExportColumns(): array
     {
         return [
-            ['key' => 'journal_no', 'label' => 'Journal #'],
-            ['key' => 'entry_date', 'label' => 'Date', 'format' => 'date'],
-            ['key' => 'source_type', 'label' => 'Source'],
-            ['key' => 'reference_number', 'label' => 'Reference'],
-            ['key' => 'memo', 'label' => 'Memo'],
-            ['key' => 'total_debit', 'label' => 'Debit', 'format' => 'money'],
-            ['key' => 'total_credit', 'label' => 'Credit', 'format' => 'money'],
-            ['key' => 'status', 'label' => 'Status'],
-            ['key' => 'creator.name', 'label' => 'Created By'],
+            ['key' => 'journal_no', 'label' => __('Journal #')],
+            ['key' => 'entry_date', 'label' => __('Date'), 'format' => 'date'],
+            ['key' => 'source_type', 'label' => __('Source')],
+            ['key' => 'reference_number', 'label' => __('Reference')],
+            ['key' => 'memo', 'label' => __('Memo')],
+            ['key' => 'total_debit', 'label' => __('Debit'), 'format' => 'money'],
+            ['key' => 'total_credit', 'label' => __('Credit'), 'format' => 'money'],
+            ['key' => 'status', 'label' => __('Status')],
+            ['key' => 'creator.name', 'label' => __('Created By')],
         ];
     }
 
@@ -165,14 +165,14 @@ class JournalController extends Controller
         // branch would mint a NULL draft they cannot see or approve.
         $branchId = BranchScope::writableBranchId($request, session('current_branch_id'));
         if (BranchScope::accessibleIds() !== null && $branchId === null) {
-            return response()->json(['message' => 'Select a branch before creating a journal entry.'], 422);
+            return response()->json(['message' => __('Select a branch before creating a journal entry.')], 422);
         }
 
         // Idempotent replay — a retried submission returns its original
         // draft instead of booking a second one.
         if ($existing = Idempotent::existing(Journal::class, $request)) {
             return response()->json([
-                'message' => 'Journal already saved as draft — it posts to the ledger once approved',
+                'message' => __('Journal already saved as draft — it posts to the ledger once approved'),
                 'data' => $existing->load('lines.account:id,account_number,name'),
                 'deduplicated' => true,
             ], 200);
@@ -204,7 +204,7 @@ class JournalController extends Controller
         $this->logAudit('created', $journal);
 
         return response()->json([
-            'message' => 'Journal saved as draft — it posts to the ledger once approved',
+            'message' => __('Journal saved as draft — it posts to the ledger once approved'),
             'data' => $journal->load('lines.account:id,account_number,name'),
         ], 201);
     }
@@ -225,7 +225,7 @@ class JournalController extends Controller
         $this->logAudit('approved', $journal);
 
         return response()->json([
-            'message' => "Journal {$journal->journal_no} approved and posted",
+            'message' => __('Journal :no approved and posted', ['no' => $journal->journal_no]),
             'data' => $journal,
         ]);
     }
@@ -240,7 +240,7 @@ class JournalController extends Controller
         $this->ledger->discardDraft($journal);
         $this->releaseReconClaims($journal);
 
-        return response()->json(['message' => "Draft {$journal->journal_no} discarded"]);
+        return response()->json(['message' => __('Draft :no discarded', ['no' => $journal->journal_no])]);
     }
 
     /**
@@ -267,7 +267,7 @@ class JournalController extends Controller
         // lands where the actor is authorized to post.
         $branchId = BranchScope::writableBranchId($request, session('current_branch_id'));
         if (BranchScope::accessibleIds() !== null && $branchId === null) {
-            return response()->json(['message' => 'Select a branch before posting opening balances.'], 422);
+            return response()->json(['message' => __('Select a branch before posting opening balances.')], 422);
         }
 
         $companyId = (int) session('current_company_id');
@@ -289,7 +289,7 @@ class JournalController extends Controller
 
             $account = $accounts->get($row['account_id']);
             if (!$account || !$account->is_active || str_ends_with((string) $account->account_sub_type, '_group')) {
-                return response()->json(['message' => 'Opening balances can only be posted to active non-group accounts.'], 422);
+                return response()->json(['message' => __('Opening balances can only be posted to active non-group accounts.')], 422);
             }
 
             if ($account->isDebitNormal()) {
@@ -302,7 +302,7 @@ class JournalController extends Controller
         }
 
         if (empty($lines)) {
-            return response()->json(['message' => 'Provide at least one non-zero opening balance.'], 422);
+            return response()->json(['message' => __('Provide at least one non-zero opening balance.')], 422);
         }
 
         // Offset the net opening position against Opening Balance Equity.
@@ -330,7 +330,7 @@ class JournalController extends Controller
         $this->logAudit('opening_balances_posted', $journal);
 
         return response()->json([
-            'message' => 'Opening balances posted as ' . $journal->journal_no,
+            'message' => __('Opening balances posted as :no', ['no' => $journal->journal_no]),
             'data' => $journal->load('lines.account:id,account_number,name'),
         ], 201);
     }
@@ -355,7 +355,7 @@ class JournalController extends Controller
         $this->logAudit('voided', $journal, ['reason' => $validated['reason'], 'reversal' => $reversal->journal_no]);
 
         return response()->json([
-            'message' => 'Journal voided via reversal ' . $reversal->journal_no,
+            'message' => __('Journal voided via reversal :no', ['no' => $reversal->journal_no]),
             'data' => $journal->fresh()->load('reversalJournal:id,journal_no'),
         ]);
     }

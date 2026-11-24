@@ -180,15 +180,15 @@
             <table class="meta-table">
                 <tr>
                     <td>
-                        <div class="meta-label">Return No.</div>
+                        <div class="meta-label">{{ __('Return No.') }}</div>
                         <div class="meta-value">{{ $salesReturn->return_number }}</div>
                     </td>
                     <td class="meta-center">
-                        <div class="meta-label">Return Date</div>
+                        <div class="meta-label">{{ __('Return Date') }}</div>
                         <div class="meta-value">{{ $returnDate ? $returnDate->format($dateFormat) : '—' }}</div>
                     </td>
                     <td class="meta-right">
-                        <div class="meta-label">Status</div>
+                        <div class="meta-label">{{ __('Status') }}</div>
                         <div class="meta-value">{{ ucfirst(strtolower($salesReturn->status)) }}</div>
                     </td>
                 </tr>
@@ -236,16 +236,16 @@
             </table>
 
             {{-- Line items --}}
-            <div class="section-label">Returned Items</div>
+            <div class="section-label">{{ __('Returned Items') }}</div>
             <table class="line-items">
                 <thead>
                     <tr>
-                        <th style="width: 30%;">Product</th>
+                        <th style="width: 30%;">{{ __('Product') }}</th>
                         <th class="right" style="width: 10%;">Qty</th>
-                        <th class="right" style="width: 15%;">Unit Price</th>
-                        <th class="right" style="width: 12%;">Discount</th>
+                        <th class="right" style="width: 15%;">{{ __('Unit Price') }}</th>
+                        <th class="right" style="width: 12%;">{{ __('Discount') }}</th>
                         <th class="right" style="width: 13%;">Tax</th>
-                        <th class="right" style="width: 20%;">Total</th>
+                        <th class="right" style="width: 20%;">{{ __('Total') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -275,11 +275,11 @@
                 <div class="totals-wrap" style="width: 50%;">
                     <table class="totals-table">
                         <tr>
-                            <td class="label">Gross Subtotal</td>
+                            <td class="label">{{ __('Gross Subtotal') }}</td>
                             <td class="value">{{ $fmt($salesReturn->gross_subtotal) }}</td>
                         </tr>
                         <tr>
-                            <td class="label">Discount</td>
+                            <td class="label">{{ __('Discount') }}</td>
                             <td class="value">- {{ $fmt($salesReturn->discount_total) }}</td>
                         </tr>
                         <tr>
@@ -287,7 +287,7 @@
                             <td class="value">{{ $fmt($salesReturn->tax_total) }}</td>
                         </tr>
                         <tr class="grand-total">
-                            <td class="label">Return Total</td>
+                            <td class="label">{{ __('Return Total') }}</td>
                             <td class="value">{{ $fmt($salesReturn->return_total) }}</td>
                         </tr>
                     </table>
@@ -296,26 +296,26 @@
 
             {{-- Financial summary --}}
             <div class="info-section">
-                <div class="section-label">Financial Summary</div>
+                <div class="section-label">{{ __('Financial Summary') }}</div>
                 <table class="info-table">
                     <tr>
-                        <td class="info-label">Original Sale Total</td>
+                        <td class="info-label">{{ __('Original Sale Total') }}</td>
                         <td class="info-value">{{ $fmt($originalSale->grand_total) }}</td>
                     </tr>
                     <tr>
-                        <td class="info-label">Return Total</td>
+                        <td class="info-label">{{ __('Return Total') }}</td>
                         <td class="info-value">- {{ $fmt($salesReturn->return_total) }}</td>
                     </tr>
                     <tr>
-                        <td class="info-label">Net Sale After Return</td>
+                        <td class="info-label">{{ __('Net Sale After Return') }}</td>
                         <td class="info-value">{{ $fmt($netSale) }}</td>
                     </tr>
                     <tr>
-                        <td class="info-label">Previously Paid</td>
+                        <td class="info-label">{{ __('Previously Paid') }}</td>
                         <td class="info-value">{{ $fmt($originalSale->amount_paid) }}</td>
                     </tr>
                     <tr>
-                        <td class="info-label">New Customer Due</td>
+                        <td class="info-label">{{ __('New Customer Due') }}</td>
                         <td class="info-value">{{ $fmt($salesReturn->new_due) }}</td>
                     </tr>
                 </table>
@@ -324,20 +324,20 @@
             {{-- Refund box --}}
             @if ($salesReturn->refund_amount > 0 && $salesReturn->refund)
                 <div class="refund-box">
-                    <div class="refund-title">Refund Due to Customer</div>
+                    <div class="refund-title">{{ __('Refund Due to Customer') }}</div>
                     <div class="refund-amount">{{ $fmt($salesReturn->refund_amount) }}</div>
                     <table class="info-table" style="margin-top: 6px;">
                         <tr>
-                            <td class="info-label">Refund No.</td>
+                            <td class="info-label">{{ __('Refund No.') }}</td>
                             <td class="info-value">{{ $salesReturn->refund->refund_no }}</td>
                         </tr>
                         <tr>
-                            <td class="info-label">Refund Method</td>
+                            <td class="info-label">{{ __('Refund Method') }}</td>
                             <td class="info-value">{{ ucfirst(strtolower(str_replace('_', ' ', $salesReturn->refund->payment_method))) }}</td>
                         </tr>
                         @if ($salesReturn->refund->reference_no)
                         <tr>
-                            <td class="info-label">Reference No.</td>
+                            <td class="info-label">{{ __('Reference No.') }}</td>
                             <td class="info-value">{{ $salesReturn->refund->reference_no }}</td>
                         </tr>
                         @endif
@@ -345,7 +345,7 @@
                 </div>
             @else
                 <div class="refund-box" style="background: #d1fae5; border-color: #a7f3d0;">
-                    <div class="refund-title" style="color: #065f46;">No Refund Required</div>
+                    <div class="refund-title" style="color: #065f46;">{{ __('No Refund Required') }}</div>
                     <div style="font-size: 10px; color: #065f46;">
                         The return reduces the customer's outstanding balance. No cash refund is due.
                     </div>
@@ -354,7 +354,7 @@
 
             @if ($salesReturn->notes)
                 <div class="info-section">
-                    <div class="section-label">Notes</div>
+                    <div class="section-label">{{ __('Notes') }}</div>
                     <div style="font-size: 10px; color: #6b7280; line-height: 1.5;">{{ $salesReturn->notes }}</div>
                 </div>
             @endif
@@ -363,10 +363,10 @@
             <table class="signatures">
                 <tr>
                     <td class="sig-left">
-                        <div class="sig-line">Processed By</div>
+                        <div class="sig-line">{{ __('Processed By') }}</div>
                     </td>
                     <td class="sig-right">
-                        <div class="sig-line">Authorized By</div>
+                        <div class="sig-line">{{ __('Authorized By') }}</div>
                     </td>
                 </tr>
             </table>

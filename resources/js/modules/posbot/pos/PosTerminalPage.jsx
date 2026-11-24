@@ -13,7 +13,7 @@ import { setScope, deviceId } from '../../../lib/offlineDb';
 import {
     useToast, useCurrencyFormatter, useCompanySettings, useDateFormatter,
     CustomerSelect, Button, Modal, DateChooser, CartTable, ReceiptPrintModal,
-    sanitizeInteger, blockNonIntegerKeys,
+    sanitizeInteger, blockNonIntegerKeys, useT, useLocale,
 } from '../../../components/shared';
 import { useIdempotentSubmit } from '../../../components/shared/useIdempotentSubmit';
 import { useEnabledModules } from '../../../navigation/enabledModules';
@@ -31,7 +31,7 @@ import {
 // in localStorage (never company state, never synced).
 const CARD_SIZES = {
     sm: {
-        label: 'Small',
+        label: t('Small'),
         Icon: LayoutGrid,
         grid: 'grid-cols-4 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 2xl:grid-cols-12',
         pad: 'p-1.5',
@@ -41,7 +41,7 @@ const CARD_SIZES = {
         mb: 'mb-1',
     },
     md: {
-        label: 'Medium',
+        label: t('Medium'),
         Icon: Grid3x3,
         grid: 'grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10',
         pad: 'p-2',
@@ -51,7 +51,7 @@ const CARD_SIZES = {
         mb: 'mb-1.5',
     },
     lg: {
-        label: 'Large',
+        label: t('Large'),
         Icon: Grid2x2,
         grid: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6',
         pad: 'p-3',
@@ -64,12 +64,12 @@ const CARD_SIZES = {
 const CARD_SIZE_KEYS = Object.keys(CARD_SIZES);
 
 const PAYMENT_METHODS = [
-    { value: 'CASH', label: 'Cash', icon: Wallet },
-    { value: 'BANK_TRANSFER', label: 'Bank Transfer', icon: CreditCard },
-    { value: 'CHEQUE', label: 'Cheque', icon: Receipt },
-    { value: 'MOBILE_MONEY', label: 'Mobile Money', icon: Calculator },
-    { value: 'CASH_UNLINKED', label: 'Cash (Unlinked)', icon: Wallet },
-    { value: 'STORE_CREDIT', label: 'Store Credit', icon: Wallet },
+    { value: 'CASH', label: t('Cash'), icon: Wallet },
+    { value: 'BANK_TRANSFER', label: t('Bank Transfer'), icon: CreditCard },
+    { value: 'CHEQUE', label: t('Cheque'), icon: Receipt },
+    { value: 'MOBILE_MONEY', label: t('Mobile Money'), icon: Calculator },
+    { value: 'CASH_UNLINKED', label: t('Cash (Unlinked)'), icon: Wallet },
+    { value: 'STORE_CREDIT', label: t('Store Credit'), icon: Wallet },
 ];
 
 // ─── Shared search cache (same pattern as CartTable/AsyncSelect) ──────
@@ -149,6 +149,7 @@ function calcLine(row) {
 // without sales.price_override the input can't go below it (the server
 // enforces the same floor via PricingPolicy).
 function ItemEditModal({ item, formatCurrency, currencyCode, canPriceOverride, onClose, onSave }) {
+    const t = useT();
     const priceFloor = canPriceOverride ? 0 : (parseFloat(item.catalog_price) || 0);
     const [unitPrice, setUnitPrice] = useState(item.unit_price || '');
     const [discountType, setDiscountType] = useState(item.discount_type || 'NONE');
@@ -188,23 +189,23 @@ function ItemEditModal({ item, formatCurrency, currencyCode, canPriceOverride, o
     };
 
     return (
-        <Modal isOpen={true} onClose={onClose} title="Edit Item" size="md">
+        <Modal isOpen={true} onClose={onClose} title={t('Edit Item')} size="md">
             <div className="space-y-4">
                 {/* Product info */}
                 <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
                     <p className="font-medium text-slate-700 dark:text-slate-200">{item.product_name}</p>
                     {item.product_sku && (
-                        <p className="text-xs text-slate-400 mt-0.5">SKU: {item.product_sku}</p>
+                        <p className="text-xs text-slate-400 mt-0.5">{t('SKU: {sku}', { sku: item.product_sku }, { digits: false })}</p>
                     )}
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        Qty: <span className="font-medium">{qty}</span>
+                        {t('Qty:')} <span className="font-medium">{qty}</span>
                     </p>
                 </div>
 
                 {/* Unit Price */}
                 <div>
                     <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                        Unit Price
+                        {t('Unit Price')}
                     </label>
                     <input
                         type="number"
@@ -217,7 +218,7 @@ function ItemEditModal({ item, formatCurrency, currencyCode, canPriceOverride, o
                     />
                     {!canPriceOverride && priceFloor > 0 && (
                         <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                            Selling below {formatCurrency(priceFloor, currencyCode)} requires a manager's price override.
+                            {t("Selling below {price} requires a manager's price override.", { price: formatCurrency(priceFloor, currencyCode) })}
                         </p>
                     )}
                 </div>
@@ -225,7 +226,7 @@ function ItemEditModal({ item, formatCurrency, currencyCode, canPriceOverride, o
                 {/* Discount Type */}
                 <div>
                     <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                        Discount Type
+                        {t('Discount Type')}
                     </label>
                     <div className="flex gap-2">
                         <button
@@ -237,7 +238,7 @@ function ItemEditModal({ item, formatCurrency, currencyCode, canPriceOverride, o
                                     : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
                             }`}
                         >
-                            None
+                            {t('None')}
                         </button>
                         <button
                             type="button"
@@ -248,7 +249,7 @@ function ItemEditModal({ item, formatCurrency, currencyCode, canPriceOverride, o
                                     : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
                             }`}
                         >
-                            Fixed
+                            {t('Fixed')}
                         </button>
                         <button
                             type="button"
@@ -259,7 +260,7 @@ function ItemEditModal({ item, formatCurrency, currencyCode, canPriceOverride, o
                                     : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
                             }`}
                         >
-                            Percentage (%)
+                            {t('Percentage (%)')}
                         </button>
                     </div>
                 </div>
@@ -268,7 +269,7 @@ function ItemEditModal({ item, formatCurrency, currencyCode, canPriceOverride, o
                 {discountType !== 'NONE' && (
                     <div>
                         <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                            Discount Value {discountType === 'PERCENTAGE' ? '(%)' : `(${currencyCode || ''})`}
+                            {t('Discount Value')} {discountType === 'PERCENTAGE' ? '(%)' : `(${currencyCode || ''})`}
                         </label>
                         <input
                             type="number"
@@ -285,37 +286,37 @@ function ItemEditModal({ item, formatCurrency, currencyCode, canPriceOverride, o
                 {/* Notes */}
                 <div>
                     <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                        Note
+                        {t('Note')}
                     </label>
                     <textarea
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         rows={2}
                         className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
-                        placeholder="Add a note for this item (e.g. gift wrap, special instructions)..."
+                        placeholder={t('Add a note for this item (e.g. gift wrap, special instructions)...')}
                     />
                 </div>
 
                 {/* Summary preview */}
                 <div className="p-3 rounded-lg bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 space-y-1">
                     <div className="flex justify-between text-xs">
-                        <span className="text-slate-500 dark:text-slate-400">Gross</span>
+                        <span className="text-slate-500 dark:text-slate-400">{t('Gross')}</span>
                         <span className="font-medium text-slate-700 dark:text-slate-200">{formatCurrency(gross, currencyCode)}</span>
                     </div>
                     {discountAmount > 0 && (
                         <div className="flex justify-between text-xs">
-                            <span className="text-slate-500 dark:text-slate-400">Discount</span>
+                            <span className="text-slate-500 dark:text-slate-400">{t('Discount')}</span>
                             <span className="font-medium text-red-600 dark:text-red-400">-{formatCurrency(discountAmount, currencyCode)}</span>
                         </div>
                     )}
                     {taxAmount > 0 && (
                         <div className="flex justify-between text-xs">
-                            <span className="text-slate-500 dark:text-slate-400">Tax ({taxRate}%)</span>
+                            <span className="text-slate-500 dark:text-slate-400">{t('Tax ({rate}%)', { rate: taxRate })}</span>
                             <span className="font-medium text-slate-700 dark:text-slate-200">{formatCurrency(taxAmount, currencyCode)}</span>
                         </div>
                     )}
                     <div className="flex justify-between text-sm pt-1 border-t border-indigo-200 dark:border-indigo-800">
-                        <span className="font-medium text-slate-700 dark:text-slate-200">Line Total</span>
+                        <span className="font-medium text-slate-700 dark:text-slate-200">{t('Line Total')}</span>
                         <span className="font-bold text-indigo-600 dark:text-indigo-400">{formatCurrency(lineTotal, currencyCode)}</span>
                     </div>
                 </div>
@@ -327,7 +328,7 @@ function ItemEditModal({ item, formatCurrency, currencyCode, canPriceOverride, o
                         onClick={onClose}
                         className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition"
                     >
-                        Cancel
+                        {t('Cancel')}
                     </button>
                     <button
                         type="button"
@@ -335,7 +336,7 @@ function ItemEditModal({ item, formatCurrency, currencyCode, canPriceOverride, o
                         className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition"
                     >
                         <CheckCircle2 className="w-4 h-4" />
-                        Apply
+                        {t('Apply')}
                     </button>
                 </div>
             </div>
@@ -346,6 +347,7 @@ function ItemEditModal({ item, formatCurrency, currencyCode, canPriceOverride, o
 // ─── Memoized ProductCard ─────────────────────────────────────────────
 // Only re-renders when its own props change, not when cart/search state changes.
 const ProductCard = memo(function ProductCard({ product, price, stock, outOfStock, currencyCode, formatCurrency, onAdd, size }) {
+    const t = useT();
     const s = CARD_SIZES[size] || CARD_SIZES.md;
     const reorderLevel = product.reorder_level || 5;
     const isLowStock = !outOfStock && product.track_stock && stock <= reorderLevel;
@@ -359,9 +361,9 @@ const ProductCard = memo(function ProductCard({ product, price, stock, outOfStoc
         >
             {expiry && (
                 <span
-                    title={`Batch ${expiry.batch_number} expires ${expiry.expiry_date}`}
+                    title={t('Batch {batch} expires {date}', { batch: expiry.batch_number, date: expiry.expiry_date })}
                     className="absolute top-1.5 left-1.5 px-1 py-0.5 text-[9px] font-bold rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-300">
-                    {expiry.days_left <= 0 ? 'EXP TODAY' : `EXP ${expiry.days_left}D`}
+                    {expiry.days_left <= 0 ? t('EXP TODAY') : t('EXP {days}D', { days: expiry.days_left })}
                 </span>
             )}
             <div className={`w-full aspect-square ${s.mb} rounded-md bg-slate-100 dark:bg-slate-700 flex items-center justify-center overflow-hidden`}>
@@ -385,7 +387,7 @@ const ProductCard = memo(function ProductCard({ product, price, stock, outOfStoc
                         ? 'bg-amber-500'
                         : 'bg-green-500'
                 }`}>
-                    {outOfStock ? 'SOLD OUT' : `${stock} · ${isLowStock ? 'REORDER' : 'IN STOCK'}`}
+                    {outOfStock ? t('SOLD OUT') : t('{stock} · {status}', { stock, status: isLowStock ? t('REORDER') : t('IN STOCK') })}
                 </span>
             )}
         </button>
@@ -394,6 +396,7 @@ const ProductCard = memo(function ProductCard({ product, price, stock, outOfStoc
 
 // ─── Memoized search result row ────────────────────────────────────────
 const SearchResultRow = memo(function SearchResultRow({ product, price, stock, outOfStock, currencyCode, formatCurrency, onAdd }) {
+    const t = useT();
     const reorderLevel = product.reorder_level || 5;
     const isLowStock = !outOfStock && product.track_stock && stock <= reorderLevel;
     const expiry = shortExpiryFlag(product);
@@ -407,7 +410,7 @@ const SearchResultRow = memo(function SearchResultRow({ product, price, stock, o
                     onAdd(product);
                 }
             }}
-            className={`w-full text-left px-4 py-2.5 flex items-center justify-between gap-3 text-sm border-b border-slate-100 dark:border-slate-700 last:border-b-0 transition ${outOfStock ? 'opacity-50 cursor-not-allowed' : 'hover:bg-indigo-50 dark:hover:bg-indigo-900/30 cursor-pointer'}`}
+            className={`w-full text-start px-4 py-2.5 flex items-center justify-between gap-3 text-sm border-b border-slate-100 dark:border-slate-700 last:border-b-0 transition ${outOfStock ? 'opacity-50 cursor-not-allowed' : 'hover:bg-indigo-50 dark:hover:bg-indigo-900/30 cursor-pointer'}`}
         >
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <Package className={`w-4 h-4 flex-shrink-0 ${outOfStock ? 'text-slate-300 dark:text-slate-700' : 'text-slate-400'}`} />
@@ -417,8 +420,8 @@ const SearchResultRow = memo(function SearchResultRow({ product, price, stock, o
                     </span>
                     <span className="text-xs text-slate-400 truncate">
                         {[
-                            product.sku ? `SKU: ${product.sku}` : '',
-                            product.barcode ? `Barcode: ${product.barcode}` : '',
+                            product.sku ? t('SKU: {sku}', { sku: product.sku }, { digits: false }) : '',
+                            product.barcode ? t('Barcode: {barcode}', { barcode: product.barcode }, { digits: false }) : '',
                         ].filter(Boolean).join(' · ')}
                     </span>
                 </div>
@@ -432,21 +435,21 @@ const SearchResultRow = memo(function SearchResultRow({ product, price, stock, o
                             ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
                             : 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
                     }`}>
-                        {outOfStock ? 'Out of stock' : isLowStock ? `${stock} left` : `${stock} in stock`}
+                        {outOfStock ? t('Out of stock') : isLowStock ? t('{stock} left', { stock }) : t('{stock} in stock', { stock })}
                     </span>
                 )}
                 {expiry && !outOfStock && (
                     <span
-                        title={`Batch ${expiry.batch_number} expires ${expiry.expiry_date}`}
+                        title={t('Batch {batch} expires {date}', { batch: expiry.batch_number, date: expiry.expiry_date })}
                         className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 whitespace-nowrap">
-                        {expiry.days_left <= 0 ? 'Exp today' : `Exp ${expiry.days_left}d`}
+                        {expiry.days_left <= 0 ? t('Exp today') : t('Exp {days}d', { days: expiry.days_left })}
                     </span>
                 )}
                 <span className="text-sm font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">
                     {formatCurrency(price, currencyCode)}
                 </span>
                 {outOfStock ? (
-                    <span className="text-xs font-medium text-red-400">Out of stock</span>
+                    <span className="text-xs font-medium text-red-400">{t('Out of stock')}</span>
                 ) : (
                     <Plus className="w-4 h-4 text-indigo-500" />
                 )}
@@ -456,6 +459,8 @@ const SearchResultRow = memo(function SearchResultRow({ product, price, stock, o
 });
 
 export default function PosTerminalPage({ onBack, onViewSale, user }) {
+    const t = useT();
+    const { locale } = useLocale();
     // The server enforces the same floor via PricingPolicy — this just
     // floors the price input at the catalog price for non-managers.
     const canPriceOverride = user?.is_admin === true
@@ -604,7 +609,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
             setUnlockedOnce(true);
             setUnlockPassword('');
         } catch (err) {
-            setUnlockError(err.response?.data?.message || 'Incorrect password');
+            setUnlockError(err.response?.data?.message || t('Incorrect password'));
         } finally {
             setUnlocking(false);
         }
@@ -769,7 +774,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
         const current = currentBranchId === null && hasCompanyAccess ? 0 : currentBranchId;
         if (next === current || (next === 0 && currentBranchId === null)) return;
 
-        if (cart.length > 0 && !confirm('Switching branch will clear the current cart. Continue?')) {
+        if (cart.length > 0 && !confirm(t('Switching branch will clear the current cart. Continue?'))) {
             return;
         }
 
@@ -789,9 +794,9 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
             setCurrentBranchId(next || null);
             fetchHoldsCount();
             fetchActiveRegister();
-            toast.success(next ? 'Working location switched' : 'Working at Head Office');
+            toast.success(next ? t('Working location switched') : t('Working at Head Office'));
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to switch branch');
+            toast.error(err.response?.data?.message || t('Failed to switch branch'));
             fetchBranchContext();
         } finally {
             setSwitchingBranch(false);
@@ -800,7 +805,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
 
     const handleOpenRegister = () => guard(async () => {
         if (branchRequired && !openBranchId) {
-            toast.error('Select a branch before opening a register');
+            toast.error(t('Select a branch before opening a register'));
             return;
         }
         setSaving(true);
@@ -814,7 +819,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                 payment_account_id: registerAccountId || null,
                 opening_notes: openingNotes || null,
             }, { offline: { branchId: offlineLocationId } });
-            toast.success('Register opened successfully');
+            toast.success(t('Register opened successfully'));
             setShowOpenRegister(false);
             setOpeningFloat('');
             setOpeningNotes('');
@@ -826,7 +831,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                 setBranchRequired(true);
                 fetchBranchOptions();
             }
-            toast.error(err.response?.data?.message || 'Failed to open register');
+            toast.error(err.response?.data?.message || t('Failed to open register'));
         } finally {
             setSaving(false);
         }
@@ -839,14 +844,14 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                 closing_cash_count: parseFloat(closingCashCount) || 0,
                 closing_notes: closingNotes || null,
             }, { offline: { branchId: offlineLocationId } });
-            toast.success('Register closed successfully');
+            toast.success(t('Register closed successfully'));
             setShowCloseRegister(false);
             setClosingCashCount('');
             setClosingNotes('');
             setActiveRegister(null);
             fetchActiveRegister();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to close register');
+            toast.error(err.response?.data?.message || t('Failed to close register'));
         } finally {
             setSaving(false);
         }
@@ -862,7 +867,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                 contra_account_id: movementContraId || null,
                 reason: movementReason || null,
             }, { offline: { branchId: offlineLocationId } });
-            toast.success(movementType === 'PAYIN' ? 'Cash added to register' : 'Cash removed from register');
+            toast.success(movementType === 'PAYIN' ? t('Cash added to register') : t('Cash removed from register'));
             rotateRequestId();
             setShowMovement(false);
             setMovementAmount('');
@@ -870,7 +875,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
             setMovementType('PAYIN');
             fetchActiveRegister();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to add movement');
+            toast.error(err.response?.data?.message || t('Failed to add movement'));
         } finally {
             setSaving(false);
         }
@@ -880,7 +885,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
         setLoadingHistory(true);
         posApi.get('api/pos-registers')
             .then((res) => setRegisterHistory(res.data.data || []))
-            .catch(() => toast.error('Failed to load register history'))
+            .catch(() => toast.error(t('Failed to load register history')))
             .finally(() => setLoadingHistory(false));
     }, [toast]);
 
@@ -912,7 +917,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
     useEffect(() => {
         posApi.get('api/product-categories/search', { params: { limit: 200 } })
             .then((res) => setCategories(res.data.data || []))
-            .catch(() => toast.error('Failed to load categories'));
+            .catch(() => toast.error(t('Failed to load categories')));
     }, [toast]);
 
     // ─── Fetch browse products (paginated, category-filtered grid) ────────
@@ -969,7 +974,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                 setProductsLastPage(lastPage);
                 if (lastPage > 1) prefetchRemainingProducts(2, lastPage);
             })
-            .catch(() => toast.error('Failed to load products'))
+            .catch(() => toast.error(t('Failed to load products')))
             .finally(() => setLoadingProducts(false));
     }, [productQueryParams, prefetchRemainingProducts, toast]);
 
@@ -991,7 +996,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                 setProductsPage(nextPage);
                 setProductsLastPage(res.data.last_page || 1);
             })
-            .catch(() => toast.error('Failed to load more products'))
+            .catch(() => toast.error(t('Failed to load more products')))
             .finally(() => {
                 loadingMoreRef.current = false;
                 setLoadingMoreProducts(false);
@@ -1028,7 +1033,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
         setLoadingHolds(true);
         posApi.get('api/pos-holds')
             .then((res) => setHolds(res.data.data || []))
-            .catch(() => toast.error('Failed to load held sales'))
+            .catch(() => toast.error(t('Failed to load held sales')))
             .finally(() => setLoadingHolds(false));
     }, [toast]);
 
@@ -1068,7 +1073,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
     const addToCart = useCallback((product) => {
         const stock = getProductStock(product);
         if (product.track_stock && stock !== null && stock <= 0) {
-            toast.error(`${product.name} is out of stock`);
+            toast.error(t('{name} is out of stock', { name: product.name }));
             return;
         }
         const price = getProductPrice(product);
@@ -1183,7 +1188,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                     setSearchResults([]);
                     setShowSearchDropdown(false);
                 } else {
-                    toast.error(`${match.name} is out of stock`);
+                    toast.error(t('{name} is out of stock', { name: match.name }));
                 }
                 return;
             }
@@ -1222,7 +1227,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                 );
             } catch {
                 if (!cancelled) {
-                    toast.error('Could not start the camera scanner');
+                    toast.error(t('Could not start the camera scanner'));
                     setScannerOpen(false);
                 }
             }
@@ -1289,10 +1294,10 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                 setEnteredCodes((prev) => (prev.includes(code) ? prev : [...prev, code]));
                 setCodeInput('');
             } else {
-                setCodeError(res.data.data?.message || 'Invalid promotion code.');
+                setCodeError(res.data.data?.message || t('Invalid promotion code.'));
             }
         } catch (err) {
-            setCodeError(err.response?.data?.message || 'Invalid promotion code.');
+            setCodeError(err.response?.data?.message || t('Invalid promotion code.'));
         } finally {
             setApplyingCode(false);
         }
@@ -1325,7 +1330,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
     const cartColumns = useMemo(() => [
         {
             key: 'product',
-            label: 'Product',
+            label: t('Product'),
             className: 'text-left',
             cellClassName: 'text-left',
             render: (row) => {
@@ -1337,7 +1342,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             type="button"
                             onClick={() => setEditingItem(row)}
                             className="font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 hover:underline text-left"
-                            title="Click to edit price, discount, and notes"
+                            title={t('Click to edit price, discount, and notes')}
                         >
                             {row.product_name || '—'}
                         </button>
@@ -1363,7 +1368,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
         },
         {
             key: 'quantity',
-            label: 'Qty',
+            label: t('Qty'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '120px',
@@ -1402,7 +1407,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
         },
         {
             key: 'unit_price',
-            label: 'Price',
+            label: t('Price'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '110px',
@@ -1414,7 +1419,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
         },
         {
             key: 'line_total',
-            label: 'Subtotal',
+            label: t('Subtotal'),
             className: 'text-right',
             cellClassName: 'text-right',
             width: '110px',
@@ -1602,21 +1607,21 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
 
     const handleCheckout = () => guard(async () => {
         if (cart.length === 0) {
-            toast.error('Cart is empty');
+            toast.error(t('Cart is empty'));
             return;
         }
         if (!hasCompanyAccess && !currentBranchId) {
-            toast.error('Select a branch before completing the sale');
+            toast.error(t('Select a branch before completing the sale'));
             return;
         }
         if (hasStockErrors) {
-            toast.error('Some items have insufficient stock');
+            toast.error(t('Some items have insufficient stock'));
             return;
         }
         for (const row of cart) {
             const qty = parseFloat(row.quantity) || 0;
             if (qty <= 0) {
-                toast.error(`Quantity must be greater than 0 for ${row.product_name}`);
+                toast.error(t('Quantity must be greater than 0 for {name}', { name: row.product_name }));
                 return;
             }
         }
@@ -1711,10 +1716,10 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
             const changeGiven = (res.data.data?.payments || [])
                 .reduce((sum, p) => sum + (parseFloat(p.change_given) || 0), 0);
             toast.success(wasOffline
-                ? `Sale ${res.data.data.invoice_no} recorded offline — will sync when reconnected`
+                ? t('Sale {invoice} recorded offline — will sync when reconnected', { invoice: res.data.data.invoice_no })
                 : (changeGiven > 0
-                    ? `Sale completed — change due: ${formatCurrency(changeGiven, currencyCode)}`
-                    : 'Sale completed and invoice generated'));
+                    ? t('Sale completed — change due: {change}', { change: formatCurrency(changeGiven, currencyCode) })
+                    : t('Sale completed and invoice generated')));
             fetchActiveRegister();
 
             // Print receipt (thermal mode prints the roll receipt; the
@@ -1732,7 +1737,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                 } else if (thermalReceipt) {
                     setReceiptPreviewId(savedSaleId);
                 } else {
-                    printUrl(saleDocUrl(savedSaleId), 'Receipt');
+                    printUrl(saleDocUrl(savedSaleId), t('Receipt'));
                 }
             }
 
@@ -1740,7 +1745,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
             setShowCheckout(false);
             clearCart();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to complete sale');
+            toast.error(err.response?.data?.message || t('Failed to complete sale'));
         } finally {
             setSaving(false);
         }
@@ -1749,11 +1754,11 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
     // ─── Save as Draft (no stock deduction, no payment) ──────────────────
     const handleSaveAsDraft = () => guard(async () => {
         if (cart.length === 0) {
-            toast.error('Cart is empty');
+            toast.error(t('Cart is empty'));
             return;
         }
         if (!hasCompanyAccess && !currentBranchId) {
-            toast.error('Select a branch before saving the sale');
+            toast.error(t('Select a branch before saving the sale'));
             return;
         }
         setSaving(true);
@@ -1794,12 +1799,12 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                 },
             });
             toast.success(isOnline()
-                ? 'Sale saved as draft. No stock was deducted.'
+                ? t('Sale saved as draft. No stock was deducted.')
                 : 'Draft saved offline — will sync when reconnected.');
             rotateRequestId();
             clearCart();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save draft');
+            toast.error(err.response?.data?.message || t('Failed to save draft'));
         } finally {
             setSaving(false);
         }
@@ -1808,7 +1813,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
     // ─── Hold Sale (save cart snapshot to pos_holds table) ────────────────
     const handleHoldSale = () => guard(async () => {
         if (cart.length === 0) {
-            toast.error('Cart is empty');
+            toast.error(t('Cart is empty'));
             return;
         }
         setSaving(true);
@@ -1853,12 +1858,12 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                 },
             };
             await posApi.post('api/pos-holds', payload, { offline: { branchId: offlineLocationId } });
-            toast.success('Sale held successfully. Resume it later from the Held Sales list.');
+            toast.success(t('Sale held successfully. Resume it later from the Held Sales list.'));
             rotateRequestId();
             clearCart();
             fetchHoldsCount();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to hold sale');
+            toast.error(err.response?.data?.message || t('Failed to hold sale'));
         } finally {
             setSaving(false);
         }
@@ -1869,7 +1874,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
             const res = await posApi.get(`api/pos-holds/${holdId}`);
             const hold = res.data.data;
             if (!hold || !hold.cart_payload) {
-                toast.error('Could not load held sale data');
+                toast.error(t('Could not load held sale data'));
                 return;
             }
             const payload = hold.cart_payload;
@@ -1910,42 +1915,42 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
             } catch { /* resume still succeeded */ }
             setShowHoldsModal(false);
             fetchHoldsCount();
-            toast.success('Held sale resumed. Review and complete the transaction.');
+            toast.success(t('Held sale resumed. Review and complete the transaction.'));
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to resume held sale');
+            toast.error(err.response?.data?.message || t('Failed to resume held sale'));
         }
     };
 
     const handleDeleteHold = async (holdId) => {
-        if (!confirm('Delete this held sale? This cannot be undone.')) return;
+        if (!confirm(t('Delete this held sale? This cannot be undone.'))) return;
         try {
             await posApi.delete(`api/pos-holds/${holdId}`);
             setHolds((prev) => prev.filter((h) => h.id !== holdId));
             fetchHoldsCount();
-            toast.success('Held sale deleted');
+            toast.success(t('Held sale deleted'));
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete held sale');
+            toast.error(err.response?.data?.message || t('Failed to delete held sale'));
         }
     };
 
     // ─── Save as Due (completed sale, stock deducted, no payment) ─────────
     const handleSaveAsDue = () => guard(async () => {
         if (cart.length === 0) {
-            toast.error('Cart is empty');
+            toast.error(t('Cart is empty'));
             return;
         }
         if (!hasCompanyAccess && !currentBranchId) {
-            toast.error('Select a branch before completing the sale');
+            toast.error(t('Select a branch before completing the sale'));
             return;
         }
         if (hasStockErrors) {
-            toast.error('Some items have insufficient stock');
+            toast.error(t('Some items have insufficient stock'));
             return;
         }
         for (const row of cart) {
             const qty = parseFloat(row.quantity) || 0;
             if (qty <= 0) {
-                toast.error(`Quantity must be greater than 0 for ${row.product_name}`);
+                toast.error(t('Quantity must be greater than 0 for {name}', { name: row.product_name }));
                 return;
             }
         }
@@ -2026,8 +2031,8 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
             const savedSaleId = res.data.data.id;
             const wasOffline = !!res.data.data.offline;
             toast.success(wasOffline
-                ? `Due sale ${res.data.data.invoice_no} recorded offline — will sync when reconnected`
-                : 'Sale saved as due. Stock deducted, no payment collected.');
+                ? t('Due sale {invoice} recorded offline — will sync when reconnected', { invoice: res.data.data.invoice_no })
+                : t('Sale saved as due. Stock deducted, no payment collected.'));
             rotateRequestId();
             fetchActiveRegister();
             if (autoPrintReceipt) {
@@ -2043,7 +2048,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
             }
             clearCart();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save sale as due');
+            toast.error(err.response?.data?.message || t('Failed to save sale as due'));
         } finally {
             setSaving(false);
         }
@@ -2052,7 +2057,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
     // ─── Save as Quotation (no stock deduction) ───────────────────────────
     const handleSaveAsQuotation = () => guard(async () => {
         if (cart.length === 0) {
-            toast.error('Cart is empty');
+            toast.error(t('Cart is empty'));
             return;
         }
         setSaving(true);
@@ -2079,12 +2084,12 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
             };
             const res = await posApi.post('api/quotations', payload);
             const savedId = res.data.data.id;
-            toast.success('Quotation created successfully. No stock was deducted.');
+            toast.success(t('Quotation created successfully. No stock was deducted.'));
             rotateRequestId();
             printPdf(`api/quotations/${savedId}/pdf`);
             clearCart();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save quotation');
+            toast.error(err.response?.data?.message || t('Failed to save quotation'));
         } finally {
             setSaving(false);
         }
@@ -2093,7 +2098,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
     // ─── Save as Proforma (no stock deduction) ────────────────────────────
     const handleSaveAsProforma = () => guard(async () => {
         if (cart.length === 0) {
-            toast.error('Cart is empty');
+            toast.error(t('Cart is empty'));
             return;
         }
         setSaving(true);
@@ -2120,12 +2125,12 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
             };
             const res = await posApi.post('api/proformas', payload);
             const savedId = res.data.data.id;
-            toast.success('Proforma invoice created successfully. No stock was deducted.');
+            toast.success(t('Proforma invoice created successfully. No stock was deducted.'));
             rotateRequestId();
             printPdf(`api/proformas/${savedId}/pdf`);
             clearCart();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save proforma');
+            toast.error(err.response?.data?.message || t('Failed to save proforma'));
         } finally {
             setSaving(false);
         }
@@ -2173,14 +2178,14 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                     <button
                         onClick={onBack}
                         className="p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition flex-shrink-0"
-                        title="Back"
+                        title={t('Back')}
                     >
                         <ArrowRight className="w-5 h-5 rotate-180" />
                     </button>
                     <div className="min-w-0">
                         <h1 className="text-base sm:text-lg font-bold text-slate-800 dark:text-white flex items-center gap-2">
                             <ShoppingCart className="w-5 h-5 text-indigo-500 flex-shrink-0" />
-                            <span className="truncate">POS Terminal</span>
+                            <span className="truncate">{t('POS Terminal')}</span>
                         </h1>
                         <p className="text-xs text-slate-400 truncate">{invoiceNo}</p>
                     </div>
@@ -2193,7 +2198,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             value={saleDate}
                             onChange={(val) => setSaleDate(val)}
                             name="sale_date"
-                            placeholder="Select date"
+                            placeholder={t('Select date')}
                             buttonClassName="px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                         />
                     </div>
@@ -2203,34 +2208,34 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             onClick={() => setPriceType('retail')}
                             className={`px-3 py-1.5 rounded-md text-xs font-medium transition ${priceType === 'retail' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 dark:text-slate-400'}`}
                         >
-                            Retail
+                            {t('Retail')}
                         </button>
                         <button
                             onClick={() => setPriceType('wholesale')}
                             className={`px-3 py-1.5 rounded-md text-xs font-medium transition ${priceType === 'wholesale' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 dark:text-slate-400'}`}
                         >
-                            Wholesale
+                            {t('Wholesale')}
                         </button>
                     </div>
                     {/* Working location — decides which branch the sale posts to */}
                     {posBranchOptions.length > 0 && (
                         <div className="relative hidden sm:flex items-center">
-                            <MapPin className="absolute left-2.5 w-4 h-4 text-slate-400 pointer-events-none" />
+                            <MapPin className="absolute start-2.5 w-4 h-4 text-slate-400 pointer-events-none" />
                             <select
                                 value={currentBranchId === null ? (hasCompanyAccess ? '0' : '') : String(currentBranchId)}
                                 onChange={(e) => handleBranchSwitch(e.target.value)}
                                 disabled={switchingBranch}
-                                title="Sale location — the branch this sale posts to"
-                                className="pl-8 pr-6 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 appearance-none cursor-pointer disabled:opacity-50"
+                                title={t('Sale location — the branch this sale posts to')}
+                                className="ps-8 pe-6 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 appearance-none cursor-pointer disabled:opacity-50"
                             >
                                 {!hasCompanyAccess && currentBranchId === null && (
-                                    <option value="" disabled>Select branch…</option>
+                                    <option value="" disabled>{t('Select branch…')}</option>
                                 )}
                                 {posBranchOptions.map((b) => (
                                     <option key={b.id} value={String(b.id)}>{b.name}</option>
                                 ))}
                             </select>
-                            <ChevronDown className="absolute right-2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+                            <ChevronDown className="absolute end-2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
                         </div>
                     )}
                     {/* Divider */}
@@ -2244,8 +2249,8 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             outboxItems().then(setSyncQueue).catch(() => setSyncQueue([]));
                         }}
                         title={online
-                            ? 'Online — sales post immediately'
-                            : `Offline — selling from snapshot${snapshotAt ? ` taken ${new Date(snapshotAt).toLocaleString()}` : ''}`}
+                            ? t('Online — sales post immediately')
+                            : (snapshotAt ? t('Offline — selling from snapshot taken {time}', { time: new Date(snapshotAt).toLocaleString() }) : t('Offline — selling from snapshot'))}
                         className={`relative px-3 py-1.5 text-xs font-semibold rounded-lg border transition flex items-center gap-1.5 ${
                             online
                                 ? 'text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
@@ -2253,7 +2258,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                         }`}
                     >
                         {online ? <RefreshCw className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
-                        <span className="hidden sm:inline">{online ? 'Online' : 'Offline'}</span>
+                        <span className="hidden sm:inline">{online ? t('Online') : t('Offline')}</span>
                         {(outboxState.pending + outboxState.failed) > 0 && (
                             <span className={`absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center text-[10px] font-bold text-white rounded-full ${outboxState.failed ? 'bg-red-600' : 'bg-amber-500'}`}>
                                 {outboxState.pending + outboxState.failed}
@@ -2269,7 +2274,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                         className="relative px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition flex items-center gap-1.5"
                     >
                         <Pause className="w-4 h-4" />
-                        <span className="hidden sm:inline">Held Sales</span>
+                        <span className="hidden sm:inline">{t('Held Sales')}</span>
                         {holdsCount > 0 && (
                             <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center text-[10px] font-bold text-white bg-indigo-600 rounded-full">
                                 {holdsCount}
@@ -2289,14 +2294,14 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             <button
                                 onClick={() => setShowMovement(true)}
                                 className="px-2 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition"
-                                title="Cash In / Out"
+                                title={t('Cash In / Out')}
                             >
                                 <ArrowDownCircle className="w-4 h-4" />
                             </button>
                             <button
                                 onClick={() => setShowCloseRegister(true)}
                                 className="px-2 py-1.5 text-xs font-semibold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30 transition"
-                                title="Close Register"
+                                title={t('Close Register')}
                             >
                                 <Lock className="w-4 h-4" />
                             </button>
@@ -2307,7 +2312,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             className="px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition flex items-center gap-1.5"
                         >
                             <Unlock className="w-4 h-4" />
-                            <span className="hidden sm:inline">Open Register</span>
+                            <span className="hidden sm:inline">{t('Open Register')}</span>
                         </button>
                     )}
                     {/* Register History */}
@@ -2317,7 +2322,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             fetchRegisterHistory();
                         }}
                         className="px-2 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition"
-                        title="Register History"
+                        title={t('Register History')}
                     >
                         <History className="w-4 h-4" />
                     </button>
@@ -2325,7 +2330,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                     <button
                         onClick={() => setLocked(true)}
                         className="px-2 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition"
-                        title="Lock terminal"
+                        title={t('Lock terminal')}
                     >
                         <Lock className="w-4 h-4" />
                     </button>
@@ -2339,33 +2344,33 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                     {/* Search Bar + Dropdown */}
                     <div className="px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
                         <div className="relative" ref={searchContainerRef}>
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                            <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                             <input
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => handleSearch(e.target.value)}
                                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleScanSubmit(); } }}
                                 onFocus={() => { if (searchResults.length > 0) setShowSearchDropdown(true); }}
-                                placeholder="Search or scan barcode..."
-                                className="w-full pl-10 pr-16 py-2.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                placeholder={t('Search or scan barcode...')}
+                                className="w-full ps-10 pe-16 py-2.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                 autoFocus
                             />
                             <button
                                 type="button"
                                 onClick={() => setScannerOpen(true)}
-                                title="Scan with camera"
-                                className="absolute right-9 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-indigo-500"
+                                title={t('Scan with camera')}
+                                className="absolute end-9 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-indigo-500"
                             >
                                 <ScanBarcode className="w-4 h-4" />
                             </button>
                             {searching ? (
-                                <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                                <div className="absolute end-3 top-1/2 -translate-y-1/2">
                                     <Loader2 className="w-4 h-4 text-indigo-500 animate-spin" />
                                 </div>
                             ) : searchQuery ? (
                                 <button
                                     onClick={() => handleSearch('')}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                    className="absolute end-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                                 >
                                     <X className="w-4 h-4" />
                                 </button>
@@ -2380,7 +2385,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                         </div>
                                     ) : searchResults.length === 0 ? (
                                         <div className="py-6 text-center text-sm text-slate-400">
-                                            No products found for "{searchQuery}"
+                                            {t('No products found for "{query}"', { query: searchQuery })}
                                         </div>
                                     ) : (
                                         <>
@@ -2406,7 +2411,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                                 );
                                             })}
                                             <div className="px-3 py-1.5 border-t border-slate-100 dark:border-slate-700 text-[11px] text-slate-400">
-                                                {searchResults.length} result{searchResults.length !== 1 ? 's' : ''} for "{searchQuery}"
+                                                {searchResults.length === 1 ? t('1 result for "{query}"', { query: searchQuery }) : t('{count} results for "{query}"', { count: searchResults.length, query: searchQuery })}
                                             </div>
                                         </>
                                     )}
@@ -2420,7 +2425,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                     onClick={() => setSelectedCategory(null)}
                                     className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition ${!selectedCategory ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}`}
                                 >
-                                    All
+                                    {t('All')}
                                 </button>
                                 {categories.map((cat) => (
                                     <button
@@ -2441,7 +2446,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                             key={key}
                                             type="button"
                                             onClick={() => setCardSize(key)}
-                                            title={`${label} cards`}
+                                            title={t('{size} cards', { size: t(label) })}
                                             className={`px-2 py-1.5 transition ${cardSize === key ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
                                         >
                                             <Icon className="w-4 h-4" />
@@ -2465,7 +2470,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                         ) : products.length === 0 ? (
                             <div className="flex flex-col items-center justify-center py-20 text-slate-400">
                                 <Package className="w-12 h-12 mb-3 opacity-50" />
-                                <p className="text-sm">No products found</p>
+                                <p className="text-sm">{t('No products found')}</p>
                             </div>
                         ) : (
                             <>
@@ -2505,7 +2510,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                         <div className="flex items-center gap-2">
                             <ShoppingCart className="w-5 h-5 text-indigo-500" />
                             <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                                Current Order
+                                {t('Current Order')}
                             </h2>
                             <span className="px-2 py-0.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 rounded-full">
                                 {totals.itemCount}
@@ -2525,14 +2530,14 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                     <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
                         <div className="flex items-center gap-2 mb-2">
                             <User className="w-4 h-4 text-slate-400" />
-                            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Customer</span>
+                            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('Customer')}</span>
                         </div>
                         {online ? (
                             <CustomerSelect
                                 value={customerId}
                                 onChange={(val) => setCustomerId(val)}
                                 valueKey="id"
-                                placeholder="— Walk-in Customer —"
+                                placeholder={t('— Walk-in Customer —')}
                             />
                         ) : (
                             // Offline: the async picker hits the network — the
@@ -2542,7 +2547,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                 onChange={(e) => setCustomerId(e.target.value)}
                                 className="w-full px-3 py-2.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                             >
-                                <option value="">— Walk-in Customer —</option>
+                                <option value="">{t('— Walk-in Customer —')}</option>
                                 {offlineCustomers.map((c) => (
                                     <option key={c.id} value={c.id}>{c.name}{c.code ? ` (${c.code})` : ''}</option>
                                 ))}
@@ -2564,7 +2569,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                     )}
                                 </span>
                                 <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                                    {(customerLoyalty.current_balance || 0).toLocaleString()} pts
+                                    {t('{n} pts', { n: (customerLoyalty.current_balance || 0).toLocaleString() })}
                                     {customerLoyalty.cash_value != null && (
                                         <span className="text-slate-400"> ({formatCurrency(customerLoyalty.cash_value, currencyCode)})</span>
                                     )}
@@ -2618,8 +2623,8 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                         onChange={(e) => setInvoiceDiscountType(e.target.value)}
                                         className="px-1.5 py-1 text-xs border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                                     >
-                                        <option value="NONE">None</option>
-                                        <option value="FIXED">Fixed</option>
+                                        <option value="NONE">{t('None')}</option>
+                                        <option value="FIXED">{t('Fixed')}</option>
                                         <option value="PERCENTAGE">%</option>
                                     </select>
                                     <input
@@ -2649,9 +2654,9 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                     }}
                                     className="w-40 px-2 py-1 text-xs border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                                 >
-                                    <option value="">None</option>
-                                    {taxRates.map((t) => (
-                                        <option key={t.id} value={String(t.id)}>{t.name} ({t.rate}%)</option>
+                                    <option value="">{t('None')}</option>
+                                    {taxRates.map((rate) => (
+                                        <option key={rate.id} value={String(rate.id)}>{rate.name} ({rate.rate}%)</option>
                                     ))}
                                 </select>
                             </div>
@@ -2664,7 +2669,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                             value={codeInput}
                                             onChange={(e) => { setCodeInput(e.target.value.toUpperCase()); setCodeError(''); }}
                                             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyPromoCode(); } }}
-                                            placeholder="Promo code"
+                                            placeholder={t('Promo code')}
                                             className="flex-1 min-w-0 px-2 py-1 text-xs border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 uppercase focus:outline-none focus:ring-1 focus:ring-indigo-500"
                                         />
                                         <button
@@ -2673,7 +2678,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                             disabled={applyingCode || !codeInput.trim()}
                                             className="px-2 py-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded hover:bg-indigo-100 dark:hover:bg-indigo-900/50 disabled:opacity-50 transition"
                                         >
-                                            {applyingCode ? '…' : 'Apply'}
+                                            {applyingCode ? '…' : t('Apply')}
                                         </button>
                                         {maxRedeemablePoints > 0 && loyaltyData?.program?.is_active && (
                                             <button
@@ -2681,7 +2686,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                                 onClick={() => { setPointsInput(String(pointsToRedeem || '')); setShowPointsModal(true); }}
                                                 className="px-2 py-1 text-xs font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded hover:bg-amber-100 dark:hover:bg-amber-900/30 transition whitespace-nowrap"
                                             >
-                                                {(customerLoyalty?.current_balance || 0).toLocaleString()} pts
+                                                {t('{n} pts', { n: (customerLoyalty?.current_balance || 0).toLocaleString() })}
                                             </button>
                                         )}
                                     </div>
@@ -2698,7 +2703,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                             ))}
                                             {pointsToRedeem > 0 && (
                                                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">
-                                                    {pointsToRedeem.toLocaleString()} pts
+                                                    {t('{n} pts', { n: pointsToRedeem.toLocaleString() })}
                                                     <button type="button" onClick={() => setPointsToRedeem(0)} className="hover:text-red-500">
                                                         <X className="w-2.5 h-2.5" />
                                                     </button>
@@ -2710,12 +2715,12 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             )}
                             {/* Subtotal */}
                             <div className="flex items-center justify-between">
-                                <span className="text-xs text-slate-500 dark:text-slate-400">Subtotal</span>
+                                <span className="text-xs text-slate-500 dark:text-slate-400">{t('Subtotal')}</span>
                                 <span className="text-xs text-slate-600 dark:text-slate-300">{formatCurrency(totals.grossSubtotal, currencyCode)}</span>
                             </div>
                             {totals.discountTotal > 0 && (
                                 <div className="flex items-center justify-between">
-                                    <span className="text-xs text-slate-500 dark:text-slate-400">Line Discount</span>
+                                    <span className="text-xs text-slate-500 dark:text-slate-400">{t('Line Discount')}</span>
                                     <span className="text-xs text-red-500">-{formatCurrency(totals.discountTotal, currencyCode)}</span>
                                 </div>
                             )}
@@ -2729,32 +2734,32 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             ))}
                             {totals.loyaltyDiscountTotal > 0 && (
                                 <div className="flex items-center justify-between">
-                                    <span className="text-xs text-amber-600 dark:text-amber-400">Points ({totals.pointsRedeemed.toLocaleString()})</span>
+                                    <span className="text-xs text-amber-600 dark:text-amber-400">{t('Points ({n})', { n: totals.pointsRedeemed.toLocaleString() })}</span>
                                     <span className="text-xs text-amber-600 dark:text-amber-400">-{formatCurrency(totals.loyaltyDiscountTotal, currencyCode)}</span>
                                 </div>
                             )}
                             {totals.invoiceDiscountAmount > 0 && (
                                 <div className="flex items-center justify-between">
-                                    <span className="text-xs text-slate-500 dark:text-slate-400">Invoice Discount</span>
+                                    <span className="text-xs text-slate-500 dark:text-slate-400">{t('Invoice Discount')}</span>
                                     <span className="text-xs text-red-500">-{formatCurrency(totals.invoiceDiscountAmount, currencyCode)}</span>
                                 </div>
                             )}
                             {totals.orderTaxAmount > 0 && (
                                 <div className="flex items-center justify-between">
-                                    <span className="text-xs text-slate-500 dark:text-slate-400">Tax</span>
+                                    <span className="text-xs text-slate-500 dark:text-slate-400">{t('Tax')}</span>
                                     <span className="text-xs text-slate-600 dark:text-slate-300">{formatCurrency(totals.orderTaxAmount, currencyCode)}</span>
                                 </div>
                             )}
                             {/* Grand Total */}
                             <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
-                                <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Total</span>
+                                <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{t('Total')}</span>
                                 <span className="text-lg font-bold text-indigo-600 dark:text-indigo-400">
                                     {formatCurrency(totals.grandTotal, currencyCode)}
                                 </span>
                             </div>
                             {loyaltyEnabled && totals.pointsEarned > 0 && (
                                 <div className="text-right text-[10px] text-amber-600 dark:text-amber-400 -mt-1">
-                                    Earns {totals.pointsEarned.toLocaleString()} loyalty points
+                                    {t('Earns {n} loyalty points', { n: totals.pointsEarned.toLocaleString() })}
                                 </div>
                             )}
                             {/* Action Buttons */}
@@ -2765,7 +2770,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                     className="py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center justify-center gap-1.5"
                                 >
                                     <Pause className="w-4 h-4" />
-                                    Hold
+                                    {t('Hold')}
                                 </button>
                                 <button
                                     onClick={handleSaveAsDueClick}
@@ -2773,7 +2778,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                     className="py-2.5 text-xs font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/30 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center justify-center gap-1.5"
                                 >
                                     <Clock className="w-4 h-4" />
-                                    Sales Due
+                                    {t('Sales Due')}
                                 </button>
                                 <button
                                     onClick={handleSaveAsQuotation}
@@ -2781,7 +2786,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                     className="py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center justify-center gap-1.5"
                                 >
                                     <FileText className="w-4 h-4" />
-                                    Make Quotation
+                                    {t('Make Quotation')}
                                 </button>
                                 <button
                                     onClick={handleSaveAsProforma}
@@ -2789,7 +2794,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                     className="py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center justify-center gap-1.5"
                                 >
                                     <FileText className="w-4 h-4" />
-                                    Make Proforma
+                                    {t('Make Proforma')}
                                 </button>
                                 <button
                                     onClick={handleSaveAsDraft}
@@ -2797,16 +2802,16 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                     className="py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center justify-center gap-1.5"
                                 >
                                     <FileText className="w-4 h-4" />
-                                    Save Draft
+                                    {t('Save Draft')}
                                 </button>
                                 <button
                                     onClick={handleCheckoutClick}
                                     disabled={hasStockErrors || saving || !activeRegister}
                                     className="py-2.5 text-xs font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center justify-center gap-1.5"
-                                    title={!activeRegister ? 'Open a register first to checkout' : ''}
+                                    title={!activeRegister ? t('Open a register first to checkout') : ''}
                                 >
                                     <CreditCard className="w-4 h-4" />
-                                    Checkout · {formatCurrency(totals.grandTotal, currencyCode)}
+                                    {t('Checkout')} · {formatCurrency(totals.grandTotal, currencyCode)}
                                 </button>
                             </div>
                         </div>
@@ -2825,7 +2830,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                     }`}
                 >
                     <Package className="w-4 h-4" />
-                    Products
+                    {t('Products')}
                 </button>
                 <button
                     onClick={() => setMobileView('cart')}
@@ -2836,7 +2841,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                     }`}
                 >
                     <ShoppingCart className="w-4 h-4" />
-                    Cart
+                    {t('Cart')}
                     {totals.itemCount > 0 && (
                         <span className="min-w-[18px] h-[18px] px-1 flex items-center justify-center text-[10px] font-bold text-white bg-indigo-600 rounded-full">
                             {totals.itemCount}
@@ -2856,7 +2861,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
                             <h3 className="text-lg font-semibold text-slate-800 dark:text-white flex items-center gap-2">
                                 <CreditCard className="w-5 h-5 text-indigo-500" />
-                                Payment
+                                {t('Payment')}
                             </h3>
                             <button
                                 onClick={() => setShowCheckout(false)}
@@ -2870,7 +2875,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                         <div className="px-6 py-5 space-y-4">
                             {/* Total Due */}
                             <div className="text-center py-4 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl">
-                                <p className="text-xs text-slate-500 dark:text-slate-400">Total Due</p>
+                                <p className="text-xs text-slate-500 dark:text-slate-400">{t('Total Due')}</p>
                                 <p className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">
                                     {formatCurrency(totals.grandTotal, currencyCode)}
                                 </p>
@@ -2879,7 +2884,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             {/* Payment Method */}
                             <div>
                                 <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-2">
-                                    Payment Method
+                                    {t('Payment Method')}
                                 </label>
                                 <div className="grid grid-cols-2 gap-2">
                                     {PAYMENT_METHODS
@@ -2900,7 +2905,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                                 className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm transition ${paymentMethod === m.value ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-medium' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300'}`}
                                             >
                                                 <Icon className="w-4 h-4" />
-                                                {m.label}{creditHint}
+                                                {t(m.label)}{creditHint}
                                             </button>
                                         );
                                     })}
@@ -2918,7 +2923,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                         onChange={(e) => setPaymentAccountId(e.target.value)}
                                         className="w-full px-3 py-2.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                     >
-                                        <option value="">None — link later</option>
+                                        <option value="">{t('None — link later')}</option>
                                         {paymentAccounts.map((a) => (
                                             <option key={a.id} value={a.id}>{a.account_number} — {a.name}</option>
                                         ))}
@@ -2929,7 +2934,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             {/* Amount Received */}
                             <div>
                                 <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-1">
-                                    Amount Received
+                                    {t('Amount Received')}
                                 </label>
                                 <input
                                     type="number"
@@ -2947,7 +2952,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                         onClick={() => setPaymentAmount(toFixed(totals.grandTotal))}
                                         className="flex-1 py-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition"
                                     >
-                                        Exact
+                                        {t('Exact')}
                                     </button>
                                     {[100, 200, 500].map((amt) => (
                                         <button
@@ -2964,7 +2969,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             {/* Change Due */}
                             {changeDue > 0 && (
                                 <div className="flex items-center justify-between p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg">
-                                    <span className="text-sm text-emerald-700 dark:text-emerald-400 font-medium">Change Due</span>
+                                    <span className="text-sm text-emerald-700 dark:text-emerald-400 font-medium">{t('Change Due')}</span>
                                     <span className="text-lg font-bold text-emerald-700 dark:text-emerald-400">
                                         {formatCurrency(changeDue, currencyCode)}
                                     </span>
@@ -2981,14 +2986,14 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             {/* Notes */}
                             <div>
                                 <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-1">
-                                    Notes (optional)
+                                    {t('Notes (optional)')}
                                 </label>
                                 <input
                                     type="text"
                                     value={notes}
                                     onChange={(e) => setNotes(e.target.value)}
                                     className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                    placeholder="Add a note..."
+                                    placeholder={t('Add a note...')}
                                 />
                             </div>
                         </div>
@@ -2999,7 +3004,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                 onClick={() => setShowCheckout(false)}
                                 className="flex-1 py-2.5 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 onClick={() => handleCheckout()}
@@ -3033,7 +3038,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
                             <h3 className="text-lg font-semibold text-slate-800 dark:text-white flex items-center gap-2">
                                 <Pause className="w-5 h-5 text-indigo-500" />
-                                Held Sales
+                                {t('Held Sales')}
                                 {holdsCount > 0 && (
                                     <span className="px-2 py-0.5 text-xs font-bold text-white bg-indigo-600 rounded-full">
                                         {holdsCount}
@@ -3052,13 +3057,13 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             {loadingHolds ? (
                                 <div className="flex items-center justify-center py-10 text-slate-400">
                                     <Loader2 className="w-6 h-6 animate-spin mr-2" />
-                                    Loading held sales...
+                                    {t('Loading held sales...')}
                                 </div>
                             ) : holds.length === 0 ? (
                                 <div className="flex flex-col items-center justify-center py-10 text-slate-400">
                                     <Pause className="w-10 h-10 mb-3 opacity-30" />
-                                    <p className="text-sm">No held sales</p>
-                                    <p className="text-xs mt-1">Hold a sale to save it for later</p>
+                                    <p className="text-sm">{t('No held sales')}</p>
+                                    <p className="text-xs mt-1">{t('Hold a sale to save it for later')}</p>
                                 </div>
                             ) : (
                                 <div className="space-y-2">
@@ -3073,11 +3078,11 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                                         {hold.hold_reference}
                                                     </span>
                                                     <span className="text-xs text-slate-400">
-                                                        {hold.item_count} item{hold.item_count !== 1 ? 's' : ''}
+                                                        {hold.item_count === 1 ? t('1 item') : t('{count} items', { count: hold.item_count })}
                                                     </span>
                                                 </div>
                                                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                                                    {hold.customer_name || hold.customer?.name || 'Walk-in Customer'}
+                                                    {hold.customer_name || hold.customer?.name || t('Walk-in Customer')}
                                                     {' · '}
                                                     {hold.sale_date}
                                                 </p>
@@ -3096,7 +3101,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                                 <button
                                                     onClick={() => handleDeleteHold(hold.id)}
                                                     className="p-1.5 text-slate-400 hover:text-red-500 transition"
-                                                    title="Delete"
+                                                    title={t('Delete')}
                                                 >
                                                     <Trash2 className="w-4 h-4" />
                                                 </button>
@@ -3119,7 +3124,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
                             <h3 className="text-lg font-semibold text-slate-800 dark:text-white flex items-center gap-2">
                                 <Unlock className="w-5 h-5 text-indigo-500" />
-                                Open Register
+                                {t('Open Register')}
                             </h3>
                             {activeRegister && (
                                 <button onClick={() => setShowOpenRegister(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
@@ -3130,27 +3135,27 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                         <div className="p-6 space-y-4">
                             {!activeRegister && (
                                 <p className="text-sm text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-3">
-                                    You need to open a register before you can process sales. Please enter an opening float to begin your shift.
+                                    {t('You need to open a register before you can process sales. Please enter an opening float to begin your shift.')}
                                 </p>
                             )}
                             {branchRequired && (
                                 <div>
-                                    <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Branch (Location) <span className="text-red-500">*</span></label>
+                                    <label className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('Branch (Location)')} <span className="text-red-500">*</span></label>
                                     <select
                                         value={openBranchId}
                                         onChange={(e) => setOpenBranchId(e.target.value)}
                                         className="w-full mt-1.5 px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                     >
-                                        <option value="">Select branch...</option>
+                                        <option value="">{t('Select branch...')}</option>
                                         {branchOptions.map((b) => (
                                             <option key={b.id} value={b.id}>{b.name}</option>
                                         ))}
                                     </select>
-                                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">A register always runs at a specific branch.</p>
+                                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{t('A register always runs at a specific branch.')}</p>
                                 </div>
                             )}
                             <div>
-                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Opening Float (Cash)</label>
+                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('Opening Float (Cash)')}</label>
                                 <input
                                     type="number"
                                     step="0.01"
@@ -3163,13 +3168,13 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             </div>
                             {paymentAccounts.length > 0 && (
                                 <div>
-                                    <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Payment Account</label>
+                                    <label className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('Payment Account')}</label>
                                     <select
                                         value={registerAccountId}
                                         onChange={(e) => setRegisterAccountId(e.target.value)}
                                         className="w-full mt-1.5 px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                     >
-                                        <option value="">Default cash account</option>
+                                        <option value="">{t('Default cash account')}</option>
                                         {paymentAccounts.map((a) => (
                                             <option key={a.id} value={a.id}>{a.account_number} — {a.name}</option>
                                         ))}
@@ -3177,12 +3182,12 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                 </div>
                             )}
                             <div>
-                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Notes (optional)</label>
+                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('Notes (optional)')}</label>
                                 <textarea
                                     value={openingNotes}
                                     onChange={(e) => setOpeningNotes(e.target.value)}
                                     rows={2}
-                                    placeholder="Opening notes..."
+                                    placeholder={t('Opening notes...')}
                                     className="w-full mt-1.5 px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                 />
                             </div>
@@ -3190,7 +3195,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                         <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
                             {activeRegister && (
                                 <button onClick={() => setShowOpenRegister(false)} className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition">
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                             )}
                             <button
@@ -3198,7 +3203,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                 disabled={saving}
                                 className="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition"
                             >
-                                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Open Register'}
+                                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : t('Open Register')}
                             </button>
                         </div>
                     </div>
@@ -3214,7 +3219,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
                             <h3 className="text-lg font-semibold text-slate-800 dark:text-white flex items-center gap-2">
                                 <Lock className="w-5 h-5 text-red-500" />
-                                Close Register
+                                {t('Close Register')}
                             </h3>
                             <button onClick={() => setShowCloseRegister(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                                 <X className="w-5 h-5" />
@@ -3223,32 +3228,32 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                         <div className="p-6 space-y-3">
                             <div className="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-3 space-y-1.5 text-xs">
                                 <div className="flex justify-between">
-                                    <span className="text-slate-500 dark:text-slate-400">Register</span>
+                                    <span className="text-slate-500 dark:text-slate-400">{t('Register')}</span>
                                     <span className="font-semibold text-slate-700 dark:text-slate-200">{activeRegister.register_no}</span>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-slate-500 dark:text-slate-400">Opening Float</span>
+                                    <span className="text-slate-500 dark:text-slate-400">{t('Opening Float')}</span>
                                     <span className="text-slate-700 dark:text-slate-200">{formatCurrency(registerSummary?.openingFloat || 0, currencyCode)}</span>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-slate-500 dark:text-slate-400">Cash Sales</span>
+                                    <span className="text-slate-500 dark:text-slate-400">{t('Cash Sales')}</span>
                                     <span className="text-slate-700 dark:text-slate-200">{formatCurrency(registerSummary?.totalCashSales || 0, currencyCode)}</span>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-slate-500 dark:text-slate-400">Pay-ins</span>
+                                    <span className="text-slate-500 dark:text-slate-400">{t('Pay-ins')}</span>
                                     <span className="text-green-600">+{formatCurrency(registerSummary?.totalPayins || 0, currencyCode)}</span>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-slate-500 dark:text-slate-400">Payouts</span>
+                                    <span className="text-slate-500 dark:text-slate-400">{t('Payouts')}</span>
                                     <span className="text-red-500">-{formatCurrency(registerSummary?.totalPayouts || 0, currencyCode)}</span>
                                 </div>
                                 <div className="flex justify-between pt-1.5 border-t border-slate-200 dark:border-slate-700">
-                                    <span className="font-semibold text-slate-700 dark:text-slate-200">Expected Cash</span>
+                                    <span className="font-semibold text-slate-700 dark:text-slate-200">{t('Expected Cash')}</span>
                                     <span className="font-bold text-indigo-600 dark:text-indigo-400">{formatCurrency(registerSummary?.expectedCash || 0, currencyCode)}</span>
                                 </div>
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Counted Cash</label>
+                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('Counted Cash')}</label>
                                 <input
                                     type="number"
                                     step="0.01"
@@ -3261,31 +3266,31 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             </div>
                             {closingCashCount !== '' && (
                                 <div className={`flex justify-between text-sm font-semibold px-1 ${closingVariance === 0 ? 'text-slate-600 dark:text-slate-300' : closingVariance > 0 ? 'text-green-600' : 'text-red-500'}`}>
-                                    <span>Variance</span>
+                                    <span>{t('Variance')}</span>
                                     <span>{closingVariance > 0 ? '+' : ''}{formatCurrency(closingVariance, currencyCode)}</span>
                                 </div>
                             )}
                             <div>
-                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Closing Notes (optional)</label>
+                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('Closing Notes (optional)')}</label>
                                 <textarea
                                     value={closingNotes}
                                     onChange={(e) => setClosingNotes(e.target.value)}
                                     rows={2}
-                                    placeholder="Closing notes..."
+                                    placeholder={t('Closing notes...')}
                                     className="w-full mt-1.5 px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                 />
                             </div>
                         </div>
                         <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
                             <button onClick={() => setShowCloseRegister(false)} className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition">
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 onClick={handleCloseRegister}
                                 disabled={saving || closingCashCount === ''}
                                 className="px-4 py-2 text-sm font-semibold text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 transition"
                             >
-                                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Close Register'}
+                                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : t('Close Register')}
                             </button>
                         </div>
                     </div>
@@ -3301,7 +3306,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
                             <h3 className="text-lg font-semibold text-slate-800 dark:text-white flex items-center gap-2">
                                 <ArrowDownCircle className="w-5 h-5 text-indigo-500" />
-                                Cash In / Out
+                                {t('Cash In / Out')}
                             </h3>
                             <button onClick={() => setShowMovement(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                                 <X className="w-5 h-5" />
@@ -3314,18 +3319,18 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                     className={`flex-1 py-3 rounded-lg border text-sm font-semibold transition flex items-center justify-center gap-2 ${movementType === 'PAYIN' ? 'bg-green-600 text-white border-green-600' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}`}
                                 >
                                     <ArrowDownCircle className="w-4 h-4" />
-                                    Cash In
+                                    {t('Cash In')}
                                 </button>
                                 <button
                                     onClick={() => setMovementType('PAYOUT')}
                                     className={`flex-1 py-3 rounded-lg border text-sm font-semibold transition flex items-center justify-center gap-2 ${movementType === 'PAYOUT' ? 'bg-red-600 text-white border-red-600' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}`}
                                 >
                                     <ArrowUpCircle className="w-4 h-4" />
-                                    Cash Out
+                                    {t('Cash Out')}
                                 </button>
                             </div>
                             <div>
-                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Amount</label>
+                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('Amount')}</label>
                                 <input
                                     type="number"
                                     step="0.01"
@@ -3339,14 +3344,14 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             {allAccounts.length > 0 && (
                                 <div>
                                     <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                                        Contra Account (optional — {movementType === 'PAYIN' ? 'where the cash came from' : 'what the cash was spent on'})
+                                        {t('Contra Account (optional — {kind})', { kind: movementType === 'PAYIN' ? t('where the cash came from') : t('what the cash was spent on') })}
                                     </label>
                                     <select
                                         value={movementContraId}
                                         onChange={(e) => setMovementContraId(e.target.value)}
                                         className="w-full mt-1.5 px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                     >
-                                        <option value="">Auto (Owner's Equity)</option>
+                                        <option value="">{t("Auto (Owner's Equity)")}</option>
                                         {allAccounts.filter((a) => !String(a.account_sub_type || '').endsWith('_group') && a.is_active !== false).map((a) => (
                                             <option key={a.id} value={a.id}>{a.account_number} — {a.name}</option>
                                         ))}
@@ -3354,26 +3359,26 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                 </div>
                             )}
                             <div>
-                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Reason (optional)</label>
+                                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('Reason (optional)')}</label>
                                 <input
                                     type="text"
                                     value={movementReason}
                                     onChange={(e) => setMovementReason(e.target.value)}
-                                    placeholder="e.g. Petty cash, cash drop..."
+                                    placeholder={t('e.g. Petty cash, cash drop...')}
                                     className="w-full mt-1.5 px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                 />
                             </div>
                         </div>
                         <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
                             <button onClick={() => setShowMovement(false)} className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition">
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 onClick={handleAddMovement}
                                 disabled={saving || !movementAmount}
                                 className={`px-4 py-2 text-sm font-semibold text-white rounded-lg disabled:opacity-50 transition ${movementType === 'PAYIN' ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700'}`}
                             >
-                                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : (movementType === 'PAYIN' ? 'Add Cash' : 'Remove Cash')}
+                                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : (movementType === 'PAYIN' ? t('Add Cash') : t('Remove Cash'))}
                             </button>
                         </div>
                     </div>
@@ -3389,7 +3394,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
                             <h3 className="text-lg font-semibold text-slate-800 dark:text-white flex items-center gap-2">
                                 <History className="w-5 h-5 text-indigo-500" />
-                                Register History
+                                {t('Register History')}
                             </h3>
                             <button onClick={() => setShowRegisterHistory(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                                 <X className="w-5 h-5" />
@@ -3399,12 +3404,12 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             {loadingHistory ? (
                                 <div className="flex items-center justify-center py-10 text-slate-400">
                                     <Loader2 className="w-6 h-6 animate-spin mr-2" />
-                                    Loading...
+                                    {t('Loading...')}
                                 </div>
                             ) : registerHistory.length === 0 ? (
                                 <div className="flex flex-col items-center justify-center py-10 text-slate-400">
                                     <History className="w-10 h-10 mb-3 opacity-30" />
-                                    <p className="text-sm">No register history</p>
+                                    <p className="text-sm">{t('No register history')}</p>
                                 </div>
                             ) : (
                                 <div className="space-y-2">
@@ -3414,7 +3419,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                                 <div className="flex items-center gap-2">
                                                     <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{reg.register_no}</span>
                                                     <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full ${reg.status === 'OPEN' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400'}`}>
-                                                        {reg.status}
+                                                        {t(reg.status)}
                                                     </span>
                                                 </div>
                                                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -3423,15 +3428,15 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                             </div>
                                             <div className="flex items-center gap-4 ml-3 text-xs">
                                                 <div className="text-right">
-                                                    <p className="text-slate-400">Opening</p>
+                                                    <p className="text-slate-400">{t('Opening')}</p>
                                                     <p className="font-semibold text-slate-700 dark:text-slate-200">{formatCurrency(parseFloat(reg.opening_float) || 0, currencyCode)}</p>
                                                 </div>
                                                 <div className="text-right">
-                                                    <p className="text-slate-400">Expected</p>
+                                                    <p className="text-slate-400">{t('Expected')}</p>
                                                     <p className="font-semibold text-slate-700 dark:text-slate-200">{reg.expected_cash ? formatCurrency(parseFloat(reg.expected_cash), currencyCode) : '—'}</p>
                                                 </div>
                                                 <div className="text-right">
-                                                    <p className="text-slate-400">Variance</p>
+                                                    <p className="text-slate-400">{t('Variance')}</p>
                                                     <p className={`font-semibold ${reg.variance === null ? 'text-slate-400' : parseFloat(reg.variance) === 0 ? 'text-slate-700 dark:text-slate-200' : parseFloat(reg.variance) > 0 ? 'text-green-600' : 'text-red-500'}`}>
                                                         {reg.variance === null ? '—' : (parseFloat(reg.variance) > 0 ? '+' : '') + formatCurrency(parseFloat(reg.variance), currencyCode)}
                                                     </p>
@@ -3447,16 +3452,16 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
             )}
 
             {shortExpiryWarning && (
-                <Modal isOpen={true} onClose={() => { setShortExpiryWarning(null); setPendingAction(null); }} title="Short-Expiry Product Warning" size="md">
+                <Modal isOpen={true} onClose={() => { setShortExpiryWarning(null); setPendingAction(null); }} title={t('Short-Expiry Product Warning')} size="md">
                     <div className="space-y-4">
                         <div className="flex items-start gap-3 p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
                             <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
                             <div>
                                 <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
-                                    You are about to sell short-expiry products
+                                    {t('You are about to sell short-expiry products')}
                                 </p>
                                 <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                                    The following items draw from batches expiring within 30 days. Please verify before proceeding.
+                                    {t('The following items draw from batches expiring within 30 days. Please verify before proceeding.')}
                                 </p>
                             </div>
                         </div>
@@ -3470,7 +3475,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                         </p>
                                     </div>
                                     <span className="text-xs font-medium text-amber-700 dark:text-amber-400 px-2 py-1 rounded-full bg-amber-100 dark:bg-amber-900/30">
-                                        {item.days_left < 0 ? `Expired: ${item.expiry_date}` : item.days_left === 0 ? 'Expires today' : `${item.days_left}d left (${item.expiry_date})`}
+                                        {item.days_left < 0 ? t('Expired: {date}', { date: item.expiry_date }) : item.days_left === 0 ? t('Expires today') : t('{days}d left ({date})', { days: item.days_left, date: item.expiry_date })}
                                     </span>
                                 </div>
                             ))}
@@ -3481,7 +3486,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                 onClick={() => { setShortExpiryWarning(null); setPendingAction(null); }}
                                 className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 bg-transparent border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 type="button"
@@ -3494,7 +3499,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                 className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700 transition"
                             >
                                 <AlertTriangle className="w-4 h-4" />
-                                Confirm Sale
+                                {t('Confirm Sale')}
                             </button>
                         </div>
                     </div>
@@ -3502,10 +3507,10 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
             )}
 
             {scannerOpen && (
-                <Modal isOpen={true} onClose={() => setScannerOpen(false)} title="Scan Barcode" size="md">
+                <Modal isOpen={true} onClose={() => setScannerOpen(false)} title={t('Scan Barcode')} size="md">
                     <div className="space-y-3">
                         <p className="text-sm text-slate-500 dark:text-slate-400">
-                            Point the camera at a product barcode — the item is added to the cart on a successful scan.
+                            {t('Point the camera at a product barcode — the item is added to the cart on a successful scan.')}
                         </p>
                         <div id="pos-camera-scanner" className="w-full rounded-lg overflow-hidden bg-slate-900" style={{ minHeight: '280px' }} />
                     </div>
@@ -3519,11 +3524,11 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                         <div className="mx-auto w-14 h-14 rounded-full bg-indigo-100 dark:bg-indigo-900/40 flex items-center justify-center mb-4">
                             <Lock className="w-7 h-7 text-indigo-600 dark:text-indigo-400" />
                         </div>
-                        <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Terminal Locked</h2>
+                        <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">{t('Terminal Locked')}</h2>
                         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                             {unlockedOnce
-                                ? 'Enter your password to resume this session.'
-                                : 'Enter your password to access the POS terminal.'}
+                                ? t('Enter your password to resume this session.')
+                                : t('Enter your password to access the POS terminal.')}
                         </p>
                         <form
                             onSubmit={(e) => { e.preventDefault(); handleUnlock(); }}
@@ -3533,7 +3538,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                 type="password"
                                 value={unlockPassword}
                                 onChange={(e) => setUnlockPassword(e.target.value)}
-                                placeholder="Password"
+                                placeholder={t('Password')}
                                 autoFocus
                                 autoComplete="current-password"
                                 className="w-full px-4 py-2.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -3549,7 +3554,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                 {unlocking
                                     ? <Loader2 className="w-4 h-4 animate-spin" />
                                     : <Unlock className="w-4 h-4" />}
-                                {unlocking ? 'Verifying…' : 'Unlock Terminal'}
+                                {unlocking ? t('Verifying…') : t('Unlock Terminal')}
                             </button>
                         </form>
                     </div>
@@ -3564,18 +3569,18 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
             />
 
             {/* ─── Sync Queue Modal ─── */}
-            <Modal isOpen={showSyncModal} onClose={() => setShowSyncModal(false)} title="Offline Sync Queue" size="lg">
+            <Modal isOpen={showSyncModal} onClose={() => setShowSyncModal(false)} title={t('Offline Sync Queue')} size="lg">
                 <div className="space-y-2">
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Sales recorded while offline sync automatically when the connection returns.
-                        Snapshot: {snapshotAt ? new Date(snapshotAt).toLocaleString() : 'none yet'}.
+                        {t('Sales recorded while offline sync automatically when the connection returns.')}
+                        {t('Snapshot: {time}', { time: snapshotAt ? new Date(snapshotAt).toLocaleString() : t('none yet') })}.
                         {outboxState.failed > 0 && (
-                            <span className="text-red-600 dark:text-red-400 font-medium"> {outboxState.failed} item(s) need review.</span>
+                            <span className="text-red-600 dark:text-red-400 font-medium"> {t('{count} item(s) need review.', { count: outboxState.failed })}</span>
                         )}
                     </p>
                     <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
                         {syncQueue.length === 0 && (
-                            <p className="py-8 text-center text-sm text-slate-400">Queue is empty.</p>
+                            <p className="py-8 text-center text-sm text-slate-400">{t('Queue is empty.')}</p>
                         )}
                         {syncQueue.map((item) => (
                             <div key={item.seq} className="py-2.5 flex items-center gap-3">
@@ -3611,7 +3616,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                                 ref: item.result?.invoice_no || item.offline_ref,
                                             })}
                                             className="p-1.5 text-slate-400 hover:text-indigo-500"
-                                            title="Receipt"
+                                            title={t('Receipt')}
                                         >
                                             <Receipt className="w-4 h-4" />
                                         </button>
@@ -3622,13 +3627,13 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                                 onClick={async () => { await retryOutboxItem(item.seq); drainOutbox().catch(() => {}); setSyncQueue(await outboxItems()); }}
                                                 className="px-2 py-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded"
                                             >
-                                                Retry
+                                                {t('Retry')}
                                             </button>
                                             <button
                                                 onClick={async () => { await voidOutboxItem(item.seq); setSyncQueue(await outboxItems()); }}
                                                 className="px-2 py-1 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 rounded"
                                             >
-                                                Void
+                                                {t('Void')}
                                             </button>
                                         </>
                                     )}
@@ -3638,7 +3643,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                     </div>
                     {(outboxState.pending > 0 || outboxState.failed > 0) && online && (
                         <Button onClick={async () => { await drainOutbox().catch(() => {}); setSyncQueue(await outboxItems()); }}>
-                            Sync Now
+                            {t('Sync Now')}
                         </Button>
                     )}
                 </div>
@@ -3646,7 +3651,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
 
             {/* ─── Loyalty Points Redemption Modal ─── */}
             {showPointsModal && customerLoyalty && (
-                <Modal isOpen={true} onClose={() => setShowPointsModal(false)} title="Redeem Loyalty Points" size="sm">
+                <Modal isOpen={true} onClose={() => setShowPointsModal(false)} title={t('Redeem Loyalty Points')} size="sm">
                     {(() => {
                         const program = loyaltyData?.program || {};
                         const pointValue = parseFloat(program.point_value) || 0.01;
@@ -3659,14 +3664,14 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                         return (
                             <div className="space-y-3">
                                 <div className="flex items-center justify-between text-xs">
-                                    <span className="text-slate-500 dark:text-slate-400">Available balance</span>
+                                    <span className="text-slate-500 dark:text-slate-400">{t('Available balance')}</span>
                                     <span className="font-semibold text-slate-700 dark:text-slate-200">
-                                        {balance.toLocaleString()} pts ({formatCurrency(balance * pointValue, currencyCode)})
+                                        {t('{n} pts', { n: balance.toLocaleString() })} ({formatCurrency(balance * pointValue, currencyCode)})
                                     </span>
                                 </div>
                                 {!online && program.offline_max_points != null && (
                                     <div className="text-[10px] text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded px-2 py-1">
-                                        Offline redemption is capped at {program.offline_max_points.toLocaleString()} points.
+                                        {t('Offline redemption is capped at {n} points.', { n: program.offline_max_points.toLocaleString() })}
                                     </div>
                                 )}
                                 <div>
@@ -3680,14 +3685,14 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                             onChange={(e) => setPointsInput(e.target.value)}
                                             onKeyDown={blockNonIntegerKeys}
                                             className="flex-1 px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                            placeholder="Points to redeem"
+                                            placeholder={t('Points to redeem')}
                                         />
                                         <button
                                             type="button"
                                             onClick={() => setPointsInput(String(maxRedeemablePoints))}
                                             className="px-3 py-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded-lg hover:bg-indigo-100 transition whitespace-nowrap"
                                         >
-                                            Use Max
+                                            {t('Use Max')}
                                         </button>
                                     </div>
                                     <input
@@ -3701,26 +3706,26 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                     />
                                 </div>
                                 <div className="flex items-center justify-between text-xs border-t border-slate-100 dark:border-slate-800 pt-2">
-                                    <span className="text-slate-500 dark:text-slate-400">Discount value</span>
+                                    <span className="text-slate-500 dark:text-slate-400">{t('Discount value')}</span>
                                     <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
                                         -{formatCurrency(cashValue, currencyCode)}
                                     </span>
                                 </div>
                                 {minRedeem > 0 && (
                                     <div className={`text-[10px] ${belowMin ? 'text-red-500' : 'text-slate-400'}`}>
-                                        Minimum redemption: {minRedeem.toLocaleString()} points
+                                        {t('Minimum redemption: {n} points', { n: minRedeem.toLocaleString() })}
                                     </div>
                                 )}
                                 <div className="flex justify-end gap-2 pt-1">
                                     <Button variant="secondary" onClick={() => { setPointsToRedeem(0); setShowPointsModal(false); }}>
-                                        Remove
+                                        {t('Remove')}
                                     </Button>
                                     <Button
                                         variant="primary"
                                         disabled={capped <= 0 || belowMin}
                                         onClick={() => { setPointsToRedeem(capped); setShowPointsModal(false); }}
                                     >
-                                        Apply {capped > 0 ? `${capped.toLocaleString()} pts` : ''}
+                                        {t('Apply')}{capped > 0 ? ` ${t('{n} pts', { n: capped.toLocaleString() })}` : ''}
                                     </Button>
                                 </div>
                             </div>
@@ -3731,19 +3736,20 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
 
             {/* ─── Offline Receipt Preview ─── */}
             {offlineReceipt && (
-                <Modal isOpen={true} onClose={() => setOfflineReceipt(null)} title={`Receipt ${offlineReceipt.ref || ''}`} size="md">
+                <Modal isOpen={true} onClose={() => setOfflineReceipt(null)} title={t('Receipt {ref}', { ref: offlineReceipt.ref || '' })} size="md">
                     <iframe
-                        title="Offline receipt"
+                        id="pos-offline-receipt-frame"
+                        title={t('Offline receipt')}
                         srcDoc={offlineReceipt.html}
                         className="w-full bg-white rounded border border-slate-200 dark:border-slate-700"
                         style={{ height: '420px' }}
                     />
                     <div className="flex justify-end gap-2 mt-3">
                         <Button onClick={() => {
-                            const f = document.querySelector('iframe[title="Offline receipt"]');
+                            const f = document.getElementById('pos-offline-receipt-frame');
                             try { f?.contentWindow?.focus(); f?.contentWindow?.print(); } catch { /* noop */ }
                         }}>
-                            Print
+                            {t('Print')}
                         </Button>
                     </div>
                 </Modal>

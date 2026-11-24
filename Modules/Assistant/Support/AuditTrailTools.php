@@ -141,13 +141,34 @@ trait AuditTrailTools
     private function t_verify_audit_chain(array $a, $actor): array
     {
         $r = AuditLog::verifyChain();
-        return ['summary' => $r['ok']
-            ? "Audit chain intact — {$r['checked']} hashed rows verified"
+        // The chain is platform-wide. A tenant viewer gets their own
+        // company's row counts, never global volumes or a foreign row's id.
+        $platform = $actor->isSuperadmin();
+        $foreignBreak = ! $platform && ! $r['ok']
+            && (int) ($r['first_bad_company_id'] ?? 0) !== (int) session('current_company_id');
+        if (! $platform) {
+            $r = Arr::except($r, ['checked', 'legacy', 'first_bad_company_id'])
+                + ['checked' => $r['checked_in_company'], 'legacy' => $r['legacy_in_company']];
+            if ($foreignBreak) {
+                unset($r['first_bad_id']); // a foreign row's id stays platform-side
+                $r['first_bad_foreign'] = true;
+            }
+        }
+
+        $summary = $r['ok']
+            ? "Audit chain intact — {$r['checked']} hashed rows verified".($platform ? '' : ' in your company')
               .($r['legacy'] ? " ({$r['legacy']} legacy un-hashed rows skipped)" : '').'. No tampering detected.'
-            : "AUDIT CHAIN BROKEN at audit row #{$r['first_bad_id']} — {$r['checked']} rows verified before the break"
-              .($r['legacy'] ? ", {$r['legacy']} legacy rows skipped" : '')
-              .'. An audited event was edited or deleted after the fact; treat the trail as evidence-compromised and escalate to the platform owner.',
-            'data' => $r + ['command' => 'php artisan audit:verify-chain']];
+            : ($platform
+                ? "AUDIT CHAIN BROKEN at audit row #{$r['first_bad_id']} — {$r['checked']} rows verified before the break"
+                  .($r['legacy'] ? ", {$r['legacy']} legacy rows skipped" : '')
+                  .'. An audited event was edited or deleted after the fact; treat the trail as evidence-compromised.'
+                : ($foreignBreak
+                    ? "AUDIT CHAIN BROKEN — {$r['checked']} of your company's rows verified before the break"
+                      .'. The tampered row belongs to another tenant, which also signals your chain is suspect upstream — escalate to the platform owner.'
+                    : "AUDIT CHAIN BROKEN at audit row #{$r['first_bad_id']} — {$r['checked']} of your company's rows verified before the break"
+                      .'. An audited event was edited or deleted after the fact; treat the trail as evidence-compromised and escalate to the platform owner.'));
+
+        return ['summary' => $summary, 'data' => $r + ['command' => 'php artisan audit:verify-chain']];
     }
 
     private function t_get_audit_trail_guide(array $a, $actor): array

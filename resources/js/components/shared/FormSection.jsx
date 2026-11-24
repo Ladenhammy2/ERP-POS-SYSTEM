@@ -1,6 +1,8 @@
 import React from 'react';
+import { useT } from './LocaleProvider';
 
 export default function FormSection({ title, icon: Icon, columns = 2, children, className = '', bodyClassName = '', actions = null }) {
+    const t = useT();
     const gridCols = columns === 1
         ? 'grid-cols-1'
         : columns === 2
@@ -16,9 +18,9 @@ export default function FormSection({ title, icon: Icon, columns = 2, children, 
             {title && (
                 <legend className="px-1.5 sm:px-2 text-[11px] sm:text-sm font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1 sm:gap-1.5">
                     {Icon && <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
-                    {title}
+                    {typeof title === 'string' ? t(title) : title}
                     {actions && (
-                        <span className="ml-2 flex items-center gap-1">
+                        <span className="ms-2 flex items-center gap-1">
                             {actions}
                         </span>
                     )}

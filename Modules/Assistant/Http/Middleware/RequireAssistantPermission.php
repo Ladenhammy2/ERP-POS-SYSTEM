@@ -13,7 +13,7 @@ class RequireAssistantPermission
     {
         $user = Auth::user();
         if (! $user) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return response()->json(['message' => __('Unauthenticated.')], 401);
         }
 
         // Package gating enforced server-side — a tenant whose subscription
@@ -24,7 +24,7 @@ class RequireAssistantPermission
                 session('current_company_id')
             );
             if (! in_array('Assistant', $enabled, true)) {
-                return response()->json(['message' => 'The Assistant module is not enabled for this company.'], 403);
+                return response()->json(['message' => __('The Assistant module is not enabled for this company.')], 403);
             }
         }
 
@@ -32,6 +32,6 @@ class RequireAssistantPermission
             return $next($request);
         }
 
-        return response()->json(['message' => 'You do not have permission to perform this action.'], 403);
+        return response()->json(['message' => __('You do not have permission to perform this action.')], 403);
     }
 }

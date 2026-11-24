@@ -70,7 +70,7 @@ class LookupController extends Controller
             'is_active' => true,
         ]);
 
-        return response()->json(['message' => 'Customer created.', 'data' => $customer], 201);
+        return response()->json(['message' => __('Customer created.'), 'data' => $customer], 201);
     }
 
     /**

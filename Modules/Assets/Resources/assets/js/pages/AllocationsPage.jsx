@@ -3,7 +3,7 @@ import axios from 'axios';
 import { Undo2 } from 'lucide-react';
 import {
     DataTable, Button, Modal, FormLabel, DateChooser, ExpandableTextarea,
-    ADDED_BY_FILTER, useToast, useDateFormatter, useServerTable,
+    ADDED_BY_FILTER, useToast, useDateFormatter, useServerTable, useT,
 } from '@shared';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -24,6 +24,7 @@ const BRANCH_FILTER = {
 
 export default function AllocationsPage({ permissions = [] }) {
     const toast = useToast();
+    const t = useT();
     const { formatDate } = useDateFormatter();
     const can = (p) => !permissions?.length || permissions.includes(p);
 
@@ -36,71 +37,75 @@ export default function AllocationsPage({ permissions = [] }) {
         setSaving(true);
         try {
             await axios.post(`asset/api/allocations/${revoking.id}/revoke`, revokeForm);
-            toast.success('Allocation revoked — asset is unallocated again');
+            toast.success(t('Allocation revoked — asset is unallocated again'));
             setRevoking(null);
             table.refresh();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Revoke failed');
+            toast.error(e.response?.data?.message || t('Revoke failed'));
         } finally {
             setSaving(false);
         }
     };
 
-    const tableFilters = useMemo(() => [BRANCH_FILTER, USER_FILTER, ADDED_BY_FILTER], []);
+    const tableFilters = useMemo(() => [
+        { ...BRANCH_FILTER, label: t('Branch') },
+        { ...USER_FILTER, label: t('Assigned To') },
+        ADDED_BY_FILTER,
+    ], [t]);
 
     const columns = useMemo(() => [
-        { key: 'allocation_code', label: 'Code', render: (r) => <span className="font-mono text-xs">{r.allocation_code}</span> },
-        { key: 'asset', label: 'Asset', render: (r) => (
+        { key: 'allocation_code', label: t('Code'), render: (r) => <span className="font-mono text-xs">{r.allocation_code}</span> },
+        { key: 'asset', label: t('Asset'), render: (r) => (
             <div>
                 <div className="font-medium">{r.asset?.name}</div>
                 <div className="text-xs text-slate-400 font-mono">{r.asset?.asset_code}</div>
             </div>
         ) },
-        { key: 'receiver', label: 'Assigned To', render: (r) => r.receiver?.name || '—' },
-        { key: 'allocated_qty', label: 'Qty', className: 'text-right' },
-        { key: 'allocated_date', label: 'Allocated On', render: (r) => formatDate(r.allocated_date) },
-        { key: 'branch', label: 'Branch', render: (r) => r.branch?.name || '—' },
-        { key: 'reason', label: 'Reason', render: (r) => r.reason || '—' },
-    ], [formatDate]);
+        { key: 'receiver', label: t('Assigned To'), render: (r) => r.receiver?.name || '—' },
+        { key: 'allocated_qty', label: t('Qty'), className: 'text-right' },
+        { key: 'allocated_date', label: t('Allocated On'), render: (r) => formatDate(r.allocated_date) },
+        { key: 'branch', label: t('Branch'), render: (r) => r.branch?.name || '—' },
+        { key: 'reason', label: t('Reason'), render: (r) => r.reason || '—' },
+    ], [formatDate, t]);
 
     const rowActions = useMemo(() => can('asset.allocate') ? [{
-        label: 'Revoke', icon: Undo2, variant: 'warning',
+        label: t('Revoke'), icon: Undo2, variant: 'warning',
         onClick: (r) => {
             setRevoking(r);
             setRevokeForm({ revoked_date: today(), revoke_reason: '' });
         },
-    }] : [], [permissions]);
+    }] : [], [permissions, t]);
 
     return (
         <div className="space-y-6">
             <DataTable
                 {...table.tableProps}
-                title="Allocated Assets"
+                title={t('Allocated Assets')}
                 columns={columns}
                 permissions={permissions}
                 searchable
-                searchPlaceholder="Search code, asset, assignee…"
+                searchPlaceholder={t('Search code, asset, assignee…')}
                 filters={tableFilters}
                 exportFilename="asset-allocations"
-                emptyMessage="No active allocations."
+                emptyMessage={t('No active allocations.')}
                 rowActions={rowActions}
             />
 
-            <Modal isOpen={!!revoking} onClose={() => setRevoking(null)} title={`Revoke ${revoking?.allocation_code}`} size="md">
+            <Modal isOpen={!!revoking} onClose={() => setRevoking(null)} title={t('Revoke {code}', { code: revoking?.allocation_code })} size="md">
                 <div className="space-y-4">
                     <p className="text-sm text-slate-600 dark:text-slate-300">
-                        Returns <strong>{revoking?.asset?.name}</strong> from {revoking?.receiver?.name} — the asset becomes unallocated again.
+                        {t('Returns {asset} from {name} — the asset becomes unallocated again.', { asset: revoking?.asset?.name, name: revoking?.receiver?.name })}
                     </p>
-                    <div><FormLabel required>Revocation Date</FormLabel>
+                    <div><FormLabel required>{t('Revocation Date')}</FormLabel>
                         <div className="mt-1.5"><DateChooser value={revokeForm.revoked_date} onChange={(v) => setRevokeForm({ ...revokeForm, revoked_date: v })} /></div>
                     </div>
-                    <div><FormLabel>Reason / Condition Notes</FormLabel>
+                    <div><FormLabel>{t('Reason / Condition Notes')}</FormLabel>
                         <ExpandableTextarea value={revokeForm.revoke_reason} onChange={(v) => setRevokeForm({ ...revokeForm, revoke_reason: v })} />
                     </div>
                 </div>
                 <div className="flex justify-end gap-2 mt-6">
-                    <Button variant="secondary" onClick={() => setRevoking(null)}>Cancel</Button>
-                    <Button onClick={doRevoke} disabled={saving}>{saving ? 'Revoking…' : 'Revoke'}</Button>
+                    <Button variant="secondary" onClick={() => setRevoking(null)}>{t('Cancel')}</Button>
+                    <Button onClick={doRevoke} disabled={saving}>{saving ? t('Revoking…') : t('Revoke')}</Button>
                 </div>
             </Modal>
         </div>

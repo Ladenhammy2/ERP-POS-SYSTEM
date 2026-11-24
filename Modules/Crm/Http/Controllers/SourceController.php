@@ -36,7 +36,7 @@ class SourceController extends Controller
             return $source;
         });
 
-        return response()->json(['message' => 'Source created.', 'data' => $source], 201);
+        return response()->json(['message' => __('Source created.'), 'data' => $source], 201);
     }
 
     public function update(Request $request, CrmSource $source): JsonResponse
@@ -55,13 +55,13 @@ class SourceController extends Controller
             $this->logAudit('updated', $source, $oldValues);
         });
 
-        return response()->json(['message' => 'Source updated.', 'data' => $source]);
+        return response()->json(['message' => __('Source updated.'), 'data' => $source]);
     }
 
     public function destroy(CrmSource $source): JsonResponse
     {
         if ($source->contacts()->exists()) {
-            return response()->json(['message' => 'Cannot delete a source assigned to contacts.'], 422);
+            return response()->json(['message' => __('Cannot delete a source assigned to contacts.')], 422);
         }
 
         DB::transaction(function () use ($source) {
@@ -69,7 +69,7 @@ class SourceController extends Controller
             $source->delete();
         });
 
-        return response()->json(['message' => 'Source deleted.']);
+        return response()->json(['message' => __('Source deleted.')]);
     }
 
     private function logAudit(string $action, CrmSource $source, ?array $oldValues = null): void

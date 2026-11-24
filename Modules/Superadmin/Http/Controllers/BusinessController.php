@@ -71,25 +71,25 @@ class BusinessController extends Controller
         // SA-07 — a no-op "suspend" must not mint a fresh audit row that
         // reads like a real transition.
         if (! $company->is_active) {
-            return response()->json(['message' => "Business \"{$company->name}\" is already suspended."], 422);
+            return response()->json(['message' => __('Business ":name" is already suspended.', ['name' => $company->name])], 422);
         }
 
         $company->update(['is_active' => false]);
         $this->audit('business_suspended', $company, "Suspended business \"{$company->name}\"");
 
-        return response()->json(['message' => "Business \"{$company->name}\" suspended."]);
+        return response()->json(['message' => __('Business ":name" suspended.', ['name' => $company->name])]);
     }
 
     public function activate(Company $company): JsonResponse
     {
         if ($company->is_active) {
-            return response()->json(['message' => "Business \"{$company->name}\" is already active."], 422);
+            return response()->json(['message' => __('Business ":name" is already active.', ['name' => $company->name])], 422);
         }
 
         $company->update(['is_active' => true]);
         $this->audit('business_activated', $company, "Activated business \"{$company->name}\"");
 
-        return response()->json(['message' => "Business \"{$company->name}\" activated."]);
+        return response()->json(['message' => __('Business ":name" activated.', ['name' => $company->name])]);
     }
 
     /**
@@ -111,7 +111,7 @@ class BusinessController extends Controller
         // review would let that review "approve" on top of this plan.
         if (SaPayment::where('company_id', $company->id)
             ->where('status', SaPayment::STATUS_PENDING)->exists()) {
-            return response()->json(['message' => 'A payment review is pending for this business — resolve it first.'], 422);
+            return response()->json(['message' => __('A payment review is pending for this business — resolve it first.')], 422);
         }
 
         $package = SaPackage::findOrFail($validated['package_id']);
@@ -133,7 +133,7 @@ class BusinessController extends Controller
             "Assigned package \"{$package->name}\" to \"{$company->name}\"");
 
         return response()->json([
-            'message' => "Package \"{$package->name}\" assigned to {$company->name}.",
+            'message' => __('Package ":package" assigned to :company.', ['package' => $package->name, 'company' => $company->name]),
             'data' => $subscription,
         ]);
     }
@@ -151,7 +151,7 @@ class BusinessController extends Controller
             : $company->users()->orderBy('users.id')->first();
 
         if (! $target) {
-            return response()->json(['message' => 'No user found for this business.'], 422);
+            return response()->json(['message' => __('No user found for this business.')], 422);
         }
 
         // Capture the real actor BEFORE the session is swapped — after
@@ -168,7 +168,7 @@ class BusinessController extends Controller
             $impersonatorId);
 
         return response()->json([
-            'message' => "Now impersonating {$target->name}",
+            'message' => __('Now impersonating :name', ['name' => $target->name]),
             'user_id' => $target->id,
         ]);
     }

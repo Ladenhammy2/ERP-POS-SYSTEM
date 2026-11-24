@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import { useToast } from '../../components/shared/ToastProvider';
-import { useLiveRefresh } from '../../components/shared';
+import { useLiveRefresh, useT } from '../../components/shared';
 import { useDateFormatter } from '../../components/shared/useDateFormatter';
 import { Video, Calendar, Clock, MapPin, Link as LinkIcon, Eye, Users } from 'lucide-react';
 import { StatusBadge, TypeBadge, statusConfig } from '../hrmbot/meetings/components/meetingStatus';
 
 export default function MyMeetings({ onView }) {
+    const t = useT();
     const { formatDateWithDay, formatWallTime, toDateInputValue } = useDateFormatter();
     const [meetings, setMeetings] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -19,7 +20,7 @@ export default function MyMeetings({ onView }) {
             const res = await axios.get('api/self/meetings');
             setMeetings(res.data.data || []);
         } catch (err) {
-            if (!silent) toast.error(err.response?.data?.message || 'Failed to load your meetings');
+            if (!silent) toast.error(err.response?.data?.message || t('Failed to load your meetings'));
         } finally {
             if (!silent) setLoading(false);
         }
@@ -55,10 +56,10 @@ export default function MyMeetings({ onView }) {
     }), [meetings, today]);
 
     const tabs = [
-        { key: 'upcoming', label: 'Upcoming', count: counts.upcoming },
-        { key: 'all', label: 'All Meetings', count: counts.all },
-        { key: 'completed', label: 'Completed', count: counts.completed },
-        { key: 'cancelled', label: 'Cancelled', count: counts.cancelled },
+        { key: 'upcoming', label: t('Upcoming'), count: counts.upcoming },
+        { key: 'all', label: t('All Meetings'), count: counts.all },
+        { key: 'completed', label: t('Completed'), count: counts.completed },
+        { key: 'cancelled', label: t('Cancelled'), count: counts.cancelled },
     ];
 
 
@@ -69,8 +70,8 @@ export default function MyMeetings({ onView }) {
                     <Video className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">My Meetings</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">View meetings you are organizing or invited to attend.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('My Meetings')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('View meetings you are organizing or invited to attend.')}</p>
                 </div>
             </div>
 
@@ -103,12 +104,12 @@ export default function MyMeetings({ onView }) {
             {/* Meeting Cards */}
             {loading ? (
                 <div className="flex items-center justify-center py-16">
-                    <p className="text-gray-400">Loading your meetings...</p>
+                    <p className="text-gray-400">{t('Loading your meetings...')}</p>
                 </div>
             ) : filteredMeetings.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16">
                     <Video className="w-12 h-12 text-gray-300 dark:text-slate-700 mb-3" />
-                    <p className="text-sm text-gray-400 dark:text-slate-500">No meetings in this category.</p>
+                    <p className="text-sm text-gray-400 dark:text-slate-500">{t('No meetings in this category.')}</p>
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -130,7 +131,7 @@ export default function MyMeetings({ onView }) {
                                     <button
                                         onClick={(e) => { e.stopPropagation(); onView(m); }}
                                         className="p-1.5 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
-                                        title="View details"
+                                        title={t('View Details')}
                                     >
                                         <Eye className="w-4 h-4" />
                                     </button>
@@ -155,7 +156,7 @@ export default function MyMeetings({ onView }) {
                                         <div className="flex items-center gap-2">
                                             <LinkIcon className="w-3.5 h-3.5" />
                                             <a href={m.meeting_link} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-blue-600 dark:text-blue-400 hover:underline truncate">
-                                                Join meeting
+                                                {t('Join meeting')}
                                             </a>
                                         </div>
                                     )}

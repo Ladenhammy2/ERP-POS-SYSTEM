@@ -36,7 +36,7 @@ class FollowupCategoryController extends Controller
             return $category;
         });
 
-        return response()->json(['message' => 'Category created.', 'data' => $category], 201);
+        return response()->json(['message' => __('Category created.'), 'data' => $category], 201);
     }
 
     public function update(Request $request, CrmFollowupCategory $followupCategory): JsonResponse
@@ -55,13 +55,13 @@ class FollowupCategoryController extends Controller
             $this->logAudit('updated', $followupCategory, $oldValues);
         });
 
-        return response()->json(['message' => 'Category updated.', 'data' => $followupCategory]);
+        return response()->json(['message' => __('Category updated.'), 'data' => $followupCategory]);
     }
 
     public function destroy(CrmFollowupCategory $followupCategory): JsonResponse
     {
         if ($followupCategory->followups()->exists()) {
-            return response()->json(['message' => 'Cannot delete a category used by follow-ups.'], 422);
+            return response()->json(['message' => __('Cannot delete a category used by follow-ups.')], 422);
         }
 
         DB::transaction(function () use ($followupCategory) {
@@ -69,7 +69,7 @@ class FollowupCategoryController extends Controller
             $followupCategory->delete();
         });
 
-        return response()->json(['message' => 'Category deleted.']);
+        return response()->json(['message' => __('Category deleted.')]);
     }
 
     private function logAudit(string $action, CrmFollowupCategory $category, ?array $oldValues = null): void

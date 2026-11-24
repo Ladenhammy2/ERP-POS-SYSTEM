@@ -36,31 +36,31 @@ class MeetingScheduledNotification extends Notification
             ->greeting("Hello {$notifiable->name},");
 
         if ($this->isCompleted || $this->changeType === 'completed') {
-            $mail->line("The meeting **{$this->meeting->title}** has ended.");
+            $mail->line(__('The meeting **:p1** has ended.', ['p1' => $this->meeting->title]));
         } elseif ($this->changeType === 'cancelled') {
-            $mail->line("The meeting **{$this->meeting->title}** has been **cancelled**.");
+            $mail->line(__('The meeting **:p1** has been **cancelled**.', ['p1' => $this->meeting->title]));
         } elseif ($this->changeType === 'postponed') {
-            $mail->line("The meeting **{$this->meeting->title}** has been **postponed** — a new time will be announced.");
+            $mail->line(__('The meeting **:p1** has been **postponed** — a new time will be announced.', ['p1' => $this->meeting->title]));
         } elseif ($this->changeType === 'resumed') {
-            $mail->line("The meeting **{$this->meeting->title}** is **back on** and remains scheduled.");
+            $mail->line(__('The meeting **:p1** is **back on** and remains scheduled.', ['p1' => $this->meeting->title]));
         } elseif ($this->changeType === 'updated') {
-            $mail->line("The meeting **{$this->meeting->title}** has been **updated** — please review the details below.");
+            $mail->line(__('The meeting **:p1** has been **updated** — please review the details below.', ['p1' => $this->meeting->title]));
         } elseif ($this->isStarted) {
-            $mail->line("Your meeting **{$this->meeting->title}** has started now.");
+            $mail->line(__('Your meeting **:p1** has started now.', ['p1' => $this->meeting->title]));
         } elseif ($this->isReminder) {
             $when = $this->reminderType === '30m' ? 'in 30 minutes' : 'in 1 hour';
-            $mail->line("This is a reminder that your meeting **{$this->meeting->title}** starts {$when}.");
+            $mail->line(__('This is a reminder that your meeting **:p1** starts :p2.', ['p1' => $this->meeting->title, 'p2' => $when]));
         } else {
-            $mail->line("You have been invited to a meeting: **{$this->meeting->title}**.");
+            $mail->line(__('You have been invited to a meeting: **:p1**.', ['p1' => $this->meeting->title]));
         }
 
-        $mail->line("**Date:** {$this->meeting->meeting_date->format('l, F j, Y')}")
-            ->line("**Time:** ".substr((string) $this->meeting->start_time, 0, 5)." – ".substr((string) $this->meeting->end_time, 0, 5))
-            ->line("**Type:** " . ucfirst($this->meeting->type))
-            ->line("**Organizer:** {$this->meeting->organizer?->name}");
+        $mail->line(__('**Date:** :p1', ['p1' => $this->meeting->meeting_date->format('l, F j, Y')]))
+            ->line(__('**Time:** ').substr((string) $this->meeting->start_time, 0, 5)." – ".substr((string) $this->meeting->end_time, 0, 5))
+            ->line(__('**Type:** ') . ucfirst($this->meeting->type))
+            ->line(__('**Organizer:** :p1', ['p1' => $this->meeting->organizer?->name]));
 
         if ($this->meeting->location) {
-            $mail->line("**Location:** {$this->meeting->location}");
+            $mail->line(__('**Location:** :p1', ['p1' => $this->meeting->location]));
         }
 
         if ($this->meeting->meeting_link) {
@@ -68,11 +68,11 @@ class MeetingScheduledNotification extends Notification
         }
 
         if ($this->meeting->description) {
-            $mail->line('**Description:**')
+            $mail->line(__('**Description:**'))
                 ->line($this->meeting->description);
         }
 
-        return $mail->line('Thank you for using our system!');
+        return $mail->line(__('Thank you for using our system!'));
     }
 
     private function changeSubject(): string

@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Rocket, Tag, Package, Calendar } from 'lucide-react';
-import { useDateFormatter } from '../../components/shared';
+import { useDateFormatter, useT } from '../../components/shared';
 import { getAppVersion } from '../../native/appVersion';
 import { SYSTEM_UPDATES, UPDATE_TONES } from './systemUpdates';
 
 export default function SystemUpdatesPage() {
     const { formatDate } = useDateFormatter();
+    const t = useT();
     const [appVersion, setAppVersion] = useState('');
 
     useEffect(() => {
@@ -19,7 +20,7 @@ export default function SystemUpdatesPage() {
         return (
             <div className="flex flex-col items-center justify-center py-24 text-center">
                 <Package className="h-10 w-10 text-slate-300 dark:text-slate-600 mb-3" />
-                <p className="text-sm text-slate-500 dark:text-slate-400">No release notes published yet.</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">{t('No release notes published yet.')}</p>
             </div>
         );
     }
@@ -35,11 +36,11 @@ export default function SystemUpdatesPage() {
                     </div>
                     <div className="min-w-0">
                         <p className="text-lg sm:text-xl font-bold tracking-tight">
-                            You're on version {appVersion || latest.version}
+                            {t("You're on version {v}", { v: appVersion || latest.version })}
                         </p>
                         <p className="text-sm text-white/80 mt-0.5">
-                            {releases.length} {releases.length === 1 ? 'release' : 'releases'} published
-                            {latest?.date ? ` — latest ${formatDate(latest.date)}` : ''}
+                            {t('{n} release(s) published', { n: releases.length })}
+                            {latest?.date ? ` — ${t('latest {date}', { date: formatDate(latest.date) })}` : ''}
                         </p>
                     </div>
                 </div>
@@ -65,7 +66,7 @@ export default function SystemUpdatesPage() {
                                         </span>
                                         {idx === 0 && (
                                             <span className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide bg-blue-600 text-white">
-                                                Latest
+                                                {t('Latest')}
                                             </span>
                                         )}
                                         {release.date && (
@@ -77,11 +78,11 @@ export default function SystemUpdatesPage() {
                                     </div>
 
                                     <h2 className="mt-3 text-base sm:text-lg font-semibold text-slate-800 dark:text-white">
-                                        {release.title}
+                                        {t(release.title)}
                                     </h2>
                                     {release.summary && (
                                         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                                            {release.summary}
+                                            {t(release.summary)}
                                         </p>
                                     )}
 
@@ -96,13 +97,13 @@ export default function SystemUpdatesPage() {
                                                 >
                                                     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide ${tone.chip}`}>
                                                         <SectionIcon className="w-3.5 h-3.5" />
-                                                        {section.label}
+                                                        {t(section.label)}
                                                     </span>
                                                     <ul className="mt-3 space-y-2.5">
                                                         {(section.items || []).map((item, i) => (
                                                             <li key={i} className="flex gap-2.5 text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
                                                                 <span className={`mt-[7px] w-1.5 h-1.5 rounded-full flex-shrink-0 ${tone.dot}`} />
-                                                                <span>{item}</span>
+                                                                <span>{t(item)}</span>
                                                             </li>
                                                         ))}
                                                     </ul>

@@ -97,14 +97,14 @@ class WeeklyPlanController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'employee', 'label' => 'Employee', 'accessor' => fn($row) => $row->employee ? trim($row->employee->first_name . ' ' . $row->employee->last_name) : null],
-            ['name' => 'employee_number', 'label' => 'Employee #', 'accessor' => fn($row) => $row->employee?->employee_number],
-            ['name' => 'title', 'label' => 'Title', 'accessor' => fn($row) => $row->title],
-            ['name' => 'week_start_date', 'label' => 'Week Start', 'accessor' => fn($row) => $row->week_start_date],
-            ['name' => 'week_end_date', 'label' => 'Week End', 'accessor' => fn($row) => $row->week_end_date],
-            ['name' => 'status', 'label' => 'Status', 'accessor' => fn($row) => $row->status],
-            ['name' => 'plan_approver', 'label' => 'Plan Approver', 'accessor' => fn($row) => $row->planApprover?->name],
-            ['name' => 'execution_approver', 'label' => 'Execution Approver', 'accessor' => fn($row) => $row->executionApprover?->name],
+            ['name' => 'employee', 'label' => __('Employee'), 'accessor' => fn($row) => $row->employee ? trim($row->employee->first_name . ' ' . $row->employee->last_name) : null],
+            ['name' => 'employee_number', 'label' => __('Employee #'), 'accessor' => fn($row) => $row->employee?->employee_number],
+            ['name' => 'title', 'label' => __('Title'), 'accessor' => fn($row) => $row->title],
+            ['name' => 'week_start_date', 'label' => __('Week Start'), 'accessor' => fn($row) => $row->week_start_date],
+            ['name' => 'week_end_date', 'label' => __('Week End'), 'accessor' => fn($row) => $row->week_end_date],
+            ['name' => 'status', 'label' => __('Status'), 'accessor' => fn($row) => $row->status],
+            ['name' => 'plan_approver', 'label' => __('Plan Approver'), 'accessor' => fn($row) => $row->planApprover?->name],
+            ['name' => 'execution_approver', 'label' => __('Execution Approver'), 'accessor' => fn($row) => $row->executionApprover?->name],
         ];
     }
 
@@ -149,7 +149,7 @@ class WeeklyPlanController extends Controller
             $existing = WeeklyPlan::where('client_request_id', $validated['client_request_id'])->first();
             if ($existing) {
                 return response()->json([
-                    'message' => 'Weekly plan already created',
+                    'message' => __('Weekly plan already created'),
                     'data' => $existing->load(['employee.department', 'planApprover', 'executionApprover', 'days']),
                     'idempotent_replay' => true,
                 ]);
@@ -226,7 +226,7 @@ class WeeklyPlanController extends Controller
         }
 
         return response()->json([
-            'message' => 'Weekly plan created as draft — submit it for review to enter the approval queue.',
+            'message' => __('Weekly plan created as draft — submit it for review to enter the approval queue.'),
             'data' => $plan,
         ], 201);
     }
@@ -244,7 +244,7 @@ class WeeklyPlanController extends Controller
     {
         if (!in_array($weeklyPlan->status, ['draft', 'rejected'])) {
             return response()->json([
-                'message' => 'Only draft or rejected weekly plans can be edited.',
+                'message' => __('Only draft or rejected weekly plans can be edited.'),
             ], 403);
         }
 
@@ -333,7 +333,7 @@ class WeeklyPlanController extends Controller
         $this->logAudit('updated', $weeklyPlan, $oldValues, $weeklyPlan->fresh()->getAttributes());
 
         return response()->json([
-            'message' => 'Weekly plan updated successfully',
+            'message' => __('Weekly plan updated successfully'),
             'data' => $weeklyPlan->fresh(),
         ]);
     }
@@ -342,7 +342,7 @@ class WeeklyPlanController extends Controller
     {
         if (!in_array($weeklyPlan->status, ['draft', 'rejected'])) {
             return response()->json([
-                'message' => 'Only draft or rejected plans can be submitted for review.',
+                'message' => __('Only draft or rejected plans can be submitted for review.'),
             ], 403);
         }
 
@@ -378,7 +378,7 @@ class WeeklyPlanController extends Controller
         $weeklyPlan->load(['employee.department', 'planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days']);
 
         return response()->json([
-            'message' => 'Weekly plan submitted for review',
+            'message' => __('Weekly plan submitted for review'),
             'data' => $weeklyPlan->fresh(),
         ]);
     }
@@ -387,7 +387,7 @@ class WeeklyPlanController extends Controller
     {
         if ($weeklyPlan->status === 'completed') {
             return response()->json([
-                'message' => 'Cannot delete a completed weekly plan.',
+                'message' => __('Cannot delete a completed weekly plan.'),
             ], 403);
         }
 
@@ -400,14 +400,14 @@ class WeeklyPlanController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $planName);
         });
 
-        return response()->json(['message' => 'Weekly plan deleted successfully']);
+        return response()->json(['message' => __('Weekly plan deleted successfully')]);
     }
 
     public function approvePlan(Request $request, WeeklyPlan $weeklyPlan): JsonResponse
     {
         if ($weeklyPlan->status !== 'plan_pending') {
             return response()->json([
-                'message' => 'Only plans pending review can be approved.',
+                'message' => __('Only plans pending review can be approved.'),
             ], 403);
         }
 
@@ -441,7 +441,7 @@ class WeeklyPlanController extends Controller
         $weeklyPlan->load(['employee.department', 'planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days']);
 
         return response()->json([
-            'message' => 'Weekly plan approved successfully',
+            'message' => __('Weekly plan approved successfully'),
             'data' => $weeklyPlan->fresh(),
         ]);
     }
@@ -450,7 +450,7 @@ class WeeklyPlanController extends Controller
     {
         if ($weeklyPlan->status !== 'plan_pending') {
             return response()->json([
-                'message' => 'Only plans pending review can be rejected.',
+                'message' => __('Only plans pending review can be rejected.'),
             ], 403);
         }
 
@@ -483,7 +483,7 @@ class WeeklyPlanController extends Controller
         $weeklyPlan->load(['employee.department', 'planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days']);
 
         return response()->json([
-            'message' => 'Weekly plan rejected and returned to draft',
+            'message' => __('Weekly plan rejected and returned to draft'),
             'data' => $weeklyPlan->fresh(),
         ]);
     }
@@ -492,7 +492,7 @@ class WeeklyPlanController extends Controller
     {
         if ($weeklyPlan->status !== 'execution_pending') {
             return response()->json([
-                'message' => 'Only submitted executions can be approved.',
+                'message' => __('Only submitted executions can be approved.'),
             ], 403);
         }
 
@@ -520,7 +520,7 @@ class WeeklyPlanController extends Controller
         $weeklyPlan->load(['employee.department', 'planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days']);
 
         return response()->json([
-            'message' => 'Execution approved successfully. Plan completed.',
+            'message' => __('Execution approved successfully. Plan completed.'),
             'data' => $weeklyPlan->fresh(),
         ]);
     }
@@ -529,7 +529,7 @@ class WeeklyPlanController extends Controller
     {
         if ($weeklyPlan->status !== 'execution_pending') {
             return response()->json([
-                'message' => 'Only submitted executions can be rejected.',
+                'message' => __('Only submitted executions can be rejected.'),
             ], 403);
         }
 
@@ -565,7 +565,7 @@ class WeeklyPlanController extends Controller
         $weeklyPlan->load(['employee.department', 'planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days']);
 
         return response()->json([
-            'message' => 'Execution rejected. Employee may re-edit and resubmit.',
+            'message' => __('Execution rejected. Employee may re-edit and resubmit.'),
             'data' => $weeklyPlan->fresh(),
         ]);
     }
@@ -622,12 +622,12 @@ class WeeklyPlanController extends Controller
 
         $day = $weeklyPlan->days()->where('plan_date', $validated['plan_date'])->first();
         if (!$day) {
-            return response()->json(['message' => 'Day not found in this plan.'], 404);
+            return response()->json(['message' => __('Day not found in this plan.')], 404);
         }
 
         if ($day->day_status !== 'pending') {
             return response()->json([
-                'message' => 'Only pending days can be approved.',
+                'message' => __('Only pending days can be approved.'),
             ], 403);
         }
 
@@ -647,7 +647,7 @@ class WeeklyPlanController extends Controller
         $weeklyPlan->load(['employee.department', 'planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->orderBy('plan_date')]);
 
         return response()->json([
-            'message' => 'Day approved successfully',
+            'message' => __('Day approved successfully'),
             'data' => $weeklyPlan->fresh(),
         ]);
     }
@@ -664,12 +664,12 @@ class WeeklyPlanController extends Controller
 
         $day = $weeklyPlan->days()->where('plan_date', $validated['plan_date'])->first();
         if (!$day) {
-            return response()->json(['message' => 'Day not found in this plan.'], 404);
+            return response()->json(['message' => __('Day not found in this plan.')], 404);
         }
 
         if ($day->day_status !== 'pending') {
             return response()->json([
-                'message' => 'Only pending days can be rejected.',
+                'message' => __('Only pending days can be rejected.'),
             ], 403);
         }
 
@@ -687,7 +687,7 @@ class WeeklyPlanController extends Controller
         $weeklyPlan->load(['employee.department', 'planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->orderBy('plan_date')]);
 
         return response()->json([
-            'message' => 'Day rejected and returned to employee for revision',
+            'message' => __('Day rejected and returned to employee for revision'),
             'data' => $weeklyPlan->fresh(),
         ]);
     }
@@ -701,13 +701,13 @@ class WeeklyPlanController extends Controller
     {
         if ($plan->created_by !== null && (int) $plan->created_by === (int) Auth::id()) {
             return response()->json([
-                'message' => "You cannot {$verb} a plan you created — another approver must review it.",
+                'message' => __('You cannot :p1 a plan you created — another approver must review it.', ['p1' => $verb]),
             ], 403);
         }
         $plan->loadMissing('employee');
         if ((int) ($plan->employee?->user_id ?? 0) === (int) Auth::id()) {
             return response()->json([
-                'message' => "You cannot {$verb} your own weekly plan — it routes to another approver.",
+                'message' => __('You cannot :p1 your own weekly plan — it routes to another approver.', ['p1' => $verb]),
             ], 403);
         }
         return null;

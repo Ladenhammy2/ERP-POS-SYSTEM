@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import { useToast, Button, FormContainer, FormSection } from '../../../components/shared';
+import { useToast, Button, FormContainer, FormSection, useT } from '../../../components/shared';
 import { Save, CheckCheck, X, AlertTriangle } from 'lucide-react';
 
 export default function AssignPermissionPage({ isSuperadmin = false }) {
@@ -12,6 +12,7 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
     const [selectedRoleId, setSelectedRoleId] = useState('');
     const [selectedPermissionIds, setSelectedPermissionIds] = useState(new Set());
     const toast = useToast();
+    const t = useT();
 
     const groupedPermissions = useMemo(() => {
         const groups = {};
@@ -30,7 +31,7 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
             const res = await axios.get('api/permissions');
             setPermissions(res.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load permissions');
+            toast.error(err.response?.data?.message || t('Failed to load permissions'));
         }
     };
 
@@ -43,7 +44,7 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
                 setSelectedRoleId(String((firstWritable ?? res.data.data[0]).id));
             }
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load roles');
+            toast.error(err.response?.data?.message || t('Failed to load roles'));
         }
     };
 
@@ -156,11 +157,11 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
 
     const handleAssign = async () => {
         if (!selectedRoleId) {
-            toast.error('Select a role first');
+            toast.error(t('Select a role first'));
             return;
         }
         if (!roleWritable) {
-            toast.error('This role is read-only for your account');
+            toast.error(t('This role is read-only for your account'));
             return;
         }
         setSaving(true);
@@ -169,10 +170,10 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
                 role_id: Number(selectedRoleId),
                 permission_ids: Array.from(selectedPermissionIds).map(Number),
             });
-            toast.success('Permissions assigned successfully');
+            toast.success(t('Permissions assigned successfully'));
             await fetchRoles();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to assign permissions');
+            toast.error(err.response?.data?.message || t('Failed to assign permissions'));
         } finally {
             setSaving(false);
         }
@@ -191,12 +192,12 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
             {isAll ? (
                 <>
                     <X className={small ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
-                    {small ? 'Deselect All' : 'Deselect All'}
+                    {t('Deselect All')}
                 </>
             ) : (
                 <>
                     <CheckCheck className={small ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
-                    {small ? 'Select All' : 'Select All'}
+                    {t('Select All')}
                 </>
             )}
         </button>
@@ -204,14 +205,14 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
 
     return (
         <FormContainer
-            title="Assign Permissions"
-            description="Select a role and assign permissions to it."
+            title={t('Assign Permissions')}
+            description={t('Select a role and assign permissions to it.')}
             loading={loading}
         >
             <div className="space-y-6">
-                <FormSection title="Role" columns={1}>
+                <FormSection title={t('Role')} columns={1}>
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Select role</label>
+                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">{t('Select role')}</label>
                         <select
                             value={selectedRoleId}
                             onChange={(e) => setSelectedRoleId(e.target.value)}
@@ -221,7 +222,7 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
                                 <option key={role.id} value={role.id}>
                                     {role.name}
                                     {role.is_writable === false
-                                        ? ` — read-only (${role.is_system ? 'system' : role.company ? 'owned by ' + role.company.name : 'platform'})`
+                                        ? ` — ${t('read-only')} (${role.is_system ? t('system') : role.company ? t('owned by {name}', { name: role.company.name }) : t('platform')})`
                                         : ''}
                                 </option>
                             ))}
@@ -230,18 +231,20 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
 
                     {selectedRole && !roleWritable && (
                         <p className="mt-2 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2">
-                            {`"${selectedRole.name}" is ${selectedRole.company ? `owned by ${selectedRole.company.name}` : 'platform-owned'} — you can view its grants but only its owner can change them.`}
+                            {selectedRole.company
+                                ? t('"{name}" is owned by {company} — you can view its grants but only its owner can change them.', { name: selectedRole.name, company: selectedRole.company.name })
+                                : t('"{name}" is platform-owned — you can view its grants but only its owner can change them.', { name: selectedRole.name })}
                         </p>
                     )}
                 </FormSection>
 
                 {permissions.length === 0 ? (
-                    <p className="text-slate-500 dark:text-slate-400 text-sm">No permissions to assign.</p>
+                    <p className="text-slate-500 dark:text-slate-400 text-sm">{t('No permissions to assign.')}</p>
                 ) : (
                     <>
                         <div className="flex items-center justify-between flex-wrap gap-2">
                             <p className="text-sm text-slate-500 dark:text-slate-400">
-                                {selectedPermissionIds.size} of {permissions.length} permissions selected
+                                {t('{selected} of {total} permissions selected', { selected: selectedPermissionIds.size, total: permissions.length })}
                             </p>
                             <div className="flex items-center gap-2">
                                 {selectAllBtn(isAllSelected ? clearAllPermissions : selectAllPermissions, isAllSelected, false)}
@@ -252,11 +255,7 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
                             <div className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2">
                                 <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
                                 <p>
-                                    {activeConflicts.length} segregation-of-duties pair
-                                    {activeConflicts.length === 1 ? '' : 's'} selected — harmless here:
-                                    <span className="font-medium"> admin</span> holders bypass permission
-                                    checks entirely, so this role&apos;s grants are symbolic and no
-                                    separation-of-duties risk exists. Resolve conflicts on real roles below.
+                                    {t('{n} segregation-of-duties pair(s) selected — harmless here: admin holders bypass permission checks entirely, so this role\u2019s grants are symbolic and no separation-of-duties risk exists. Resolve conflicts on real roles below.', { n: activeConflicts.length })}
                                 </p>
                             </div>
                         )}
@@ -267,8 +266,8 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
                                 <div className="flex-1 min-w-0">
                                     <p className="font-medium">
                                         {isSuperadmin
-                                            ? 'Segregation-of-duties conflicts — superadmin override applies'
-                                            : 'Segregation-of-duties conflicts — remove one code from each pair to save'}
+                                            ? t('Segregation-of-duties conflicts — superadmin override applies')
+                                            : t('Segregation-of-duties conflicts — remove one code from each pair to save')}
                                     </p>
                                     <ul className="mt-1 list-disc list-inside space-y-0.5">
                                         {activeConflicts.map(([a, b]) => (
@@ -278,12 +277,12 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
                                                     <span className="not-italic">
                                                         <button type="button" onClick={() => uncheckCode(a)}
                                                             className="underline hover:text-amber-900 dark:hover:text-amber-200">
-                                                            uncheck {a}
+                                                            {t('uncheck {code}', { code: a })}
                                                         </button>
                                                         {' / '}
                                                         <button type="button" onClick={() => uncheckCode(b)}
                                                             className="underline hover:text-amber-900 dark:hover:text-amber-200">
-                                                            uncheck {b}
+                                                            {t('uncheck {code}', { code: b })}
                                                         </button>
                                                     </span>
                                                 )}
@@ -327,7 +326,7 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
                                                         .map((partner) => (
                                                             <p key={partner} className="text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1 mt-0.5">
                                                                 <AlertTriangle className="w-3 h-3" />
-                                                                SoD conflict with {partner}
+                                                                {t('SoD conflict with {code}', { code: partner })}
                                                             </p>
                                                         ))}
                                                 </div>
@@ -342,10 +341,10 @@ export default function AssignPermissionPage({ isSuperadmin = false }) {
 
                 <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
                     <Button type="button" variant="danger_outline" onClick={() => setSelectedPermissionIds(new Set())} disabled={saving}>
-                        Reset
+                        {t('Reset')}
                     </Button>
                     <Button onClick={handleAssign} icon={Save} variant="primary" disabled={saving || !roleWritable || saveBlocked}>
-                        {saving ? 'Saving...' : 'Save Assignments'}
+                        {saving ? t('Saving...') : t('Save Assignments')}
                     </Button>
                 </div>
             </div>

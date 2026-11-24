@@ -82,11 +82,11 @@ class AttendanceExceptionController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'employee', 'label' => 'Employee', 'accessor' => fn($row) => trim(($row->employee?->first_name ?? '') . ' ' . ($row->employee?->last_name ?? ''))],
-            ['name' => 'exception_type', 'label' => 'Type', 'accessor' => fn($row) => $row->exception_type],
-            ['name' => 'exception_date', 'label' => 'Date', 'accessor' => fn($row) => $row->exception_date],
-            ['name' => 'severity', 'label' => 'Severity', 'accessor' => fn($row) => $row->severity],
-            ['name' => 'status', 'label' => 'Status', 'accessor' => fn($row) => $row->status],
+            ['name' => 'employee', 'label' => __('Employee'), 'accessor' => fn($row) => trim(($row->employee?->first_name ?? '') . ' ' . ($row->employee?->last_name ?? ''))],
+            ['name' => 'exception_type', 'label' => __('Type'), 'accessor' => fn($row) => $row->exception_type],
+            ['name' => 'exception_date', 'label' => __('Date'), 'accessor' => fn($row) => $row->exception_date],
+            ['name' => 'severity', 'label' => __('Severity'), 'accessor' => fn($row) => $row->severity],
+            ['name' => 'status', 'label' => __('Status'), 'accessor' => fn($row) => $row->status],
         ];
     }
 
@@ -101,7 +101,7 @@ class AttendanceExceptionController extends Controller
         $this->applyResolution($request, $attendanceException, 'RESOLVED');
 
         return response()->json([
-            'message' => 'Exception resolved successfully',
+            'message' => __('Exception resolved successfully'),
             'data' => $attendanceException->fresh(['employee.department', 'resolver']),
         ]);
     }
@@ -111,7 +111,7 @@ class AttendanceExceptionController extends Controller
         $this->applyResolution($request, $attendanceException, 'IGNORED');
 
         return response()->json([
-            'message' => 'Exception ignored',
+            'message' => __('Exception ignored'),
             'data' => $attendanceException->fresh(['employee.department', 'resolver']),
         ]);
     }
@@ -123,7 +123,7 @@ class AttendanceExceptionController extends Controller
         ]);
 
         if ($attendanceException->status !== 'OPEN') {
-            abort(422, "Exception is already {$attendanceException->status} — resolver and timestamp are preserved.");
+            abort(422, __('Exception is already :p1 — resolver and timestamp are preserved.', ['p1' => $attendanceException->status]));
         }
 
         DB::transaction(function () use ($attendanceException, $status, $validated) {

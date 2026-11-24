@@ -46,10 +46,10 @@ class PayrollPeriodController extends Controller
         ], 'start_date');
 
         if ($response = $this->exportTable($request, clone $query, 'payroll_periods', [
-            ['key' => 'name', 'label' => 'Name', 'accessor' => fn ($row) => $row->name],
-            ['key' => 'start_date', 'label' => 'Start Date', 'accessor' => fn ($row) => $row->start_date?->format('Y-m-d')],
-            ['key' => 'end_date', 'label' => 'End Date', 'accessor' => fn ($row) => $row->end_date?->format('Y-m-d')],
-            ['key' => 'status', 'label' => 'Status', 'accessor' => fn ($row) => $row->status],
+            ['key' => 'name', 'label' => __('Name'), 'accessor' => fn ($row) => $row->name],
+            ['key' => 'start_date', 'label' => __('Start Date'), 'accessor' => fn ($row) => $row->start_date?->format('Y-m-d')],
+            ['key' => 'end_date', 'label' => __('End Date'), 'accessor' => fn ($row) => $row->end_date?->format('Y-m-d')],
+            ['key' => 'status', 'label' => __('Status'), 'accessor' => fn ($row) => $row->status],
         ])) {
             return $response;
         }
@@ -95,20 +95,20 @@ class PayrollPeriodController extends Controller
         // covers the whole company, which is a company-level write.
         if ($branchId === null && BranchScope::accessibleIds() !== null) {
             return response()->json([
-                'message' => 'Select a branch for this payroll period — company-level periods are restricted to company-level users.',
+                'message' => __('Select a branch for this payroll period — company-level periods are restricted to company-level users.'),
                 'errors' => ['branch_id' => ['branch_required']],
             ], 422);
         }
 
         if ($this->nameExists($validated['name'], null, $branchId)) {
             return response()->json([
-                'message' => 'A payroll period with this name already exists for this branch.',
+                'message' => __('A payroll period with this name already exists for this branch.'),
             ], 422);
         }
 
         if ($clash = $this->overlappingPeriod($validated['start_date'], $validated['end_date'], null, $branchId)) {
             return response()->json([
-                'message' => "This period overlaps \"{$clash->name}\" ({$clash->start_date->format('Y-m-d')} → {$clash->end_date->format('Y-m-d')}).",
+                'message' => __("This period overlaps :name (:start → :end).", ['name' => $clash->name, 'start' => $clash->start_date->format('Y-m-d'), 'end' => $clash->end_date->format('Y-m-d')]),
             ], 422);
         }
 
@@ -118,7 +118,7 @@ class PayrollPeriodController extends Controller
         $this->logAudit('created', $period, null, $period->getAttributes());
 
         return response()->json([
-            'message' => 'Payroll period created successfully',
+            'message' => __('Payroll period created successfully'),
             'data' => $period,
         ], 201);
     }
@@ -149,13 +149,13 @@ class PayrollPeriodController extends Controller
 
         if ($this->nameExists($validated['name'], $payrollPeriod->id, $payrollPeriod->branch_id)) {
             return response()->json([
-                'message' => 'A payroll period with this name already exists for this branch.',
+                'message' => __('A payroll period with this name already exists for this branch.'),
             ], 422);
         }
 
         if ($clash = $this->overlappingPeriod($validated['start_date'], $validated['end_date'], $payrollPeriod->id, $payrollPeriod->branch_id)) {
             return response()->json([
-                'message' => "This period overlaps \"{$clash->name}\" ({$clash->start_date->format('Y-m-d')} → {$clash->end_date->format('Y-m-d')}).",
+                'message' => __("This period overlaps :name (:start → :end).", ['name' => $clash->name, 'start' => $clash->start_date->format('Y-m-d'), 'end' => $clash->end_date->format('Y-m-d')]),
             ], 422);
         }
 
@@ -166,7 +166,7 @@ class PayrollPeriodController extends Controller
         $this->logAudit('updated', $payrollPeriod, $oldValues, $payrollPeriod->fresh()->getAttributes());
 
         return response()->json([
-            'message' => 'Payroll period updated successfully',
+            'message' => __('Payroll period updated successfully'),
             'data' => $payrollPeriod,
         ]);
     }
@@ -186,7 +186,7 @@ class PayrollPeriodController extends Controller
         $this->logAudit('closed', null, $oldValues, null, $periodName);
 
         return response()->json([
-            'message' => 'Payroll period closed successfully',
+            'message' => __('Payroll period closed successfully'),
         ]);
     }
 

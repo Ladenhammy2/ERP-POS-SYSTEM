@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
 import Modal from '../../../../components/shared/Modal';
-import { DataTable, DateChooser, BRANCH_FILTER, EMPLOYEE_FILTER, useServerTable } from '../../../../components/shared';
+import { DataTable, DateChooser, BRANCH_FILTER, EMPLOYEE_FILTER, useServerTable, useT } from '../../../../components/shared';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 import { Lock, Unlock, Download, FileSpreadsheet } from 'lucide-react';
 
@@ -27,6 +27,7 @@ export default function AttendanceTimesheetPage({ permissions = [] }) {
     });
     const [actionLoading, setActionLoading] = useState(false);
     const toast = useToast();
+    const t = useT();
     const table = useServerTable('api/attendance/timesheets', {
         defaultSort: 'period_start',
         defaultDir: 'desc',
@@ -36,11 +37,11 @@ export default function AttendanceTimesheetPage({ permissions = [] }) {
         setActionLoading(true);
         try {
             await axios.post('api/attendance/timesheets/generate', genForm);
-            toast.success('Timesheets generated successfully');
+            toast.success(t('Timesheets generated successfully'));
             setShowGenerate(false);
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to generate');
+            toast.error(err.response?.data?.message || t('Failed to generate'));
         } finally {
             setActionLoading(false);
         }
@@ -49,20 +50,20 @@ export default function AttendanceTimesheetPage({ permissions = [] }) {
     const handleLock = async (item) => {
         try {
             await axios.post(`api/attendance/timesheets/${item.id}/lock`);
-            toast.success('Timesheet locked');
+            toast.success(t('Timesheet locked'));
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to lock');
+            toast.error(err.response?.data?.message || t('Failed to lock'));
         }
     };
 
     const handleUnlock = async (item) => {
         try {
             await axios.post(`api/attendance/timesheets/${item.id}/unlock`);
-            toast.success('Timesheet unlocked');
+            toast.success(t('Timesheet unlocked'));
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to unlock');
+            toast.error(err.response?.data?.message || t('Failed to unlock'));
         }
     };
 
@@ -81,11 +82,11 @@ export default function AttendanceTimesheetPage({ permissions = [] }) {
 
             const exported = res.headers['x-exported-count'];
             const marked = res.headers['x-marked-exported'];
-            toast.success(`Exported ${exported ?? ''} timesheet(s)${marked ? ` — ${marked} marked EXPORTED` : ''}`);
+            toast.success(t('Exported {n} timesheet(s)', { n: exported ?? '' }) + (marked ? t(' — {m} marked EXPORTED', { m: marked }) : ''));
             setShowExport(false);
             table.refresh();
         } catch (err) {
-            let message = 'Failed to export';
+            let message = t('Failed to export');
             if (err.response?.data instanceof Blob) {
                 try { message = JSON.parse(await err.response.data.text()).message || message; } catch {}
             } else {
@@ -102,18 +103,18 @@ export default function AttendanceTimesheetPage({ permissions = [] }) {
     const columns = [
         {
             key: 'employee',
-            label: 'Employee',
+            label: t('Employee'),
             isTitle: true,
             render: (row) => `${row.employee?.first_name || ''} ${row.employee?.last_name || ''}`,
         },
         {
             key: 'period_start',
-            label: 'Period',
+            label: t('Period'),
             render: (row) => `${formatDate(row.period_start) || row.period_start} → ${formatDate(row.period_end) || row.period_end}`,
         },
         {
             key: 'total_worked_minutes',
-            label: 'Worked',
+            label: t('Worked'),
             render: (row) => {
                 const h = Math.floor((row.total_worked_minutes || 0) / 60);
                 const m = (row.total_worked_minutes || 0) % 60;
@@ -122,7 +123,7 @@ export default function AttendanceTimesheetPage({ permissions = [] }) {
         },
         {
             key: 'total_overtime_minutes',
-            label: 'Overtime',
+            label: t('Overtime'),
             hideOnMobile: true,
             render: (row) => {
                 if (!row.total_overtime_minutes) return '—';
@@ -133,41 +134,41 @@ export default function AttendanceTimesheetPage({ permissions = [] }) {
         },
         {
             key: 'days_present',
-            label: 'Present',
+            label: t('Present'),
             render: (row) => row.days_present,
         },
         {
             key: 'days_absent',
-            label: 'Absent',
+            label: t('Absent'),
             render: (row) => row.days_absent,
         },
         {
             key: 'days_on_leave',
-            label: 'On Leave',
+            label: t('On Leave'),
             render: (row) => row.days_on_leave,
         },
         {
             key: 'lock_status',
-            label: 'Status',
+            label: t('Status'),
             render: (row) => (
                 <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${lockStatusColors[row.lock_status] || ''}`}>
-                    {row.lock_status}
+                    {t(row.lock_status)}
                 </span>
             ),
         },
     ];
 
     const rowActions = canManage ? [
-        { icon: Lock, label: 'Lock', onClick: handleLock, show: (row) => row.lock_status === 'OPEN' },
-        { icon: Unlock, label: 'Unlock', onClick: handleUnlock, show: (row) => row.lock_status === 'LOCKED' },
+        { icon: Lock, label: t('Lock'), onClick: handleLock, show: (row) => row.lock_status === 'OPEN' },
+        { icon: Unlock, label: t('Unlock'), onClick: handleUnlock, show: (row) => row.lock_status === 'LOCKED' },
     ] : [];
 
     return (
         <div className="space-y-6">
             <div className="flex items-center justify-between">
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Timesheets</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Generate, lock, and export attendance timesheets for payroll.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Timesheets')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Generate, lock, and export attendance timesheets for payroll.')}</p>
                 </div>
                 {canManage && (
                     <div className="flex gap-2">
@@ -176,14 +177,14 @@ export default function AttendanceTimesheetPage({ permissions = [] }) {
                             className="flex items-center gap-2 px-4 py-2 border border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-400 rounded-lg text-sm font-medium hover:bg-gray-50 dark:hover:bg-slate-800 transition"
                         >
                             <Download className="w-4 h-4" />
-                            Export
+                            {t('Export')}
                         </button>
                         <button
                             onClick={() => setShowGenerate(true)}
                             className="flex items-center gap-2 px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 transition"
                         >
                             <FileSpreadsheet className="w-4 h-4" />
-                            Generate
+                            {t('Generate')}
                         </button>
                     </div>
                 )}
@@ -201,11 +202,11 @@ export default function AttendanceTimesheetPage({ permissions = [] }) {
                     EMPLOYEE_FILTER,
                     {
                         key: 'lock_status',
-                        label: 'Status',
+                        label: t('Status'),
                         options: [
-                            { label: 'Open', value: 'OPEN' },
-                            { label: 'Locked', value: 'LOCKED' },
-                            { label: 'Exported', value: 'EXPORTED' },
+                            { label: t('Open'), value: 'OPEN' },
+                            { label: t('Locked'), value: 'LOCKED' },
+                            { label: t('Exported'), value: 'EXPORTED' },
                         ],
                     },
                 ]}
@@ -214,10 +215,10 @@ export default function AttendanceTimesheetPage({ permissions = [] }) {
             />
 
             {showGenerate && (
-                <Modal isOpen={showGenerate} onClose={() => setShowGenerate(false)} title="Generate Timesheets" size="sm">
+                <Modal isOpen={showGenerate} onClose={() => setShowGenerate(false)} title={t('Generate Timesheets')} size="sm">
                     <div className="space-y-4">
                         <div>
-                            <label className="block text-sm font-medium text-gray-600 dark:text-slate-400 mb-1">From Date</label>
+                            <label className="block text-sm font-medium text-gray-600 dark:text-slate-400 mb-1">{t('From Date')}</label>
                             <DateChooser
                                 value={genForm.from_date}
                                 onChange={(value) => setGenForm({ ...genForm, from_date: value })}
@@ -226,7 +227,7 @@ export default function AttendanceTimesheetPage({ permissions = [] }) {
                             />
                         </div>
                         <div>
-                            <label className="block text-sm font-medium text-gray-600 dark:text-slate-400 mb-1">To Date</label>
+                            <label className="block text-sm font-medium text-gray-600 dark:text-slate-400 mb-1">{t('To Date')}</label>
                             <DateChooser
                                 value={genForm.to_date}
                                 onChange={(value) => setGenForm({ ...genForm, to_date: value })}
@@ -236,10 +237,10 @@ export default function AttendanceTimesheetPage({ permissions = [] }) {
                         </div>
                         <div className="flex justify-end gap-3 pt-2">
                             <button onClick={() => setShowGenerate(false)} className="px-4 py-2 border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 rounded-lg text-sm font-medium hover:bg-red-50 dark:hover:bg-red-900/20 transition">
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button onClick={handleGenerate} disabled={actionLoading} className="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 transition disabled:opacity-50">
-                                {actionLoading ? 'Generating...' : 'Generate'}
+                                {actionLoading ? t('Generating...') : t('Generate')}
                             </button>
                         </div>
                     </div>
@@ -247,10 +248,10 @@ export default function AttendanceTimesheetPage({ permissions = [] }) {
             )}
 
             {showExport && (
-                <Modal isOpen={showExport} onClose={() => setShowExport(false)} title="Export Timesheets" size="sm">
+                <Modal isOpen={showExport} onClose={() => setShowExport(false)} title={t('Export Timesheets')} size="sm">
                     <div className="space-y-4">
                         <div>
-                            <label className="block text-sm font-medium text-gray-600 dark:text-slate-400 mb-1">From Date</label>
+                            <label className="block text-sm font-medium text-gray-600 dark:text-slate-400 mb-1">{t('From Date')}</label>
                             <DateChooser
                                 value={exportForm.from_date}
                                 onChange={(value) => setExportForm({ ...exportForm, from_date: value })}
@@ -259,7 +260,7 @@ export default function AttendanceTimesheetPage({ permissions = [] }) {
                             />
                         </div>
                         <div>
-                            <label className="block text-sm font-medium text-gray-600 dark:text-slate-400 mb-1">To Date</label>
+                            <label className="block text-sm font-medium text-gray-600 dark:text-slate-400 mb-1">{t('To Date')}</label>
                             <DateChooser
                                 value={exportForm.to_date}
                                 onChange={(value) => setExportForm({ ...exportForm, to_date: value })}
@@ -269,10 +270,10 @@ export default function AttendanceTimesheetPage({ permissions = [] }) {
                         </div>
                         <div className="flex justify-end gap-3 pt-2">
                             <button onClick={() => setShowExport(false)} className="px-4 py-2 border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 rounded-lg text-sm font-medium hover:bg-red-50 dark:hover:bg-red-900/20 transition">
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button onClick={handleExport} disabled={actionLoading} className="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 transition disabled:opacity-50">
-                                {actionLoading ? 'Exporting...' : 'Export'}
+                                {actionLoading ? t('Exporting...') : t('Export')}
                             </button>
                         </div>
                     </div>

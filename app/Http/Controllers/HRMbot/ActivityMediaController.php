@@ -75,7 +75,7 @@ class ActivityMediaController extends Controller
         }
 
         return response()->json([
-            'message' => 'Media uploaded successfully',
+            'message' => __('Media uploaded successfully'),
             'data' => $media->fresh(['uploader']),
         ], 201);
     }
@@ -94,12 +94,12 @@ class ActivityMediaController extends Controller
         if (! $medium->is_approved
             && $medium->uploader_id !== Auth::id()
             && ! Auth::user()?->hasPermission('activities.manage')) {
-            abort(404, 'File not found.');
+            abort(404, __('File not found.'));
         }
 
         $key = $this->localMediaKey($medium);
         if (! $key || ! Storage::disk('local')->exists($key)) {
-            abort(404, 'File not found.');
+            abort(404, __('File not found.'));
         }
 
         return Storage::disk('local')->response($key, basename($key), [
@@ -161,7 +161,7 @@ class ActivityMediaController extends Controller
             Storage::disk('public')->delete($publicKey);
         }
 
-        return response()->json(['message' => 'Media deleted successfully']);
+        return response()->json(['message' => __('Media deleted successfully')]);
     }
 
     public function approve(ActivityMedia $medium): JsonResponse
@@ -173,7 +173,7 @@ class ActivityMediaController extends Controller
         });
 
         return response()->json([
-            'message' => 'Media approved',
+            'message' => __('Media approved'),
             'data' => $medium->fresh(),
         ]);
     }

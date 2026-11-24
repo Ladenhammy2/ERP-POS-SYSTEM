@@ -187,4 +187,95 @@ class AssistantUserToolsTest extends TestCase
         $this->assertCount(12, $guide['steps']);
         $this->assertStringContainsString('Company & Branch', implode(' ', $guide['steps']));
     }
+
+    public function test_users_search_shows_page_columns_and_filters(): void
+    {
+        [$actor, $company] = $this->context();
+        $north = Branch::create(['company_id' => $company->id, 'name' => 'North', 'is_active' => true]);
+        $south = Branch::create(['company_id' => $company->id, 'name' => 'South', 'is_active' => true]);
+        $this->role('clerk');
+        $target = $this->target($company, 'clerk');
+        $target->branches()->attach([$north->id, $south->id]);
+        $target->forceFill(['locked_until' => now()->addHour(), 'pending_role' => 'supervisor',
+            'last_login_at' => now()->subDay(), 'last_login_ip' => '10.0.0.9'])->save();
+        $plain = $this->target($company, 'clerk');
+        $inactive = $this->target($company, 'clerk');
+        $inactive->forceFill(['status' => 'inactive'])->save();
+
+        $res = ToolCatalog::execute('users_search', ['search' => $target->email], $actor);
+        $row = $res['table']['rows'][0];
+        $this->assertSame(['North', 'South'], $row['branches']);
+        $this->assertSame('supervisor', $row['pending_role']);
+        $this->assertTrue($row['locked']);
+        $this->assertSame('10.0.0.9', $row['last_login_ip']);
+        $this->assertArrayNotHasKey('password', $row);
+        $this->assertArrayNotHasKey('remember_token', $row);
+
+        $emails = fn (array $res) => collect($res['table']['rows'])->pluck('email');
+        $this->assertContains($target->email, $emails(ToolCatalog::execute('users_search', ['locked' => true], $actor)));
+        $this->assertNotContains($target->email, $emails(ToolCatalog::execute('users_search', ['locked' => false], $actor)));
+        $this->assertContains($target->email, $emails(ToolCatalog::execute('users_search', ['pending' => true], $actor)));
+        $this->assertNotContains($plain->email, $emails(ToolCatalog::execute('users_search', ['pending' => true], $actor)));
+        $this->assertContains($inactive->email, $emails(ToolCatalog::execute('users_search', ['status' => 'inactive'], $actor)));
+        $this->assertNotContains($target->email, $emails(ToolCatalog::execute('users_search', ['status' => 'inactive'], $actor)));
+
+        // Sorting — page-parity whitelist, deterministic ordering.
+        $res = ToolCatalog::execute('users_search', ['sort' => 'email', 'dir' => 'desc'], $actor);
+        $col = collect($res['table']['rows'])->pluck('email')->values()->all();
+        $expected = $col; rsort($expected);
+        $this->assertSame($expected, $col);
+        $this->assertArrayHasKey('table', ToolCatalog::execute('users_search', ['sort' => 'department'], $actor));
+
+        // A branch-restricted manager sees only their slice of the grants.
+        $this->role('manager', ['users.view']);
+        $manager = $this->target($company, 'manager');
+        $manager->branches()->attach($north);
+        $this->actingAs($manager);
+        $res = ToolCatalog::execute('users_search', ['search' => $target->email], $manager);
+        $this->assertSame(['North'], $res['table']['rows'][0]['branches']);
+
+        // A non-whitelisted column never reaches orderBy — same validator
+        // contract as every other tool parameter.
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        ToolCatalog::execute('users_search', ['sort' => 'password'], $manager);
+    }
+
+    public function test_password_reset_uses_secure_dialog_not_chat(): void
+    {
+        [$actor, $company] = $this->context();
+        $target = $this->target($company);
+        $target->forceFill(['locked_until' => now()->addHour(), 'failed_login_count' => 5])->save();
+        $other = Company::create(['name' => 'Other', 'is_active' => true]);
+        $foreign = $this->target($other);
+
+        // Out-of-scope refuses before any dialog.
+        $miss = ToolCatalog::execute('reset_user_password', ['user_id' => $foreign->id], $actor);
+        $this->assertArrayHasKey('error', $miss);
+        $this->assertArrayNotHasKey('action', $miss);
+
+        // Preview applies nothing.
+        $preview = ToolCatalog::execute('reset_user_password', ['user_id' => $target->id], $actor);
+        $this->assertSame('user_password_reset', $preview['action']['type']);
+        $this->assertTrue($target->fresh()->locked_until->isFuture());
+
+        // The secure dialog POST resets through the real controller.
+        $this->postJson('assistant/api/users/password-reset-confirm', [
+            'reset_token' => $preview['action']['reset_token'], 'password' => 'A-new-Test12!',
+        ])->assertOk()->assertJsonPath('data.email', $target->email);
+        $fresh = $target->fresh();
+        $this->assertNull($fresh->locked_until);
+        $this->assertSame(0, (int) $fresh->failed_login_count);
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('A-new-Test12!', $fresh->password));
+
+        // Replay is idempotent — returns the stored result, never a second reset.
+        $this->postJson('assistant/api/users/password-reset-confirm', [
+            'reset_token' => $preview['action']['reset_token'], 'password' => 'Different-Test12!',
+        ])->assertOk();
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('A-new-Test12!', $target->fresh()->password));
+
+        // A bogus token is a clean 404.
+        $this->postJson('assistant/api/users/password-reset-confirm', [
+            'reset_token' => str_repeat('x', 48), 'password' => 'Whatever-Test12!',
+        ])->assertNotFound();
+    }
 }

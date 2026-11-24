@@ -194,7 +194,7 @@ class SupplierImportService
                 $summary['errors'][] = [
                     'row' => $rowNumber,
                     'code' => $code,
-                    'message' => 'Failed to create supplier: ' . $e->getMessage(),
+                    'message' => __('Failed to create supplier: ') . $e->getMessage(),
                 ];
                 if (!$skipErrors) {
                     break;

@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import DataTable from '../../../../components/shared/DataTable';
+import { useT } from '../../../../components/shared';
 import DeleteConfirmation from '../../../../components/shared/DeleteConfirmation';
 import Button from '../../../../components/shared/Button';
 import { Pencil, Trash2, Plus } from 'lucide-react';
 
 export default function DepartmentTable({ table, onEdit, onDelete, onAdd, permissions = [] }) {
+    const t = useT();
     const [deleting, setDeleting] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
 
@@ -25,13 +27,13 @@ export default function DepartmentTable({ table, onEdit, onDelete, onAdd, permis
     };
 
     const columns = [
-        { key: 'name', label: 'Name', sortable: true },
-        { key: 'code', label: 'Code', sortable: true },
-        { key: 'description', label: 'Description', sortable: false },
-        { key: 'head_of_department', label: 'Head', sortable: true, render: (row) => row.head_of_department?.name || '—' },
+        { key: 'name', label: t('Name'), sortable: true },
+        { key: 'code', label: t('Code'), sortable: true },
+        { key: 'description', label: t('Description'), sortable: false },
+        { key: 'head_of_department', label: t('Head'), sortable: true, render: (row) => row.head_of_department?.name || '—' },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => (
                 <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
@@ -39,19 +41,19 @@ export default function DepartmentTable({ table, onEdit, onDelete, onAdd, permis
                         ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
                         : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
                 }`}>
-                    {row.status}
+                    {t(row.status)}
                 </span>
             ),
         },
         {
             key: 'actions',
-            label: 'Actions',
+            label: t('Actions'),
             sortable: false,
             render: (row) => (
                 <DataTable.ActionMenu
                     actions={[
-                        permissions.includes('departments.edit') && { label: 'Edit', icon: Pencil, variant: 'indigo', onClick: () => onEdit?.(row) },
-                        permissions.includes('departments.delete') && { label: 'Delete', icon: Trash2, danger: true, disabled: deleting === row.id, onClick: () => requestDelete(row) },
+                        permissions.includes('departments.edit') && { label: t('Edit'), icon: Pencil, variant: 'indigo', onClick: () => onEdit?.(row) },
+                        permissions.includes('departments.delete') && { label: t('Delete'), icon: Trash2, danger: true, disabled: deleting === row.id, onClick: () => requestDelete(row) },
                     ]}
                 />
             ),
@@ -61,7 +63,7 @@ export default function DepartmentTable({ table, onEdit, onDelete, onAdd, permis
     return (
         <>
             <DataTable
-            title="Departments"
+            title={t('Departments')}
             columns={columns}
             {...table.tableProps}
             searchable={true}
@@ -69,17 +71,17 @@ export default function DepartmentTable({ table, onEdit, onDelete, onAdd, permis
             filters={[
                 {
                     key: 'status',
-                    label: 'Status',
+                    label: t('Status'),
                     options: [
-                        { label: 'Active', value: 'active' },
-                        { label: 'Inactive', value: 'inactive' },
+                        { label: t('Active'), value: 'active' },
+                        { label: t('Inactive'), value: 'inactive' },
                     ],
                 },
             ]}
             actions={
                 permissions.includes('departments.create') && (
                     <Button onClick={onAdd} icon={Plus} variant="primary">
-                        Add Department
+                        {t('Add Department')}
                     </Button>
                 )
             }
@@ -87,7 +89,7 @@ export default function DepartmentTable({ table, onEdit, onDelete, onAdd, permis
             {!!itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title={`Delete ${itemToDelete.name}?`}
+                    title={t('Delete {name}?', { name: itemToDelete.name })}
                     message="Are you sure you want to delete this department? This action cannot be undone. Departments still assigned to employees or users cannot be deleted — deactivate instead to hide them from pickers."
                     onConfirm={handleConfirmDelete}
                     onCancel={closeConfirm}

@@ -62,7 +62,7 @@ class PurgeUnverifiedTenantsCommand extends Command
                 }
             });
 
-        $this->info("Purged {$purgedUsers} unverified user(s), {$purgedTenants} abandoned tenant(s).");
+        $this->info(__('Purged :users unverified user(s), :tenants abandoned tenant(s).', ['users' => $purgedUsers, 'tenants' => $purgedTenants]));
 
         return self::SUCCESS;
     }

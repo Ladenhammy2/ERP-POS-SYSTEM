@@ -10,7 +10,7 @@ import LeaveBalanceForm from '../components/LeaveBalanceForm';
 import LeaveRequestTable from '../components/LeaveRequestTable';
 import LeaveRequestForm from '../components/LeaveRequestForm';
 import LeaveAnalytics from '../components/LeaveAnalytics';
-import { useServerTable } from '../../../../components/shared';
+import { useServerTable, useT } from '../../../../components/shared';
 
 function LeaveTypesTab({ permissions, onAdd, onEdit, onDelete, refreshSignal }) {
     const table = useServerTable('api/leave-types', { defaultSort: 'name', defaultDir: 'asc' });
@@ -77,6 +77,7 @@ export default function LeavePage({ permissions = [] }) {
     const [editingItem, setEditingItem] = useState(null);
     const [formLoading, setFormLoading] = useState(false);
     const toast = useToast();
+    const t = useT();
     const refreshActiveTable = () => setRefreshSignal((value) => value + 1);
 
     const handleAdd = () => {
@@ -93,47 +94,47 @@ export default function LeavePage({ permissions = [] }) {
         try {
             if (activeTab === 'types') {
                 await axios.delete(`api/leave-types/${item.id}`);
-                toast.success('Leave type deleted successfully');
+                toast.success(t('Leave type deleted successfully'));
             } else if (activeTab === 'balances') {
                 await axios.delete(`api/leave-balances/${item.id}`);
-                toast.success('Leave balance removed successfully');
+                toast.success(t('Leave balance removed successfully'));
             } else {
                 await axios.delete(`api/leave-requests/${item.id}`);
-                toast.success('Leave request deleted successfully');
+                toast.success(t('Leave request deleted successfully'));
             }
             refreshActiveTable();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete');
+            toast.error(err.response?.data?.message || t('Failed to delete'));
         }
     };
 
     const handleApprove = async (item) => {
         try {
             await axios.post(`api/leave-requests/${item.id}/approve`);
-            toast.success('Leave request approved successfully');
+            toast.success(t('Leave request approved successfully'));
             refreshActiveTable();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to approve request');
+            toast.error(err.response?.data?.message || t('Failed to approve request'));
         }
     };
 
     const handleReject = async (item, rejectionReason) => {
         try {
             await axios.post(`api/leave-requests/${item.id}/reject`, { rejection_reason: rejectionReason });
-            toast.success('Leave request rejected');
+            toast.success(t('Leave request rejected'));
             refreshActiveTable();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to reject request');
+            toast.error(err.response?.data?.message || t('Failed to reject request'));
         }
     };
 
     const handleCancel = async (item) => {
         try {
             const res = await axios.post(`api/leave-requests/${item.id}/cancel`);
-            toast.success(res.data?.message || 'Leave request cancelled');
+            toast.success(res.data?.message || t('Leave request cancelled'));
             refreshActiveTable();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to cancel request');
+            toast.error(err.response?.data?.message || t('Failed to cancel request'));
         }
     };
 
@@ -143,33 +144,33 @@ export default function LeavePage({ permissions = [] }) {
             if (activeTab === 'types') {
                 if (editingItem) {
                     await axios.put(`api/leave-types/${editingItem.id}`, formData);
-                    toast.success('Leave type updated successfully');
+                    toast.success(t('Leave type updated successfully'));
                 } else {
                     await axios.post('api/leave-types', formData);
-                    toast.success('Leave type created successfully');
+                    toast.success(t('Leave type created successfully'));
                 }
             } else if (activeTab === 'balances') {
                 if (editingItem) {
                     await axios.put(`api/leave-balances/${editingItem.id}`, formData);
-                    toast.success('Leave balance updated successfully');
+                    toast.success(t('Leave balance updated successfully'));
                 } else {
                     await axios.post('api/leave-balances', formData);
-                    toast.success('Leave balance allocated successfully');
+                    toast.success(t('Leave balance allocated successfully'));
                 }
             } else {
                 if (editingItem) {
                     await axios.put(`api/leave-requests/${editingItem.id}`, formData);
-                    toast.success('Leave request updated successfully');
+                    toast.success(t('Leave request updated successfully'));
                 } else {
                     await axios.post('api/leave-requests', formData);
-                    toast.success('Leave request submitted successfully');
+                    toast.success(t('Leave request submitted successfully'));
                 }
             }
             refreshActiveTable();
             setShowForm(false);
             setEditingItem(null);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save');
+            toast.error(err.response?.data?.message || t('Failed to save'));
         } finally {
             setFormLoading(false);
         }
@@ -191,16 +192,16 @@ export default function LeavePage({ permissions = [] }) {
     };
 
     const formTitle = () => {
-        const action = editingItem ? (activeTab === 'types' ? 'Edit' : activeTab === 'balances' ? 'Edit' : 'Edit') : (activeTab === 'types' ? 'Add' : activeTab === 'balances' ? 'Allocate' : 'New');
-        const subject = activeTab === 'types' ? 'Leave Type' : activeTab === 'balances' ? 'Leave Balance' : 'Leave Request';
-        return `${action} ${subject}`;
+        if (activeTab === 'types') return editingItem ? t('Edit Leave Type') : t('Add Leave Type');
+        if (activeTab === 'balances') return editingItem ? t('Edit Leave Balance') : t('Allocate Leave Balance');
+        return editingItem ? t('Edit Leave Request') : t('New Leave Request');
     };
 
     const tabs = [
-        { key: 'types', label: 'Leave Types' },
-        { key: 'balances', label: 'Leave Balances' },
-        { key: 'requests', label: 'Leave Requests' },
-        { key: 'analytics', label: 'Analytics' },
+        { key: 'types', label: t('Leave Types') },
+        { key: 'balances', label: t('Leave Balances') },
+        { key: 'requests', label: t('Leave Requests') },
+        { key: 'analytics', label: t('Analytics') },
     ];
 
     return (
@@ -210,8 +211,8 @@ export default function LeavePage({ permissions = [] }) {
                     <CalendarX className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Leave Management</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Manage leave types, balances, and requests.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Leave Management')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Manage leave types, balances, and requests.')}</p>
                 </div>
             </div>
 
@@ -227,7 +228,7 @@ export default function LeavePage({ permissions = [] }) {
                                 : 'border-transparent text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-200'
                         }`}
                     >
-                        {tab.label}
+                        {t(tab.label)}
                     </button>
                 ))}
             </div>
@@ -251,7 +252,7 @@ export default function LeavePage({ permissions = [] }) {
                         if (result?.error) {
                             toast.error(result.error);
                         } else {
-                            toast.success(result.message || 'Bulk allocation complete');
+                            toast.success(result.message || t('Bulk allocation complete'));
                             refreshActiveTable();
                         }
                     }}

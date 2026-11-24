@@ -204,12 +204,12 @@ class CampaignDispatchService
         $url = $config['url'] ?? $config['endpoint'] ?? null;
 
         if (! $url) {
-            throw new \RuntimeException('No SMS gateway URL configured in CRM settings.');
+            throw new \RuntimeException(__('No SMS gateway URL configured in CRM settings.'));
         }
 
         $message = $campaign->message_body;
         if ($unsubscribeUrl = $this->unsubscribeUrl($log)) {
-            $message .= " Opt-out: {$unsubscribeUrl}";
+            $message .= ' '.__('Opt-out: :url', ['url' => $unsubscribeUrl]);
         }
 
         $payload = [
@@ -236,7 +236,7 @@ class CampaignDispatchService
                 '$1=***',
                 $response->body()
             ), 0, 200);
-            throw new \RuntimeException("SMS gateway responded {$response->status()}: {$body}");
+            throw new \RuntimeException(__('SMS gateway responded :status: :body', ['status' => $response->status(), 'body' => $body]));
         }
     }
 

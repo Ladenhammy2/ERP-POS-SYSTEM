@@ -121,7 +121,7 @@ class PresenceController extends Controller
                         ->whereIn('branches.company_id', $companies)->exists();
 
             if (! $allowed) {
-                return response()->json(['message' => 'This session belongs to another company.'], 403);
+                return response()->json(['message' => __('This session belongs to another company.')], 403);
             }
         }
 
@@ -137,7 +137,7 @@ class PresenceController extends Controller
                     ->whereIn('branch_id', $branches ?: [-1])->exists();
 
             if (! $allowed) {
-                return response()->json(['message' => 'This session is outside your branch access.'], 403);
+                return response()->json(['message' => __('This session is outside your branch access.')], 403);
             }
         }
 
@@ -168,6 +168,6 @@ class PresenceController extends Controller
             ]);
         });
 
-        return response()->json(['message' => 'Session revoked.']);
+        return response()->json(['message' => __('Session revoked.')]);
     }
 }

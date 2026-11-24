@@ -56,7 +56,7 @@ class EmailVerificationController extends Controller
     public function confirm(Request $request, User $user, string $hash): JsonResponse
     {
         if (! hash_equals(sha1($user->getEmailForVerification()), $hash)) {
-            return response()->json(['message' => 'That activation link is invalid.'], 403);
+            return response()->json(['message' => __('That activation link is invalid.')], 403);
         }
 
         if (! $user->hasVerifiedEmail()) {
@@ -102,7 +102,7 @@ class EmailVerificationController extends Controller
             ]);
         }
 
-        return response()->json(['message' => 'Account activated — you can now sign in.']);
+        return response()->json(['message' => __('Account activated — you can now sign in.')]);
     }
 
     /** Resend the link — own account only, tightly throttled. */
@@ -111,19 +111,19 @@ class EmailVerificationController extends Controller
         $user = $request->user();
 
         if (! $user->email_verification_required || $user->hasVerifiedEmail()) {
-            return response()->json(['message' => 'Email already verified.']);
+            return response()->json(['message' => __('Email already verified.')]);
         }
 
         if (RateLimiter::tooManyAttempts('email-verify-resend:'.$user->id, 3)) {
             return response()->json([
-                'message' => 'Please wait before requesting another verification email.',
+                'message' => __('Please wait before requesting another verification email.'),
             ], 429);
         }
         RateLimiter::hit('email-verify-resend:'.$user->id, 3600);
 
         self::sendLink($user);
 
-        return response()->json(['message' => 'Verification email sent.']);
+        return response()->json(['message' => __('Verification email sent.')]);
     }
 
     /**
@@ -145,7 +145,7 @@ class EmailVerificationController extends Controller
             self::sendLink($user);
         }
 
-        return response()->json(['message' => 'If that account exists and needs verification, a new link is on its way.']);
+        return response()->json(['message' => __('If that account exists and needs verification, a new link is on its way.')]);
     }
 
     /** Mint the signed link and queue the mail — shared by register + resend. */
@@ -161,6 +161,11 @@ class EmailVerificationController extends Controller
         $appNameHtml = e($appName);
         $name = e($user->name);
         $link = e($url);
+        $hiLine = e(__('Hi :name,', ['name' => $user->name]));
+        $activateIntro = e(__('Click below to activate your business account. You will not be able to sign in until it is activated:'));
+        $activateLabel = e(__('Activate Account'));
+        $linkExpiry = e(__('This link expires in 10 minutes. If it lapses, request a new one from the sign-in page. If you did not sign up, you can ignore this message.'));
+        $teamLine = '&mdash; '.e(__('The :app team', ['app' => $appName]));
         // Branded HTML — the link only ever appears behind the "Verify
         // Email" button, never as a raw URL in the message body.
         $html = <<<HTML
@@ -168,21 +173,21 @@ class EmailVerificationController extends Controller
         <html><body style="margin:0;padding:24px;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;">
           <div style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;padding:32px;">
             <p style="margin:0 0 20px;font-size:18px;font-weight:bold;color:#1f2937;">{$appNameHtml}</p>
-            <p style="margin:0 0 12px;color:#374151;">Hi {$name},</p>
-            <p style="margin:0 0 24px;color:#374151;">Click below to activate your business account. You will not be able to sign in until it is activated:</p>
+            <p style="margin:0 0 12px;color:#374151;">{$hiLine}</p>
+            <p style="margin:0 0 24px;color:#374151;">{$activateIntro}</p>
             <p style="margin:0 0 24px;text-align:center;">
-              <a href="{$link}" style="display:inline-block;background:#facc15;color:#1f2937;font-weight:bold;font-size:15px;padding:13px 36px;border-radius:8px;text-decoration:none;">Activate Account</a>
+              <a href="{$link}" style="display:inline-block;background:#facc15;color:#1f2937;font-weight:bold;font-size:15px;padding:13px 36px;border-radius:8px;text-decoration:none;">{$activateLabel}</a>
             </p>
-            <p style="margin:0 0 8px;color:#6b7280;font-size:13px;">This link expires in 10 minutes. If it lapses, request a new one from the sign-in page. If you did not sign up, you can ignore this message.</p>
-            <p style="margin:0;color:#6b7280;font-size:13px;">&mdash; The {$appNameHtml} team</p>
+            <p style="margin:0 0 8px;color:#6b7280;font-size:13px;">{$linkExpiry}</p>
+            <p style="margin:0;color:#6b7280;font-size:13px;">{$teamLine}</p>
           </div>
         </body></html>
         HTML;
 
         SendEmail::dispatch(
             $user->email,
-            'Activate your account — '.$appName,
-            "Hi {$user->name},\n\nActivate your business account: {$url}\n\nThis link expires in 10 minutes. If it lapses, request a new one from the sign-in page.\n\n— The {$appName} team",
+            __('Activate your account — :app', ['app' => $appName]),
+            __('Hi :name,', ['name' => $user->name])."\n\n".__('Activate your business account: :url', ['url' => $url])."\n\n".__('This link expires in 10 minutes. If it lapses, request a new one from the sign-in page.')."\n\n— ".__('The :app team', ['app' => $appName]),
             $html
         );
     }

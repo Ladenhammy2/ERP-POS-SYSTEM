@@ -7,7 +7,7 @@ import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen as NativeSplash } from '@capacitor/splash-screen';
 import App from './App';
-import { ToastProvider, ThemeProvider } from './components/shared';
+import { ToastProvider, ThemeProvider, LocaleProvider } from './components/shared';
 import { initBackButton } from './native/backButton';
 import { installNativePrintShim } from './native/print';
 import { installChunkReloadGuard } from './lib/chunkReloadGuard';
@@ -54,9 +54,11 @@ const root = createRoot(rootElement);
 root.render(
     <React.StrictMode>
         <ThemeProvider>
-            <ToastProvider>
-                <App />
-            </ToastProvider>
+            <LocaleProvider>
+                <ToastProvider>
+                    <App />
+                </ToastProvider>
+            </LocaleProvider>
         </ThemeProvider>
     </React.StrictMode>
 );

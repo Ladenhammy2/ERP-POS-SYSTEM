@@ -56,7 +56,7 @@ if (! function_exists('pay_finalize_login')) {
         $request->session()->regenerateToken();
 
         return response()->json([
-            'message' => 'Your account has no permissions assigned. Contact an administrator.',
+            'message' => __('Your account has no permissions assigned. Contact an administrator.'),
             'csrf_token' => csrf_token(),
         ], 403);
     }
@@ -160,7 +160,7 @@ if (! function_exists('pay_finalize_login')) {
     }
 
     return response()->json([
-        'message' => 'Login successful',
+        'message' => __('Login successful'),
         'user' => $userData,
         'csrf_token' => csrf_token(),
     ]);

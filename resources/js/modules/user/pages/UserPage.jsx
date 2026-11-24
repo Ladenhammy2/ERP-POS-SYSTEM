@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../components/shared/ToastProvider';
+import { useT } from '../../../components/shared/LocaleProvider';
 import useServerTable from '../../../components/shared/useServerTable';
 import UserTable from '../components/UserTable';
 import UserFormPage from './UserFormPage';
@@ -9,6 +10,7 @@ export default function UserPage({ permissions = [] }) {
     const [view, setView] = useState('list'); // list | form
     const [editing, setEditing] = useState(null);
     const toast = useToast();
+    const t = useT();
     const table = useServerTable('api/users', { defaultSort: 'name', defaultDir: 'asc' });
 
     const handleAdd = () => {
@@ -29,10 +31,10 @@ export default function UserPage({ permissions = [] }) {
     const handleDelete = async (user) => {
         try {
             await axios.delete(`api/users/${user.id}`);
-            toast.success('User deleted successfully');
+            toast.success(t('User deleted successfully'));
             await table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete user');
+            toast.error(err.response?.data?.message || t('Failed to delete user'));
         }
     };
 
@@ -40,30 +42,30 @@ export default function UserPage({ permissions = [] }) {
     const handleApproveRole = async (user) => {
         try {
             const res = await axios.post(`api/users/${user.id}/approve-role`);
-            toast.success(res.data?.message || 'Role approved');
+            toast.success(res.data?.message || t('Role approved'));
             await table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to approve role');
+            toast.error(err.response?.data?.message || t('Failed to approve role'));
         }
     };
 
     const handleRejectRole = async (user) => {
         try {
             const res = await axios.post(`api/users/${user.id}/reject-role`);
-            toast.success(res.data?.message || 'Role rejected');
+            toast.success(res.data?.message || t('Role rejected'));
             await table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to reject role');
+            toast.error(err.response?.data?.message || t('Failed to reject role'));
         }
     };
 
     const handleUnlock = async (user) => {
         try {
             const res = await axios.post(`api/users/${user.id}/unlock`);
-            toast.success(res.data?.message || 'Account unlocked');
+            toast.success(res.data?.message || t('Account unlocked'));
             await table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to unlock account');
+            toast.error(err.response?.data?.message || t('Failed to unlock account'));
         }
     };
 
@@ -80,8 +82,8 @@ export default function UserPage({ permissions = [] }) {
     return (
         <div className="space-y-6">
             <div>
-                <h2 className="text-xl font-bold text-gray-800 dark:text-white">Users</h2>
-                <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Manage system users.</p>
+                <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Users')}</h2>
+                <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Manage system users.')}</p>
             </div>
 
             <UserTable

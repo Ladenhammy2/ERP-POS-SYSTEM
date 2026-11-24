@@ -28,14 +28,14 @@ class ContactController extends Controller
     protected function indexExportColumns(bool $masked = false): array
     {
         return [
-            ['key' => 'display_name', 'label' => 'Name'],
-            ['key' => 'company_name', 'label' => 'Company'],
-            ['key' => 'type', 'label' => 'Type'],
-            ['key' => 'source.name', 'label' => 'Source'],
-            ['key' => 'lifeStage.name', 'label' => 'Stage'],
-            ['key' => 'assignee.name', 'label' => 'Assigned'],
-            ['key' => 'mobile', 'label' => 'Mobile', 'value' => fn ($r) => $masked ? self::maskPhone($r->mobile) : $r->mobile],
-            ['key' => 'email', 'label' => 'Email', 'value' => fn ($r) => $masked ? self::maskEmail($r->email) : $r->email],
+            ['key' => 'display_name', 'label' => __('Name')],
+            ['key' => 'company_name', 'label' => __('Company')],
+            ['key' => 'type', 'label' => __('Type')],
+            ['key' => 'source.name', 'label' => __('Source')],
+            ['key' => 'lifeStage.name', 'label' => __('Stage')],
+            ['key' => 'assignee.name', 'label' => __('Assigned')],
+            ['key' => 'mobile', 'label' => __('Mobile'), 'value' => fn ($r) => $masked ? self::maskPhone($r->mobile) : $r->mobile],
+            ['key' => 'email', 'label' => __('Email'), 'value' => fn ($r) => $masked ? self::maskEmail($r->email) : $r->email],
         ];
     }
 
@@ -97,11 +97,11 @@ class ContactController extends Controller
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%")
-                    ->orWhere('company_name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('mobile', 'like', "%{$search}%")
+                $q->where('crm_leads_and_customers.first_name', 'like', "%{$search}%")
+                    ->orWhere('crm_leads_and_customers.last_name', 'like', "%{$search}%")
+                    ->orWhere('crm_leads_and_customers.company_name', 'like', "%{$search}%")
+                    ->orWhere('crm_leads_and_customers.email', 'like', "%{$search}%")
+                    ->orWhere('crm_leads_and_customers.mobile', 'like', "%{$search}%")
                     ->orWhere('sources.name', 'like', "%{$search}%")
                     ->orWhere('life_stages.name', 'like', "%{$search}%")
                     ->orWhere('assignees.name', 'like', "%{$search}%");
@@ -189,7 +189,7 @@ class ContactController extends Controller
         // contact this request already created instead of minting a twin.
         if ($existing = Idempotent::existing(CrmContact::class, $request)) {
             return response()->json([
-                'message' => 'Contact already created.',
+                'message' => __('Contact already created.'),
                 'data' => $existing->fresh(['source:id,name', 'lifeStage:id,name', 'assignee:id,name']),
                 'duplicates' => [],
                 'replayed' => true,
@@ -254,7 +254,7 @@ class ContactController extends Controller
         }));
 
         return response()->json([
-            'message' => 'Contact created successfully.',
+            'message' => __('Contact created successfully.'),
             'data' => $contact->fresh(['source:id,name', 'lifeStage:id,name', 'assignee:id,name']),
             'duplicates' => $duplicates,
         ], 201);
@@ -396,7 +396,7 @@ class ContactController extends Controller
         });
 
         return response()->json([
-            'message' => 'Contact updated successfully.',
+            'message' => __('Contact updated successfully.'),
             'data' => $contact->fresh(['source:id,name', 'lifeStage:id,name', 'assignee:id,name']),
         ]);
     }
@@ -427,8 +427,9 @@ class ContactController extends Controller
 
         if ($history->isNotEmpty()) {
             return response()->json([
-                'message' => 'This contact has '.$history->implode(', ')
-                    .' — it cannot be deleted. Set it inactive instead.',
+                'message' => __('This contact has :items — it cannot be deleted. Set it inactive instead.', [
+                    'items' => $history->implode(', '),
+                ]),
             ], 422);
         }
 
@@ -437,7 +438,7 @@ class ContactController extends Controller
             $contact->delete();
         });
 
-        return response()->json(['message' => 'Contact deleted successfully.']);
+        return response()->json(['message' => __('Contact deleted successfully.')]);
     }
 
     public function convert(Request $request, CrmContact $contact, LeadConversionService $conversion): JsonResponse
@@ -471,7 +472,7 @@ class ContactController extends Controller
         }
 
         return response()->json([
-            'message' => 'Lead converted to customer successfully.',
+            'message' => __('Lead converted to customer successfully.'),
             'data' => $converted->load('customer:id,name,code'),
         ]);
     }
@@ -492,7 +493,7 @@ class ContactController extends Controller
         });
 
         return response()->json([
-            'message' => 'Contact assigned successfully.',
+            'message' => __('Contact assigned successfully.'),
             'data' => $contact->fresh('assignee:id,name'),
         ]);
     }

@@ -62,13 +62,13 @@ class ProductBrandController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'name', 'label' => 'Name', 'accessor' => fn ($row) => $row->name],
-            ['name' => 'code', 'label' => 'Code', 'accessor' => fn ($row) => $row->code],
-            ['name' => 'country', 'label' => 'Country', 'accessor' => fn ($row) => $row->country],
-            ['name' => 'website', 'label' => 'Website', 'accessor' => fn ($row) => $row->website],
-            ['name' => 'description', 'label' => 'Description', 'accessor' => fn ($row) => $row->description],
-            ['name' => 'sort_order', 'label' => 'Order', 'accessor' => fn ($row) => $row->sort_order],
-            ['name' => 'is_active', 'label' => 'Status', 'accessor' => fn ($row) => $row->is_active ? 'Active' : 'Inactive'],
+            ['name' => 'name', 'label' => __('Name'), 'accessor' => fn ($row) => $row->name],
+            ['name' => 'code', 'label' => __('Code'), 'accessor' => fn ($row) => $row->code],
+            ['name' => 'country', 'label' => __('Country'), 'accessor' => fn ($row) => $row->country],
+            ['name' => 'website', 'label' => __('Website'), 'accessor' => fn ($row) => $row->website],
+            ['name' => 'description', 'label' => __('Description'), 'accessor' => fn ($row) => $row->description],
+            ['name' => 'sort_order', 'label' => __('Order'), 'accessor' => fn ($row) => $row->sort_order],
+            ['name' => 'is_active', 'label' => __('Status'), 'accessor' => fn ($row) => $row->is_active ? 'Active' : 'Inactive'],
         ];
     }
 
@@ -141,7 +141,7 @@ class ProductBrandController extends Controller
         });
 
         return response()->json([
-            'message' => 'Product brand created successfully',
+            'message' => __('Product brand created successfully'),
             'data' => $brand,
         ], 201);
     }
@@ -177,7 +177,7 @@ class ProductBrandController extends Controller
         });
 
         return response()->json([
-            'message' => 'Product brand updated successfully',
+            'message' => __('Product brand updated successfully'),
             'data' => $productBrand->fresh(),
         ]);
     }
@@ -193,7 +193,7 @@ class ProductBrandController extends Controller
         if (Product::withTrashed()->withoutGlobalScopes()
             ->where('company_id', $productBrand->company_id)
             ->where('brand_id', $productBrand->id)->exists()) {
-            return response()->json(['message' => 'Cannot delete a brand that is in use by products'], 422);
+            return response()->json(['message' => __('Cannot delete a brand that is in use by products')], 422);
         }
 
         $oldValues = $productBrand->getAttributes();
@@ -205,7 +205,7 @@ class ProductBrandController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $name);
         });
 
-        return response()->json(['message' => 'Product brand deleted successfully']);
+        return response()->json(['message' => __('Product brand deleted successfully')]);
     }
 
     private function logAudit(string $action, ?ProductBrand $brand, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null): void

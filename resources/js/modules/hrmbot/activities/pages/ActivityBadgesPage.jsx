@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
 import Button from '../../../../components/shared/Button';
-import { DataTable, useServerTable } from '../../../../components/shared';
+import { DataTable, useServerTable, useT } from '../../../../components/shared';
 import { Award, Plus, Trash2, Pencil, X } from 'lucide-react';
 
 export default function ActivityBadgesPage({ permissions = [] }) {
@@ -13,6 +13,7 @@ export default function ActivityBadgesPage({ permissions = [] }) {
     const [form, setForm] = useState({ name: '', description: '', icon: 'Award', criteria_type: '', criteria_threshold: '' });
     const [saving, setSaving] = useState(false);
     const toast = useToast();
+    const t = useT();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -26,17 +27,17 @@ export default function ActivityBadgesPage({ permissions = [] }) {
         try {
             if (editingBadge) {
                 await axios.put(`api/activity-badges/${editingBadge.id}`, data);
-                toast.success('Badge updated');
+                toast.success(t('Badge updated'));
             } else {
                 await axios.post('api/activity-badges', data);
-                toast.success('Badge created');
+                toast.success(t('Badge created'));
             }
             setShowForm(false);
             setEditingBadge(null);
             setForm({ name: '', description: '', icon: 'Award', criteria_type: '', criteria_threshold: '' });
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save badge');
+            toast.error(err.response?.data?.message || t('Failed to save badge'));
         } finally {
             setSaving(false);
         }
@@ -55,13 +56,13 @@ export default function ActivityBadgesPage({ permissions = [] }) {
     };
 
     const handleDelete = async (badge) => {
-        if (!confirm(`Delete badge "${badge.name}"?`)) return;
+        if (!confirm(t('Delete badge "{name}"?', { name: badge.name }))) return;
         try {
             await axios.delete(`api/activity-badges/${badge.id}`);
-            toast.success('Badge deleted');
+            toast.success(t('Badge deleted'));
             table.refresh();
         } catch (err) {
-            toast.error('Delete failed');
+            toast.error(t('Delete failed'))
         }
     };
 
@@ -75,13 +76,13 @@ export default function ActivityBadgesPage({ permissions = [] }) {
                         <Award className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                     </div>
                     <div>
-                        <h2 className="text-xl font-bold text-gray-800 dark:text-white">Activity Badges</h2>
-                        <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Create and manage engagement badges for activities.</p>
+                        <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Activity Badges')}</h2>
+                        <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Create and manage engagement badges for activities.')}</p>
                     </div>
                 </div>
                 {canManageBadges && (
                     <Button onClick={() => { setShowForm(true); setEditingBadge(null); setForm({ name: '', description: '', icon: 'Award', criteria_type: '', criteria_threshold: '' }); }} icon={Plus} variant="primary">
-                        Add Badge
+                        {t('Add Badge')}
                     </Button>
                 )}
             </div>
@@ -89,7 +90,7 @@ export default function ActivityBadgesPage({ permissions = [] }) {
             {showForm && (
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
                     <div className="flex items-center justify-between mb-4">
-                        <h3 className="text-lg font-semibold text-gray-800 dark:text-white">{editingBadge ? 'Edit Badge' : 'New Badge'}</h3>
+                        <h3 className="text-lg font-semibold text-gray-800 dark:text-white">{editingBadge ? t('Edit Badge') : t('New Badge')}</h3>
                         <button onClick={() => { setShowForm(false); setEditingBadge(null); }} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">
                             <X className="w-5 h-5 text-slate-400" />
                         </button>
@@ -97,47 +98,47 @@ export default function ActivityBadgesPage({ permissions = [] }) {
                     <form onSubmit={handleSubmit} className="space-y-4">
                         <div className="grid grid-cols-2 gap-4">
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Badge Name *</label>
+                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('Badge Name')} *</label>
                                 <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputClass} />
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Icon Name</label>
-                                <input value={form.icon} onChange={(e) => setForm({ ...form, icon: e.target.value })} className={inputClass} placeholder="e.g. Award, Star, Trophy" />
+                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('Icon Name')}</label>
+                                <input value={form.icon} onChange={(e) => setForm({ ...form, icon: e.target.value })} className={inputClass} placeholder={t('e.g. Award, Star, Trophy')} />
                             </div>
                             <div className="sm:col-span-2">
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Description</label>
+                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('Description')}</label>
                                 <textarea rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={inputClass} />
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Criteria Type</label>
+                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('Criteria Type')}</label>
                                 <select value={form.criteria_type} onChange={(e) => setForm({ ...form, criteria_type: e.target.value })} className={inputClass}>
-                                    <option value="">None</option>
-                                    <option value="participation_count">Participation Count</option>
-                                    <option value="feedback_count">Feedback Count</option>
-                                    <option value="media_count">Media Count</option>
-                                    <option value="organizer_count">Organizer Count</option>
-                                    <option value="perfect_attendance">Perfect Attendance</option>
+                                    <option value="">{t('None')}</option>
+                                    <option value="participation_count">{t('Participation Count')}</option>
+                                    <option value="feedback_count">{t('Feedback Count')}</option>
+                                    <option value="media_count">{t('Media Count')}</option>
+                                    <option value="organizer_count">{t('Organizer Count')}</option>
+                                    <option value="perfect_attendance">{t('Perfect Attendance')}</option>
                                 </select>
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Threshold</label>
-                                <input type="number" min="1" value={form.criteria_threshold} onChange={(e) => setForm({ ...form, criteria_threshold: e.target.value })} className={inputClass} placeholder="e.g. 5" />
+                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('Threshold')}</label>
+                                <input type="number" min="1" value={form.criteria_threshold} onChange={(e) => setForm({ ...form, criteria_threshold: e.target.value })} className={inputClass} placeholder={t('e.g. 5')} />
                             </div>
                         </div>
                         <div className="flex justify-end gap-3">
-                            <Button type="button" variant="danger_outline" onClick={() => { setShowForm(false); setEditingBadge(null); }}>Cancel</Button>
-                            <Button type="submit" variant="primary" disabled={saving}>{saving ? 'Saving...' : editingBadge ? 'Update Badge' : 'Create Badge'}</Button>
+                            <Button type="button" variant="danger_outline" onClick={() => { setShowForm(false); setEditingBadge(null); }}>{t('Cancel')}</Button>
+                            <Button type="submit" variant="primary" disabled={saving}>{saving ? t('Saving...') : editingBadge ? t('Update Badge') : t('Create Badge')}</Button>
                         </div>
                     </form>
                 </div>
             )}
 
             <DataTable
-                title="Badges"
+                title={t('Badges')}
                 columns={[
                     {
                         key: 'name',
-                        label: 'Badge',
+                        label: t('Badge'),
                         sortable: true,
                         render: (badge) => (
                             <div className="flex items-center gap-3">
@@ -146,34 +147,34 @@ export default function ActivityBadgesPage({ permissions = [] }) {
                                 </div>
                                 <div>
                                     <p className="font-medium text-gray-800 dark:text-white">{badge.name}</p>
-                                    <p className="text-xs text-gray-400 dark:text-slate-500">{badge.description || 'No description'}</p>
+                                    <p className="text-xs text-gray-400 dark:text-slate-500">{badge.description || t('No description')}</p>
                                 </div>
                             </div>
                         ),
                     },
                     {
                         key: 'criteria',
-                        label: 'Criteria',
+                        label: t('Criteria'),
                         sortable: false,
                         render: (badge) => badge.criteria
-                            ? `${badge.criteria.type?.replace(/_/g, ' ')} ≥ ${badge.criteria.threshold}`
+                            ? `${t(badge.criteria.type?.replace(/_/g, ' ') || '')} ≥ ${badge.criteria.threshold}`
                             : '—',
                     },
                     {
                         key: 'user_badges_count',
-                        label: 'Awarded',
+                        label: t('Awarded'),
                         sortable: true,
                         render: (badge) => badge.user_badges_count || 0,
                     },
                     ...(canManageBadges ? [{
                         key: 'actions',
-                        label: 'Actions',
+                        label: t('Actions'),
                         sortable: false,
                         render: (badge) => (
                             <DataTable.ActionMenu
                                 actions={[
-                                    { label: 'Edit', icon: Pencil, variant: 'indigo', onClick: () => handleEdit(badge) },
-                                    { label: 'Delete', icon: Trash2, variant: 'danger', onClick: () => handleDelete(badge) },
+                                    { label: t('Edit'), icon: Pencil, variant: 'indigo', onClick: () => handleEdit(badge) },
+                                    { label: t('Delete'), icon: Trash2, variant: 'danger', onClick: () => handleDelete(badge) },
                                 ]}
                                 row={badge}
                             />
@@ -183,7 +184,7 @@ export default function ActivityBadgesPage({ permissions = [] }) {
                 {...table.tableProps}
                 searchable
                 exportFilename="activity-badges"
-                emptyMessage="No badges created yet"
+                emptyMessage={t('No badges created yet')}
             />
         </div>
     );

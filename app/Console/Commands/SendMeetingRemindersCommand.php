@@ -19,7 +19,7 @@ class SendMeetingRemindersCommand extends Command
         $companies = Company::where('is_active', true)->get();
 
         if ($companies->isEmpty()) {
-            $this->info('No active companies found.');
+            $this->info(__('No active companies found.'));
             return Command::SUCCESS;
         }
 
@@ -29,7 +29,7 @@ class SendMeetingRemindersCommand extends Command
             $timezone = $company->timezone ?: config('app.timezone', 'UTC');
             $now = Carbon::now($timezone);
 
-            $this->info("Processing company: {$company->name} (timezone: {$timezone}) — now: {$now->toDateTimeString()}");
+            $this->info(__('Processing company: :p1 (timezone: :p2) — now: :p3', ['p1' => $company->name, 'p2' => $timezone, 'p3' => $now->toDateTimeString()]));
 
             $sent = 0;
             $sent += $this->sendRemindersForWindow($company->id, $now, 60, '1h', 'reminder_1h_sent_at');
@@ -39,13 +39,13 @@ class SendMeetingRemindersCommand extends Command
             $sent += $this->sendCompletedNotifications($company->id, $now);
 
             if ($sent > 0) {
-                $this->info("  Company {$company->name}: sent {$sent} notification(s).");
+                $this->info(__('  Company :p1: sent :p2 notification(s).', ['p1' => $company->name, 'p2' => $sent]));
             }
 
             $totalSent += $sent;
         }
 
-        $this->info("Sent {$totalSent} meeting notification(s) across all companies.");
+        $this->info(__('Sent :p1 meeting notification(s) across all companies.', ['p1' => $totalSent]));
 
         return Command::SUCCESS;
     }

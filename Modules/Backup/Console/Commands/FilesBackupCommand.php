@@ -18,19 +18,19 @@ class FilesBackupCommand extends Command
         try {
             $run = $service->runFiles('auto');
         } catch (\Throwable $e) {
-            $this->error("Files backup failed: {$e->getMessage()}");
+            $this->error(__('Files backup failed: :error', ['error' => $e->getMessage()]));
 
             return self::FAILURE;
         }
 
         if (! $run) {
-            $this->info('No uploaded files to archive yet.');
+            $this->info(__('No uploaded files to archive yet.'));
 
             return self::SUCCESS;
         }
 
         $size = number_format($run->size_bytes / 1024, 1);
-        $this->info("Files backup complete: {$run->filename} ({$size} KB)");
+        $this->info(__('Files backup complete: :file (:size KB)', ['file' => $run->filename, 'size' => $size]));
 
         return self::SUCCESS;
     }

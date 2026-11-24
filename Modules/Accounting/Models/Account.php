@@ -65,14 +65,16 @@ class Account extends Model
     }
 
     /**
-     * Signed balance of posted journal lines within an optional date window,
+     * Signed balance of journal lines within an optional date window,
      * normalized so a positive value means the account's normal side.
+     * 'posted' AND 'voided' both count — a voided original plus its posted
+     * mirror reversal net to zero, matching current_balance maintenance.
      */
     public function balance(?string $from = null, ?string $to = null): float
     {
         $query = $this->journalLines()
             ->whereHas('journal', function ($q) use ($from, $to) {
-                $q->where('status', 'posted');
+                $q->whereIn('status', ['posted', 'voided']);
                 if ($from) {
                     $q->where('entry_date', '>=', $from);
                 }

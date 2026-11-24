@@ -97,7 +97,7 @@ class AppServiceProvider extends ServiceProvider
                     ->by($request->input('email') . '|' . $request->ip())
                     ->response(function (Request $request, array $headers) {
                         return response()->json([
-                            'message' => 'Too many login attempts. Please try again in ' . ($headers['Retry-After'] ?? 60) . ' seconds.',
+                            'message' => __('Too many login attempts. Please try again in ') . ($headers['Retry-After'] ?? 60) . ' seconds.',
                             'retry_after' => (int) ($headers['Retry-After'] ?? 60),
                         ], 429, $headers);
                     }),
@@ -106,7 +106,7 @@ class AppServiceProvider extends ServiceProvider
                     ->by($request->ip())
                     ->response(function (Request $request, array $headers) {
                         return response()->json([
-                            'message' => 'Too many login attempts from this IP. Please try again later.',
+                            'message' => __('Too many login attempts from this IP. Please try again later.'),
                             'retry_after' => (int) ($headers['Retry-After'] ?? 60),
                         ], 429, $headers);
                     }),
@@ -128,7 +128,7 @@ class AppServiceProvider extends ServiceProvider
                 ->by($request->user()?->id ?: $request->ip())
                 ->response(function (Request $request, array $headers) {
                     return response()->json([
-                        'message' => 'Too many password change attempts. Please try again in ' . ($headers['Retry-After'] ?? 60) . ' seconds.',
+                        'message' => __('Too many password change attempts. Please try again in ') . ($headers['Retry-After'] ?? 60) . ' seconds.',
                         'retry_after' => (int) ($headers['Retry-After'] ?? 60),
                     ], 429, $headers);
                 });
@@ -140,7 +140,7 @@ class AppServiceProvider extends ServiceProvider
                 ->by($request->user()?->id ?: $request->ip())
                 ->response(function (Request $request, array $headers) {
                     return response()->json([
-                        'message' => 'Too many requests. Please slow down.',
+                        'message' => __('Too many requests. Please slow down.'),
                         'retry_after' => (int) ($headers['Retry-After'] ?? 60),
                     ], 429, $headers);
                 });
@@ -152,7 +152,7 @@ class AppServiceProvider extends ServiceProvider
                 ->by($request->user()?->id ?: $request->ip())
                 ->response(function (Request $request, array $headers) {
                     return response()->json([
-                        'message' => 'Too many requests. Please slow down.',
+                        'message' => __('Too many requests. Please slow down.'),
                         'retry_after' => (int) ($headers['Retry-After'] ?? 60),
                     ], 429, $headers);
                 });
@@ -164,7 +164,7 @@ class AppServiceProvider extends ServiceProvider
                 ->by('device:' . $request->ip())
                 ->response(function (Request $request, array $headers) {
                     return response()->json([
-                        'message' => 'Too many device requests. Please slow down.',
+                        'message' => __('Too many device requests. Please slow down.'),
                         'retry_after' => (int) ($headers['Retry-After'] ?? 60),
                     ], 429, $headers);
                 });

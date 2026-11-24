@@ -3,6 +3,7 @@ import { Calendar } from 'lucide-react';
 import Modal from './Modal';
 import Button from './Button';
 import { useDateFormatter } from './useDateFormatter';
+import { useT } from './LocaleProvider';
 import { UPDATE_TONES } from '../../modules/admin/systemUpdates';
 
 /**
@@ -14,17 +15,18 @@ import { UPDATE_TONES } from '../../modules/admin/systemUpdates';
  */
 export default function WhatsNewModal({ release, onClose }) {
     const { formatDate } = useDateFormatter();
+    const t = useT();
 
     return (
         <Modal
             isOpen={!!release}
             onClose={onClose}
             size="xl"
-            title={release ? `What's new — v${release.version}` : ''}
+            title={release ? t("What's new — v{version}", { version: release.version }) : ''}
             footer={
                 release ? (
                     <div className="flex justify-end">
-                        <Button onClick={onClose}>Got it</Button>
+                        <Button onClick={onClose}>{t('Got it')}</Button>
                     </div>
                 ) : null
             }
@@ -38,11 +40,11 @@ export default function WhatsNewModal({ release, onClose }) {
                         </span>
                     )}
                     <h4 className="mt-1.5 text-base font-semibold text-slate-800 dark:text-white">
-                        {release.title}
+                        {t(release.title)}
                     </h4>
                     {release.summary && (
                         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                            {release.summary}
+                            {t(release.summary)}
                         </p>
                     )}
 
@@ -57,13 +59,13 @@ export default function WhatsNewModal({ release, onClose }) {
                                 >
                                     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide ${tone.chip}`}>
                                         <SectionIcon className="w-3.5 h-3.5" />
-                                        {section.label}
+                                        {t(section.label)}
                                     </span>
                                     <ul className="mt-3 space-y-2.5">
                                         {(section.items || []).map((item, i) => (
                                             <li key={i} className="flex gap-2.5 text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
                                                 <span className={`mt-[7px] w-1.5 h-1.5 rounded-full flex-shrink-0 ${tone.dot}`} />
-                                                <span>{item}</span>
+                                                <span>{t(item)}</span>
                                             </li>
                                         ))}
                                     </ul>

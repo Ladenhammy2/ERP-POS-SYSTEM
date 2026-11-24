@@ -40,8 +40,7 @@ class RepairStock
 
         if (! $stock->reserve($qty)) {
             throw ValidationException::withMessages([
-                'parts' => "Not enough free stock for {$product->name} — "
-                    .(float) $stock->fresh()->available_quantity." available ({$qty} requested, rest already reserved).",
+                'parts' => __('Not enough free stock for :name — :available available (:qty requested, rest already reserved).', ['name' => $product->name, 'available' => (float) $stock->fresh()->available_quantity, 'qty' => $qty]),
             ]);
         }
 

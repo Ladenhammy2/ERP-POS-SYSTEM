@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
-import { DataTable, useCurrencyFormatter, useDateFormatter } from '@shared';
+import { DataTable, useCurrencyFormatter, useDateFormatter, useT } from '@shared';
 import { timeAgo } from './format';
 
 const statusBadge = {
@@ -14,6 +14,8 @@ const statusBadge = {
  * OPEN + stale session = idle, CLOSED = offline.
  */
 export default function TerminalsTab({ params, pollSeconds }) {
+    const t = useT();
+    const STATUS_LABELS = { online: t('online'), idle: t('idle'), offline: t('offline') };
     const { formatCurrency } = useCurrencyFormatter();
     const { formatDateTime } = useDateFormatter();
     const [rows, setRows] = useState([]);
@@ -37,18 +39,18 @@ export default function TerminalsTab({ params, pollSeconds }) {
     }, [pollSeconds]);
 
     const columns = useMemo(() => [
-        { key: 'register_no', label: 'Register', render: (r) => <span className="font-medium">{r.register_no || `#${r.id}`}</span> },
+        { key: 'register_no', label: t('Register'), render: (r) => <span className="font-medium">{r.register_no || `#${r.id}`}</span> },
         {
-            key: 'status', label: 'Status',
+            key: 'status', label: t('Status'),
             render: (r) => (
                 <span className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full ${statusBadge[r.status] || statusBadge.offline}`}>
-                    {r.status}
+                    {STATUS_LABELS[r.status] || r.status}
                 </span>
             ),
         },
-        { key: 'cashier', label: 'Cashier', render: (r) => r.cashier || '—' },
+        { key: 'cashier', label: t('Cashier'), render: (r) => r.cashier || '—' },
         {
-            key: 'branch', label: 'Branch',
+            key: 'branch', label: t('Branch'),
             render: (r) => (
                 <div>
                     <div>{r.branch}</div>
@@ -56,31 +58,31 @@ export default function TerminalsTab({ params, pollSeconds }) {
                 </div>
             ),
         },
-        { key: 'opened_at', label: 'Opened', render: (r) => r.opened_at ? formatDateTime(r.opened_at) : '—' },
+        { key: 'opened_at', label: t('Opened'), render: (r) => r.opened_at ? formatDateTime(r.opened_at) : '—' },
         {
-            key: 'cashier_last_seen_seconds', label: 'Cashier last seen',
-            render: (r) => r.cashier_last_seen_seconds != null ? timeAgo(r.cashier_last_seen_seconds) : '—',
+            key: 'cashier_last_seen_seconds', label: t('Cashier last seen'),
+            render: (r) => r.cashier_last_seen_seconds != null ? timeAgo(r.cashier_last_seen_seconds, t) : '—',
         },
-        { key: 'total_sales', label: 'Sales', render: (r) => r.register_status === 'OPEN' ? formatCurrency(r.total_sales ?? 0) : '—' },
-        { key: 'expected_cash', label: 'Expected cash', render: (r) => r.register_status === 'OPEN' ? formatCurrency(r.expected_cash ?? 0) : '—' },
+        { key: 'total_sales', label: t('Sales'), render: (r) => r.register_status === 'OPEN' ? formatCurrency(r.total_sales ?? 0) : '—' },
+        { key: 'expected_cash', label: t('Expected cash'), render: (r) => r.register_status === 'OPEN' ? formatCurrency(r.expected_cash ?? 0) : '—' },
         {
-            key: 'variance', label: 'Variance',
+            key: 'variance', label: t('Variance'),
             render: (r) => {
                 if (r.register_status === 'OPEN' || r.variance === null || r.variance === undefined) return '—';
                 const v = Number(r.variance);
                 return <span className={v < 0 ? 'text-red-600' : v > 0 ? 'text-amber-600' : ''}>{formatCurrency(v)}</span>;
             },
         },
-    ], [formatCurrency, formatDateTime]);
+    ], [formatCurrency, formatDateTime, t]);
 
     return (
         <DataTable
-            title="Terminals"
+            title={t('Terminals')}
             columns={columns}
             data={rows}
             loading={loading}
             searchable={true}
-            emptyMessage="No registers found."
+            emptyMessage={t('No registers found.')}
         />
     );
 }

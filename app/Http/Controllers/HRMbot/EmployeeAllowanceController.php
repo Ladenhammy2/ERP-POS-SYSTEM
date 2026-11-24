@@ -79,13 +79,13 @@ class EmployeeAllowanceController extends Controller
         ], 'employee_allowance.created_at');
 
         if ($response = $this->exportTable($request, clone $query, 'employee_allowances', [
-            ['key' => 'employee', 'label' => 'Employee', 'accessor' => fn ($row) => trim(($row->employee->first_name ?? '') . ' ' . ($row->employee->last_name ?? ''))],
-            ['key' => 'employee_number', 'label' => 'Employee #', 'accessor' => fn ($row) => $row->employee->employee_number ?? ''],
-            ['key' => 'allowance', 'label' => 'Allowance', 'accessor' => fn ($row) => $row->allowance->name ?? ''],
-            ['key' => 'amount', 'label' => 'Amount', 'accessor' => fn ($row) => $row->amount ?? $row->allowance->amount],
-            ['key' => 'currency_code', 'label' => 'Currency', 'accessor' => fn ($row) => $row->currency_code ?: $row->allowance->currency_code],
-            ['key' => 'start_date', 'label' => 'Start Date', 'accessor' => fn ($row) => $row->start_date?->format('Y-m-d')],
-            ['key' => 'end_date', 'label' => 'End Date', 'accessor' => fn ($row) => $row->end_date?->format('Y-m-d')],
+            ['key' => 'employee', 'label' => __('Employee'), 'accessor' => fn ($row) => trim(($row->employee->first_name ?? '') . ' ' . ($row->employee->last_name ?? ''))],
+            ['key' => 'employee_number', 'label' => __('Employee #'), 'accessor' => fn ($row) => $row->employee->employee_number ?? ''],
+            ['key' => 'allowance', 'label' => __('Allowance'), 'accessor' => fn ($row) => $row->allowance->name ?? ''],
+            ['key' => 'amount', 'label' => __('Amount'), 'accessor' => fn ($row) => $row->amount ?? $row->allowance->amount],
+            ['key' => 'currency_code', 'label' => __('Currency'), 'accessor' => fn ($row) => $row->currency_code ?: $row->allowance->currency_code],
+            ['key' => 'start_date', 'label' => __('Start Date'), 'accessor' => fn ($row) => $row->start_date?->format('Y-m-d')],
+            ['key' => 'end_date', 'label' => __('End Date'), 'accessor' => fn ($row) => $row->end_date?->format('Y-m-d')],
         ])) {
             return $response;
         }
@@ -97,7 +97,7 @@ class EmployeeAllowanceController extends Controller
     {
         $companyId = BranchScope::applyContext($request);
         if (!$companyId || (int) $employee->company_id !== (int) $companyId) {
-            abort(404, 'Employee not found.');
+            abort(404, __('Employee not found.'));
         }
 
         $query = EmployeeAllowance::with('allowance')
@@ -140,7 +140,7 @@ class EmployeeAllowanceController extends Controller
         $this->payslipSyncService->syncForEmployee($validated['employee_id']);
 
         return response()->json([
-            'message' => 'Allowance assigned to employee successfully',
+            'message' => __('Allowance assigned to employee successfully'),
             'data' => $assignment->fresh(['employee.department', 'allowance']),
         ], 201);
     }
@@ -166,7 +166,7 @@ class EmployeeAllowanceController extends Controller
         $this->payslipSyncService->syncForEmployee($validated['employee_id']);
 
         return response()->json([
-            'message' => 'Employee allowance updated successfully',
+            'message' => __('Employee allowance updated successfully'),
             'data' => $employeeAllowance->fresh(['employee.department', 'allowance']),
         ]);
     }
@@ -186,7 +186,7 @@ class EmployeeAllowanceController extends Controller
                 ->where('status', '!=', 'draft'))
             ->exists();
         if ($used) {
-            abort(422, 'This allowance already appears on processed payslips for the employee — set an end date instead of deleting, so history stays intact.');
+            abort(422, __('This allowance already appears on processed payslips for the employee — set an end date instead of deleting, so history stays intact.'));
         }
 
         $employeeId = $employeeAllowance->employee_id;
@@ -200,7 +200,7 @@ class EmployeeAllowanceController extends Controller
         // Auto-sync draft payslips for this employee
         $this->payslipSyncService->syncForEmployee($employeeId);
 
-        return response()->json(['message' => 'Employee allowance removed successfully']);
+        return response()->json(['message' => __('Employee allowance removed successfully')]);
     }
 
     /**
@@ -279,7 +279,7 @@ class EmployeeAllowanceController extends Controller
         ", [$start, $start, $end, $end]);
 
         if ($query->exists()) {
-            abort(422, 'This employee already has an overlapping allowance assignment.');
+            abort(422, __('This employee already has an overlapping allowance assignment.'));
         }
     }
 

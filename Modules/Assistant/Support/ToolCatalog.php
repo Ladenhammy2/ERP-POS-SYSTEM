@@ -74,12 +74,60 @@ class ToolCatalog
     use CompanyTools;
     use BranchTools;
     use SubscriptionTools;
+    use PlatformTools;
     use AuditTrailTools;
     use SystemUpdateTools;
     use DocumentationTools;
     use LoyaltyTools;
+    use RepairTools;
+    use AssetTools;
+    use SystemMonitorTools;
+    use NotificationCenterTools;
     use PersonSearchTools;
     use AccountingTools;
+    use PurchaseOrderTools;
+    use SalesDocumentTools;
+    use SalesReturnTools;
+    use RecycleBinTools;
+    use PosTerminalTools;
+    use ProductAdminTools;
+    use StockTransferTools;
+    use ExpenseTools;
+    use SystemTaskTools;
+    use StockAdjustmentTools;
+    use SupplierTools;
+    use CustomerTools;
+    use SalesReportTools;
+    use PurchaseReportTools;
+    use BatchExpiryReportTools;
+    use PurchasePaymentReportTools;
+    use SalePaymentReportTools;
+    use AdjustmentReportTools;
+    use DeadStockReportTools;
+    use ProductReportTools;
+    use ProductSaleReportTools;
+    use ProductTrendReportTools;
+    use ProductPurchaseReportTools;
+    use ProfitLossReportTools;
+    use StockReportTools;
+    use TaxReportTools;
+    use RegistryReportTools;
+    use ActivityTools;
+    use ShiftTools;
+    use AttendanceReadTools;
+    use LeaveAdminTools;
+    use PayrollReportTools;
+    use AccountingReportTools;
+    use AccountingJournalTools;
+    use AccountingAdminTools;
+    use AccountingReconTools;
+    use AccountingPaymentTools;
+    use CrmReadTools;
+    use CrmWorkflowTools;
+    use CrmProposalTools;
+    use CrmCampaignTools;
+    use CrmSettingsTools;
+    use HrmApprovalTools;
     private const PERIOD = [
         'type' => 'string',
         'enum' => ['today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'this_quarter', 'this_year', 'custom'],
@@ -480,7 +528,7 @@ class ToolCatalog
         'leave_report' => [
             'description' => 'Leave report — balance summary, request statistics, top leave users, charts or wellbeing facts (no-leave / frequent-short counts for HR awareness — facts only, never recommendations); computed backend-side, read-only.',
             'parameters' => ['kind' => ['type' => 'string', 'description' => 'balance_summary (default) | request_statistics | top_users | charts | wellbeing']],
-            'permission' => ['reports.leave', 'leave.view', 'leave.manage'],
+            'permission' => 'reports.leave',
             'module' => 'HRM',
             'handler' => 't_leave_report',
         ],
@@ -2041,6 +2089,7 @@ class ToolCatalog
                 'reorder_quantity' => ['type' => 'number', 'description' => 'Suggested reorder quantity'],
                 'description' => ['type' => 'string', 'description' => 'Product description'],
                 'variants' => ['type' => 'array', 'items' => ['type' => 'object'], 'description' => 'Variant list — creates the product as a variant product, e.g. [{"attributes":{"Size":"S"},"retail_price":10},{"attributes":{"Size":"M"},"retail_price":12}]. Attribute names/values must match existing variation attributes.'],
+                'confirm_token' => ['type' => 'string'],
             ],
             'permission' => 'products.create',
             'handler' => 't_create_product',
@@ -2053,6 +2102,7 @@ class ToolCatalog
                 'description' => ['type' => 'string'],
                 'website' => ['type' => 'string'],
                 'country' => ['type' => 'string'],
+                            'confirm_token' => ['type' => 'string'],
             ],
             'permission' => 'product_brands.create',
             'handler' => 't_create_product_brand',
@@ -2066,6 +2116,7 @@ class ToolCatalog
                 'description' => ['type' => 'string'],
                 'icon' => ['type' => 'string', 'description' => 'Icon name'],
                 'color' => ['type' => 'string', 'description' => 'Hex color like #4f8ef7'],
+                            'confirm_token' => ['type' => 'string'],
             ],
             'permission' => 'product_categories.create',
             'handler' => 't_create_product_category',
@@ -2079,6 +2130,7 @@ class ToolCatalog
                 'conversion_factor' => ['type' => 'number', 'description' => 'How many base units make one of this unit'],
                 'code' => ['type' => 'string', 'description' => 'Short code'],
                 'description' => ['type' => 'string'],
+                            'confirm_token' => ['type' => 'string'],
             ],
             'permission' => 'product_units.create',
             'handler' => 't_create_product_unit',
@@ -2090,6 +2142,7 @@ class ToolCatalog
                 'display_type' => ['type' => 'string', 'description' => 'buttons (default), swatches, dropdown or radio — swatches suit colors'],
                 'label' => ['type' => 'string', 'description' => 'Display label shown to cashiers'],
                 'values' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Option values — simple ["S","M","L"] or objects [{"value":"Red","color_hex":"#ff0000"}]'],
+                            'confirm_token' => ['type' => 'string'],
             ],
             'permission' => 'product_variations.create',
             'handler' => 't_create_product_variation',
@@ -2119,7 +2172,7 @@ class ToolCatalog
     {
         $enabled = Modules::cachedEnabledNamesFor((int) session('current_company_id'));
 
-        return collect(self::TOOLS + self::USER_TOOLS + self::ROLE_TOOLS + self::CURRENCY_TOOLS + self::SETTINGS_TOOLS + self::COMPANY_TOOLS + self::BRANCH_TOOLS + self::SUBSCRIPTION_TOOLS + self::AUDIT_TOOLS + self::SYSTEM_UPDATE_TOOLS + self::DOCUMENTATION_TOOLS + self::LOYALTY_TOOLS + self::PERSON_TOOLS + self::ACCOUNTING_TOOLS)
+        return collect(self::TOOLS + self::USER_TOOLS + self::ROLE_TOOLS + self::CURRENCY_TOOLS + self::SETTINGS_TOOLS + self::COMPANY_TOOLS + self::BRANCH_TOOLS + self::SUBSCRIPTION_TOOLS + self::PLATFORM_TOOLS + self::AUDIT_TOOLS + self::SYSTEM_UPDATE_TOOLS + self::DOCUMENTATION_TOOLS + self::LOYALTY_TOOLS + self::PERSON_TOOLS + self::ACCOUNTING_TOOLS + self::PURCHASE_TOOLS + self::SALES_DOC_TOOLS + self::SALES_RETURN_TOOLS + self::POS_TERMINAL_TOOLS + self::PRODUCT_ADMIN_TOOLS + self::RECYCLE_BIN_TOOLS + self::STOCK_TRANSFER_TOOLS + self::EXPENSE_TOOLS + self::SYSTEM_TASK_TOOLS + self::STOCK_ADJUSTMENT_TOOLS + self::SUPPLIER_TOOLS + self::CUSTOMER_TOOLS + self::SALES_REPORT_TOOLS + self::PURCHASE_REPORT_TOOLS + self::BATCH_EXPIRY_REPORT_TOOLS + self::PURCHASE_PAYMENT_REPORT_TOOLS + self::SALE_PAYMENT_REPORT_TOOLS + self::ADJUSTMENT_REPORT_TOOLS + self::DEAD_STOCK_REPORT_TOOLS + self::PRODUCT_REPORT_TOOLS + self::PRODUCT_SALE_REPORT_TOOLS + self::PRODUCT_TREND_REPORT_TOOLS + self::PRODUCT_PURCHASE_REPORT_TOOLS + self::PROFIT_LOSS_REPORT_TOOLS + self::STOCK_REPORT_TOOLS + self::TAX_REPORT_TOOLS + self::REGISTRY_REPORT_TOOLS + self::ACTIVITY_TOOLS + self::SHIFT_TOOLS + self::ATTENDANCE_READ_TOOLS + self::LEAVE_ADMIN_TOOLS + self::PAYROLL_REPORT_TOOLS + self::ACCOUNTING_REPORT_TOOLS + self::ACCOUNTING_JOURNAL_TOOLS + self::ACCOUNTING_ADMIN_TOOLS + self::ACCOUNTING_RECON_TOOLS + self::ACCOUNTING_PAYMENT_TOOLS + self::CRM_READ_TOOLS + self::CRM_WORKFLOW_TOOLS + self::CRM_PROPOSAL_TOOLS + self::CRM_CAMPAIGN_TOOLS + self::CRM_SETTINGS_TOOLS + self::REPAIR_TOOLS + self::ASSET_TOOLS + self::MONITOR_TOOLS + self::NOTIFICATION_CENTER_TOOLS + self::HRM_APPROVAL_TOOLS)
             ->filter(function ($def, $name) use ($user, $enabled) {
                 if (isset($def['module']) && ! in_array($def['module'], $enabled, true)) {
                     return false;
@@ -2147,7 +2200,7 @@ class ToolCatalog
             'update_meeting' => 'update_event', 'cancel_meeting' => 'cancel_event',
             'rsvp_meeting' => 'respond_to_invitation',
         ][$name] ?? $name;
-        $def = (self::TOOLS + self::USER_TOOLS + self::ROLE_TOOLS + self::CURRENCY_TOOLS + self::SETTINGS_TOOLS + self::COMPANY_TOOLS + self::BRANCH_TOOLS + self::SUBSCRIPTION_TOOLS + self::AUDIT_TOOLS + self::SYSTEM_UPDATE_TOOLS + self::DOCUMENTATION_TOOLS + self::LOYALTY_TOOLS + self::PERSON_TOOLS + self::ACCOUNTING_TOOLS)[$name] ?? null;
+        $def = (self::TOOLS + self::USER_TOOLS + self::ROLE_TOOLS + self::CURRENCY_TOOLS + self::SETTINGS_TOOLS + self::COMPANY_TOOLS + self::BRANCH_TOOLS + self::SUBSCRIPTION_TOOLS + self::PLATFORM_TOOLS + self::AUDIT_TOOLS + self::SYSTEM_UPDATE_TOOLS + self::DOCUMENTATION_TOOLS + self::LOYALTY_TOOLS + self::PERSON_TOOLS + self::ACCOUNTING_TOOLS + self::PURCHASE_TOOLS + self::SALES_DOC_TOOLS + self::SALES_RETURN_TOOLS + self::POS_TERMINAL_TOOLS + self::PRODUCT_ADMIN_TOOLS + self::RECYCLE_BIN_TOOLS + self::STOCK_TRANSFER_TOOLS + self::EXPENSE_TOOLS + self::SYSTEM_TASK_TOOLS + self::STOCK_ADJUSTMENT_TOOLS + self::SUPPLIER_TOOLS + self::CUSTOMER_TOOLS + self::SALES_REPORT_TOOLS + self::PURCHASE_REPORT_TOOLS + self::BATCH_EXPIRY_REPORT_TOOLS + self::PURCHASE_PAYMENT_REPORT_TOOLS + self::SALE_PAYMENT_REPORT_TOOLS + self::ADJUSTMENT_REPORT_TOOLS + self::DEAD_STOCK_REPORT_TOOLS + self::PRODUCT_REPORT_TOOLS + self::PRODUCT_SALE_REPORT_TOOLS + self::PRODUCT_TREND_REPORT_TOOLS + self::PRODUCT_PURCHASE_REPORT_TOOLS + self::PROFIT_LOSS_REPORT_TOOLS + self::STOCK_REPORT_TOOLS + self::TAX_REPORT_TOOLS + self::REGISTRY_REPORT_TOOLS + self::ACTIVITY_TOOLS + self::SHIFT_TOOLS + self::ATTENDANCE_READ_TOOLS + self::LEAVE_ADMIN_TOOLS + self::PAYROLL_REPORT_TOOLS + self::ACCOUNTING_REPORT_TOOLS + self::ACCOUNTING_JOURNAL_TOOLS + self::ACCOUNTING_ADMIN_TOOLS + self::ACCOUNTING_RECON_TOOLS + self::ACCOUNTING_PAYMENT_TOOLS + self::CRM_READ_TOOLS + self::CRM_WORKFLOW_TOOLS + self::CRM_PROPOSAL_TOOLS + self::CRM_CAMPAIGN_TOOLS + self::CRM_SETTINGS_TOOLS + self::REPAIR_TOOLS + self::ASSET_TOOLS + self::MONITOR_TOOLS + self::NOTIFICATION_CENTER_TOOLS + self::HRM_APPROVAL_TOOLS)[$name] ?? null;
         if (! $def) {
             return ['error' => "Unknown tool '{$name}'."];
         }
@@ -2220,7 +2273,7 @@ class ToolCatalog
             'action' => $tool,
             'subject_type' => 'AssistantTool',
             'subject_name' => $tool,
-            'description' => mb_substr('args=' . json_encode($loggedArgs) . ' → ' . $outcome, 0, 1900),
+            'description' => mb_substr('args=' . json_encode(AuditLog::scrubSensitive($loggedArgs)) . ' → ' . $outcome, 0, 1900),
             'ip_address' => request()->ip(),
             'user_agent' => request()->userAgent(),
         ]);
@@ -2350,9 +2403,228 @@ class ToolCatalog
         return ['columns' => $columns, 'rows' => $rows];
     }
 
+    /** Raw enum/code → English words: "pending_review" → "pending review", "PENDING" → "pending", "InPerson" → "in person". */
+    private static function hrmWords($code): string
+    {
+        $v = trim((string) ($code ?? ''));
+        if ($v === '') {
+            return '—';
+        }
+        return str_replace('_', ' ', strtolower((string) preg_replace('/([a-z])([A-Z])/', '$1 $2', $v)));
+    }
+
+    /** Display date/datetime in the company's configured format + timezone ("15/01/2024 10:30"), never ISO. */
+    private static function fmtWhen($date, bool $withTime = true): string
+    {
+        if (! $date) {
+            return '—';
+        }
+        try {
+            $c = $date instanceof \Carbon\CarbonInterface
+                ? $date->copy()
+                : \Illuminate\Support\Carbon::parse((string) $date);
+        } catch (\Throwable) {
+            return (string) $date;
+        }
+        $company = \App\Models\Company::find((int) session('current_company_id'));
+        $fmt = ($company?->date_format ?: 'd/m/Y') . ($withTime ? ' H:i' : '');
+        return $c->setTimezone($company?->timezone ?? config('app.timezone'))->format($fmt);
+    }
+
     private function col(string $key, string $label, string $type = 'text'): array
     {
         return ['key' => $key, 'label' => $label, 'type' => $type];
+    }
+
+    // ------------------------------------------------------------------
+    // Backend-code → English translation for user-facing output.
+    // Any status/method/type code from a model or response payload must
+    // pass through posLabel() before reaching a summary, table or data
+    // block — raw codes (PARTIALLY_RECEIVED, CASH_UNLINKED, BOGO) are
+    // backend vocabulary and never user-facing.
+    // ------------------------------------------------------------------
+
+    private const POS_WORDS = [
+        // document / workflow statuses
+        'DRAFT' => 'draft', 'SENT' => 'sent', 'ACCEPTED' => 'accepted',
+        'REJECTED' => 'rejected', 'EXPIRED' => 'expired', 'CONVERTED' => 'converted',
+        'COMPLETED' => 'completed', 'CANCELLED' => 'cancelled', 'ACTIVE' => 'active',
+        'INACTIVE' => 'inactive', 'PAUSED' => 'paused', 'USED' => 'used',
+        'PARTIALLY_RETURNED' => 'partially returned', 'FULLY_RETURNED' => 'fully returned',
+        'PENDING' => 'pending', 'ORDERED' => 'ordered', 'DISPATCHED' => 'dispatched',
+        'IN_TRANSIT' => 'in transit', 'PARTIALLY_RECEIVED' => 'partially received',
+        'FULLY_RECEIVED' => 'received', 'RECEIVED' => 'received',
+        'SUBMITTED' => 'submitted', 'PENDING_APPROVAL' => 'awaiting approval',
+        'APPROVED' => 'approved', 'POSTED' => 'posted', 'OPEN' => 'open', 'CLOSED' => 'closed',
+        'ON_HOLD' => 'on hold', 'RESUMED' => 'resumed', 'VOIDED' => 'voided',
+        // payment status
+        'UNPAID' => 'unpaid', 'PARTIALLY_PAID' => 'partially paid', 'PARTIAL' => 'partially paid',
+        'PAID' => 'paid',
+        'REFUNDED' => 'refunded', 'PARTIALLY_REFUNDED' => 'partially refunded',
+        'OVERDUE' => 'overdue',
+        // payment methods / tender
+        'CASH' => 'cash', 'CASH_UNLINKED' => 'cash (unlinked)', 'BANK_TRANSFER' => 'bank transfer',
+        'CHEQUE' => 'cheque', 'MOBILE_MONEY' => 'mobile money', 'CARD' => 'card',
+        'STORE_CREDIT' => 'store credit', 'DEPOSIT' => 'deposit', 'CREDIT' => 'credit', 'OTHER' => 'other',
+        // stock adjustment direction + reasons
+        'ADD' => 'add', 'SUBTRACT' => 'subtract',
+        'DAMAGED' => 'damaged', 'FOUND' => 'found', 'SHRINKAGE' => 'shrinkage',
+        'INTERNAL_USE' => 'internal use', 'CORRECTION' => 'correction',
+        // stock movement types
+        'OPENING_STOCK' => 'opening stock', 'PURCHASE_RECEIPT' => 'purchase receipt',
+        'POS_SALE' => 'sale', 'SALE_REVERSAL' => 'sale reversal', 'GRN_REVERSAL' => 'receipt reversal',
+        'CUSTOMER_RETURN' => 'customer return', 'SUPPLIER_RETURN' => 'supplier return',
+        'ADJUSTMENT_ADD' => 'stock added by adjustment', 'ADJUSTMENT_SUBTRACT' => 'stock removed by adjustment',
+        'TRANSFER_IN' => 'transfer in', 'TRANSFER_OUT' => 'transfer out',
+        'SALES_RETURN' => 'sales return', 'SALES_RETURN_DAMAGED' => 'sales return (damaged)',
+        'SALES_RETURN_REVERSAL' => 'sales return reversal',
+        // promotion types
+        'PERCENTAGE_DISCOUNT' => 'percentage discount', 'FIXED_DISCOUNT' => 'fixed discount',
+        'BOGO' => 'buy-one-get-one', 'BUNDLE' => 'bundle',
+        'CHEAPEST_FREE' => 'cheapest item free', 'TIER_DISCOUNT' => 'tiered discount',
+        // loyalty ledger
+        'ISSUE' => 'issued', 'REDEEM' => 'redeemed', 'ADJUST' => 'adjusted',
+        // register transaction types
+        'PAYIN' => 'pay-in', 'PAYOUT' => 'pay-out',
+        // shipping
+        'DELIVERED' => 'delivered',
+        // discount kinds
+        'PERCENTAGE' => 'percentage', 'FIXED' => 'fixed amount',
+        // loyalty ledger reasons
+        'SALE_EARN' => 'earned on a sale', 'SALE_REDEEM' => 'redeemed on a sale',
+        'MANUAL_ADJUST' => 'manual adjustment', 'EXPIRE' => 'expired',
+        'VOID_EARN' => 'earned points reversed', 'VOID_REDEEM' => 'redeemed points restored',
+        'REFUND_EARN' => 'earned points clawed back', 'REFUND_REDEEM' => 'redeemed points restored',
+        'FLAGGED' => 'flagged',
+        // rounding rules
+        'FLOOR' => 'round down', 'CEIL' => 'round up', 'ROUND' => 'round to nearest',
+        // stock / batch state
+        'IN_STOCK' => 'in stock', 'LOW_STOCK' => 'low stock', 'OUT_OF_STOCK' => 'out of stock',
+        'OVERSTOCK' => 'overstocked', 'DEPLETED' => 'depleted',
+        'EXPIRING_SOON' => 'expiring soon', 'EXPIRING_MID' => 'expiring mid-term',
+        'NO_EXPIRY' => 'no expiry', 'SAFE' => 'safe',
+        // product-trend direction
+        'RISING' => 'rising', 'STABLE' => 'stable', 'FALLING' => 'falling',
+        'NEW' => 'new', 'LOST' => 'lost',
+        // document-line types
+        'SALE' => 'sale', 'PURCHASE' => 'purchase',
+        // product kinds
+        'PHYSICAL' => 'physical', 'SERVICE' => 'service', 'ASSEMBLY' => 'assembly', 'DIGITAL' => 'digital',
+    ];
+
+    /**
+     * Translate a backend code to user-facing English. Known codes map to
+     * curated words; anything else is de-screamed (IN_TRANSIT → "in
+     * transit") so a code never reaches the user verbatim.
+     */
+    private function posLabel($code): string
+    {
+        $code = strtoupper(trim((string) $code));
+        if ($code === '') {
+            return '—';
+        }
+        return self::POS_WORDS[$code] ?? strtolower(str_replace('_', ' ', $code));
+    }
+
+    /** posLabel() the given keys of a structured-data row in place. */
+    private function posLabelFields(array $data, array $keys): array
+    {
+        foreach ($keys as $k) {
+            if (array_key_exists($k, $data) && $data[$k] !== null && $data[$k] !== '') {
+                $data[$k] = $this->posLabel($data[$k]);
+            }
+        }
+        return $data;
+    }
+
+    /**
+     * Inverse of posLabel — turns an English word ("partially received",
+     * "unlinked cash", "buy one get one") or an already-valid code into
+     * the backend code the endpoint expects. Unknown input is passed
+     * through uppercased so existing code-args keep working.
+     */
+    private function posCode($word): string
+    {
+        static $english = null;
+        $english ??= array_combine(array_map('strtolower', self::POS_WORDS), array_keys(self::POS_WORDS))
+            + [
+                'cash unlinked' => 'CASH_UNLINKED', 'unlinked cash' => 'CASH_UNLINKED',
+                'buy one get one' => 'BOGO', 'buy x get y' => 'BOGO',
+                'percentage' => 'PERCENTAGE_DISCOUNT', 'fixed' => 'FIXED_DISCOUNT',
+                'cheapest free' => 'CHEAPEST_FREE', 'tier discount' => 'TIER_DISCOUNT',
+            ];
+        $norm = strtolower(trim(str_replace(['_', '-'], ' ', (string) $word)));
+        if (isset($english[$norm])) {
+            return $english[$norm];
+        }
+        return strtoupper(str_replace(' ', '_', trim((string) $word)));
+    }
+
+    /** Comma-separated english/codes → comma-separated codes for filters. */
+    private function posCodeList($v): ?string
+    {
+        $v = trim((string) $v);
+        if ($v === '') {
+            return null;
+        }
+        $parts = array_values(array_unique(array_filter(
+            array_map(fn ($p) => $this->posCode($p), explode(',', $v))
+        )));
+        return $parts === [] ? null : implode(',', $parts);
+    }
+
+    /**
+     * Deep-translate a structured payload: status/method/type/direction
+     * VALUES and code-keyed maps (status_counts, by_status, *_distribution)
+     * all become English before the block reaches the model.
+     */
+    private function posTranslateDeep(array $data): array
+    {
+        static $valueKeys = ['status', 'payment_status', 'shipping_status', 'stock_status',
+            'payment_method', 'movement_type', 'direction', 'type', 'trend', 'pay', 'method',
+            'status_label', 'payment_status_label', 'shipping_status_label', 'stock_status_label',
+            'payment_method_label', 'movement_type_label', 'direction_label', 'type_label',
+            'trend_label', 'reason', 'reason_label', 'credit_status'];
+        $out = [];
+        foreach ($data as $k => $v) {
+            if (is_array($v)) {
+                $out[$k] = $this->posTranslateDeep($v);
+            } elseif (is_string($v) && in_array($k, $valueKeys, true) && $v !== ''
+                && (isset(self::POS_WORDS[strtoupper($v)])
+                    || preg_match('/^[A-Z0-9_]+$/', $v)
+                    || (str_ends_with($k, '_label') && preg_match('/^[A-Z0-9_ ]+$/', $v)))) {
+                $out[$k] = $this->posLabel($v);
+            } else {
+                $out[$k] = $v;
+            }
+        }
+        foreach ($out as $k => $v) {
+            if (! is_array($v) || $v === [] || is_string($k) === false) {
+                continue;
+            }
+            if (! str_ends_with($k, '_counts') && ! str_ends_with($k, '_distribution') && ! str_starts_with($k, 'by_')) {
+                continue;
+            }
+            $keys = array_keys($v);
+            if ($keys !== array_filter($keys, fn ($x) => is_string($x) && preg_match('/^[A-Z0-9_]+$/', $x))) {
+                continue;
+            }
+            if (! array_filter($keys, fn ($x) => isset(self::POS_WORDS[$x]))) {
+                continue;
+            }
+            $translated = [];
+            foreach ($v as $code => $val) {
+                $translated[$this->posLabel($code)] = $val;
+            }
+            $out[$k] = $translated;
+        }
+        return $out;
+    }
+
+    /** Translate a list of backend codes into an English enumeration for messages. */
+    private function posLabelList(array $codes): string
+    {
+        return implode(', ', array_map(fn ($c) => $this->posLabel($c), $codes));
     }
 
     // ------------------------------------------------------------------
@@ -2471,7 +2743,7 @@ class ToolCatalog
                 $rows->map(fn ($r) => [
                     'invoice' => $r->invoice_no, 'customer' => $r->customer ?? 'Walk-in',
                     'date' => $r->sale_date, 'due' => $r->due_date,
-                    'total' => (float) $r->grand_total, 'balance' => (float) $r->balance_due, 'status' => $r->payment_status,
+                    'total' => (float) $r->grand_total, 'balance' => (float) $r->balance_due, 'status' => $this->posLabel($r->payment_status),
                 ])->all()
             ),
         ];
@@ -2507,7 +2779,7 @@ class ToolCatalog
             'summary' => count($rows)." sale(s) ≥ {$min} in {$from->toDateString()} → {$to->toDateString()}.",
             'table' => self::tbl(
                 [$this->col('invoice', 'Invoice'), $this->col('customer', 'Customer'), $this->col('date', 'Date', 'date'), $this->col('total', 'Total', 'currency'), $this->col('status', 'Paid?')],
-                $rows->map(fn ($r) => ['invoice' => $r->invoice_no, 'customer' => $r->customer ?? 'Walk-in', 'date' => $r->sale_date, 'total' => (float) $r->grand_total, 'status' => $r->payment_status])->all()
+                $rows->map(fn ($r) => ['invoice' => $r->invoice_no, 'customer' => $r->customer ?? 'Walk-in', 'date' => $r->sale_date, 'total' => (float) $r->grand_total, 'status' => $this->posLabel($r->payment_status)])->all()
             ),
         ];
     }
@@ -2615,7 +2887,7 @@ class ToolCatalog
             'summary' => count($rows)." transfer(s) in the last {$days} days.",
             'table' => self::tbl(
                 [$this->col('transfer', 'Transfer'), $this->col('from', 'From'), $this->col('to', 'To'), $this->col('date', 'Dispatched', 'date'), $this->col('items', 'Items', 'number'), $this->col('qty', 'Qty', 'number'), $this->col('status', 'Status')],
-                $rows->map(fn ($r) => ['transfer' => $r->transfer_number, 'from' => $r->source ?? '—', 'to' => $r->destination ?? '—', 'date' => $r->dispatch_date, 'items' => (int) $r->total_items, 'qty' => (float) $r->total_quantity, 'status' => $r->status])->all()
+                $rows->map(fn ($r) => ['transfer' => $r->transfer_number, 'from' => $r->source ?? '—', 'to' => $r->destination ?? '—', 'date' => $r->dispatch_date, 'items' => (int) $r->total_items, 'qty' => (float) $r->total_quantity, 'status' => $this->posLabel($r->status)])->all()
             ),
         ];
     }
@@ -2638,7 +2910,7 @@ class ToolCatalog
             'summary' => count($rows)." movement(s) for {$product->name} in {$days} days.",
             'table' => self::tbl(
                 [$this->col('date', 'When', 'datetime'), $this->col('type', 'Type'), $this->col('delta', 'Qty change', 'number'), $this->col('new_qty', 'New qty', 'number'), $this->col('ref', 'Ref'), $this->col('by', 'By')],
-                $rows->map(fn ($r) => ['date' => $r->created_at?->toIso8601String(), 'type' => $r->movement_type, 'delta' => (float) $r->quantity_delta, 'new_qty' => (float) $r->new_qty, 'ref' => $r->reference_no ?? '—', 'by' => $r->user_name ?? '—'])->all()
+                $rows->map(fn ($r) => ['date' => self::fmtWhen($r->created_at), 'type' => $this->posLabel($r->movement_type), 'delta' => (float) $r->quantity_delta, 'new_qty' => (float) $r->new_qty, 'ref' => $r->reference_no ?? '—', 'by' => $r->user_name ?? '—'])->all()
             ),
         ];
     }
@@ -2714,7 +2986,7 @@ class ToolCatalog
             'data' => ['customer' => $customer->name, 'credit_balance' => (float) $customer->credit_balance, 'credit_limit' => (float) $customer->credit_limit],
             'table' => self::tbl(
                 [$this->col('date', 'When', 'datetime'), $this->col('type', 'Type'), $this->col('amount', 'Amount', 'currency'), $this->col('balance', 'Balance after', 'currency'), $this->col('notes', 'Notes')],
-                $rows->map(fn ($r) => ['date' => $r->created_at?->toIso8601String(), 'type' => $r->type, 'amount' => (float) $r->amount, 'balance' => (float) $r->balance_after, 'notes' => $r->notes ?? '—'])->all()
+                $rows->map(fn ($r) => ['date' => self::fmtWhen($r->created_at), 'type' => $this->posLabel($r->type), 'amount' => (float) $r->amount, 'balance' => (float) $r->balance_after, 'notes' => $r->notes ?? '—'])->all()
             ),
         ];
     }
@@ -2772,7 +3044,7 @@ class ToolCatalog
             'summary' => count($rows).' purchase order(s) with balance due.',
             'table' => self::tbl(
                 [$this->col('po', 'PO'), $this->col('supplier', 'Supplier'), $this->col('date', 'Ordered', 'date'), $this->col('due_date', 'Due', 'date'), $this->col('total', 'Total', 'currency'), $this->col('balance', 'Balance', 'currency'), $this->col('status', 'Status')],
-                $rows->map(fn ($r) => ['po' => $r->po_number, 'supplier' => $r->supplier ?? '—', 'date' => $r->order_date, 'due_date' => $r->due_date, 'total' => (float) $r->grand_total, 'balance' => (float) $r->balance_due, 'status' => $r->payment_status])->all()
+                $rows->map(fn ($r) => ['po' => $r->po_number, 'supplier' => $r->supplier ?? '—', 'date' => $r->order_date, 'due_date' => $r->due_date, 'total' => (float) $r->grand_total, 'balance' => (float) $r->balance_due, 'status' => $this->posLabel($r->payment_status)])->all()
             ),
         ];
     }
@@ -2787,7 +3059,7 @@ class ToolCatalog
             'summary' => count($rows).' open purchase order(s).',
             'table' => self::tbl(
                 [$this->col('po', 'PO'), $this->col('supplier', 'Supplier'), $this->col('date', 'Ordered', 'date'), $this->col('expected', 'Expected', 'date'), $this->col('total', 'Total', 'currency'), $this->col('status', 'Status')],
-                $rows->map(fn ($r) => ['po' => $r->po_number, 'supplier' => $r->supplier ?? '—', 'date' => $r->order_date, 'expected' => $r->expected_date, 'total' => (float) $r->grand_total, 'status' => $r->status])->all()
+                $rows->map(fn ($r) => ['po' => $r->po_number, 'supplier' => $r->supplier ?? '—', 'date' => $r->order_date, 'expected' => $r->expected_date, 'total' => (float) $r->grand_total, 'status' => $this->posLabel($r->status)])->all()
             ),
         ];
     }
@@ -2874,7 +3146,7 @@ class ToolCatalog
             'summary' => count($rows).' register(s) currently open.',
             'table' => self::tbl(
                 [$this->col('register', 'Register', 'number'), $this->col('branch', 'Branch'), $this->col('cashier', 'Cashier'), $this->col('opened', 'Opened', 'datetime'), $this->col('float', 'Float', 'currency'), $this->col('sales', 'Sales so far', 'currency')],
-                $rows->map(fn ($r) => ['register' => $r->register_no, 'branch' => $r->branch ?? '—', 'cashier' => $r->cashier ?? '—', 'opened' => $r->opened_at?->toIso8601String(), 'float' => (float) $r->opening_float, 'sales' => (float) $r->total_sales])->all()
+                $rows->map(fn ($r) => ['register' => $r->register_no, 'branch' => $r->branch ?? '—', 'cashier' => $r->cashier ?? '—', 'opened' => self::fmtWhen($r->opened_at), 'float' => (float) $r->opening_float, 'sales' => (float) $r->total_sales])->all()
             ),
         ];
     }
@@ -2912,7 +3184,7 @@ class ToolCatalog
             'summary' => count($rows).' held sale(s).',
             'table' => self::tbl(
                 [$this->col('ref', 'Hold ref'), $this->col('customer', 'Customer'), $this->col('date', 'Held on', 'datetime'), $this->col('items', 'Items', 'number'), $this->col('total', 'Total', 'currency')],
-                $rows->map(fn ($r) => ['ref' => $r->hold_reference, 'customer' => $r->customer_name ?? 'Walk-in', 'date' => $r->created_at?->toIso8601String(), 'items' => (int) $r->item_count, 'total' => (float) $r->grand_total])->all()
+                $rows->map(fn ($r) => ['ref' => $r->hold_reference, 'customer' => $r->customer_name ?? 'Walk-in', 'date' => self::fmtWhen($r->created_at), 'items' => (int) $r->item_count, 'total' => (float) $r->grand_total])->all()
             ),
         ];
     }
@@ -2937,7 +3209,7 @@ class ToolCatalog
             'summary' => count($rows)." employee(s) marked ABSENT on {$date}.",
             'table' => self::tbl(
                 [$this->col('employee', 'Employee'), $this->col('number', 'Emp #'), $this->col('status', 'Status')],
-                $rows->map(fn ($r) => ['employee' => trim("{$r->first_name} {$r->last_name}"), 'number' => $r->employee_number, 'status' => $r->status])->all()
+                $rows->map(fn ($r) => ['employee' => trim("{$r->first_name} {$r->last_name}"), 'number' => $r->employee_number, 'status' => self::hrmWords($r->status)])->all()
             ),
         ];
     }
@@ -2991,8 +3263,8 @@ class ToolCatalog
         $row = Payslip::where('payroll_period_id', $period->id)
             ->selectRaw('COUNT(*) as slips, COALESCE(SUM(gross_pay),0) as gross, COALESCE(SUM(net_pay),0) as net, COALESCE(SUM(tax_amount),0) as tax')->first();
         return [
-            'summary' => "Payroll '{$period->name}' ({$period->start_date} → {$period->end_date}, {$period->status}): {$row->slips} payslips, gross {$row->gross}, net {$row->net}, tax {$row->tax}.",
-            'data' => ['period' => $period->name, 'from' => $period->start_date?->toDateString(), 'to' => $period->end_date?->toDateString(), 'status' => $period->status, 'payslips' => (int) $row->slips, 'gross' => (float) $row->gross, 'net' => (float) $row->net, 'tax' => (float) $row->tax],
+            'summary' => "Payroll '{$period->name}' ({$period->start_date} → {$period->end_date}, " . self::hrmWords($period->status) . "): {$row->slips} payslips, gross {$row->gross}, net {$row->net}, tax {$row->tax}.",
+            'data' => ['period' => $period->name, 'from' => $period->start_date?->toDateString(), 'to' => $period->end_date?->toDateString(), 'status' => self::hrmWords($period->status), 'payslips' => (int) $row->slips, 'gross' => (float) $row->gross, 'net' => (float) $row->net, 'tax' => (float) $row->tax],
         ];
     }
 
@@ -3122,7 +3394,7 @@ class ToolCatalog
                     'period' => $p->payrollPeriod?->name ?? '—',
                     'pay_date' => $p->pay_date?->toDateString(),
                     'net' => (float) $p->net_pay,
-                    'status' => $p->status,
+                    'status' => self::hrmWords($p->status),
                 ])->all()
             ),
         ];
@@ -3181,7 +3453,7 @@ class ToolCatalog
     }
 
     /** Own employee by default; a ref needs leave.view/manage/request. */
-    private function resolveLeaveEmployee(array $a, $user): array
+    private function resolveLeaveEmployee(array $a, $user, array $staffPerms = ['leave.view', 'leave.manage', 'leave.request']): array
     {
         $ref = trim((string) ($a['employee'] ?? ''));
         if ($ref === '') {
@@ -3191,7 +3463,7 @@ class ToolCatalog
             }
             return [$emp, null];
         }
-        if (! $user->hasPermission(['leave.view', 'leave.manage', 'leave.request'])) {
+        if (! $user->hasPermission($staffPerms)) {
             return [null, "You don't have permission to act on someone else's leave — employees may use only their own."];
         }
         $ep = $this->pickEmployee($ref);
@@ -3217,7 +3489,7 @@ class ToolCatalog
             ),
         ];
         if ($staff) {
-            $result['data'] = $rows->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'code' => $t->code, 'status' => $t->status])->values()->all();
+            $result['data'] = $rows->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'code' => $t->code, 'status' => self::hrmWords($t->status)])->values()->all();
         }
         return $result;
     }
@@ -3255,7 +3527,7 @@ class ToolCatalog
             'summary' => $rows->count() . ' leave request(s).',
             'table' => self::tbl(
                 [$this->col('id', '#'), $this->col('type', 'Type'), $this->col('from', 'From', 'date'), $this->col('to', 'To', 'date'), $this->col('days', 'Days', 'number'), $this->col('part', 'Part'), $this->col('status', 'Status'), $this->col('approver', 'Approver')],
-                $rows->map(fn ($r) => ['id' => $r->id, 'type' => $r->leaveType?->name, 'from' => $r->start_date?->toDateString(), 'to' => $r->end_date?->toDateString(), 'days' => (float) $r->total_days, 'part' => $r->day_part, 'status' => $r->status, 'approver' => $r->approver?->name ?? '—'])->all()
+                $rows->map(fn ($r) => ['id' => $r->id, 'type' => $r->leaveType?->name, 'from' => $r->start_date?->toDateString(), 'to' => $r->end_date?->toDateString(), 'days' => (float) $r->total_days, 'part' => self::hrmWords($r->day_part), 'status' => self::hrmWords($r->status), 'approver' => $r->approver?->name ?? '—'])->all()
             ),
         ];
     }
@@ -3349,7 +3621,10 @@ class ToolCatalog
     private function t_create_leave_request(array $a, $user): array
     {
         $empRef = trim((string) ($a['employee'] ?? ''));
-        [$emp, $err] = $this->resolveLeaveEmployee($a, $user);
+        // Filing on behalf is the admin POST api/leave-requests surface — the
+        // page requires leave.request (leave.manage satisfies via expansion);
+        // leave.view alone must not reach it.
+        [$emp, $err] = $this->resolveLeaveEmployee($a, $user, ['leave.request', 'leave.manage']);
         if ($err) {
             return ['summary' => $err];
         }
@@ -3425,11 +3700,11 @@ class ToolCatalog
         $history = AuditLog::where('module', 'leave_request')
             ->where('subject_type', 'LeaveRequest')->where('subject_id', $req->id)
             ->orderBy('id')->get()
-            ->map(fn ($r) => "{$r->action} by " . ($r->user?->name ?? 'not recorded') . ' at ' . $r->created_at?->toIso8601String())->all();
+            ->map(fn ($r) => "{$r->action} by " . ($r->user?->name ?? 'not recorded') . ' at ' . self::fmtWhen($r->created_at))->all();
 
         $nr = fn ($v) => $v !== null && $v !== '' ? $v : 'not recorded';
         return [
-            'summary' => "Leave request #{$req->id} — {$req->employee?->name}, {$req->leaveType?->name}, {$req->start_date?->toDateString()} → {$req->end_date?->toDateString()}, {$req->total_days} day(s), status {$req->status}.",
+            'summary' => "Leave request #{$req->id} — {$req->employee?->name}, {$req->leaveType?->name}, {$req->start_date?->toDateString()} → {$req->end_date?->toDateString()}, {$req->total_days} day(s), status " . self::hrmWords($req->status) . ".",
             'data' => [
                 'employee' => $req->employee?->name . " ({$req->employee?->employee_number})",
                 'leave_type' => $req->leaveType?->name,
@@ -3437,13 +3712,13 @@ class ToolCatalog
                 'start_date' => $req->start_date?->toDateString(),
                 'end_date' => $req->end_date?->toDateString(),
                 'total_days' => (float) $req->total_days,
-                'day_part' => $req->day_part,
-                'status' => $req->status,
+                'day_part' => self::hrmWords($req->day_part),
+                'status' => self::hrmWords($req->status),
                 'reason' => $nr($req->reason),
                 'rejection_reason' => $nr($req->rejection_reason),
                 'decided_by' => $req->approver?->name ?? 'not yet',
-                'decided_at' => $req->approved_at?->toIso8601String() ?? 'not yet',
-                'submitted_at' => $req->created_at?->toIso8601String(),
+                'decided_at' => self::fmtWhen($req->approved_at) ?? 'not yet',
+                'submitted_at' => self::fmtWhen($req->created_at),
                 'audit_trail' => $history,
             ],
         ];
@@ -3473,7 +3748,7 @@ class ToolCatalog
             'summary' => $rows->count() . ' leave request(s)' . ($rows->count() === 25 ? ' (first 25)' : '') . '.',
             'table' => self::tbl(
                 [$this->col('id', '#'), $this->col('employee', 'Employee'), $this->col('type', 'Type'), $this->col('from', 'From', 'date'), $this->col('to', 'To', 'date'), $this->col('days', 'Days', 'number'), $this->col('status', 'Status'), $this->col('decided', 'Decided by')],
-                $rows->map(fn ($r) => ['id' => $r->id, 'employee' => $r->employee?->name, 'type' => $r->leaveType?->name, 'from' => $r->start_date?->toDateString(), 'to' => $r->end_date?->toDateString(), 'days' => (float) $r->total_days, 'status' => $r->status, 'decided' => $r->approver?->name ?? '—'])->all()
+                $rows->map(fn ($r) => ['id' => $r->id, 'employee' => $r->employee?->name, 'type' => $r->leaveType?->name, 'from' => $r->start_date?->toDateString(), 'to' => $r->end_date?->toDateString(), 'days' => (float) $r->total_days, 'status' => self::hrmWords($r->status), 'decided' => $r->approver?->name ?? '—'])->all()
             ),
         ];
     }
@@ -3486,7 +3761,9 @@ class ToolCatalog
         }
         $own = $req->employee?->user_id && (int) $req->employee->user_id === (int) $user->id;
         $staff = $user->hasPermission(['leave.approve', 'leave.manage']);
-        if (! $own && ! $staff && ! $user->hasPermission('leave.view')) {
+        // DELETE api/leave-requests needs leave.manage — a view-only holder may
+        // cancel only their OWN pending request, never someone else's.
+        if (! $own && ! $staff) {
             return ['summary' => "You don't have permission to cancel that leave request."];
         }
         $approved = $req->status === 'approved';
@@ -3500,7 +3777,7 @@ class ToolCatalog
                 ? "marked CANCELLED and {$req->total_days} day(s) refunded to the {$req->start_date?->year} balance; draft payslips re-sync"
                 : 'DELETED (the audit trail keeps it)';
             return [
-                'summary' => "About to cancel leave request #{$req->id} ({$req->employee?->name}, {$req->leaveType?->name}, {$req->start_date?->toDateString()} → {$req->end_date?->toDateString()}, {$req->status}) — it will be {$what}. Show this, ask the user to confirm; then call again with confirm_token.",
+                'summary' => "About to cancel leave request #{$req->id} ({$req->employee?->name}, {$req->leaveType?->name}, {$req->start_date?->toDateString()} → {$req->end_date?->toDateString()}, " . self::hrmWords($req->status) . ") — it will be {$what}. Show this, ask the user to confirm; then call again with confirm_token.",
                 'data' => ['confirm_token' => self::issueConfirmToken('cancel_leave_request', $scope, $user), 'expires_minutes' => 10],
             ];
         }
@@ -3632,7 +3909,7 @@ class ToolCatalog
             'summary' => "'{$ref}' matches {$matches->count()} employees — which one? Give me the employee number.",
             'table' => self::tbl(
                 [$this->col('number', 'Employee #'), $this->col('name', 'Name'), $this->col('department', 'Department'), $this->col('status', 'Status')],
-                $matches->map(fn ($m) => ['number' => $m->employee_number, 'name' => $m->name, 'department' => $m->department?->name ?? '—', 'status' => $m->status])->all()
+                $matches->map(fn ($m) => ['number' => $m->employee_number, 'name' => $m->name, 'department' => $m->department?->name ?? '—', 'status' => self::hrmWords($m->status)])->all()
             ),
         ]];
     }
@@ -3800,7 +4077,7 @@ class ToolCatalog
                 : "{$rows->count()} employees match '{$ref}'.",
             'table' => self::tbl(
                 [$this->col('number', 'Employee #'), $this->col('name', 'Name'), $this->col('department', 'Department'), $this->col('job', 'Job title'), $this->col('status', 'Status')],
-                $rows->map(fn ($m) => ['number' => $m->employee_number, 'name' => $m->name, 'department' => $m->department?->name ?? '—', 'job' => $m->job_title, 'status' => $m->status])->all()
+                $rows->map(fn ($m) => ['number' => $m->employee_number, 'name' => $m->name, 'department' => $m->department?->name ?? '—', 'job' => $m->job_title, 'status' => self::hrmWords($m->status)])->all()
             ),
         ];
     }
@@ -3835,8 +4112,8 @@ class ToolCatalog
                 ? trim("{$emp->emergency_contact_name} {$emp->emergency_contact_phone}") : 'not recorded',
             'department' => $nr($emp->department?->name),
             'job_title' => $emp->job_title,
-            'employment_type' => $emp->employment_type,
-            'status' => $emp->status,
+            'employment_type' => self::hrmWords($emp->employment_type),
+            'status' => self::hrmWords($emp->status),
             'date_of_hire' => $nr($emp->date_of_hire?->toDateString()),
             'salary_1' => trim("{$emp->salary_1} {$emp->currency_1}"),
             'salary_2' => $emp->salary_2 !== null ? trim("{$emp->salary_2} {$emp->currency_2}") : 'not recorded',
@@ -3846,9 +4123,9 @@ class ToolCatalog
                 ? ($emp->bank_name || $emp->bank_account ? trim("{$emp->bank_name} {$emp->bank_account}") : 'not recorded')
                 : 'restricted',
             'tax_id' => $canSeePii ? $nr($emp->tax_id) : 'restricted',
-            'created_at' => $emp->created_at?->toIso8601String(),
+            'created_at' => self::fmtWhen($emp->created_at),
             'created_by' => $created?->user?->name ?? 'not recorded',
-            'updated_at' => $emp->updated_at?->toIso8601String(),
+            'updated_at' => self::fmtWhen($emp->updated_at),
             'last_edited_by' => $updated?->user?->name ?? 'not recorded',
             'linked_records' => [
                 'payslips' => $emp->payslips()->count(),
@@ -3865,7 +4142,7 @@ class ToolCatalog
 
         $deptName = $emp->department?->name ?? 'no department';
         return [
-            'summary' => "{$emp->name} ({$emp->employee_number}) — {$emp->job_title}, {$deptName}, {$emp->status}.",
+            'summary' => "{$emp->name} ({$emp->employee_number}) — {$emp->job_title}, {$deptName}, " . self::hrmWords($emp->status) . ".",
             'data' => $d,
         ];
     }
@@ -4049,7 +4326,7 @@ class ToolCatalog
             'summary' => "'{$ref}' matches {$matches->count()} departments — which one? Give me the code.",
             'table' => self::tbl(
                 [$this->col('code', 'Code'), $this->col('name', 'Name'), $this->col('status', 'Status')],
-                $matches->map(fn ($m) => ['code' => $m->code, 'name' => $m->name, 'status' => $m->status])->all()
+                $matches->map(fn ($m) => ['code' => $m->code, 'name' => $m->name, 'status' => self::hrmWords($m->status)])->all()
             ),
         ]];
     }
@@ -4071,7 +4348,7 @@ class ToolCatalog
                 : "{$rows->count()} departments match '{$ref}'.",
             'table' => self::tbl(
                 [$this->col('code', 'Code'), $this->col('name', 'Name'), $this->col('head', 'Head'), $this->col('employees', 'Employees'), $this->col('status', 'Status')],
-                $rows->map(fn ($m) => ['code' => $m->code, 'name' => $m->name, 'head' => $m->headOfDepartment?->name ?? '—', 'employees' => (int) $m->employees_count, 'status' => $m->status])->all()
+                $rows->map(fn ($m) => ['code' => $m->code, 'name' => $m->name, 'head' => $m->headOfDepartment?->name ?? '—', 'employees' => (int) $m->employees_count, 'status' => self::hrmWords($m->status)])->all()
             ),
         ];
     }
@@ -4095,7 +4372,7 @@ class ToolCatalog
         $nr = fn ($v) => $v !== null && $v !== '' ? $v : 'not recorded';
         $headName = $dept->headOfDepartment?->name;
         return array_filter([
-            'summary' => "{$dept->name} ({$dept->code}) — {$dept->status}, "
+            'summary' => "{$dept->name} ({$dept->code}) — " . self::hrmWords($dept->status) . ", "
                 . ($headName ? "headed by {$headName}" : 'no head recorded')
                 . ", {$dept->employees()->count()} employee(s).",
             'data' => [
@@ -4103,12 +4380,12 @@ class ToolCatalog
                 'name' => $dept->name,
                 'description' => $nr($dept->description),
                 'head' => $headName ? "{$headName} ({$dept->headOfDepartment->employee_number})" : 'not recorded',
-                'status' => $dept->status,
+                'status' => self::hrmWords($dept->status),
                 'employee_count' => $dept->employees()->count(),
-                'members' => $members->map(fn ($e) => "{$e->name} ({$e->employee_number})" . ($e->status !== 'active' ? " — {$e->status}" : ''))->all(),
-                'created_at' => $dept->created_at?->toIso8601String(),
+                'members' => $members->map(fn ($e) => "{$e->name} ({$e->employee_number})" . ($e->status !== 'active' ? " — " . self::hrmWords($e->status) . "" : ''))->all(),
+                'created_at' => self::fmtWhen($dept->created_at),
                 'created_by' => $created?->user?->name ?? 'not recorded',
-                'updated_at' => $dept->updated_at?->toIso8601String(),
+                'updated_at' => self::fmtWhen($dept->updated_at),
                 'last_edited_by' => $updated?->user?->name ?? 'not recorded',
             ],
         ]);
@@ -4280,7 +4557,7 @@ class ToolCatalog
             'summary' => "{$rows->count()} payroll period(s).",
             'table' => self::tbl(
                 [$this->col('name', 'Period'), $this->col('start', 'From', 'date'), $this->col('end', 'To', 'date'), $this->col('status', 'Status'), $this->col('payslips', 'Payslips')],
-                $rows->map(fn ($p) => ['name' => $p->name, 'start' => $p->start_date?->toDateString(), 'end' => $p->end_date?->toDateString(), 'status' => $p->status, 'payslips' => (int) $p->payslips_count])->all()
+                $rows->map(fn ($p) => ['name' => $p->name, 'start' => $p->start_date?->toDateString(), 'end' => $p->end_date?->toDateString(), 'status' => self::hrmWords($p->status), 'payslips' => (int) $p->payslips_count])->all()
             ),
         ];
     }
@@ -4342,16 +4619,16 @@ class ToolCatalog
                 'name' => $period->name,
                 'start_date' => $period->start_date->toDateString(),
                 'end_date' => $period->end_date->toDateString(),
-                'status' => $period->trashed() ? 'closed (soft-deleted)' : $period->status,
+                'status' => $period->trashed() ? 'closed (soft-deleted)' : self::hrmWords($period->status),
                 'branch' => $period->branch_id ? 'branch-scoped' : 'company-wide (all branches)',
                 'payslips_by_status' => $byStatus->map(fn ($n) => (int) $n)->all() ?: 'none yet',
                 'totals' => $totals->map(fn ($t) => "{$t->n} payslip(s): gross {$t->gross} {$t->currency_code}, net {$t->net} {$t->currency_code}")->all() ?: 'none yet',
                 'employees_without_payslip' => $missing->map(fn ($e) => "{$e->name} ({$e->employee_number})")->all(),
-                'created_at' => $period->created_at?->toIso8601String(),
+                'created_at' => self::fmtWhen($period->created_at),
                 'created_by' => $created?->user?->name ?? 'not recorded',
-                'updated_at' => $period->updated_at?->toIso8601String(),
+                'updated_at' => self::fmtWhen($period->updated_at),
                 'last_edited_by' => $updated?->user?->name ?? 'not recorded',
-                'closed_at' => $period->deleted_at?->toIso8601String(),
+                'closed_at' => self::fmtWhen($period->deleted_at),
                 'closed_by' => $closedLog?->user?->name,
             ], fn ($v) => $v !== null),
         ];
@@ -4413,7 +4690,7 @@ class ToolCatalog
             'name' => $period->name,
             'start_date' => $period->start_date->toDateString(),
             'end_date' => $period->end_date->toDateString(),
-            'status' => $period->status,
+            'status' => self::hrmWords($period->status),
         ], $changes);
 
         $req = \Illuminate\Http\Request::create("/api/payroll-periods/{$period->id}", 'PUT', $payload);
@@ -4496,7 +4773,7 @@ class ToolCatalog
             'summary' => "'{$ref}' matches {$matches->count()} payslips — which one? Give me the payslip number.",
             'table' => self::tbl(
                 [$this->col('number', 'Payslip #'), $this->col('employee', 'Employee'), $this->col('period', 'Period'), $this->col('status', 'Status')],
-                $matches->map(fn ($m) => ['number' => $m->payslip_number, 'employee' => $m->employee?->name ?? '—', 'period' => $m->payrollPeriod?->name ?? '—', 'status' => $m->status])->all()
+                $matches->map(fn ($m) => ['number' => $m->payslip_number, 'employee' => $m->employee?->name ?? '—', 'period' => $m->payrollPeriod?->name ?? '—', 'status' => self::hrmWords($m->status)])->all()
             ),
         ]];
     }
@@ -4516,7 +4793,7 @@ class ToolCatalog
             'summary' => "{$rows->count()} payslip(s) match '{$ref}'.",
             'table' => self::tbl(
                 [$this->col('number', 'Payslip #'), $this->col('employee', 'Employee'), $this->col('period', 'Period'), $this->col('net', 'Net pay', 'currency'), $this->col('status', 'Status')],
-                $rows->map(fn ($m) => ['number' => $m->payslip_number, 'employee' => $m->employee?->name ?? '—', 'period' => $m->payrollPeriod?->name ?? '—', 'net' => (float) $m->net_pay, 'status' => $m->status])->all()
+                $rows->map(fn ($m) => ['number' => $m->payslip_number, 'employee' => $m->employee?->name ?? '—', 'period' => $m->payrollPeriod?->name ?? '—', 'net' => (float) $m->net_pay, 'status' => self::hrmWords($m->status)])->all()
             ),
         ];
     }
@@ -4526,18 +4803,18 @@ class ToolCatalog
     {
         $logs = AuditLog::where('module', 'payslip')->where('subject_id', $p->id)->orderBy('id')->get();
         return [
-            'generated_at' => $p->generated_at?->toIso8601String() ?? $p->created_at?->toIso8601String(),
+            'generated_at' => self::fmtWhen($p->generated_at ?? $p->created_at),
             'generated_by' => $logs->firstWhere('action', 'created')?->user?->name
                 ?? ($p->created_by ? User::find($p->created_by)?->name : null) ?? 'not recorded',
             'approved' => $logs->where('action', 'approved')->last()
                 ? ['by' => $logs->where('action', 'approved')->last()->user?->name ?? 'not recorded',
-                   'at' => $logs->where('action', 'approved')->last()->created_at?->toIso8601String()]
+                   'at' => self::fmtWhen($logs->where('action', 'approved')->last()->created_at)]
                 : null,
             'paid' => ($l = $logs->last(fn ($x) => str_contains((string) $x->description, 'Marked payslip as paid')))
-                ? ['by' => $l->user?->name ?? 'not recorded', 'at' => $l->created_at?->toIso8601String()]
+                ? ['by' => $l->user?->name ?? 'not recorded', 'at' => self::fmtWhen($l->created_at)]
                 : null,
             'cancelled' => ($l = $logs->where('action', 'cancelled')->last())
-                ? ['by' => $l->user?->name ?? 'not recorded', 'at' => $l->created_at?->toIso8601String()]
+                ? ['by' => $l->user?->name ?? 'not recorded', 'at' => self::fmtWhen($l->created_at)]
                 : null,
         ];
     }
@@ -4558,13 +4835,13 @@ class ToolCatalog
         $empName = $p->employee?->name ?? 'unknown';
 
         return [
-            'summary' => "Payslip {$p->payslip_number} — {$empName}, {$p->payrollPeriod?->name}, {$p->status}. Net pay {$money($p->net_pay, $p->currency_code)}.",
+            'summary' => "Payslip {$p->payslip_number} — {$empName}, {$p->payrollPeriod?->name}, " . self::hrmWords($p->status) . ". Net pay {$money($p->net_pay, $p->currency_code)}.",
             'data' => array_filter([
                 'payslip_number' => $p->payslip_number,
                 'employee' => "{$empName} ({$p->employee?->employee_number})",
                 'department' => $p->employee?->department?->name ?? 'not recorded',
                 'payroll_period' => $p->payrollPeriod?->name ?? 'not recorded',
-                'status' => $p->status,
+                'status' => self::hrmWords($p->status),
                 'basic_salary' => $money($p->basic_salary, $p->currency_code),
                 'basic_salary_2' => $money($p->basic_salary_2, $p->currency_code_2),
                 'total_allowances' => $money($p->total_allowances, $p->currency_code),
@@ -4578,7 +4855,7 @@ class ToolCatalog
                 'net_pay' => $money($p->net_pay, $p->currency_code),
                 'net_pay_2' => $money($p->net_pay_2, $p->currency_code_2),
                 'pay_date' => $p->pay_date?->toDateString() ?? 'not recorded',
-                'payment_method' => $p->payment_method,
+                'payment_method' => self::hrmWords($p->payment_method),
                 'payment_account' => $p->paymentAccount?->name ?? 'not recorded',
                 'items' => $items ?: 'not recorded',
                 'notes' => $p->notes ?? 'not recorded',
@@ -4607,7 +4884,7 @@ class ToolCatalog
             'summary' => "Your {$rows->count()} most recent payslip(s).",
             'table' => self::tbl(
                 [$this->col('number', 'Payslip #'), $this->col('period', 'Period'), $this->col('net', 'Net pay', 'currency'), $this->col('status', 'Status'), $this->col('pay_date', 'Pay date', 'date')],
-                $rows->map(fn ($m) => ['number' => $m->payslip_number, 'period' => $m->payrollPeriod?->name ?? '—', 'net' => (float) $m->net_pay, 'status' => $m->status, 'pay_date' => $m->pay_date?->toDateString()])->all()
+                $rows->map(fn ($m) => ['number' => $m->payslip_number, 'period' => $m->payrollPeriod?->name ?? '—', 'net' => (float) $m->net_pay, 'status' => self::hrmWords($m->status), 'pay_date' => $m->pay_date?->toDateString()])->all()
             ),
         ];
     }
@@ -4721,7 +4998,7 @@ class ToolCatalog
             ];
         }
         if (in_array($p->status, ['paid', 'cancelled'], true)) {
-            return ['summary' => "Payslip {$p->payslip_number} is {$p->status} — locked. Cancel it and reissue, or correct it with an adjustment in the next period."];
+            return ['summary' => "Payslip {$p->payslip_number} is " . self::hrmWords($p->status) . " — locked. Cancel it and reissue, or correct it with an adjustment in the next period."];
         }
 
         $changes = array_intersect_key($a, array_flip(['basic_salary', 'tax_amount', 'pay_date', 'payment_method', 'notes']));
@@ -4906,7 +5183,7 @@ class ToolCatalog
             'summary' => "'{$ref}' matches {$rows->count()} allowance types — which one? Give me the code.",
             'table' => self::tbl(
                 [$this->col('code', 'Code'), $this->col('name', 'Name'), $this->col('status', 'Status')],
-                $rows->map(fn ($m) => ['code' => $m->code, 'name' => $m->name, 'status' => $m->status])->all()
+                $rows->map(fn ($m) => ['code' => $m->code, 'name' => $m->name, 'status' => self::hrmWords($m->status)])->all()
             ),
         ]];
     }
@@ -4989,10 +5266,10 @@ class ToolCatalog
             'table' => self::tbl(
                 [$this->col('code', 'Code'), $this->col('name', 'Name'), $this->col('type', 'Type'), $this->col('value', 'Value'), $this->col('employees', 'Employees'), $this->col('status', 'Status')],
                 $rows->map(fn ($m) => [
-                    'code' => $m->code, 'name' => $m->name, 'type' => $m->type,
+                    'code' => $m->code, 'name' => $m->name, 'type' => self::hrmWords($m->type),
                     'value' => $this->allowanceValueLabel($m),
                     'employees' => (int) $m->employee_allowances_count,
-                    'status' => $m->status,
+                    'status' => self::hrmWords($m->status),
                 ])->all()
             ),
         ];
@@ -5016,7 +5293,7 @@ class ToolCatalog
 
         $nr = fn ($v) => $v !== null && $v !== '' ? $v : 'not recorded';
         return [
-            'summary' => "{$al->name} ({$al->code}) — {$al->status}, {$this->allowanceValueLabel($al)}, held by " . $al->employeeAllowances()->count() . ' employee(s).',
+            'summary' => "{$al->name} ({$al->code}) — " . self::hrmWords($al->status) . ", {$this->allowanceValueLabel($al)}, held by " . $al->employeeAllowances()->count() . ' employee(s).',
             'data' => [
                 'code' => $al->code,
                 'name' => $al->name,
@@ -5026,13 +5303,13 @@ class ToolCatalog
                 'currency_code' => $al->currency_code,
                 'calculation_base' => $al->calculation_base,
                 'description' => $nr($al->description),
-                'status' => $al->status,
+                'status' => self::hrmWords($al->status),
                 'holders' => $holders->map(fn ($r) => ($r->employee?->name ?? '?') . " ({$r->employee?->employee_number}) — " . $this->employeeAllowanceAmount($r)
                     . ($r->start_date ? ", from {$r->start_date->toDateString()}" : '')
                     . ($r->end_date ? " to {$r->end_date->toDateString()}" : ''))->all(),
-                'created_at' => $al->created_at?->toIso8601String(),
+                'created_at' => self::fmtWhen($al->created_at),
                 'created_by' => $created?->user?->name ?? 'not recorded',
-                'updated_at' => $al->updated_at?->toIso8601String(),
+                'updated_at' => self::fmtWhen($al->updated_at),
                 'last_edited_by' => $updated?->user?->name ?? 'not recorded',
             ],
         ];
@@ -5343,7 +5620,7 @@ class ToolCatalog
             'summary' => "'{$ref}' matches {$rows->count()} deduction types — which one? Give me the code.",
             'table' => self::tbl(
                 [$this->col('code', 'Code'), $this->col('name', 'Name'), $this->col('status', 'Status')],
-                $rows->map(fn ($m) => ['code' => $m->code, 'name' => $m->name, 'status' => $m->status])->all()
+                $rows->map(fn ($m) => ['code' => $m->code, 'name' => $m->name, 'status' => self::hrmWords($m->status)])->all()
             ),
         ]];
     }
@@ -5423,10 +5700,10 @@ class ToolCatalog
             'table' => self::tbl(
                 [$this->col('code', 'Code'), $this->col('name', 'Name'), $this->col('type', 'Type'), $this->col('value', 'Value'), $this->col('employees', 'Employees'), $this->col('status', 'Status')],
                 $rows->map(fn ($m) => [
-                    'code' => $m->code, 'name' => $m->name, 'type' => $m->type,
+                    'code' => $m->code, 'name' => $m->name, 'type' => self::hrmWords($m->type),
                     'value' => $this->deductionValueLabel($m),
                     'employees' => (int) $m->employee_deductions_count,
-                    'status' => $m->status,
+                    'status' => self::hrmWords($m->status),
                 ])->all()
             ),
         ];
@@ -5450,7 +5727,7 @@ class ToolCatalog
 
         $nr = fn ($v) => $v !== null && $v !== '' ? $v : 'not recorded';
         return [
-            'summary' => "{$d->name} ({$d->code}) — {$d->status}, {$this->deductionValueLabel($d)}, held by " . $d->employeeDeductions()->count() . ' employee(s).',
+            'summary' => "{$d->name} ({$d->code}) — " . self::hrmWords($d->status) . ", {$this->deductionValueLabel($d)}, held by " . $d->employeeDeductions()->count() . ' employee(s).',
             'data' => [
                 'code' => $d->code,
                 'name' => $d->name,
@@ -5460,13 +5737,13 @@ class ToolCatalog
                 'currency_code' => $d->currency_code,
                 'calculation_base' => $d->calculation_base,
                 'description' => $nr($d->description),
-                'status' => $d->status,
+                'status' => self::hrmWords($d->status),
                 'holders' => $holders->map(fn ($r) => ($r->employee?->name ?? '?') . " ({$r->employee?->employee_number}) — " . $this->employeeDeductionAmount($r)
                     . ($r->start_date ? ", from {$r->start_date->toDateString()}" : '')
                     . ($r->end_date ? " to {$r->end_date->toDateString()}" : ''))->all(),
-                'created_at' => $d->created_at?->toIso8601String(),
+                'created_at' => self::fmtWhen($d->created_at),
                 'created_by' => $created?->user?->name ?? 'not recorded',
-                'updated_at' => $d->updated_at?->toIso8601String(),
+                'updated_at' => self::fmtWhen($d->updated_at),
                 'last_edited_by' => $updated?->user?->name ?? 'not recorded',
             ],
         ];
@@ -5811,7 +6088,7 @@ class ToolCatalog
                     return null;
                 }
                 return [
-                    'at' => $row->created_at?->toIso8601String(),
+                    'at' => self::fmtWhen($row->created_at),
                     'changed' => implode('; ', $changes),
                     'by' => $row->user?->name ?? 'not recorded',
                 ];
@@ -5861,9 +6138,9 @@ class ToolCatalog
                     'amount' => trim($r->amount . ' ' . $r->currency_code),
                     'month' => $r->requested_month ?? '—',
                     'installments' => $r->installments ?? '—',
-                    'status' => $r->status,
+                    'status' => self::hrmWords($r->status),
                     'processed' => $r->processor?->name
-                        ? $r->processor->name . ($r->processed_at ? ' at ' . $r->processed_at->toIso8601String() : '')
+                        ? $r->processor->name . ($r->processed_at ? ' at ' . $r->processed_at->format('Y-m-d H:i') : '')
                         : '—',
                 ])->all()
             ),
@@ -5889,7 +6166,7 @@ class ToolCatalog
                     'amount' => trim($r->amount . ' ' . $r->currency_code),
                     'month' => $r->requested_month ?? '—',
                     'installments' => $r->installments ?? '—',
-                    'status' => $r->status,
+                    'status' => self::hrmWords($r->status),
                     'reason' => $r->reason ?? '—',
                 ])->all()
             ),
@@ -6086,23 +6363,23 @@ class ToolCatalog
         $history = AuditLog::where('module', 'advance_salary')
             ->where('subject_type', 'AdvanceSalaryRequest')->where('subject_id', $req->id)
             ->orderBy('id')->get()
-            ->map(fn ($r) => "{$r->action} by " . ($r->user?->name ?? 'not recorded') . ' at ' . $r->created_at?->toIso8601String())->all();
+            ->map(fn ($r) => "{$r->action} by " . ($r->user?->name ?? 'not recorded') . ' at ' . self::fmtWhen($r->created_at))->all();
 
         $nr = fn ($v) => $v !== null && $v !== '' ? $v : 'not recorded';
         return [
-            'summary' => "Advance request #{$req->id} — {$req->employee?->name}, {$req->amount} {$req->currency_code}, {$req->requested_month}, {$req->installments} installment(s), status {$req->status}.",
+            'summary' => "Advance request #{$req->id} — {$req->employee?->name}, {$req->amount} {$req->currency_code}, {$req->requested_month}, {$req->installments} installment(s), status " . self::hrmWords($req->status) . ".",
             'data' => [
                 'employee' => $req->employee?->name . " ({$req->employee?->employee_number})",
                 'amount' => trim($req->amount . ' ' . $req->currency_code),
                 'requested_month' => $req->requested_month,
                 'installments' => $req->installments,
-                'status' => $req->status,
+                'status' => self::hrmWords($req->status),
                 'reason' => $nr($req->reason),
                 'admin_remarks' => $nr($req->admin_remarks),
-                'payment_method' => $nr($req->payment_method),
+                'payment_method' => self::hrmWords($req->payment_method),
                 'processed_by' => $req->processor?->name ?? 'not yet',
-                'processed_at' => $req->processed_at?->toIso8601String() ?? 'not yet',
-                'submitted_at' => $req->created_at?->toIso8601String(),
+                'processed_at' => self::fmtWhen($req->processed_at) ?? 'not yet',
+                'submitted_at' => self::fmtWhen($req->created_at),
                 'audit_trail' => $history,
                 'review_flags' => $user->hasPermission(['advance_salary.view', 'advance_salary.manage', 'advance_salary.approve'])
                     ? app(\App\Services\HRMbot\AdvanceSalaryService::class)->reviewFlags($req)
@@ -6119,7 +6396,7 @@ class ToolCatalog
         }
         $req = $pick['request'];
         if ($req->status !== 'approved') {
-            return ['summary' => "Request #{$req->id} is {$req->status} — a repayment schedule exists only once a request is approved."];
+            return ['summary' => "Request #{$req->id} is " . self::hrmWords($req->status) . " — a repayment schedule exists only once a request is approved."];
         }
 
         $rows = \App\Models\HRMbot\EmployeeDeduction::with('deduction')
@@ -6163,7 +6440,7 @@ class ToolCatalog
         $req = $pick['request'];
         if (! self::confirmTokenValid($a, 'cancel_advance_request', "adv-req:{$req->id}", $user)) {
             return [
-                'summary' => "About to cancel advance request #{$req->id} ({$req->employee?->name}, {$req->amount} {$req->currency_code}, status {$req->status}) — the record is deleted and kept only in the audit trail. Approved requests can NOT be cancelled here. Show this, ask the user to confirm; then call again with confirm_token.",
+                'summary' => "About to cancel advance request #{$req->id} ({$req->employee?->name}, {$req->amount} {$req->currency_code}, status " . self::hrmWords($req->status) . ") — the record is deleted and kept only in the audit trail. Approved requests can NOT be cancelled here. Show this, ask the user to confirm; then call again with confirm_token.",
                 'data' => ['confirm_token' => self::issueConfirmToken('cancel_advance_request', "adv-req:{$req->id}", $user), 'expires_minutes' => 10],
             ];
         }
@@ -6240,15 +6517,15 @@ class ToolCatalog
         return [
             'summary' => sprintf('%d advance request(s) — %s; %d pending/stalled (oldest %s); %d of %d installment(s) recovered (%s%%).',
                 $reqs->count(),
-                collect($byStatus)->map(fn ($n, $s) => "{$n} {$s}")->implode(', ') ?: 'none',
+                collect($byStatus)->map(fn ($n, $s) => $n . ' ' . self::hrmWords($s))->implode(', ') ?: 'none',
                 array_sum($ages),
                 $oldest?->toDateString() ?? 'n/a',
                 $recovered, $total,
                 $total ? round($recovered / $total * 100, 1) : 0),
             'data' => [
-                'requests_by_status' => $byStatus,
+                'requests_by_status' => collect($byStatus)->mapWithKeys(fn ($n, $s) => [self::hrmWords($s) => $n])->all(),
                 'pending_age_buckets' => $ages,
-                'oldest_pending_at' => $oldest?->toIso8601String(),
+                'oldest_pending_at' => self::fmtWhen($oldest),
                 'outstanding_scheduled_by_department' => $outstanding,
                 'installments_recovered' => $recovered,
                 'installments_total' => $total,
@@ -6279,7 +6556,7 @@ class ToolCatalog
                     'employee' => $r->employee?->name,
                     'amount' => trim($r->amount . ' ' . $r->currency_code),
                     'month' => $r->requested_month,
-                    'status' => $r->status,
+                    'status' => self::hrmWords($r->status),
                     'waiting_days' => $r->created_at ? (int) $r->created_at->diffInDays(now()) : null,
                     'review_flags' => $svc->reviewFlags($r),
                 ])->values()->all();
@@ -6349,7 +6626,10 @@ class ToolCatalog
 
     private function t_document_types(array $a, $user): array
     {
-        $staff = $user->hasPermission(['document.view', 'document.manage', 'document_type.manage']);
+        // api/document-types is document_type.manage only — inactive types and
+        // the full config stay behind that grant; everyone else sees active types
+        // (the same set the self-service checklist shows).
+        $staff = $user->hasPermission('document_type.manage');
         $rows = \App\Models\HRMbot\DocumentType::query()
             ->when(! $staff, fn ($q) => $q->where('is_active', true))
             ->orderBy('category')->orderBy('name')->limit(60)->get();
@@ -6361,7 +6641,7 @@ class ToolCatalog
                 $rows->map(fn ($t) => [
                     'name' => $t->name, 'category' => $t->category,
                     'required' => $t->is_required ? 'yes' : 'no',
-                    'applies' => $t->applicable_employment_types === null ? 'all' : implode(', ', (array) $t->applicable_employment_types),
+                    'applies' => $t->applicable_employment_types === null ? 'all' : implode(', ', array_map('self::hrmWords', (array) $t->applicable_employment_types)),
                     'formats' => implode(', ', (array) ($t->allowed_extensions ?? [])) ?: 'pdf/jpg/png/docx',
                     'size' => $t->max_file_size_kb, 'expiry' => $t->requires_expiry ? 'yes' : 'no',
                     'warn' => $t->expiry_warning_days ?? 30, 'approval' => $t->requires_approval ? 'yes' : 'no',
@@ -6388,7 +6668,7 @@ class ToolCatalog
             return [
                 'id' => $d['id'],
                 'type' => $d['document_type']['name'] ?? null,
-                'status' => $d['status'],
+                'status' => self::hrmWords($d['status']),
                 'version' => $v['version_number'] ?? null,
                 'expiry_date' => $v['expiry_date'] ?? null,
                 'days_until_expiry' => $d['days_until_expiry'] ?? null,
@@ -6415,10 +6695,10 @@ class ToolCatalog
         }
         $rows = collect($body['data'] ?? [])->map(fn ($r) => [
             'type' => $r['type']['name'] ?? null,
-            'category' => $r['type']['category'] ?? null,
+            'category' => self::hrmWords($r['type']['category'] ?? null),
             'required' => ! empty($r['type']['is_required']) ? 'yes' : 'optional',
             'has_document' => ! empty($r['has_document']) ? 'yes' : 'missing',
-            'status' => $r['status'] ?? '—',
+            'status' => self::hrmWords($r['status'] ?? null),
             'days_until_expiry' => $r['days_until_expiry'],
         ])->all();
 
@@ -6466,17 +6746,17 @@ class ToolCatalog
         $days = $v?->expiry_date ? (int) now()->startOfDay()->diffInDays($v->expiry_date, false) : null;
 
         return [
-            'summary' => "Document #{$doc->id} — {$doc->documentType?->name} for {$doc->employee?->name}, status {$doc->status}.",
+            'summary' => "Document #{$doc->id} — {$doc->documentType?->name} for {$doc->employee?->name}, status " . self::hrmWords($doc->status) . ".",
             'data' => [
                 'id' => $doc->id,
                 'employee' => $doc->employee?->name,
                 'type' => $doc->documentType?->name,
                 'category' => $doc->documentType?->category,
-                'status' => $doc->status,
+                'status' => self::hrmWords($doc->status),
                 'rejection_reason' => $doc->rejection_reason,
                 'changes_requested_reason' => $doc->changes_requested_reason,
                 'reviewed_by' => $doc->reviewer?->name,
-                'reviewed_at' => $doc->reviewed_at?->toIso8601String(),
+                'reviewed_at' => self::fmtWhen($doc->reviewed_at),
                 'days_until_expiry' => $days,
                 'current_version' => $v ? [
                     'version_number' => $v->version_number,
@@ -6485,18 +6765,18 @@ class ToolCatalog
                     'expiry_date' => $v->expiry_date?->toDateString(),
                     'uploaded_by' => $v->uploadedBy?->name,
                     'approved_by' => $v->approvedBy?->name,
-                    'approved_at' => $v->approved_at?->toIso8601String(),
+                    'approved_at' => self::fmtWhen($v->approved_at),
                     'notes' => $v->notes,
                 ] : null,
                 'versions' => $doc->versions->map(fn ($x) => [
-                    'version' => $x->version_number, 'status' => $x->status,
+                    'version' => $x->version_number, 'status' => self::hrmWords($x->status),
                     'uploaded_by' => $x->uploadedBy?->name,
                     'approved_by' => $x->approvedBy?->name,
                     'expiry_date' => $x->expiry_date?->toDateString(),
                 ])->all(),
                 'audit' => $doc->auditLogs->take(10)->map(fn ($l) => [
                     'action' => $l->action, 'by' => $l->user?->name,
-                    'at' => $l->created_at?->toIso8601String(),
+                    'at' => self::fmtWhen($l->created_at),
                 ])->all(),
             ],
         ];
@@ -6530,8 +6810,8 @@ class ToolCatalog
             'employee' => trim(($d['employee']['first_name'] ?? '') . ' ' . ($d['employee']['last_name'] ?? '')),
             'employee_number' => $d['employee']['employee_number'] ?? null,
             'type' => $d['document_type']['name'] ?? null,
-            'status' => $d['status'],
-            'expiry_status' => $d['expiry_status'] ?? null,
+            'status' => self::hrmWords($d['status']),
+            'expiry_status' => self::hrmWords($d['expiry_status'] ?? null),
             'expiry_date' => $d['current_version']['expiry_date'] ?? null,
             'days_until_expiry' => $d['days_until_expiry'] ?? null,
         ])->all();
@@ -6549,9 +6829,34 @@ class ToolCatalog
     {
         $res = app(\App\Http\Controllers\HRMbot\DocumentController::class)->dashboard();
         $body = $res->getData(true);
+        $d = $body['data'] ?? $body ?? [];
+        $rows = [
+            ['metric' => 'Total documents on file', 'count' => (int) ($d['total'] ?? 0)],
+            ['metric' => 'Awaiting review', 'count' => (int) ($d['pending_review'] ?? 0)],
+            ['metric' => 'Approved', 'count' => (int) ($d['approved'] ?? 0)],
+            ['metric' => 'Rejected', 'count' => (int) ($d['rejected'] ?? 0)],
+            ['metric' => 'Changes requested', 'count' => (int) ($d['changes_requested'] ?? 0)],
+            ['metric' => 'Expired', 'count' => (int) ($d['expired'] ?? 0)],
+            ['metric' => 'Expiring soon', 'count' => (int) ($d['expiring_soon'] ?? 0)],
+            ['metric' => 'Expiring in the next 60 days', 'count' => (int) ($d['expiring_60'] ?? 0)],
+            ['metric' => 'Required documents missing', 'count' => (int) ($d['missing_required'] ?? 0)],
+        ];
+        $pending = (int) ($d['pending_review'] ?? 0);
+        $missing = (int) ($d['missing_required'] ?? 0);
         return [
-            'summary' => 'Document compliance totals from the dashboard controller.',
-            'data' => $body['data'] ?? $body,
+            'summary' => "Document compliance: {$d['total']} document(s) on file — {$pending} awaiting review, "
+                . (int) ($d['expiring_soon'] ?? 0) . ' expiring soon, ' . $missing . ' required document(s) missing.',
+            'table' => self::tbl([$this->col('metric', 'Metric'), $this->col('count', 'Count')], $rows),
+            'data' => [
+                'total' => (int) ($d['total'] ?? 0),
+                'awaiting review' => $pending,
+                'approved' => (int) ($d['approved'] ?? 0),
+                'rejected' => (int) ($d['rejected'] ?? 0),
+                'changes requested' => (int) ($d['changes_requested'] ?? 0),
+                'expired' => (int) ($d['expired'] ?? 0),
+                'expiring soon' => (int) ($d['expiring_soon'] ?? 0),
+                'required missing' => $missing,
+            ],
         ];
     }
 
@@ -6564,12 +6869,12 @@ class ToolCatalog
             return ['summary' => 'That document was not found among your own — only you can withdraw your own document.'];
         }
         if (! in_array($doc->status, ['pending_review', 'changes_requested', 'rejected'])) {
-            return ['summary' => "Only pending-review, changes-requested or rejected documents can be withdrawn — this one is {$doc->status}."];
+            return ['summary' => "Only pending-review, changes-requested or rejected documents can be withdrawn — this one is " . self::hrmWords($doc->status) . "."];
         }
         $scope = "emp-doc:{$doc->id}";
         if (! self::confirmTokenValid($a, 'withdraw_document', $scope, $user)) {
             return [
-                'summary' => "About to withdraw your {$doc->documentType?->name} (status {$doc->status}) — it will be marked WITHDRAWN and leave the review queue. Show this, ask the user to confirm; then call again with confirm_token.",
+                'summary' => "About to withdraw your {$doc->documentType?->name} (" . self::hrmWords($doc->status) . ") — it will be marked withdrawn and leave the review queue. Show this, ask the user to confirm; then call again with confirm_token.",
                 'data' => ['confirm_token' => self::issueConfirmToken('withdraw_document', $scope, $user), 'expires_minutes' => 10],
             ];
         }
@@ -6591,7 +6896,7 @@ class ToolCatalog
         $scope = "emp-doc:{$doc->id}";
         if (! self::confirmTokenValid($a, 'archive_document', $scope, $user)) {
             return [
-                'summary' => "About to archive {$doc->documentType?->name} for {$doc->employee?->name} (status {$doc->status}) — it will be hidden from normal lists but kept for retention. Show this, ask the user to confirm; then call again with confirm_token.",
+                'summary' => "About to archive {$doc->documentType?->name} for {$doc->employee?->name} (" . self::hrmWords($doc->status) . ") — it will be hidden from normal lists but kept for retention. Show this, ask the user to confirm; then call again with confirm_token.",
                 'data' => ['confirm_token' => self::issueConfirmToken('archive_document', $scope, $user), 'expires_minutes' => 10],
             ];
         }
@@ -6637,15 +6942,27 @@ class ToolCatalog
         return [
             'summary' => 'Document rules as the server enforces them — quote verbatim.',
             'data' => [
-                'statuses' => 'pending_review → approved | rejected | changes_requested; owner withdraws pending_review/changes_requested/rejected → withdrawn; staff archive → archived. The daily sweep moves approved docs past expiry to expired. "superseded" applies to old VERSIONS only.',
+                'statuses' => 'awaiting review → approved | rejected | changes requested; the owner can withdraw a document that is awaiting review, has changes requested or was rejected; staff can archive. The daily sweep moves approved documents past their expiry date to expired. "superseded" applies to old versions only.',
                 'uploads' => 'Page-only. Per-type allowed extensions + ACTUAL mime must match (dangerous mimes blocked) + size cap + sha256 duplicate check. requires_expiry types need an expiry date.',
-                'versioning' => 'Replacing a file creates a new version and resets the record to pending_review; old versions are never deleted by users. Replacing an APPROVED document requires a reason. Only the approved current version counts toward the checklist.',
+                'versioning' => 'Replacing a file creates a new version and resets the record to awaiting review; old versions are never deleted by users. Replacing an approved document requires a reason. Only the approved current version counts toward the checklist.',
                 'verification' => 'approve/reject/request-changes are human steps for document.approve/document.reject holders — a reviewer can NEVER act on a version they uploaded themselves. Rejection and changes need a reason; the owner is notified of every outcome.',
                 'expiry' => 'Expiry lives on the version. A daily job (documents:sweep) flips approved docs past their date to expired and sends ONE reminder per version inside the type\'s warning window (default 30 days) — owners notified.',
                 'access' => 'Employees see only their own records; document numbers are masked for non-staff; downloads need permission, are signed for 10 minutes, and every view and download is audit-logged.',
                 'retention' => 'retention_years on the type is the keep-period after employment — there is NO legal-hold flag, disposal job, or auto-delete. Archive (document.manage) hides a record; permanent deletion is a page action for non-approved records only — never an assistant action.',
                 'not_supported' => 'Generated letters/templates, policy acknowledgements, signatures, sharing links, legal hold, per-category access levels, virus scanning, OCR/content reading, manager checklist view — none exist; say so if asked.',
-                'types' => $types,
+                'types' => $types->map(fn ($t) => [
+                    'type' => $t->name, 'category' => $t->category,
+                    'required' => $t->is_required ? 'yes' : 'no',
+                    'applies to' => $t->applicable_employment_types === null ? 'all staff' : implode(', ', array_map('self::hrmWords', (array) $t->applicable_employment_types)),
+                    'needs expiry date' => $t->requires_expiry ? 'yes' : 'no',
+                    'expiry warning days' => $t->expiry_warning_days ?? 30,
+                    'hr review' => $t->requires_approval ? 'yes' : 'no',
+                    'replacement allowed' => $t->allow_replacement ? 'yes' : 'no',
+                    'multiple allowed' => $t->allow_multiple ? 'yes' : 'no',
+                    'keep years after employment' => $t->retention_years,
+                    'allowed formats' => implode(', ', (array) ($t->allowed_extensions ?? [])) ?: 'pdf/jpg/png/docx',
+                    'max size kb' => $t->max_file_size_kb,
+                ])->all(),
             ],
         ];
     }
@@ -6700,7 +7017,7 @@ class ToolCatalog
         $tz = $this->companyTzName($user);
         $now = now($tz);
         return ['data' => [
-            'datetime' => $now->toIso8601String(),
+            'datetime' => self::fmtWhen($now),
             'date' => $now->toDateString(),
             'time' => $now->format('H:i'),
             'weekday' => $now->format('l'),
@@ -6721,7 +7038,7 @@ class ToolCatalog
         $row = [
             'id' => $m->id, 'date' => $m->meeting_date?->toDateString(),
             'start' => substr((string) $m->start_time, 0, 5), 'end' => substr((string) $m->end_time, 0, 5),
-            'title' => strip_tags((string) $m->title), 'type' => $m->type, 'status' => $m->status,
+            'title' => strip_tags((string) $m->title), 'type' => self::hrmWords($m->type), 'status' => self::hrmWords($m->status),
             'where' => $m->location ? strip_tags((string) $m->location) : ($m->meeting_link ? 'online' : null),
             'organizer' => $m->organizer?->name,
         ];
@@ -6840,9 +7157,9 @@ class ToolCatalog
         [$m, $err] = $this->findMeeting($a['meeting'] ?? '', $user);
         if (! $m) return ['summary' => $err];
         return [
-            'summary' => "{$m->title} — {$m->meeting_date?->toDateString()} " . substr((string) $m->start_time, 0, 5) . '–' . substr((string) $m->end_time, 0, 5) . " ({$m->status}).",
+            'summary' => "{$m->title} — {$m->meeting_date?->toDateString()} " . substr((string) $m->start_time, 0, 5) . '–' . substr((string) $m->end_time, 0, 5) . " (" . self::hrmWords($m->status) . ").",
             'data' => [
-                'id' => $m->id, 'title' => strip_tags((string) $m->title), 'status' => $m->status, 'type' => $m->type,
+                'id' => $m->id, 'title' => strip_tags((string) $m->title), 'status' => self::hrmWords($m->status), 'type' => self::hrmWords($m->type),
                 'date' => $m->meeting_date?->toDateString(),
                 'start' => substr((string) $m->start_time, 0, 5), 'end' => substr((string) $m->end_time, 0, 5),
                 'location' => $m->location ? strip_tags((string) $m->location) : null,
@@ -6851,7 +7168,7 @@ class ToolCatalog
                 'agenda' => $m->agenda ? strip_tags((string) $m->agenda) : null,
                 'notes' => $m->notes ? strip_tags((string) $m->notes) : null,
                 'organizer' => $m->organizer?->name, 'created_by' => $m->creator?->name,
-                'updated_by' => $m->updater?->name, 'updated_at' => $m->updated_at?->toIso8601String(),
+                'updated_by' => $m->updater?->name, 'updated_at' => self::fmtWhen($m->updated_at),
                 'attendees' => $m->attendees->map(fn ($u) => ['name' => $u->name, 'rsvp' => $u->pivot->rsvp_status ?? 'pending'])->all(),
             ],
         ];
@@ -7019,7 +7336,7 @@ class ToolCatalog
             ->whereNotIn('status', ['cancelled'])
             ->first();
         if ($existing) {
-            return ['summary' => "That meeting already exists (#{$existing->id}, {$existing->status}) — showing it instead of creating a duplicate.", 'data' => ['id' => $existing->id]];
+            return ['summary' => "That meeting already exists (#{$existing->id}, " . self::hrmWords($existing->status) . ") — showing it instead of creating a duplicate.", 'data' => ['id' => $existing->id]];
         }
 
         [$ids, $problems] = $this->resolveAttendeeUsers((string) ($a['attendees'] ?? ''));
@@ -7083,7 +7400,7 @@ class ToolCatalog
             return ['summary' => 'Only the organizer (or a meetings editor) can edit a meeting — attendees can decline instead.'];
         }
         if (in_array($m->status, ['completed', 'cancelled'], true)) {
-            return ['summary' => "A {$m->status} meeting cannot be edited."];
+            return ['summary' => "A " . self::hrmWords($m->status) . " meeting cannot be edited."];
         }
         $scope = "mtg:{$m->id}";
         if (! self::confirmTokenValid($a, 'update_meeting', $scope, $user)) {
@@ -7147,7 +7464,7 @@ class ToolCatalog
             return ['summary' => 'Only the organizer (or a meetings editor) can cancel a meeting.'];
         }
         if (in_array($m->status, ['completed', 'cancelled'], true)) {
-            return ['summary' => "A {$m->status} meeting cannot be cancelled."];
+            return ['summary' => "A " . self::hrmWords($m->status) . " meeting cannot be cancelled."];
         }
         $scope = "mtg:{$m->id}:" . hash('sha256', (string) ($a['reason'] ?? ''));
         if (! self::confirmTokenValid($a, 'cancel_meeting', $scope, $user)) {
@@ -7362,7 +7679,7 @@ class ToolCatalog
             $items = $items->merge(\App\Models\HRMbot\PayrollPeriod::where('start_date', '<=', $to)
                 ->where('end_date', '>=', $from)->get()
                 ->map(fn ($p) => ['layer' => 'payroll', 'date' => $p->start_date->toDateString(),
-                    'label' => "Payroll period ({$p->status})",
+                    'label' => "Payroll period (" . self::hrmWords($p->status) . ")",
                     'detail' => $p->start_date->toDateString() . ' → ' . $p->end_date->toDateString()]));
         }
 
@@ -7595,13 +7912,13 @@ class ToolCatalog
     {
         return [
             'date' => $d->work_date?->toDateString(),
-            'status' => $d->status,
+            'status' => self::ATT_DAY_STATUS[$d->status] ?? self::hrmWords($d->status),
             'first_in' => $d->first_in?->format('H:i'),
             'last_out' => $d->last_out?->format('H:i'),
             'worked_min' => $d->worked_minutes,
             'late_min' => $d->late_minutes,
             'overtime_min' => $d->overtime_minutes,
-            'approval' => $d->approval_status,
+            'approval' => self::ATT_APPROVAL[$d->approval_status] ?? self::hrmWords($d->approval_status),
         ];
     }
 
@@ -7637,11 +7954,11 @@ class ToolCatalog
             ->selectRaw('status, COUNT(*) as days, COALESCE(SUM(late_minutes),0) as late_min, COALESCE(SUM(overtime_minutes),0) as ot_min')
             ->groupBy('status')->get();
 
-        $lines = $agg->map(fn ($r) => "{$r->days}× {$r->status}")->implode(', ');
+        $lines = $agg->map(fn ($r) => $r->days . '× ' . (self::ATT_DAY_STATUS[$r->status] ?? self::hrmWords($r->status)))->implode(', ');
         $totals = 'late ' . $agg->sum('late_min') . ' min, overtime ' . $agg->sum('ot_min') . ' min';
         return [
             'summary' => ($agg->isEmpty() ? 'No attendance records' : $lines) . " for {$month->format('F Y')} ({$totals}).",
-            'data' => ['month' => $month->format('Y-m'), 'by_status' => $agg->map(fn ($r) => ['status' => $r->status, 'days' => (int) $r->days])->all(), 'late_minutes' => (int) $agg->sum('late_min'), 'overtime_minutes' => (int) $agg->sum('ot_min')],
+            'data' => ['month' => $month->format('Y-m'), 'by_status' => $agg->map(fn ($r) => ['status' => self::ATT_DAY_STATUS[$r->status] ?? self::hrmWords($r->status), 'days' => (int) $r->days])->all(), 'late_minutes' => (int) $agg->sum('late_min'), 'overtime_minutes' => (int) $agg->sum('ot_min')],
         ];
     }
 
@@ -7658,8 +7975,8 @@ class ToolCatalog
             'table' => self::tbl(
                 [$this->col('date', 'Target date', 'date'), $this->col('type', 'Type'), $this->col('status', 'Status'), $this->col('approver', 'Decided by'), $this->col('decided_at', 'When'), $this->col('reason', 'Rejection reason')],
                 $rows->map(fn ($c) => [
-                    'date' => $c->target_date?->toDateString(), 'type' => $c->correction_type,
-                    'status' => $c->status, 'approver' => $c->approver?->name,
+                    'date' => $c->target_date?->toDateString(), 'type' => self::hrmWords($c->correction_type),
+                    'status' => self::ATT_APPROVAL[$c->status] ?? self::hrmWords($c->status), 'approver' => $c->approver?->name,
                     'decided_at' => $c->approved_at?->format('Y-m-d H:i'),
                     'reason' => $c->rejection_reason,
                 ])->all()
@@ -7708,8 +8025,8 @@ class ToolCatalog
     {
         $shifts = \App\Models\HRMbot\ShiftDefinition::get(['name', 'grace_minutes']);
         return ['data' => [
-            'corrections' => 'Correction types: MISSING_PUNCH, TIME_ADJUSTMENT, STATUS_OVERRIDE, MANUAL_ENTRY. Limits: target date at most 90 days back; max 5 pending per employee; dates inside a CLOSED payroll period are locked. A correction is reviewed by an approver — it is never applied automatically.',
-            'statuses' => 'Daily statuses: PRESENT, ABSENT, LATE, ON_LEAVE, HOLIDAY, INCOMPLETE, MISSED_PUNCH — computed by the attendance engine from punches, shifts, leave and holidays. A rest day or holiday with no punches is NOT an absence.',
+            'corrections' => 'Correction types: a missing punch, a time adjustment, a status change, a manual entry. Limits: target date at most 90 days back; max 5 pending per employee; dates inside a closed payroll period are locked. A correction is reviewed by an approver — it is never applied automatically.',
+            'statuses' => 'Daily statuses: present, absent, late, on leave, holiday, incomplete, missed punch — computed by the attendance engine from punches, shifts, leave and holidays. A rest day or holiday with no punches is NOT an absence.',
             'grace' => 'Grace minutes live on each shift definition: ' . ($shifts->isEmpty() ? 'no shifts defined' : $shifts->map(fn ($s) => "{$s->name}={$s->grace_minutes}m")->implode(', ')) . '.',
             'overtime' => 'Overtime minutes are computed on the daily record — there is no overtime request feature; pay impact comes from the payroll engine, never estimated here.',
             'privacy' => 'Employees see only their own records. GPS/coordinates are never returned by any tool. Direct time edits are impossible — the correction request is the only path.',
@@ -7814,7 +8131,7 @@ class ToolCatalog
     {
         return [
             'id' => $day->id, 'date' => $day->plan_date?->toDateString(),
-            'day_status' => $day->day_status,
+            'day_status' => self::hrmWords($day->day_status),
             'planned' => [
                 'location' => $day->planned_location, 'area' => $day->planned_area,
                 'customer' => $day->plannedCustomer?->name,
@@ -7842,15 +8159,15 @@ class ToolCatalog
         $row = [
             'id' => $m->id, 'title' => $m->title ? strip_tags((string) $m->title) : null,
             'week_start' => $m->week_start_date?->toDateString(), 'week_end' => $m->week_end_date?->toDateString(),
-            'status' => $m->status,
+            'status' => self::hrmWords($m->status),
             'employee' => $m->employee?->name ?? null,
             'notes' => $m->notes ? strip_tags((string) $m->notes) : null,
-            'submitted_at' => $m->plan_submitted_at?->toIso8601String(),
-            'approved_by' => $m->planApprover?->name, 'approved_at' => $m->plan_approved_at?->toIso8601String(),
+            'submitted_at' => $m->plan_submitted_at?->format('Y-m-d H:i'),
+            'approved_by' => $m->planApprover?->name, 'approved_at' => $m->plan_approved_at?->format('Y-m-d H:i'),
             'plan_rejection_reason' => $m->plan_rejection_reason ? strip_tags((string) $m->plan_rejection_reason) : null,
-            'execution_submitted_at' => $m->execution_submitted_at?->toIso8601String(),
+            'execution_submitted_at' => $m->execution_submitted_at?->format('Y-m-d H:i'),
             'execution_approved_by' => $m->executionApprover?->name,
-            'execution_approved_at' => $m->execution_approved_at?->toIso8601String(),
+            'execution_approved_at' => $m->execution_approved_at?->format('Y-m-d H:i'),
             'execution_rejection_reason' => $m->execution_rejection_reason ? strip_tags((string) $m->execution_rejection_reason) : null,
             'is_late' => (bool) ($m->is_late ?? false),
             'late_reason' => $m->late_reason ? strip_tags((string) $m->late_reason) : null,
@@ -7940,7 +8257,7 @@ class ToolCatalog
                 [$this->col('id', 'Plan'), $this->col('week', 'Week'), $this->col('status', 'Status'), $this->col('submitted', 'Submitted', 'datetime'), $this->col('approver', 'Approved by')],
                 $plans->map(fn ($m) => [
                     'id' => $m->id, 'week' => $m->week_start_date?->toDateString() . ' → ' . $m->week_end_date?->toDateString(),
-                    'status' => $m->status, 'submitted' => $m->plan_submitted_at?->toIso8601String(),
+                    'status' => self::hrmWords($m->status), 'submitted' => $m->plan_submitted_at?->format('Y-m-d H:i'),
                     'approver' => $m->planApprover?->name,
                 ])->all()
             ),
@@ -7956,7 +8273,7 @@ class ToolCatalog
         }
         $m->load(['employee', 'planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer']);
         return [
-            'summary' => "Plan #{$m->id} — {$m->week_start_date?->toDateString()} → {$m->week_end_date?->toDateString()} ({$m->status}), {$m->days->count()} day entries.",
+            'summary' => "Plan #{$m->id} — {$m->week_start_date?->toDateString()} → {$m->week_end_date?->toDateString()} (" . self::hrmWords($m->status) . "), {$m->days->count()} day entries.",
             'data' => $this->weeklyPlanRow($m, true),
         ];
     }
@@ -8124,8 +8441,8 @@ class ToolCatalog
     {
         return ['data' => [
             'what' => 'A weekly plan is a per-DAY plan: one row per date with planned location, area, customer, priority (low|medium|high), description and optional planned_effort_minutes. Multiple entries per day are allowed. Week bounds are free dates on the API — the assistant resolves them to Monday–Sunday via resolve_week. Tasks carry progress_percent, blocker, carry_count and a disposition (carried/deferred/cancelled). Plans carry an end-of-week review and a server-computed Late flag (is_late + late_reason, set at submission against the policy deadline). There is no goal-link, version-snapshot or ordered named approver chain — review is a two-stage maker-checker flow.',
-            'lifecycle' => 'draft → plan_pending → plan_approved | rejected (editable again) → executing (automatic when actuals are saved) → execution_pending → completed. Execution rejection returns to executing (or plan_approved if no actuals). Withdrawals: pending plan → draft; pending execution → executing/approved.',
-            'editing' => 'Draft/rejected: planned day fields editable. plan_approved/executing: ONLY actual_* fields + execution notes, and every change is logged field-by-field (who/when/old→new). plan_pending/execution_pending/completed: locked.',
+            'lifecycle' => 'draft → awaiting plan approval → plan approved | rejected (editable again) → executing (automatic when actuals are saved) → awaiting execution approval → completed. Execution rejection returns to executing (or plan approved if no actuals). Withdrawals: a plan awaiting approval returns to draft; a plan awaiting execution approval returns to executing/approved.',
+            'editing' => 'Draft/rejected: planned day fields editable. Plan approved/executing: ONLY actual fields + execution notes, and every change is logged field-by-field (who/when/old→new). Awaiting plan approval, awaiting execution approval, and completed: locked.',
             'execution_review' => 'Submitting the execution REQUIRES actual location, area, priority and description on EVERY day — the backend returns the missing dates.',
             'review' => 'Plan and execution reviews are separate decisions by weekly_plan.approve holders. The creator AND the owner can NEVER approve or reject — the decision routes to a different approver (separation of duties). Staff may also approve/reject individual days (day_status).',
             'acknowledge' => 'decision "acknowledge" = lightweight approval for routine plans — same transition as approve, recorded as an acknowledgement.',
@@ -8167,7 +8484,7 @@ class ToolCatalog
                 $plans->map(fn ($m) => [
                     'id' => $m->id, 'employee' => $m->employee?->name,
                     'week' => $m->week_start_date?->toDateString() . ' → ' . $m->week_end_date?->toDateString(),
-                    'status' => $m->status, 'approver' => $m->planApprover?->name,
+                    'status' => self::hrmWords($m->status), 'approver' => $m->planApprover?->name,
                 ])->all()
             ),
         ];
@@ -8179,7 +8496,7 @@ class ToolCatalog
         if (! $m) return ['summary' => $err];
         $m = $this->loadWeeklyPlan($m->id);
         return [
-            'summary' => "Plan #{$m->id} — {$m->employee?->name}, {$m->week_start_date?->toDateString()} → {$m->week_end_date?->toDateString()} ({$m->status}).",
+            'summary' => "Plan #{$m->id} — {$m->employee?->name}, {$m->week_start_date?->toDateString()} → {$m->week_end_date?->toDateString()} (" . self::hrmWords($m->status) . ").",
             'data' => $this->weeklyPlanRow($m, true),
         ];
     }
@@ -8224,7 +8541,7 @@ class ToolCatalog
                     'id' => $m->id, 'employee' => $m->employee?->name,
                     'week' => $m->week_start_date?->toDateString() . ' → ' . $m->week_end_date?->toDateString(),
                     'stage' => $m->status === 'plan_pending' ? 'plan review' : 'execution review',
-                    'submitted' => ($m->status === 'plan_pending' ? $m->plan_submitted_at : $m->execution_submitted_at)?->toIso8601String(),
+                    'submitted' => self::fmtWhen(($m->status === 'plan_pending' ? $m->plan_submitted_at : $m->execution_submitted_at)),
                 ])->all()
             ),
         ];
@@ -8237,7 +8554,7 @@ class ToolCatalog
         $scope = "wpa:{$m->id}:{$method}";
         if (! self::confirmTokenValid($a, $tool, $scope, $user)) {
             return [
-                'summary' => "About to {$verb} plan #{$m->id} ({$m->employee?->name}, {$m->week_start_date?->toDateString()} → {$m->week_end_date?->toDateString()}, {$m->status}). Show this, ask the user to confirm; then call again with confirm_token.",
+                'summary' => "About to {$verb} plan #{$m->id} ({$m->employee?->name}, {$m->week_start_date?->toDateString()} → {$m->week_end_date?->toDateString()}, " . self::hrmWords($m->status) . "). Show this, ask the user to confirm; then call again with confirm_token.",
                 'data' => ['confirm_token' => self::issueConfirmToken($tool, $scope, $user), 'expires_minutes' => 10],
             ];
         }
@@ -8586,7 +8903,7 @@ class ToolCatalog
             'seal_number' => $d->seal_number,
             'contact_confirmed' => ! empty($d->contact_confirmed_at),
             'priority' => $d->priority,
-            'status' => $d->status,
+            'status' => self::hrmWords($d->status),
             'requested_date' => $d->requested_date?->toDateString(),
             'invoice_number' => $d->invoice_number,
             'invoice_total' => $d->invoice_total,
@@ -8604,7 +8921,7 @@ class ToolCatalog
         ];
         if ($withHistory) {
             $row['tracking'] = $d->trackings->map(fn ($t) => [
-                'status' => $t->status,
+                'status' => self::hrmWords($t->status),
                 'by' => $t->changer?->name ?? 'system',
                 'at' => $t->changed_at?->format('j M Y, g:i A'),
                 'notes' => $t->notes,
@@ -8624,7 +8941,7 @@ class ToolCatalog
             ->when(! empty($a['status']), fn ($q) => $q->where('status', $a['status']))
             ->latest()->limit(30)->get();
         if ($rows->isEmpty()) {
-            return ['summary' => 'No delivery requests found' . (! empty($a['status']) ? " with status {$a['status']}" : '') . '.'];
+            return ['summary' => 'No delivery requests found' . (! empty($a['status']) ? ' with status ' . self::hrmWords((string) $a['status']) : '') . '.'];
         }
         return [
             'summary' => $rows->count() . ' delivery request(s).',
@@ -8654,7 +8971,7 @@ class ToolCatalog
         if (! $d) {
             return ['summary' => 'No delivery found with that reference in your requests.'];
         }
-        return ['summary' => "Delivery {$d->delivery_number} — {$d->status}.", 'data' => $this->deliveryMap($d, true)];
+        return ['summary' => 'Delivery ' . $d->delivery_number . ' — ' . self::hrmWords($d->status) . '.', 'data' => $this->deliveryMap($d, true)];
     }
 
     private function t_create_delivery(array $a, $user): array
@@ -8664,7 +8981,7 @@ class ToolCatalog
             return ['summary' => 'No employee record is linked to your account — ask HR to link one.'];
         }
         if (empty($a['pickup_location']) || empty($a['delivery_location']) || empty($a['requested_date'])) {
-            return ['summary' => 'A delivery request needs pickup_location, delivery_location and requested_date — ask for the missing ones in one message.'];
+            return ['summary' => 'A delivery request needs a pickup location, a delivery location and a requested date — ask for the missing ones in one message.'];
         }
         if ($cap = $this->deliveryCreateCap($user)) {
             return ['summary' => $cap];
@@ -8719,10 +9036,10 @@ class ToolCatalog
         $rows = collect($body['data'] ?? [])->map(fn ($d) => [
             'delivery_number' => $d['delivery_number'], 'employee' => $d['employee']['name'] ?? null,
             'title' => $d['title'], 'pickup' => $d['pickup_location'], 'dropoff' => $d['delivery_location'],
-            'status' => $d['status'], 'requested_date' => $d['requested_date'],
+            'status' => self::hrmWords($d['status']), 'requested_date' => $d['requested_date'],
         ])->all();
         return [
-            'summary' => count($rows) . ' deliver(y/ies). Status counts: ' . collect($body['status_counts'] ?? [])->map(fn ($c, $s) => "{$s}: {$c}")->implode(', '),
+            'summary' => count($rows) . ' deliver(y/ies). Status counts: ' . collect($body['status_counts'] ?? [])->map(fn ($c, $s) => self::hrmWords($s) . ': ' . $c)->implode(', '),
             'table' => ['columns' => ['delivery_number', 'employee', 'title', 'pickup', 'dropoff', 'status', 'requested_date'], 'rows' => $rows],
         ];
     }
@@ -8733,7 +9050,7 @@ class ToolCatalog
         if (! $d) {
             return ['summary' => 'No delivery found with that reference — check the delivery number.'];
         }
-        return ['summary' => "Delivery {$d->delivery_number} — {$d->status}.", 'data' => $this->deliveryMap($d, true)];
+        return ['summary' => 'Delivery ' . $d->delivery_number . ' — ' . self::hrmWords($d->status) . '.', 'data' => $this->deliveryMap($d, true)];
     }
 
     private function t_pending_deliveries(array $a, $user): array
@@ -8768,7 +9085,7 @@ class ToolCatalog
         $scope = "dlvw:{$d->id}:" . md5(json_encode($payload) . $method);
         if (! self::confirmTokenValid($a, $tool, $scope, $user)) {
             return [
-                'summary' => "About to {$verb} delivery {$d->delivery_number} ({$d->status}). Show this, ask the user to confirm; then call again with confirm_token.",
+                'summary' => "About to {$verb} delivery {$d->delivery_number} (" . self::hrmWords($d->status) . "). Show this, ask the user to confirm; then call again with confirm_token.",
                 'data' => ['confirm_token' => self::issueConfirmToken($tool, $scope, $user), 'expires_minutes' => 10],
             ];
         }
@@ -8799,7 +9116,7 @@ class ToolCatalog
             return ['summary' => $cap];
         }
         if (empty($a['pickup_location']) || empty($a['delivery_location']) || empty($a['requested_date'])) {
-            return ['summary' => 'Needs pickup_location, delivery_location and requested_date.'];
+            return ['summary' => 'Needs a pickup location, a delivery location and a requested date.'];
         }
         $scope = 'dlvf:' . md5(json_encode([$emp->id, $a['pickup_location'], $a['delivery_location'], $a['requested_date']]));
         if (! self::confirmTokenValid($a, 'create_delivery_for', $scope, $user)) {
@@ -8889,10 +9206,10 @@ class ToolCatalog
     {
         return ['data' => [
             'what' => 'A delivery request moves goods/items between a pickup and a delivery location for an employee. Required: pickup_location, delivery_location, requested_date. Contacts, landmarks, priority (low|medium|high), invoice number/total, cost and notes are optional; employees keep a saved-address book. There are NO items, quantities, trips, drivers, vehicles, zones, fees, ETAs, COD, customer portal, mobile-money, fleet, returns, proof-of-delivery types or failed-attempt flows in this system.',
-            'lifecycle' => 'draft → pending_approval → approved | rejected (editable again) → out_for_delivery → delivered → completed; cancelled can happen any time before delivered. Draft/rejected are editable; submitted+ are locked.',
+            'lifecycle' => 'draft → pending approval → approved | rejected (editable again) → out for delivery → delivered → completed; cancelled can happen any time before delivered. Draft/rejected are editable; submitted and later are locked.',
             'required' => 'pickup_location, delivery_location, requested_date (backfill up to 7 days allowed for self-service). Everything else is optional — never invent values.',
             'approval' => 'Submitting is done on the Deliveries page; staff with delivery.approve decide. The requester can never approve or reject their own request.',
-            'fulfilment' => 'delivery.fulfill holders advance: approved → out_for_delivery (dispatch — optional seal_number for custody; requires a recorded phone confirmation when policy sets it) → delivered (requires POD: signature or received_by) → completed. Each change writes a tracking row (who + when).',
+            'fulfilment' => 'delivery.fulfill holders advance: approved → out for delivery (dispatch — optional seal number for custody; requires a recorded phone confirmation when policy sets it) → delivered (requires proof of delivery: signature or a named receiver) → completed. Each change writes a tracking row (who + when).',
             'audit' => 'Every create, edit, submit, approve, reject, dispatch, deliver, complete and cancel is logged — who, when, old → new values — plus a DeliveryTracking timeline.',
             'privacy' => 'Contact phones/names are personal data — share only with roles that need them. Signatures are stored as images and are NEVER returned by tools. No GPS exists.',
             'policy' => \App\Services\HRMbot\DeliveryPolicy::for(
@@ -8910,7 +9227,7 @@ class ToolCatalog
         $scope = "dlvs:{$d->id}";
         if (! self::confirmTokenValid($a, 'submit_delivery', $scope, $user)) {
             return [
-                'summary' => "About to submit delivery {$d->delivery_number} ({$d->status}) for approval — it will lock and wait for a reviewer. Show this, ask the user to confirm; then call again with confirm_token.",
+                'summary' => "About to submit delivery {$d->delivery_number} (" . self::hrmWords($d->status) . ") for approval — it will lock and wait for a reviewer. Show this, ask the user to confirm; then call again with confirm_token.",
                 'data' => ['confirm_token' => self::issueConfirmToken('submit_delivery', $scope, $user), 'expires_minutes' => 10],
             ];
         }
@@ -8959,7 +9276,7 @@ class ToolCatalog
             ->pluck('n', 'delivery_location');
 
         return [
-            'summary' => 'Delivery counts' . (! empty($a['from_date']) || ! empty($a['to_date']) ? " ({$a['from_date']} → {$a['to_date']})" : '') . ': ' . $rows->map(fn ($n, $s) => "{$s}: {$n}")->implode(', ')
+            'summary' => 'Delivery counts' . (! empty($a['from_date']) || ! empty($a['to_date']) ? " ({$a['from_date']} → {$a['to_date']})" : '') . ': ' . $rows->map(fn ($n, $s) => self::hrmWords($s) . ': ' . $n)->implode(', ')
                 . ($onTimeRate !== null ? ". On-time rate {$onTimeRate}%" : ''),
             'data' => [
                 'counts' => $rows->all(),
@@ -9072,7 +9389,7 @@ class ToolCatalog
             'summary' => count($rows).' open repair job(s).',
             'table' => self::tbl(
                 [$this->col('job', 'Job sheet'), $this->col('customer', 'Customer'), $this->col('issue', 'Issue'), $this->col('status', 'Status'), $this->col('due', 'Expected', 'datetime'), $this->col('charge', 'Est. charge', 'currency')],
-                $rows->map(fn ($r) => ['job' => $r->job_sheet_no, 'customer' => $r->customer ?? '—', 'issue' => mb_strimwidth((string) $r->issue_description, 0, 60, '…'), 'status' => $r->status, 'due' => $r->expected_delivery_at?->toIso8601String(), 'charge' => (float) $r->estimated_charge])->all()
+                $rows->map(fn ($r) => ['job' => $r->job_sheet_no, 'customer' => $r->customer ?? '—', 'issue' => mb_strimwidth((string) $r->issue_description, 0, 60, '…'), 'status' => self::hrmWords($r->status), 'due' => self::fmtWhen($r->expected_delivery_at), 'charge' => (float) $r->estimated_charge])->all()
             ),
         ];
     }
@@ -9122,7 +9439,7 @@ class ToolCatalog
                 $sub->package?->name ?? 'Custom',
                 $sub->status,
                 $sub->ends_at ? 'ends '.$sub->ends_at->toDateString() : 'no expiry'),
-            'data' => ['package' => $sub->package?->name, 'status' => $sub->status, 'ends_at' => $sub->ends_at?->toDateString(), 'started' => $sub->starts_at?->toDateString()],
+            'data' => ['package' => $sub->package?->name, 'status' => self::hrmWords($sub->status), 'ends_at' => $sub->ends_at?->toDateString(), 'started' => $sub->starts_at?->toDateString()],
         ];
     }
 
@@ -9139,7 +9456,7 @@ class ToolCatalog
             'summary' => count($rows).' recent audit event(s).',
             'table' => self::tbl(
                 [$this->col('when', 'When', 'datetime'), $this->col('user', 'User'), $this->col('module', 'Module'), $this->col('action', 'Action'), $this->col('detail', 'Detail')],
-                $rows->map(fn ($r) => ['when' => $r->created_at?->toIso8601String(), 'user' => $r->user ?? 'system', 'module' => $r->module, 'action' => $r->action, 'detail' => mb_strimwidth((string) $r->description, 0, 80, '…')])->all()
+                $rows->map(fn ($r) => ['when' => self::fmtWhen($r->created_at), 'user' => $r->user ?? 'system', 'module' => $r->module, 'action' => $r->action, 'detail' => mb_strimwidth((string) $r->description, 0, 80, '…')])->all()
             ),
         ];
     }
@@ -9385,6 +9702,23 @@ class ToolCatalog
             $payload['variant_data'] = $variantData;
         }
 
+        $scope = 'catcreate:' . md5('/api/products' . json_encode($payload));
+        if (! self::confirmTokenValid($a, 'create_product', $scope, $user)) {
+            return [
+                'summary' => 'PREVIEW ONLY — product not created yet: "' . $name . '"'
+                    . (! empty($payload['sku']) ? " [{$payload['sku']}]" : ' (SKU auto-generates)')
+                    . (! empty($payload['selling_price']) ? ', retail ' . $payload['selling_price'] : '')
+                    . (! empty($payload['variant_data']) ? ', ' . count($payload['variant_data']) . ' variant(s)' : '')
+                    . '. Show this, ask the user to confirm, then call again with confirm_token.',
+                'data' => [
+                    'awaiting_confirmation' => true,
+                    'token_rejected' => ! empty($a['confirm_token']),
+                    'confirm_token' => $this->salesDocPending($user, 'create_product', $scope, \Illuminate\Support\Arr::except($a, 'confirm_token')),
+                    'expires_minutes' => 10,
+                ],
+            ];
+        }
+
         $req = \Illuminate\Http\Request::create('/api/products', 'POST', $payload);
         $response = app(\App\Http\Controllers\POSbot\ProductController::class)->store($req);
         $body = $response->getData(true);
@@ -9406,12 +9740,27 @@ class ToolCatalog
     }
 
     /** Shared create-replay for the small catalog config resources. */
-    private function createCatalogResource(array $a, string $uri, string $controllerClass, string $label, array $map): array
+    private function createCatalogResource(array $a, string $uri, string $controllerClass, string $label, array $map, string $tool = '', $user = null): array
     {
         $payload = [];
         foreach ($map as $param => $field) {
             if (array_key_exists($param, $a) && $a[$param] !== null && $a[$param] !== '') {
                 $payload[$field] = $a[$param];
+            }
+        }
+        if ($tool && $user) {
+            $scope = 'catcreate:' . md5($uri . json_encode($payload));
+            if (! self::confirmTokenValid($a, $tool, $scope, $user)) {
+                return [
+                    'summary' => 'PREVIEW ONLY — nothing created yet: ' . $label . ' '
+                        . ($payload['name'] ?? '') . '. Show this, ask the user to confirm, then call again with confirm_token.',
+                    'data' => [
+                        'awaiting_confirmation' => true,
+                        'token_rejected' => ! empty($a['confirm_token']),
+                        'confirm_token' => $this->salesDocPending($user, $tool, $scope, \Illuminate\Support\Arr::except($a, 'confirm_token')),
+                        'expires_minutes' => 10,
+                    ],
+                ];
             }
         }
         $req = \Illuminate\Http\Request::create($uri, 'POST', $payload);
@@ -9435,8 +9784,8 @@ class ToolCatalog
         }
         $r = $this->createCatalogResource($a, '/api/product-brands',
             \App\Http\Controllers\POSbot\ProductBrandController::class, 'brand',
-            ['name' => 'name', 'code' => 'code', 'description' => 'description', 'website' => 'website', 'country' => 'country']);
-        if (isset($r['data'])) {
+            ['name' => 'name', 'code' => 'code', 'description' => 'description', 'website' => 'website', 'country' => 'country'], 'create_product_brand', $user);
+        if (isset($r['data']) && empty($r['data']['awaiting_confirmation'])) {
             $r['summary'] = "Brand \"{$name}\" created" . (isset($a['country']) ? " ({$a['country']})" : '') . ' — products can now be tagged with it.';
             $r['action'] = ['type' => 'navigate', 'key' => 'pos.products', 'label' => 'Open Products'];
             unset($r['data']);
@@ -9460,8 +9809,8 @@ class ToolCatalog
         }
         $r = $this->createCatalogResource(array_merge($a, $extra), '/api/product-categories',
             \App\Http\Controllers\POSbot\ProductCategoryController::class, 'category',
-            ['name' => 'name', 'code' => 'code', 'description' => 'description', 'icon' => 'icon', 'color' => 'color', 'parent_id' => 'parent_id']);
-        if (isset($r['data'])) {
+            ['name' => 'name', 'code' => 'code', 'description' => 'description', 'icon' => 'icon', 'color' => 'color', 'parent_id' => 'parent_id'], 'create_product_category', $user);
+        if (isset($r['data']) && empty($r['data']['awaiting_confirmation'])) {
             $r['summary'] = "Category \"{$name}\" created" . (isset($parent) ? " under \"{$parent->name}\"" : '') . ' — it\'s available in the product form right away.';
             $r['action'] = ['type' => 'navigate', 'key' => 'pos.products', 'label' => 'Open Products'];
             unset($r['data']);
@@ -9474,12 +9823,12 @@ class ToolCatalog
         $name = trim((string) ($a['name'] ?? ''));
         $short = trim((string) ($a['short_name'] ?? ''));
         if ($name === '' || $short === '') {
-            return ['summary' => 'I need both the unit name and its abbreviation — e.g. name="Box", short_name="bx".'];
+            return ['summary' => 'I need both the unit name and its abbreviation — e.g. "Box" abbreviated as "bx".'];
         }
         $r = $this->createCatalogResource($a, '/api/product-units',
             \App\Http\Controllers\POSbot\ProductUnitController::class, 'unit',
-            ['name' => 'name', 'short_name' => 'short_name', 'code' => 'code', 'base_unit' => 'base_unit', 'conversion_factor' => 'conversion_factor', 'description' => 'description']);
-        if (isset($r['data'])) {
+            ['name' => 'name', 'short_name' => 'short_name', 'code' => 'code', 'base_unit' => 'base_unit', 'conversion_factor' => 'conversion_factor', 'description' => 'description'], 'create_product_unit', $user);
+        if (isset($r['data']) && empty($r['data']['awaiting_confirmation'])) {
             $conv = isset($a['conversion_factor'], $a['base_unit'])
                 ? " — 1 {$name} = {$a['conversion_factor']} {$a['base_unit']}" : '';
             $r['summary'] = "Unit \"{$name}\" ({$short}) created{$conv} — it's selectable in the product form.";
@@ -9506,11 +9855,11 @@ class ToolCatalog
         $display = in_array($a['display_type'] ?? '', ['buttons', 'swatches', 'dropdown', 'radio'], true)
             ? $a['display_type'] : 'buttons';
         $r = $this->createCatalogResource(
-            ['name' => $name, 'label' => $a['label'] ?? null, 'display_type' => $display, 'values' => $values],
+            ['name' => $name, 'label' => $a['label'] ?? null, 'display_type' => $display, 'values' => $values, 'confirm_token' => $a['confirm_token'] ?? null],
             '/api/product-attributes',
             \App\Http\Controllers\POSbot\ProductAttributeController::class, 'variation attribute',
-            ['name' => 'name', 'label' => 'label', 'display_type' => 'display_type', 'values' => 'values']);
-        if (isset($r['data'])) {
+            ['name' => 'name', 'label' => 'label', 'display_type' => 'display_type', 'values' => 'values'], 'create_product_variation', $user);
+        if (isset($r['data']) && empty($r['data']['awaiting_confirmation'])) {
             $vals = collect($values)->pluck('value')->implode(', ');
             $r['summary'] = "Variation attribute \"{$name}\" created ({$display})" . ($vals ? " with values: {$vals}" : '')
                 . ' — products can now define variants on it in the product form.';
@@ -9657,11 +10006,11 @@ class ToolCatalog
         $title = $record ? ($record->{$e['name_col'] ?? $e['col']} ?? $ref) : $ref;
 
         return [
-            'summary' => "{$rows->count()} audit event(s) for {$entity} '{$title}'. Latest: {$latest->action} by ".($latest->user ?? 'system').' on '.$latest->created_at?->toIso8601String().'.',
+            'summary' => "{$rows->count()} audit event(s) for {$entity} '{$title}'. Latest: {$latest->action} by ".($latest->user ?? 'system').' on '.self::fmtWhen($latest->created_at).'.',
             'table' => self::tbl(
                 [$this->col('when', 'When', 'datetime'), $this->col('who', 'Who'), $this->col('what', 'Action'), $this->col('detail', 'Details')],
                 $rows->map(fn ($r) => [
-                    'when' => $r->created_at?->toIso8601String(),
+                    'when' => self::fmtWhen($r->created_at),
                     'who' => $r->user ?? 'system',
                     'what' => ucfirst(str_replace('_', ' ', $r->action)).($r->module === 'trash' ? ' (recycle bin)' : ''),
                     'detail' => mb_strimwidth((string) $r->description, 0, 90, '…'),
@@ -9880,7 +10229,7 @@ class ToolCatalog
         ['key' => 'pos.labels', 'label' => 'Print Labels', 'match' => ['label', 'barcode label', 'print label']],
         ['key' => 'employee', 'label' => 'Employees', 'match' => ['employee', 'staff', 'add employee']],
         ['key' => 'leave', 'label' => 'Leave', 'match' => ['leave', 'holiday request', 'time off']],
-        ['key' => 'attendance', 'label' => 'Attendance', 'match' => ['attendance', 'clock in', 'timesheet', 'holidays page', 'holiday calendar']],
+        ['key' => 'attendance', 'label' => 'Attendance', 'match' => ['attendance', 'clock in', 'timesheet', 'holidays page', 'holiday calendar', 'shift', 'shifts', 'roster', 'work schedule', 'shift assignment', 'shift definitions']],
         ['key' => 'calendar', 'label' => 'Calendar', 'match' => ['calendar', 'my calendar', 'company calendar']],
         ['key' => 'meetings', 'label' => 'Meetings', 'match' => ['meeting', 'meetings', 'events', 'my meetings', 'event list']],
         ['key' => 'payroll_period', 'label' => 'Payroll', 'match' => ['payroll', 'payslip', 'salary']],
@@ -9902,6 +10251,8 @@ class ToolCatalog
         ['key' => 'my.subscription', 'label' => 'My Subscription', 'match' => ['subscription', 'billing', 'plan', 'package', 'renew']],
         ['key' => 'superadmin', 'label' => 'Superadmin', 'match' => ['superadmin', 'platform', 'assign package', 'manage companies', 'businesses']],
         ['key' => 'reports.audit_trail', 'label' => 'Audit Trail', 'match' => ['audit', 'audit trail', 'activity log']],
+        ['key' => 'activities', 'label' => 'Activities', 'match' => ['activities', 'activity', 'company event', 'team building', 'badges', 'engagement']],
+        ['key' => 'system.monitor', 'label' => 'System Monitor', 'match' => ['monitor', 'system monitor', 'who is online', 'online users', 'live sessions', 'alerts page', 'blocked ip', 'terminals page']],
         ['key' => 'system.updates', 'label' => 'System Updates', 'match' => ['update', 'updates', 'version']],
         ['key' => 'documentation', 'label' => 'Documentation', 'match' => ['docs', 'documentation', 'help', 'manual', 'guide']],
         ['key' => 'dashboard', 'label' => 'Dashboard', 'match' => ['dashboard', 'home', 'overview']],
@@ -9968,6 +10319,93 @@ class ToolCatalog
             ],
             'key' => 'attendance',
         ],
+        [
+            'match' => ['activity', 'activities', 'company activity', 'team building', 'team event', 'company event', 'staff event', 'rsvp activity', 'activity check in', 'activity check-in', 'scan ticket', 'activity feedback', 'activity badge', 'badges', 'award badge', 'engagement points', 'activity media', 'waitlist', 'activity capacity', 'organize event', 'wellness activity'],
+            'title' => 'Activities — events, RSVPs, check-in, feedback, media and badges',
+            'steps' => [
+                'WHAT IT IS: the Activities page runs company social events — team building, wellness, CSR, social, workshop or training. Each activity has a title, description, start and end, a location style (in person, virtual or hybrid) with a venue address or link, an optional seat capacity, an RSVP deadline, budget and actual cost figures, an organizer and an invited audience. Activities are company-wide — no location owns them.',
+                'LIFECYCLE: created as a draft — invisible to staff and nobody is invited yet. Publishing invites the audience: a participant row is created for every company member (or only the targeted departments when chosen) and each is notified by email and in-app notification. Then the activity runs, completes, or is cancelled — cancelling never auto-notifies participants, so tell them separately. Deleting removes the activity, its roster, media records and stored files permanently.',
+                'RSVP: invited people answer interested, attending, declined or waitlisted on the portal — each attendee can bring up to five guests and add dietary or special notes. Replies open only on published and ongoing activities and lock at the RSVP deadline. Seats count the attendee plus their guests: choosing attending on a full activity lands on the waitlist automatically, and whenever a seat frees (someone drops off attending, an admin overrides the reply, capacity is raised, or staff promote directly) the first waitlisted person who fits is promoted and notified. Interested and attending participants hold a personal check-in code — a credential that is dropped on decline or waitlist and never shown in rosters.',
+                'CHECK-IN: at the door, staff scan the participant\'s code or check them in by name — either way they are marked present, the time is stamped and they earn 20 engagement points; an already-present code is refused. Door staff need only the check-in grant.',
+                'FEEDBACK: once an activity is completed each person may leave one review — a 1 to 5 rating with optional comments, optionally anonymous (the name is then masked everywhere, even to staff). Reviewing earns 5 points. The page shows every review plus the average and the rating spread.',
+                'MEDIA: photos, videos and documents upload on the activity page only — a chat assistant can list, approve or delete records but never carries the file itself. Employee uploads stay hidden until a manager approves them; staff uploads are visible immediately; the limit is 10 files per person per activity.',
+                'BADGES & POINTS: the Badge Management tab holds the company badge catalog — managers create, edit and delete badges and award them to named participants or everyone marked present, optionally with bonus points. The same badge never awards twice to the same person for the same activity. Engagement points accumulate automatically: answering attending earns 10, checking in 20, leaving feedback 5, uploading media 5, plus badge bonuses — every member sees their own badges and total points.',
+                'ANALYTICS: the page headliners — totals by category and status, invitees vs attending vs present with the attendance rate, budget against actual spend, and participation per department.',
+                'ASSISTANT: my_activities, my_activity, rsvp_activity, submit_activity_feedback and my_activity_badges mirror the portal exactly — own rows only, drafts and cancelled activities invisible, money visible only to the organizer. Staff reads: activities, get_activity, activity_participants, activity_feedback, activity_media, activity_badges, activity_analytics. Staff writes — create, update, publish, cancel or delete the activity; check people in by code or name; override a reply; promote the waitlist; approve or remove media; manage the badge catalog; award badges — all preview first and need a one-time confirmation. Anonymous reviewers stay anonymous in every answer.',
+            ],
+            'key' => 'activities',
+        ],
+        [
+            'match' => ['shift', 'shifts', 'shift definition', 'shift template', 'work schedule', 'roster', 'assign shift', 'night shift', 'morning shift', 'who works sunday', 'who works on', 'working hours', 'shift hours', 'grace minutes', 'shift assignment', 'end assignment', 'recording method', 'overtime only', 'schedule employee', 'rest day', 'days off pattern'],
+            'title' => 'Shifts — definitions, assignments and the recording methods',
+            'steps' => [
+                'TWO PIECES: a shift definition is a reusable template — name, start and end time, whether it runs past midnight, minutes of grace before a punch counts as late, and paid-break minutes. An assignment attaches an employee to a definition between two dates (the end may stay open).',
+                'DAY PATTERN: an assignment applies every day, or only the weekdays picked on it — an empty day selection means every day. Use the day pattern to express rest days (e.g. everything except Friday for a Friday-off roster).',
+                'RECORDING METHODS: each assignment picks how attendance is counted — records every punch (the default, normal tracking), records exceptions only (trusted staff — just deviations get noted), or records overtime only (regular hours assumed, overtime tracked).',
+                'OVERNIGHT: mark a shift as running past midnight when its end time falls the next day (like 22:00 to 06:00) so the punches land on the right working day.',
+                'RULES: definitions are company-wide — every location shares them. Only active shifts can be given to someone new; deactivating a definition hides it from new assignments while the people already on it keep working. Deleting an assignment row removes it outright — to keep history, set an end date instead. Deleting a definition keeps the schedule history of everyone who was on it.',
+                'ASSISTANT: shift_definitions, get_shift, shift_assignments, employee_shift and get_shift_policy cover the reads. Writes — create_shift, update_shift, delete_shift, assign_shift, update_shift_assignment, end_shift_assignment — preview the exact change first and need a one-time confirmation.',
+            ],
+            'key' => 'attendance',
+        ],
+        [
+            'match' => ['who is in', 'who is in today', 'who is absent', 'who is late', 'attendance today', 'daily log', 'attendance log', 'timesheet', 'timesheets', 'corrections queue', 'attendance corrections', 'attendance exceptions', 'exceptions queue', 'punch log', 'event log', 'clock in log', 'who clocked', 'missed punch', 'late today', 'absent today', 'was in on', 'attendance record', 'punch feed'],
+            'title' => 'Attendance — daily log, punch feed, corrections, exceptions and timesheets',
+            'steps' => [
+                'TODAY: the dashboard counts who is present, late, absent, on leave or incomplete right now, with the latest punches underneath.',
+                'DAILY LOG: one row per employee per working day — the verdict (present, absent, late, on leave, holiday, incomplete or missed punch), first-in and last-out, worked, late and overtime minutes, and the manager review state (awaiting review, approved or rejected).',
+                'PUNCH FEED: the raw event log — every clock-in, break start, break end and clock-out, with where it came from (web clock, mobile app, kiosk, biometric device, card reader or a manual entry) and how it was verified.',
+                'CORRECTIONS QUEUE: requests to fix attendance — a missing punch, a time adjustment, a status change for the day, or a manual entry. Each shows the employee, the requested change, the reason and whether it is waiting for review, approved or rejected. Approving stamps the requested punch and recalculates the day (resolving the flag it answered); rejecting needs a reason and leaves the day untouched. The person a correction is about can never decide their own — another approver must.',
+                'EXCEPTIONS QUEUE: anomalies the system flags on its own — missed punches, missing clock-ins or clock-outs, duplicate punches, leaving early, arriving late, long breaks, or punching outside the schedule — each with a low, medium or high severity and an open, resolved or ignored state.',
+                'TIMESHEETS: per-employee payroll totals for a period — days present, absent and on leave, worked and overtime time, and whether the sheet is open, locked for payroll or already exported.',
+                'ASSISTANT: attendance_today, attendance_daily_log, employee_attendance_day ("was X in on this date"), attendance_event_log, attendance_corrections, attendance_exceptions and attendance_timesheets are read views. review_attendance_correction decides a pending one — approve or reject, preview first, one-time confirmation, and never the person\'s own correction. Resolving or ignoring exceptions stays a human page action.',
+            ],
+            'key' => 'attendance',
+        ],
+        [
+            'match' => ['leave type', 'leave types', 'add leave type', 'new leave type', 'create leave type', 'annual leave type', 'sick leave type', 'leave entitlement', 'yearly entitlement', 'carry forward leave', 'carries forward', 'paid leave', 'unpaid leave', 'deactivate leave type', 'delete leave type', 'leave balance', 'leave balances', 'allocate leave', 'leave allocation', 'give leave days', 'leave allowance', 'adjust balance', 'carry over days', 'bulk allocate', 'year start leave', 'leave balance grid', 'how many leave days'],
+            'title' => 'Leave types and balances — entitlements, allocations and year-start',
+            'steps' => [
+                'TWO PIECES: a leave type is the reusable kind of leave — name, a short code, the yearly entitlement in days, whether it is paid or unpaid, whether leftover days carry into next year, and whether it is active. A leave balance is one employee\'s allowance of one type for one year: allocated days plus any carried forward, minus what they have used, with pending requests holding days in reserve until decided.',
+                'TYPES: company-wide — every location shares them. Paid leave keeps pay whole; unpaid leave deducts the days from net pay, and flipping that flag re-syncs the draft payslips of everyone with approved requests of the type. Creating a type immediately allocates this year\'s balance to every active employee at the entitlement — and a newly hired employee automatically gets this year\'s balance on every active type. Deactivating a type stops new allocations and requests while history stays. Deleting is refused while any request — even a trashed one — references it; deactivating is the alternative.',
+                'BALANCES: one row per employee, type and year — a second one is refused. Allocating lands the balance at the employee\'s own location and defaults the days to the type\'s yearly entitlement; carried-forward days are worked out automatically from last year\'s leftover when the type allows it. Inactive types cannot be allocated.',
+                'EDITING: only the day numbers can change once a balance exists — the employee, type and year that identify it cannot be re-pointed while pending or approved requests rely on it (start a fresh balance instead). A balance cannot be removed while pending or approved requests rely on it — refused requests are fine.',
+                'YEAR-START: bulk allocation grants every active employee a balance on every active type for the chosen year at each type\'s entitlement — existing balances are skipped, never overwritten, and it reports how many were created versus skipped.',
+                'ASSISTANT: get_leave_type details the rules and what relies on them; leave_balance_list is the whole-company grid (filter by employee, type, year or free text). Writes — create_leave_type, update_leave_type, delete_leave_type, allocate_leave_balance, update_leave_balance, remove_leave_balance, bulk_allocate_leave — all preview the exact change and need a one-time confirmation.',
+            ],
+            'key' => 'leave',
+        ],
+        [
+            'match' => ['payslip report', 'payroll report', 'payroll cost', 'department payroll', 'payroll by department', 'payroll trend', 'top earners', 'highest paid', 'who earns the most', 'total payroll', 'net pay total', 'salary distribution', 'salary bands', 'salary range', 'average salary', 'salary by department', 'salary by job title', 'salary breakdown', 'who earns', 'pay gap', 'lowest salary', 'highest salary', 'total compensation', 'workforce mix', 'payroll analysis'],
+            'title' => 'Payroll reports — payslip totals and salary distribution',
+            'steps' => [
+                'PAYSLIP REPORT: analyzes issued payslips — only paid and approved ones count (drafts are invisible). Headliners: payslip count, employees paid, and basic / allowances / deductions / net totals per currency. Underneath: a month-by-month trend for the year, payroll cost per department, a searchable per-employee totals grid (narrow by pay-date range, grand totals included) and a top-ten earners card by net pay.',
+                'SALARY DISTRIBUTION: analyzes the salary records of active employees — not payslips. Headliners: headcount and, per currency, total payroll with average, lowest and highest salary. Underneath: the salary-band spread (0–1K up to 20K+), payroll share per department, the employment-type and gender mix, this year\'s monthly gross/net payroll trend, slices by department / job title / employment type, a searchable salary grid (narrow by hire date) and a top-ten card by total compensation — base salary plus current allowances, ranked within each currency.',
+                'CURRENCIES: an employee can be paid in two currencies — reports never blend them; totals and averages stay inside each currency and top-earner ranks restart per currency.',
+                'ASSISTANT: payslip_report_summary, payslip_report_employees and payslip_report_top_earners cover the payslip tab; salary_distribution_summary, salary_distribution_breakdown, salary_distribution_employees and salary_distribution_top_earners cover the distribution tab. All are read-only views gated by the payroll report grants.',
+            ],
+            'key' => 'reports.payslips',
+        ],
+        [
+            'match' => ['trial balance', 'profit and loss', 'profit loss report', 'p&l report', 'balance sheet', 'cash flow', 'cashflow', 'account ledger', 'general ledger', 'ledger report', 'ageing report', 'aging report', 'receivables ageing', 'payables ageing', 'who owes us', 'who do we owe', 'debtors', 'creditors', 'financial reports', 'accounting reports', 'are the books balanced', 'net profit', 'net loss', 'assets liabilities equity', 'money in and out', 'statement of account', 'journal entry', 'journal entries', 'manual journal', 'opening balance', 'opening balances', 'approve journal', 'void journal', 'reverse journal', 'double entry', 'chart of accounts', 'create account', 'new ledger account', 'add account', 'delete account', 'account sub-type', 'sub type', 'account mapping', 'posting mapping', 'close period', 'reopen period', 'accounting period', 'month end close', 'reconciliation', 'reconcile', 'bank statement', 'statement lines', 'auto match', 'auto-match', 'import statement', 'transfer funds', 'fund transfer', 'move money between accounts', 'deposit', 'withdraw', 'withdrawal', 'unlinked payment', 'not linked', 'link payment account', 'payment account', 'suspense', 'reclassify', 'method default'],
+            'title' => 'Accounting — reports, journals, chart of accounts, mappings, periods and payment accounts',
+            'steps' => [
+                'WHERE: Accounting → Reports tab. All seven reports are read-only, live, company-scoped and honour the branch filter — a branch-restricted user only sees their slice, and "head office"/company-level is an unrestricted-only view.',
+                'TRIAL BALANCE: every account\'s total debits and credits for a period. The footer check is the point — total debits must equal total credits; an imbalance means a posting problem worth investigating.',
+                'PROFIT & LOSS: income accounts versus expense accounts over the period → net profit or net loss. Income reads credits minus debits; expenses read debits minus credits.',
+                'BALANCE SHEET: cumulative position as at a date — assets, liabilities, equity. A "current period earnings" line inside equity keeps the equation holding (assets = liabilities + equity) even before a formal period close.',
+                'LEDGER: the statement of one account (or a whole account sub-type) — every posted entry in date order with a running balance plus opening and closing balances. Search, sort and paging match the page.',
+                'CASH FLOW: money in and out of the payment accounts — opening, inflow, outflow, net, closing — broken down per account and per category (sales, supplier payments, payroll, register movements, deposits…) with the underlying transaction list.',
+                'AGEING: receivables = who owes the company (live sales with a positive balance, bucketed by days overdue against the as-of date); payables = what the company owes suppliers (only RECEIVED purchase orders count, at received value minus payments). Buckets default to Current, 1–30, 31–60, 61–90, over 90 days; a custom bucket width re-buckets everything. Summary view totals per customer/supplier; details view lists every open invoice or purchase order.',
+                'ASSISTANT: accounting_trial_balance, accounting_profit_loss, accounting_balance_sheet, accounting_ledger, accounting_cash_flow, accounting_receivables_ageing and accounting_payables_ageing read the same endpoints the page does — the figures are identical. Filters: date range or as-of, location, account, customer/supplier, search, sort and page.',
+                'JOURNALS: get_journal shows the full card. Writes — create_journal (draft), approve_journal, void_journal, delete_journal and post_opening_balances — preview the exact lines first and need a one-time confirmation. A manual entry is a draft until a second user approves it; posted entries never change — voiding posts a mirror reversal.',
+                'ADMIN (the manage-tier grants): create/update/delete_account maintain the chart of accounts — updates merge only the fields given, and the page locks the type and payment flag once an account has posted journal history; system accounts cannot be deleted or deactivated. Sub-types are the reusable groupings under each account type — create/update/delete_account_sub_type with the same system/in-use protection. update_account_mappings re-points which account a posting event (cash tender, sales revenue, payroll expense…) lands on — it steers every future posting, so say exactly what changes before confirming. Accounting periods: closing a month freezes journal posting into it across every branch; reopening is the audited reverse and always needs a real reason — never invent one.',
+                'Every admin write previews first and needs a one-time confirmation; bank account numbers entered on payment accounts are stored privately and never shown back.',
+                'RECONCILIATION (Accounting → Reconciliation tab): a statement belongs to a payment account for a period. The assistant creates the shell, imports lines (structured rows or pasted CSV — exact duplicates are skipped automatically) and runs auto-match, which pairs each open line to a single posted journal line of the same signed amount and a close date. get_reconciliation is the workbench: every line with its state, what it ties to, the expected closing and whether it ties. The remaining steps stay on the page by design — manually matching one bank movement to several journal lines, writing an unexplained line off to a draft journal, unbooking, deleting lines, the final confirm (irreversible — every line must be resolved and the balance must tie) and deleting a statement.',
+                'PAYMENT ACCOUNTS & TRANSFERS (Accounting → Payment Accounts tab): payment accounts are the chart accounts that hold real money — cash drawers, bank accounts, mobile money. unlinked_payments lists what needs attention: payments recorded without an explicit account (they post to the tender method default or suspense) and suspense postings where an unmapped event parked money. link_payment_account assigns or clears the account on a payment — its journal reposts immediately. reclassify_suspense moves a suspense balance into a real account via an immediately-posted correction journal. Transfers, deposits and withdrawals (account_transfer, deposit_funds, withdraw_funds) are different — they land as DRAFT journals and only move money once a second user approves them, just like manual journals. Deposit funding comes from equity/liability accounts only; withdrawals go to asset/expense/equity/liability and the balance guard refuses an overdraw.',
+            ],
+            'key' => 'accounting',
+        ],
         // ---- Expenses — before generic 'payable'/'categor' guides --------
         [
             'match' => ['expense category', 'add expense category', 'new expense category', 'expense categories'],
@@ -9987,12 +10425,12 @@ class ToolCatalog
                 'TWO SAVE MODES: DRAFT (editable, invisible to approval) or SUBMITTED (into the approval queue). You cannot attach a payment at creation — payments only exist after approval.',
                 'APPROVAL: a SUBMITTED/PENDING_APPROVAL expense is approved or rejected by ANOTHER user — the creator cannot approve/reject their own (segregation of duties; expense.manage is the deliberate bypass). Rejection requires a reason and sets status REJECTED.',
                 'STATUS LIFECYCLE: DRAFT → SUBMITTED → APPROVED or REJECTED; anything non-cancelled can be CANCELLED. Approval is compare-and-set — two people approving at once produces exactly one journal.',
-                'MONEY: paying is a separate step on an APPROVED expense — Add Payment: date, amount (capped at balance_due), method (CASH, BANK_TRANSFER, CHEQUE, MOBILE_MONEY, CARD, OTHER, CASH_UNLINKED), payment account, reference. CASH pays out of your OPEN register drawer (counts on the Z-report). payment_status moves UNPAID → PARTIALLY_PAID → PAID.',
+                'MONEY: paying is a separate step on an APPROVED expense — Add Payment: date, amount (capped at what is still owed), method (cash, bank transfer, cheque, mobile money, card, other — plus unlinked cash), payment account, reference. Cash pays out of your OPEN register drawer (counts on the Z-report). Payment status moves unpaid → part-paid → paid.',
                 'ACCOUNTING — the two journals (Accounting module auto-posts them):',
                 'JOURNAL 1 — at APPROVAL (accrual): Dr 5200 Operating Expenses / Cr 2400 Expense Payable, dated on the expense date, reference = expense number. This is when the cost hits the P&L — not when money moves.',
                 'JOURNAL 2 — at each PAYMENT: Dr 2400 Expense Payable / Cr the tender account — the linked payment account’s CoA account, else the tender map (1010 Cash on Hand for CASH, bank/mobile/etc. per method). This clears the payable against real money.',
                 'SO THE FORMULA IS: expense amount is expensed once at approval (P&L 5200), sits as a liability (2400) until paid, then cash/AP settles — paying later never double-counts the expense.',
-                'WHERE IT APPEARS: Expenses list (status + payment status), expense PDF (api/expenses/{id}/pdf), the Chart of Accounts ledger for 5200/2400 and the tender account, trial balance and P&L under Operating Expenses — plus the supplier ledger if the expense names a supplier.',
+                'WHERE IT APPEARS: Expenses list (status + payment status), the printable expense PDF, the Chart of Accounts ledger for 5200/2400 and the tender account, trial balance and P&L under Operating Expenses — plus the supplier ledger if the expense names a supplier.',
                 'AUDIT: module expense logs created, updated, submitted, approved, rejected, cancelled and payment_added — with old/new values, who and when. Ask me “history of expense EXP-…”.',
             ],
             'key' => 'pos.expenses',
@@ -10003,45 +10441,45 @@ class ToolCatalog
             'match' => ['batch report', 'expiry report', 'batch expiry', 'expiring stock', 'expired stock', 'expiring soon', 'expiry forecast', 'days left', 'stock by expiry', 'batch value', 'expiry status', 'short expiry', 'expiry alerts', 'batch tracking report', 'near expiry', 'expiry date report'],
             'title' => 'Batch & Expiry report — every figure and formula',
             'steps' => [
-                'WHERE: POS Reports → Batch & Expiry tab. FILTERS: expiry-date range, branch, expiry status. Everything reads the product_batches table live.',
-                'EXPIRY BUCKETS (today = company timezone, not server time): Expired = expiry_date < today; Expiring Soon = today → +30 days; Expiring Mid = 31–90 days; Safe = >90 days; No Expiry = NULL expiry.',
-                'KPIs: Total Batches, Total Current Quantity = Σ current_quantity, Stock Value = Σ(current_quantity × unit_cost) — plus per-bucket breakdowns: expired batches/qty/value, expiring-soon batches/qty/value, active batches, no-expiry batches.',
+                'WHERE: POS Reports → Batch & Expiry tab. FILTERS: expiry-date range, branch, expiry status. Everything reads live batch stock.',
+                'EXPIRY BUCKETS (today = company timezone, not server time): Expired = expiry date before today; Expiring Soon = today → +30 days; Expiring Mid = 31–90 days; Safe = >90 days; No Expiry = no date recorded.',
+                'KPIs: Total Batches, Total Current Quantity = sum of units still on hand per batch, Stock Value = sum of (units on hand × the batch cost) — plus per-bucket breakdowns: expired batches/qty/value, expiring-soon batches/qty/value, active batches, no-expiry batches.',
                 'CHARTS: batch-count pie and stock-value pie across the five buckets — the value pie answers “how much money is about to expire”; top products by expiring-soon and by expired stock; a 12-month monthly expiry forecast bar chart (batches grouped by expiry month).',
                 'BREAKDOWNS: by product and by branch; the Details grid lists each batch with product, batch no, mfg date, expiry date, computed Days Left, expiry status, qty and value.',
                 'WHY IT MATTERS: expired batches are hard-blocked from sales by the expiry policy — FEFO skips them and explicit picks get a 422 — so the Expired bucket is dead stock to write off via Stock Adjustment; Expiring Soon (≤30d) is the same window as the short-expiry warning shown when selling.',
-                'DATA PATH: api/batch-expiry-reports/{summary,charts,by-product,by-branch,details} — live company/branch-scoped queries; value uses batch unit_cost, the same cost basis as the stock valuation.',
+                'DATA PATH: the batch & expiry report endpoints — live company/branch-scoped queries; value uses the batch cost, the same cost basis as the stock valuation.',
             ],
             'key' => 'pos.reports',
-            'diagram' => 'flowchart TD\nA["product_batches, scoped"] --> B{"expiry vs today"}\nB -->|"< today"| C["Expired - blocked, write off"]\nB -->|"0-30d"| D["Expiring Soon"]\nB -->|"31-90d"| E["Expiring Mid"]\nB -->|">90d"| F["Safe"]\nB -->|null| G["No Expiry"]\nC & D & E & F & G --> H["count + qty + Σ(qty×cost) per bucket"]\nH --> I["pies + top products + 12mo forecast"]',
+            'diagram' => 'flowchart TD\nA["stock batches, scoped"] --> B{"expiry vs today"}\nB -->|"< today"| C["Expired - blocked, write off"]\nB -->|"0-30d"| D["Expiring Soon"]\nB -->|"31-90d"| E["Expiring Mid"]\nB -->|">90d"| F["Safe"]\nB -->|"no date"| G["No Expiry"]\nC & D & E & F & G --> H["count + qty + value per bucket"]\nH --> I["pies + top products + 12mo forecast"]',
         ],
         [
             'match' => ['sales payment report', 'sale payment report', 'payment collection report', 'collections report', 'collected report', 'receivables aging', 'debt aging', 'customer aging', 'aging report', 'aging buckets', 'payments by method', 'payments by cashier', 'payments by sales person', 'collector report', 'collected by', 'outstanding invoices', 'unpaid invoices report', 'payment report sales'],
             'title' => 'Sales Payment report — collections, methods, aging',
             'steps' => [
                 'WHERE: POS Reports → Sales Payments tab. FILTERS: payment-date range (not sale date — it tracks when money arrived), method, collected-by, branch, customer, sales person.',
-                'KPIs: Total Payments (count of payment rows), Total Collected = Σ amount, Average Payment = AVG(amount), This Month = Σ in current month; plus the receivables side on live sales: Total Invoiced, Total Received, Total Outstanding, and counts of PAID / PARTIALLY_PAID / UNPAID invoices.',
-                'CHARTS: collection trend (daily/weekly/monthly/yearly), payment-method pie (count + total per method — cash/bank/mobile/card/cheque/other/store credit), RECEIVABLES AGING — balance_due on unpaid/partial sales bucketed 0-30 / 31-60 / 61-90 / 90+ days old from the sale date — and top-5 customers by outstanding.',
+                'KPIs: Total Payments (count of payment records), Total Collected = sum of all payment amounts, Average Payment = collected ÷ payments, This Month = collected in the current month; plus the receivables side on live sales: Total Invoiced, Total Received, Total Outstanding, and counts of paid / part-paid / unpaid invoices.',
+                'CHARTS: collection trend (daily/weekly/monthly/yearly), payment-method pie (count + total per method — cash/bank/mobile/card/cheque/other/store credit), RECEIVABLES AGING — the balance still due on unpaid/part-paid sales bucketed 0-30 / 31-60 / 61-90 / 90+ days old from the sale date — and top-5 customers by outstanding.',
                 'BREAKDOWNS: by customer, by payment method, by sales person, by branch; the Outstanding tab lists open invoices; the Details grid shows each payment with method, reference no, recorded-by and collected-by — that recorded-vs-collected split answers “who took the money”.',
-                'READ IT RIGHT: collected figures come from sale_payments (cash-in timing), not invoices — a sale made in March but paid in April lands in April here, and in March on the Sales Report.',
-                'DATA PATH: api/sale-payment-reports/{summary,charts,by-*,outstanding,details} — live queries on sale_payments joined to sales/customers/users; aging computed in-app with DATEDIFF against today.',
+                'READ IT RIGHT: collected figures come from the payment records themselves (cash-in timing), not the invoices — a sale made in March but paid in April lands in April here, and in March on the Sales Report.',
+                'DATA PATH: the sale payment report endpoints — live queries on payments joined to their invoices/customers/staff; aging measured in days from each invoice date to today.',
             ],
             'key' => 'pos.reports',
-            'diagram' => 'flowchart TD\nA["sale_payments filtered"] --> B["count + Σamount + avg"]\nA --> C["trend + method pie"]\nD["live sales, balance_due>0"] --> E{"days since sale_date"}\nE -->|"0-30 / 31-60 / 61-90 / 90+"| F["receivables aging"]\nD --> G["top-5 owing customers"]\nA --> H["by-customer/method/person/branch + outstanding"]',
+            'diagram' => 'flowchart TD\nA["filtered payment records"] --> B["count + collected + avg"]\nA --> C["trend + method pie"]\nD["live sales with balance due"] --> E{"days since sale date"}\nE -->|"0-30 / 31-60 / 61-90 / 90+"| F["receivables aging"]\nD --> G["top-5 owing customers"]\nA --> H["by-customer/method/person/branch + outstanding"]',
         ],
         [
             'match' => ['purchase payment report', 'supplier payment report', 'payables report', 'payables aging', 'supplier aging', 'payments to suppliers', 'paid report', 'supplier outstanding', 'unpaid purchases report', 'payables buckets', 'money paid to suppliers', 'what did we pay suppliers'],
             'title' => 'Purchase Payment report — payouts, methods, payables aging',
             'steps' => [
                 'WHERE: POS Reports → Purchase Payments tab. FILTERS: payment-date range, method, branch, supplier, buyer (who recorded the purchase).',
-                'KPIs: Total Payments (count), Total Paid = Σ purchase_payments.amount, Average Payment = AVG(amount), This Month; plus the payables side on the RECEIVED basis — Total Ordered = Σ received_grand_total, Total Outstanding = Σ received_balance_due, and PAID / PARTIALLY_PAID / UNPAID counts.',
-                'RECEIVED BASIS again: payables aging uses received_balance_due — money owed for goods actually received — bucketed 0-30/31-60/61-90/90+ days by the order date. Undelivered POs don’t count as debt.',
+                'KPIs: Total Payments (count), Total Paid = sum of all payment amounts, Average Payment = paid ÷ payments, This Month; plus the payables side on the RECEIVED basis — Total Ordered = the received value of the POs, Total Outstanding = what is still owed on received goods, and paid / part-paid / unpaid counts.',
+                'RECEIVED BASIS again: payables aging uses the balance owed for goods actually received — bucketed 0-30/31-60/61-90/90+ days by the order date. Undelivered POs don’t count as debt.',
                 'CHARTS: paid-amount trend, payment-method pie, AP aging bar chart, top suppliers by outstanding.',
                 'BREAKDOWNS: by supplier, by payment method, by buyer, by branch; Outstanding tab = open POs; Details grid lists each payment with method/reference/recorder.',
                 'READ IT RIGHT: payment date drives the period — a PO ordered in March paid in April shows in April here and in March on the Purchases Report.',
-                'DATA PATH: api/purchase-payment-reports/{summary,charts,by-*,outstanding,details} — live queries on purchase_payments + purchase_orders (received metrics), company/branch scoped.',
+                'DATA PATH: the purchase payment report endpoints — live queries on purchase payments + orders (received metrics), company/branch scoped.',
             ],
             'key' => 'pos.reports',
-            'diagram' => 'flowchart TD\nA["purchase_payments filtered"] --> B["count + Σamount + avg"]\nA --> C["trend + method pie"]\nD["POs received_balance_due>0"] --> E{"days since order_date"}\nE -->|"0-30/31-60/61-90/90+"| F["payables aging"]\nD --> G["top suppliers owed"]\nA --> H["by-supplier/method/buyer/branch + outstanding"]',
+            'diagram' => 'flowchart TD\nA["filtered payment records"] --> B["count + paid + avg"]\nA --> C["trend + method pie"]\nD["POs with balance owed on received goods"] --> E{"days since order date"}\nE -->|"0-30/31-60/61-90/90+"| F["payables aging"]\nD --> G["top suppliers owed"]\nA --> H["by-supplier/method/buyer/branch + outstanding"]',
         ],
         [
             'match' => ['pos dashboard', 'dashboard page', 'home page', 'pos home', 'today sales', 'today\'s sales', 'reorder alerts', 'expiry alerts', 'dashboard widgets', 'recent sales widget', 'top customers widget', 'main dashboard', 'overview page'],
@@ -10050,10 +10488,10 @@ class ToolCatalog
                 'WHERE: POS → Dashboard (the landing page). FILTERS: branch strip + optional date range — every widget re-queries on change, and the whole page LIVE-REFRESHES on a timer.',
                 'KPI CARDS (today by default, or the filtered range): net sales, paid sales, credit sales, purchases, credit purchases, purchase returns.',
                 'WIDGETS: monthly sales trend chart; RECENT SALES table (invoice, date, customer, branch, total, paid, balance, status — filterable by payment status); RECENT PURCHASES table (PO no, date, supplier, branch, total, paid, balance, status).',
-                'STOCK REORDER ALERTS: products at/below reorder level or out — on-hand, reorder level, suggested order qty; filter out_of_stock vs low_stock.',
+                'STOCK REORDER ALERTS: products at/below reorder level or out — on-hand, reorder level, suggested order qty; filter out-of-stock vs low-stock.',
                 'EXPIRY ALERTS: batches nearing expiry with urgency filter — CRITICAL ≤7 days, WARNING ≤14, NOTICE ≤30 — same 30-day window as the sell-time warning.',
                 'TOP CUSTOMERS + TOP SUPPLIERS widgets — ranked by activity in the period.',
-                'DATA PATH: api/pos/dashboard/{stats,recent-sales,recent-purchases,monthly-sales-trend,stock-reorder-alerts,expiry-alerts,top-customers,top-suppliers} — live queries, company/branch scoped, refreshed on the live-refresh tick.',
+                'DATA PATH: the POS dashboard endpoints — live queries, company/branch scoped, refreshed on the live-refresh tick.',
             ],
             'key' => 'pos.home',
             'diagram' => 'flowchart TD\nA["POS Dashboard"] --> B["KPIs: sales, paid, credit, purchases"]\nA --> C["recent sales + recent purchases tables"]\nA --> D["reorder alerts + expiry alerts ≤7/14/30d"]\nA --> E["top customers + top suppliers"]\nF["branch filter + live refresh"] -.-> A',
@@ -10067,7 +10505,7 @@ class ToolCatalog
                 'RULES: use the template headers exactly; LOOKUP columns (category, brand, unit, supplier, warranty_policy, etc.) must match names that already exist in this company — create the setup entities first or those rows fail; imports are company/branch scoped like everything else.',
                 'PRODUCTS import creates catalog rows (name, SKU, pricing, tax, tracking flags per the template columns); OPENING STOCK import seeds quantities/batches per branch in bulk — the same rules as the per-product opening stock form (expiry required for expiry-tracked items).',
                 'CUSTOMERS/SUPPLIERS imports create the party records — name, contacts, opening balance, credit limit, etc. per their templates.',
-                'ENDPOINTS: api/{products,customers,suppliers}/import-template (download), /import-preview (validate), /import (commit) — preview first, nothing writes until the final confirm.',
+                'ENDPOINTS: each list has an import-template download, an import-preview validation and the final import commit — preview first, nothing writes until the final confirm.',
             ],
             'key' => 'pos.products',
             'diagram' => 'flowchart TD\nA["download template"] --> B["fill rows - lookups must exist"]\nB --> C["upload ≤10MB csv/xlsx"]\nC --> D["preview + per-row validation"]\nD -->|"errors"| E["fix file - nothing written yet"]\nD -->|"clean"| F["import → created/error summary"]',
@@ -10086,8 +10524,8 @@ class ToolCatalog
                 'HOLD SALE: parks the ENTIRE cart (customer, lines, discounts, tax, price type) to the holds queue — the button’s badge shows the count. Resume restores everything and deletes the hold; deleting discards it. Holds are per-user parked sales — different from draft sales on the Sales page.',
                 'REGISTER INTEGRATION: the drawer bar — Open (float + note; one open register per user per location), Movements (PAY-IN/PAY-OUT with reason + contra account), History (your sessions), Close (count the drawer → variance vs expected cash). Cash sales, refunds, supplier and expense payouts all hit the expected-cash figure.',
                 'OFFLINE MODE: the terminal is the ONLY page that works offline — a snapshot (products, customers, tax rates, accounts, register) lives on the device; offline tenders are CASH only; sales queue in an outbox as OFF- refs and sync FIFO through the real controllers; offline holds are device-local. The header shows online status, snapshot age, and pending/failed sync counts.',
-                'LOCK SCREEN: the terminal can lock (password) between customers — the unlock verifies online via api/auth/verify-password and stores a hash for OFFLINE re-unlock. Branch switcher changes the working location (stock/batches re-scope). After a sale completes, the receipt modal prints (thermal or A4 per settings).',
-                'DATA PATH: api/sales/search-products (sellable products + FEFO batches), api/pos-holds/*, api/pos-registers/*, api/offline/sync — all company/branch scoped; offline queue replays through the same controllers with idempotency keys.',
+                'LOCK SCREEN: the terminal can lock (password) between customers — the unlock verifies your password online and stores a hash for OFFLINE re-unlock. Branch switcher changes the working location (stock/batches re-scope). After a sale completes, the receipt modal prints (thermal or A4 per settings).',
+                'DATA PATH: the terminal\'s own endpoints — sellable-products search, holds, registers and the offline sync — all company/branch scoped; the offline queue replays through the same controllers with idempotency keys.',
             ],
             'key' => 'pos.terminal',
             'diagram' => 'flowchart TD\nA["scan / click / search product"] --> B["cart line: qty, price, batch(FEFO), discount"]\nB --> C["totals: -line disc -invoice disc +order tax"]\nC --> D{"action"}\nD -->|"pay full"| E["method + account + change → sale + receipt"]\nD -->|"partial/none"| F["save as due → balance"]\nD -->|"park"| G["hold → resume later"]\nB -.30d expiry.-> H["amber warning at checkout"]\nI["open drawer → cash in/out"] -.-> E\nJ["offline: cash only → outbox → sync"] -.-> E',
@@ -10098,27 +10536,27 @@ class ToolCatalog
             'title' => 'Dead Stock report — idle inventory and tied-up cash',
             'steps' => [
                 'WHERE: POS Reports → Dead Stock tab. FILTERS: dead-after days (default 90), as-of date, branch, category, brand.',
-                'WHAT COUNTS AS DEAD (exact rule): the product has stock on hand AND either its last COMPLETED sale is at least `dead_after` days before the as-of date, OR it has never sold and has existed for the full dead period. Fast movers never appear; the threshold is adjustable.',
+                'WHAT COUNTS AS DEAD (exact rule): the product has stock on hand AND either its last completed sale is at least the dead-after number of days before the as-of date, OR it has never sold and has existed for the full dead period. Fast movers never appear; the threshold is adjustable.',
                 'AGING CLASSES: NEVER_SOLD = no completed sale ever (days idle measured from product creation); DEAD = idle ≥ threshold but < 180 days; CRITICAL = idle ≥ 180 days. The aging histogram buckets by days idle: 0-30 / 31-60 / 61-90 / 91-180 / 180+ plus a never-sold bucket.',
                 'PER-ITEM ROW: product, SKU, on-hand qty, last sale date, DAYS IDLE, qty sold in the last 12 months (so you see “it sells, just slowly” vs “it never sold”), stock value at cost and at retail.',
                 'KPIs: dead item count, dead qty, DEAD VALUE at cost and at retail, DEAD % OF INVENTORY = dead cost ÷ total inventory cost — the headline “how much of my capital is asleep”; never-sold count, critical count, average days idle.',
                 'WHAT TO DO WITH IT: the row set feeds write-off decisions (Stock Adjustment for expired/damaged), promotions for slow movers, and “stop reordering this” signals — cross-check against the Stock report’s on-hand and the Trending report’s LOST products.',
-                'DATA PATH: api/dead-stock-reports/{summary,charts,items,by-category,by-brand,by-branch} — stock rows with on-hand>0 joined against the last completed sale per product; items grid is searchable/sortable/exportable.',
+                'DATA PATH: the dead stock report endpoints — live stock rows with units on hand joined against the last completed sale per product; items grid is searchable/sortable/exportable.',
             ],
             'key' => 'pos.reports',
-            'diagram' => 'flowchart TD\nA["stock rows, on_hand>0"] --> B{"last completed sale"}\nB -->|"never sold"| C["days since created ≥ threshold → NEVER_SOLD"]\nB -->|"idle ≥ dead_after"| D["DEAD < 180d / CRITICAL ≥ 180d"]\nB -->|"recent"| E["not dead"]\nC & D --> F["qty + cost/retail value + % of inventory"]',
+            'diagram' => 'flowchart TD\nA["stock rows with units on hand"] --> B{"last completed sale"}\nB -->|"never sold"| C["days since created ≥ threshold → never-sold"]\nB -->|"idle ≥ threshold"| D["dead < 180d / critical ≥ 180d"]\nB -->|"recent"| E["not dead"]\nC & D --> F["qty + cost/retail value + % of inventory"]',
         ],
         [
             'match' => ['profit and loss', 'profit loss', 'p&l', 'p & l', 'pl report', 'income statement', 'net profit', 'net margin', 'operating expenses report', 'gross margin report', 'branch profit', 'profit report', 'earnings', 'opening stock value', 'closing stock value'],
             'title' => 'Profit & Loss report — revenue, COGS, expenses, net profit',
             'steps' => [
                 'WHERE: POS Reports → Profit & Loss tab. FILTERS: date range, branch. This is the POS-computed P&L (live queries), parallel to the Accounting module’s statement.',
-                'REVENUE BLOCK (in order): Gross Sales = Σ(qty × unit_price); Less: Sales Returns (net revenue of completed returns); Less: Sales Discounts (line + invoice); Add: Shipping income → REVENUE SUBTOTAL = net_revenue + shipping.',
-                'COGS BLOCK: COGS of sold items = Σ(qty × unit_cost); Add: purchase shipping; Less: purchase returns; Less: COGS of returned sale items; Add: INVENTORY WRITE-OFFS (posted SUBTRACT adjustments valued at batch cost → same 5400 treatment); Less: inventory additions (posted ADDs). GROSS PROFIT = revenue subtotal − total COGS.',
-                'OPERATING EXPENSES — CASH BASIS: only expenses with payments (PARTIALLY_PAID/PAID) count, summed by expense_date using amount_paid — an approved-but-unpaid expense does NOT reduce this P&L’s profit; grouped per expense category. Plus Salaries & Wages from payroll payslips.',
+                'REVENUE BLOCK (in order): Gross Sales = sum of (qty × selling price); Less: Sales Returns (net revenue of completed returns); Less: Sales Discounts (line + invoice); Add: Shipping income → REVENUE SUBTOTAL = net revenue + shipping.',
+                'COGS BLOCK: COGS of sold items = sum of (qty × cost); Add: purchase shipping; Less: purchase returns; Less: COGS of returned sale items; Add: INVENTORY WRITE-OFFS (posted subtract adjustments valued at batch cost → same 5400 treatment); Less: inventory additions (posted adds). GROSS PROFIT = revenue subtotal − total COGS.',
+                'OPERATING EXPENSES — CASH BASIS: only expenses with payments (part-paid/paid) count, summed by expense date using the amount actually paid — an approved-but-unpaid expense does NOT reduce this P&L’s profit; grouped per expense category. Plus Salaries & Wages from payroll payslips.',
                 'NET PROFIT = gross profit − total opex. Margins: gross margin = gross ÷ revenue subtotal; net margin = net ÷ revenue subtotal. Sales tax collected shown separately (not profit).',
                 'EXTRA ENDPOINTS: expense-breakdown (per-category totals + counts), BRANCH COMPARISON (same revenue/COGS/opex per accessible branch — which branch is profitable), STOCK VALUATION (opening stock = current qty − movements since range start; closing = current − movements after range end; valued at purchase cost and at sales value — falls back to opening-stock baseline when movements don’t reach far enough).',
-                'DATA PATH: api/profit-loss-reports/{summary,charts,expense-breakdown,branch-comparison,stock-valuation} — all live queries, company/branch scoped.',
+                'DATA PATH: the profit & loss report endpoints — all live queries, company/branch scoped.',
             ],
             'key' => 'pos.reports',
             'diagram' => 'flowchart TD\nA["gross - returns - discounts + shipping"] --> B["revenue subtotal"]\nC["sold COGS + ship - returns ± adjustments"] --> D["total COGS"]\nB & D --> E["gross profit"]\nF["paid expenses + payroll"] --> G["total opex"]\nE & G --> H["NET PROFIT"]\nE --> I["gross margin"]\nH --> J["net margin"]',
@@ -10133,7 +10571,7 @@ class ToolCatalog
                 'NET PAYABLE = output tax − input tax. Positive = you owe the authority; negative = credit position.',
                 'PER-RATE TABLE: every tax rate gets its own row (output, input, net) — order-level tax is bucketed under its own rate; rows with no resolved rate show as an untracked bucket; tax groups report under the group rate. Sorted by total activity.',
                 'HOW IT DIFFERS: Sales report tax = tax inside revenue figures; THIS report = the statutory liability view (sales minus returns minus reclaimable purchases).',
-                'DATA PATH: api/tax-reports?date_from&date_to&branch — live sums on sales/sale_items/sales_returns/purchase_orders/purchase_order_items, company/branch scoped.',
+                'DATA PATH: the tax report endpoint — live sums over sales and their line items, completed returns and purchase orders, company/branch scoped.',
             ],
             'key' => 'pos.reports',
             'diagram' => 'flowchart TD\nA["completed sales tax"] --> B["item + order tax"]\nC["completed returns tax"] --> D["subtract"]\nB & D --> E["OUTPUT tax"]\nF["received PO tax"] --> G["INPUT tax"]\nE & G --> H["NET payable"]\nE & G --> I["per-rate table"]',
@@ -10142,14 +10580,14 @@ class ToolCatalog
             'match' => ['register report', 'registry report', 'registers report', 'z report', 'x report', 'cash drawer report', 'till report', 'cash reconciliation', 'variance report', 'expected cash', 'closing cash', 'cash count', 'register session', 'drawer report', 'cash up', 'end of day report', 'cashier session', 'cash variance', 'drawer short', 'drawer is', 'till short', 'till is', 'cash over', 'cash short', 'drawer over', 'closing a register', 'close register', 'close my register', 'close the register', 'closing register'],
             'title' => 'Register report — sessions, expected cash, variance (Z-report)',
             'steps' => [
-                'WHERE: POS Reports → Registers tab (the register session history). FILTERS: date range (opened_at), branch, status, user (cashier). Reads the pos_registers table — the Z-report view of every till session.',
-                'PER-SESSION ROW: register ref, cashier, branch, opened/closed times, status OPEN/CLOSED, opening float, total cash sales, pay-ins, pay-outs, expected cash, counted cash (closing_cash_count), VARIANCE.',
-                'EXPECTED CASH FORMULA (exact): opening_float + cash received from sales (CASH/CASH_UNLINKED payments on live-status sales of that register) − cash refunds paid out + PAYIN movements − PAYOUT movements − cash purchase payouts − cash expense payouts. Everything that physically touched the drawer.',
+                'WHERE: POS Reports → Registers tab (the register session history). FILTERS: date range (the session\'s opened date), branch, status, cashier. The Z-report view of every till session.',
+                'PER-SESSION ROW: register ref, cashier, branch, opened/closed times, status open/closed, opening float, total cash sales, pay-ins, pay-outs, expected cash, counted cash (the closing count), VARIANCE.',
+                'EXPECTED CASH FORMULA (exact): opening float + cash received from sales (cash and unlinked-cash payments on live sales of that register) − cash refunds paid out + pay-in movements − pay-out movements − cash purchase payouts − cash expense payouts. Everything that physically touched the drawer.',
                 'VARIANCE = counted − expected, stored at close time. Positive = over, negative = short. A non-zero variance posts a cash-over/short journal at close — the flip to CLOSED, the journal and the audit write happen in ONE transaction (a journal failure can’t leave a closed register without a posting).',
                 'RULES: only the register’s owner can close it or add pay-in/pay-out movements; one open register per user per location; a second concurrent close is compare-and-set blocked.',
                 'KPIs: open/closed session counts, Σ float, Σ cash sales, Σ payins/payouts, and on closed sessions Σ expected, Σ counted, Σ variance — total over/short across all tills.',
                 'QUESTIONS IT ANSWERS: “why is the drawer short”, “which cashier has variances”, “what’s open right now”, “cash sales vs expected” — the movements (pay-ins/p-outs) explain non-sale cash in/out.',
-                'DATA PATH: api/pos-registers + api/pos-registers/summary — live register rows, company/branch scoped; open registers recompute expected cash live, closed ones show the stored figures.',
+                'DATA PATH: the register endpoints — live register rows, company/branch scoped; open registers recompute expected cash live, closed ones show the stored figures.',
             ],
             'key' => 'pos.reports',
             'diagram' => 'flowchart TD\nA["opening float"] --> B["+ cash sales - cash refunds"]\nB --> C["+ payins - payouts"]\nC --> D["- cash purchase payouts - expense payouts"]\nD --> E["EXPECTED CASH"]\nF["cashier counts drawer"] --> G["closing count"]\nE & G --> H["variance = counted - expected"]\nH --> I["over/short journal + close audit"]',
@@ -10158,129 +10596,131 @@ class ToolCatalog
             'match' => ['stock report', 'stock level', 'stock on hand', 'inventory report', 'stock valuation', 'inventory value', 'low stock', 'out of stock', 'overstock', 'reorder report', 'stock by branch', 'stock movement report', 'stock transfer report', 'how much stock', 'reserved stock', 'available stock', 'stock worth', 'inventory worth', 'shortfall', 'suggested order', 'need to reorder', 'to reorder', 'reorder level', 'reorder list'],
             'title' => 'Stock Report — levels, valuation, movements, low stock (precise)',
             'steps' => [
-                'WHERE: POS Reports → Stock tab. FILTERS: branch, category, brand, product, movement type, transfer status + date range. IMPORTANT: the DATE RANGE applies only to the movements and transfers data — the stock levels and values themselves are always the CURRENT point-in-time snapshot from master_product_stocks. There is no “stock as at a past date” on this page.',
-                'STOCK MATH: On Hand = Σ quantity per product; Reserved = Σ reserved_quantity (committed but not yet issued); Available = Σ available_quantity = on-hand − reserved. Branch is nullable — a NULL branch row is Head Office company stock.',
-                'STOCK STATUS CLASSIFICATION (exact rules): OUT_OF_STOCK = on_hand ≤ 0; LOW_STOCK = reorder_level > 0 AND on_hand ≤ reorder_level; OVERSTOCK = reorder_level > 0 AND on_hand > reorder_level × 2; otherwise IN_STOCK. A product with NO reorder level can never be LOW or OVERSTOCK.',
-                'VALUATION — the three lenses: Value(Cost) = on_hand × cost_price; Value(Retail) = on_hand × selling_price; Value(Wholesale) = on_hand × wholesale_price. Potential profit = on_hand × (price − cost_price), shown for both retail and wholesale. NOTE: valuation uses the product cost_price, the same basis the pages show — not a per-batch WAC roll-up.',
-                'KPIs: total products, total qty, reserved, available, all three valuations, both potential profits, LOW/OUT/OVER counts, movement totals (inflow/outflow/net = Σ signed quantity_delta), transfer count, transfers IN_TRANSIT, transfer qty.',
-                'LOW STOCK tab: products at/below reorder level (or ≤0) with SHORTFALL = reorder_level − on_hand (or reorder_quantity when empty) and SUGGESTED ORDER = max(reorder_quantity, shortfall) — the reorder shopping list, with supplier and all three valuations.',
-                'MOVEMENTS tab: every stock_movements row — date, movement type (opening stock, purchase receipt, sale, returns, adjustments, transfers), doc reference, party, batch, signed qty delta, resulting new qty, unit cost, branch, user. MOVEMENT TYPE distribution chart + inflow/outflow trend by period.',
-                'TRANSFERS tab: transfer #, dispatch/received dates, status, From → To (Head Office label for branch 0), item count, total qty, total value, carrier, created-by. Branch filter matches EITHER side of the transfer.',
-                'BREAKDOWNS: by-branch (products/qty/value + per-branch low-stock count), by-category, by-brand — each row carries qty, all three valuations and profit potential; the stock-status pie summarizes IN/LOW/OUT/OVER.',
-                'QUESTIONS IT ANSWERS: “how much is my stock worth” (three answers — at cost, at retail, at wholesale), “what do I need to reorder” (Low Stock tab + suggested order), “why did qty change” (Movements tab delta trail), “stock in transit between branches”, “overstocked items” (>2× reorder).',
-                'DATA PATH: api/stock-reports/{summary,charts,stock-levels,by-branch,by-category,by-brand,movements,transfers,low-stock,valuation-detail} — live queries on master_product_stocks + stock_movements + stock_transfers, company/branch scoped; every grid exports.',
+                'WHERE: POS Reports → Stock tab. FILTERS: branch, category, brand, product, movement type, transfer status + date range. IMPORTANT: the DATE RANGE applies only to the movements and transfers data — the stock levels and values themselves are always the CURRENT point-in-time snapshot. There is no “stock as at a past date” on this page.',
+                'STOCK MATH — in words: on-hand is the total units physically there per product; reserved is the portion already committed to open sales or transfers but not yet issued; available is what can actually be sold right now — whatever is physically there less what is already committed. A location-less stock row is Head Office company stock.',
+                'STOCK STATUS CLASSIFICATION (exact rules): out of stock when nothing is on hand; low when a reorder level is set and on-hand has reached or fallen below it; overstock when on-hand exceeds twice the reorder level; otherwise in stock. A product with NO reorder level can never be low or overstock.',
+                'VALUATION — the three lenses, in words: value at cost is what the units on hand cost you (the product\'s cost applied to every unit); at retail is what they would sell for at the selling price; at wholesale, at the wholesale price. Potential profit is how much the retail (or wholesale) value exceeds the cost value — shown for both lenses. NOTE: valuation uses the product\'s own prices, the same basis the pages show — not a per-batch weighted-average roll-up.',
+                'KPIs: total products, total units, reserved, available, all three valuations, both potential profits, low/out/over counts, movement totals (units in, units out, and the net change), transfer count, transfers still in transit, transferred units.',
+                'LOW STOCK tab: products at or below their reorder level (or at zero). The shortfall is how far below the reorder level the product sits — the full reorder quantity when nothing is on hand — and the suggested order is whichever is bigger: the product\'s reorder quantity or that shortfall. It is the reorder shopping list, with supplier and all three valuations.',
+                'MOVEMENTS tab: every stock-change event — date, type (opening stock, purchase receipt, sale, returns, adjustments, transfers), document reference, party, batch, signed change (+ inbound / − outbound), resulting balance, unit cost, branch, user. A movement-type distribution chart + inbound/outbound trend by period.',
+                'TRANSFERS tab: transfer #, dispatch/received dates, status, From → To (Head Office label for company-level), item count, total qty, total value, carrier, created-by. Branch filter matches EITHER side of the transfer.',
+                'BREAKDOWNS: by-branch (products/qty/value + per-branch low-stock count), by-category, by-brand — each row carries qty, all three valuations and profit potential; the stock-status pie summarizes in/low/out/over.',
+                'QUESTIONS IT ANSWERS: “how much is my stock worth” (three answers — at cost, at retail, at wholesale), “what do I need to reorder” (Low Stock tab + suggested order), “why did qty change” (Movements tab change trail), “stock in transit between branches”, “overstocked items” (over 2× reorder).',
+                'DATA PATH: the stock report endpoints — live queries on the live stock snapshot + the stock movement ledger + stock transfers, company/branch scoped; every grid exports.',
             ],
             'key' => 'pos.reports',
-            'diagram' => 'flowchart TD\nA["master_product_stocks (live snapshot)"] --> B["on_hand | reserved | available"]\nB --> C{"status vs reorder"}\nC -->|"≤0"| D["OUT_OF_STOCK"]\nC -->|"≤reorder"| E["LOW_STOCK"]\nC -->|">2×reorder"| F["OVERSTOCK"]\nC --> G["IN_STOCK"]\nB --> H["value = qty × cost/retail/wholesale"]\nI["movements (date-filtered)"] --> J["inflow/outflow/net + type pie"]\nK["transfers (date-filtered)"] --> L["IN_TRANSIT + qty + value"]',
+            'diagram' => 'flowchart TD\nA["live stock snapshot"] --> B["on-hand | reserved | available"]\nB --> C{"status vs reorder"}\nC -->|"nothing on hand"| D["out of stock"]\nC -->|"at/below reorder"| E["low"]\nC -->|"over 2x reorder"| F["overstock"]\nC --> G["in stock"]\nB --> H["units priced at cost / retail / wholesale"]\nI["movements (date-filtered)"] --> J["in / out / net + type pie"]\nK["transfers (date-filtered)"] --> L["in transit + qty + value"]',
         ],
         [
             'match' => ['product report', 'product overview', 'product 360', 'product summary report', 'product lifecycle', 'sold and purchased', 'product sales and stock', 'products report', 'per product summary', 'product doing', 'product overall'],
             'title' => 'Product Report — the 360° view per product',
             'steps' => [
                 'WHERE: POS Reports → Products tab. FILTERS: date range, branch, category, brand, product. It joins FOUR angles per product — catalog, sales, purchases, current stock.',
-                'KPIs: total/active products, products sold vs purchased (distinct), LOW_STOCK + OUT_OF_STOCK counts, qty sold / ordered / received, net revenue, COGS, gross profit, margin, total purchase cost (received basis), stock on hand, stock value at cost and retail.',
-                'BY-PRODUCT TABLE — the heart: per product shows cost/sell prices, ON-HAND + reorder + stock status (same ≤0 / ≤reorder / >2×reorder rules as the Stock report), qty sold + order count, qty ordered + received, net revenue, COGS, profit, margin, purchase cost, LAST SOLD and LAST PURCHASED dates — one row tells the whole story of an item.',
-                'CHARTS: sold/purchased trend by period, revenue category pie + brand pie, top-10 by revenue / qty / profit, and a stock-status distribution (IN/LOW/OUT/OVER).',
+                'KPIs: total/active products, products sold vs purchased (distinct), low + out-of-stock counts, qty sold / ordered / received, net revenue, COGS, gross profit, margin, total purchase cost (received basis), stock on hand, stock value at cost and retail.',
+                'BY-PRODUCT TABLE — the heart: per product shows cost/sell prices, on-hand + reorder + stock status (same ≤0 / ≤reorder / >2×reorder rules as the Stock report), qty sold + order count, qty ordered + received, net revenue, COGS, profit, margin, purchase cost, LAST SOLD and LAST PURCHASED dates — one row tells the whole story of an item.',
+                'CHARTS: sold/purchased trend by period, revenue category pie + brand pie, top-10 by revenue / qty / profit, and a stock-status distribution (in/low/out/over).',
                 'BREAKDOWNS: by category, by brand, by branch — each merges the sale + purchase + stock aggregates for that group.',
                 'MOVEMENTS + DETAILS tabs: the product’s stock-movement trail and a merged sale/purchase line history — invoice lines AND PO lines for the same product side by side.',
                 'HOW IT DIFFERS from neighbours: Product Sale report = sales-only profitability; Product Purchase report = buying-only received basis; THIS report = both plus live stock — the “how is this product doing overall” page.',
-                'DATA PATH: api/product-reports/{summary,charts,by-product,by-category,by-brand,by-branch,movements,details} — live queries on products + sale_items + purchase_order_items + master_product_stocks, company/branch scoped.',
+                'DATA PATH: the product report endpoints — live queries on products + their sold lines + purchase lines + current stock, company/branch scoped.',
             ],
             'key' => 'pos.reports',
-            'diagram' => 'flowchart TD\nA["products (filtered)"] --> B["sale_items: qty, revenue, profit"]\nA --> C["PO items: ordered, received, cost"]\nA --> D["stocks: on_hand, status, value"]\nB & C & D --> E["per-product 360 row"]\nE --> F["sold vs bought vs on-hand vs margin"]\nE --> G["last sold / last purchased"]',
+            'diagram' => 'flowchart TD\nA["products (filtered)"] --> B["sold lines: qty, revenue, profit"]\nA --> C["purchase lines: ordered, received, cost"]\nA --> D["stock: on-hand, status, value"]\nB & C & D --> E["per-product 360 row"]\nE --> F["sold vs bought vs on-hand vs margin"]\nE --> G["last sold / last purchased"]',
         ],
         [
             'match' => ['trending product', 'product trend', 'trend report', 'rising product', 'falling product', 'gainers and losers', 'top gainers', 'top losers', 'product velocity', 'units per day', 'selling faster', 'selling slower', 'sales momentum', 'compare periods', 'period comparison', 'new sellers', 'stopped selling', 'direction distribution', 'leading product', 'leading products'],
             'title' => 'Trending Products report — rising/falling items, velocity, period compare',
             'steps' => [
-                'WHERE: POS Reports → Trending Products tab. FILTERS: date range, branch, product, category, brand, direction filter, search. Only LIVE_STATUSES sales count.',
+                'WHERE: POS Reports → Trending Products tab. FILTERS: date range, branch, product, category, brand, direction filter, search. Only live sales count.',
                 'THE CORE IDEA — two equal windows: your selected date range is the CURRENT window; the report silently builds a PRIOR window of the same length immediately before it (default = last 30 days vs the 30 before that). Every figure compares current vs prior.',
-                'PER-PRODUCT ROW: qty_current vs qty_prior, qty_change, TREND % = (current − prior) ÷ prior × 100 (null when there was no prior baseline), VELOCITY = qty_current ÷ window days (units per day), revenue current vs prior (net of both discount layers), ON-HAND stock, last sale date.',
+                'PER-PRODUCT ROW: qty sold in the current window vs the prior window, the qty change, TREND % = (current − prior) ÷ prior × 100 (blank when there was no prior baseline), VELOCITY = current-window qty ÷ window days (units per day), revenue current vs prior (net of both discount layers), on-hand stock, last sale date.',
                 'DIRECTION CLASSIFICATION (25% threshold): NEW = sold now, zero before; LOST = sold before, zero now; RISING = up ≥25%; FALLING = down ≥25%; STABLE = within ±25%. The direction filter and the direction pie use exactly these rules.',
                 'KPIs: products tracked, counts per direction (rising/falling/stable/new/lost), total qty current vs prior, OVERALL change %, top gainer by absolute qty change, and both window date ranges.',
                 'CHARTS: direction-distribution pie, top-10 GAINERS and top-10 LOSERS bar charts (by absolute qty change), and a velocity trend — per-product qty by period (daily→yearly) so you see the shape of the climb or slide, not just the totals.',
-                'QUESTIONS IT ANSWERS: “what’s selling faster this month”, “which products stopped selling” (LOST + old last_sale_date), “new products taking off” (NEW), “reorder candidates” (rising velocity + low on_hand).',
-                'DATA PATH: api/product-trend-reports/{summary,charts,items,by-category,by-brand} — one aggregate query over sales×sale_items with CASE-split current/prior windows, stock joined from master stock, company/branch scoped; items grid is searchable/sortable and exports.',
+                'QUESTIONS IT ANSWERS: “what’s selling faster this month”, “which products stopped selling” (LOST + an old last-sold date), “new products taking off” (NEW), “reorder candidates” (rising velocity + low on-hand).',
+                'DATA PATH: the product trend report endpoints — one aggregate pass over live sales split into current vs prior windows, joined to current stock, company/branch scoped; items grid is searchable/sortable and exports.',
             ],
             'key' => 'pos.reports',
-            'diagram' => 'flowchart TD\nA["date range = current window"] --> B["prior window = same length before"]\nB --> C["CASE-split: qty/rev current vs prior"]\nC --> D{"direction"}\nD -->|"0→qty"| E["NEW"]\nD -->|"qty→0"| F["LOST"]\nD -->|"≥+25%"| G["RISING"]\nD -->|"≤−25%"| H["FALLING"]\nD -->|"±25%"| I["STABLE"]\nC --> J["velocity = qty/days + on_hand"]\nE & F & G & H & I --> K["counts + gainers/losers + trend chart"]',
+            'diagram' => 'flowchart TD\nA["date range = current window"] --> B["prior window = same length before"]\nB --> C["qty/revenue split: current vs prior"]\nC --> D{"direction"}\nD -->|"0→qty"| E["NEW"]\nD -->|"qty→0"| F["LOST"]\nD -->|"≥+25%"| G["RISING"]\nD -->|"≤−25%"| H["FALLING"]\nD -->|"±25%"| I["STABLE"]\nC --> J["velocity = qty/days + on-hand"]\nE & F & G & H & I --> K["counts + gainers/losers + trend chart"]',
         ],
         [
             'match' => ['product purchase', 'purchased products', 'products purchased', 'purchase by product', 'product purchase report', 'what did we buy', 'buying by product', 'supplier product report', 'ordered vs received', 'receive rate', 'pending deliveries', 'awaiting stock', 'last purchased', 'product buying', 'purchases per product'],
             'title' => 'Product Purchase report — per-product buying, received basis',
             'steps' => [
-                'WHERE: POS Reports → Product Purchases tab. FILTERS: order-date range, branch, PO status, supplier, product, category, brand. Reads purchase_order_items through their PO — and ONLY lines with received_qty > 0 (received-basis, like the Purchases Report).',
-                'KPIs: Total Ordered Qty = Σ ordered_qty; Total Received Qty = Σ received_qty; Pending Qty = ordered − received; RECEIVED % = received ÷ ordered × 100 (fulfilment rate); Avg Unit Cost = gross cost ÷ ordered qty; Net Cost and Total Cost after prorated discounts and tax.',
-                'THE PRORATION: every money figure (gross cost, line+invoice discounts, tax, net cost, line total) is scaled by min(1, received_qty ÷ ordered_qty) — a half-received PO line contributes half its money. Undelivered quantities never inflate spend.',
+                'WHERE: POS Reports → Product Purchases tab. FILTERS: order-date range, branch, PO status, supplier, product, category, brand. It reads the PO lines — and ONLY lines with something received (received-basis, like the Purchases Report).',
+                'KPIs: Total Ordered Qty = sum of ordered units; Total Received Qty = sum of received units; Pending Qty = ordered − received; RECEIVED % = received ÷ ordered × 100 (fulfilment rate); Avg Unit Cost = gross cost ÷ ordered qty; Net Cost and Total Cost after prorated discounts and tax.',
+                'THE PRORATION: every money figure (gross cost, line+invoice discounts, tax, net cost, line total) is scaled by min(1, received ÷ ordered) — a half-received PO line contributes half its money. Undelivered quantities never inflate spend.',
                 'CHARTS: spend trend by period, received vs ordered quantities trend, top-10 products by cost / by ordered qty / by PENDING qty — the pending chart is the “still waiting for stock” answer.',
                 'BREAKDOWN TABS: by product — ordered, received, RECV %, PO count, avg unit cost, discounts, total cost, LAST PURCHASED AT; plus by-category, by-brand, by-supplier and by-branch rollups (products + qty + cost each).',
                 'DETAILS grid: per PO line — PO reference, supplier, product + SKU, ordered vs received qty, recv %, prorated discount/tax/line total, PO status.',
                 'QUESTIONS IT ANSWERS: “what are we actually buying”, “which supplier’s goods arrive incomplete” (low recv % by supplier), “stock still on the way” (pending qty), “what we paid per product on average”, “when we last bought an item”.',
-                'DATA PATH: api/product-purchase-reports/{summary,charts,by-product,by-category,by-brand,by-supplier,by-branch,details} — live queries on purchase_order_items + POs, received_qty>0 only, company/branch scoped; export same filters.',
+                'DATA PATH: the product purchase report endpoints — live queries on PO lines (lines with received quantity only), company/branch scoped; export uses the same filters.',
             ],
             'key' => 'pos.reports',
-            'diagram' => 'flowchart TD\nA["filters: date, branch, status, supplier…"] --> B["PO items, received_qty>0"]\nB --> C["ordered vs received → recv % + pending"]\nB --> D["money × min(1, recv/ordered)"]\nD --> E["net cost, tax, discounts prorated"]\nB --> F["top-10 by cost / ordered / pending"]\nB --> G["by-product/cat/brand/supplier/branch"]',
+            'diagram' => 'flowchart TD\nA["filters: date, branch, status, supplier…"] --> B["PO lines with received qty"]\nB --> C["ordered vs received → recv % + pending"]\nB --> D["money × min(1, recv/ordered)"]\nD --> E["net cost, tax, discounts prorated"]\nB --> F["top-10 by cost / ordered / pending"]\nB --> G["by-product/cat/brand/supplier/branch"]',
         ],
         [
             'match' => ['product sale', 'product performance', 'best selling', 'top selling', 'best sellers', 'products by revenue', 'products by quantity', 'product profitability', 'product margin', 'profit per product', 'which product sells', 'most profitable product', 'product sold', 'items sold report', 'slow moving', 'last sold', 'lost money', 'losing money', 'loss making'],
             'title' => 'Product Sale Report — per-product sales, profit and margin',
             'steps' => [
-                'WHERE: POS Reports → Product Sales tab. FILTERS: sale_date range, branch, status, customer, category, brand — applied on sale_items through the sale join. Default scope: LIVE_STATUSES only (COMPLETED + returned variants); drafts/cancelled excluded unless a status filter is picked.',
-                'KPIs (one pass over filtered sale_items): Total Line Items; Products Sold = COUNT(DISTINCT product_id); Total Orders = COUNT(DISTINCT sale_id); Qty Sold = Σ quantity; Gross Sales = Σ(qty × unit_price); Total Discounts = Σ(line discount + invoice-discount share); NET REVENUE = Σ(net_base − invoice-discount share) — after both discount layers, pre-tax; Total Cost (COGS) = Σ(qty × unit_cost); Total Tax = Σ tax_amount; GROSS PROFIT = net_revenue − COGS; MARGIN = profit ÷ net_revenue × 100; Avg Selling Price = gross_sales ÷ qty.',
-                'CHARTS: revenue by category pie and by brand pie (Uncategorized / No Brand buckets included), three top-10 lists — top products by REVENUE, by QUANTITY, by PROFIT (they can differ: high-volume cheap items vs high-margin slow ones) — and a net_revenue + COGS + qty trend grouped daily/weekly/monthly/yearly.',
-                'BREAKDOWN TABS: by product — the core table: qty sold, DISTINCT order count (how many invoices contained it), avg sell price, gross, discounts, net revenue, COGS, gross profit, margin %, and LAST SOLD AT (staleness — “when did this last move”); plus by-category, by-brand and by-branch rollups.',
-                'DETAILS grid: per sold line — invoice no, date, product + SKU + category, branch, customer (Walk-in when anonymous), qty, unit price, line discount, invoice-discount share, line total, per-line PROFIT = (net_base − invoice-discount share) − qty × unit_cost and per-line MARGIN — invoice-level profitability.',
-                'QUESTIONS IT ANSWERS: “best seller by qty vs by profit”, “which products lost money” (negative margin rows), “dead stock that hasn’t sold” (last_sold_at old or absent — cross-check Stock report for on-hand), “what a product earned after discounts”.',
-                'DATA PATH: api/product-sale-reports/{summary,charts,by-product,by-category,by-brand,by-branch,details} — live queries on sale_items joined to sales/products/categories/brands, company/branch scoped, real-time; export uses the same filters.',
+                'WHERE: POS Reports → Product Sales tab. FILTERS: sale-date range, branch, status, customer, category, brand — applied on the sold lines. Default scope: live sales only (completed + returned variants); drafts/cancelled excluded unless a status filter is picked.',
+                'KPIs (one pass over the filtered sold lines): Total Line Items; Products Sold = distinct products; Total Orders = distinct invoices; Qty Sold = sum of units; Gross Sales = sum of (qty × selling price); Total Discounts = sum of (line discount + each line\'s share of the invoice-level discount); NET REVENUE = line totals after both discount layers, pre-tax; Total Cost (COGS) = sum of (qty × cost); Total Tax = sum of line tax; GROSS PROFIT = net revenue − COGS; MARGIN = profit ÷ net revenue × 100; Avg Selling Price = gross sales ÷ qty.',
+                'CHARTS: revenue by category pie and by brand pie (Uncategorized / No Brand buckets included), three top-10 lists — top products by REVENUE, by QUANTITY, by PROFIT (they can differ: high-volume cheap items vs high-margin slow ones) — and a net revenue + COGS + qty trend grouped daily/weekly/monthly/yearly.',
+                'BREAKDOWN TABS: by product — the core table: qty sold, distinct order count (how many invoices contained it), avg sell price, gross, discounts, net revenue, COGS, gross profit, margin %, and LAST SOLD AT (staleness — “when did this last move”); plus by-category, by-brand and by-branch rollups.',
+                'DETAILS grid: per sold line — invoice no, date, product + SKU + category, branch, customer (Walk-in when anonymous), qty, unit price, line discount, invoice-discount share, line total, per-line PROFIT = (line total − invoice-discount share) − qty × cost and per-line MARGIN — invoice-level profitability.',
+                'QUESTIONS IT ANSWERS: “best seller by qty vs by profit”, “which products lost money” (negative margin rows), “dead stock that hasn’t sold” (last-sold date old or absent — cross-check Stock report for on-hand), “what a product earned after discounts”.',
+                'DATA PATH: the product sale report endpoints — live queries on sold lines joined to their invoices/products/categories/brands, company/branch scoped, real-time; export uses the same filters.',
             ],
             'key' => 'pos.reports',
-            'diagram' => 'flowchart TD\nA["filters: date, branch, status, cat/brand/customer"] --> B["sale_items (live sales only)"]\nB --> C["qty, gross=Σ(qty×price), discounts"]\nB --> D["net_rev = Σ(net_base - inv disc share)"]\nD --> E["profit = net_rev - Σ(qty×cost)"]\nE --> F["margin = profit/net_rev %"]\nB --> G["top-10 by revenue / qty / profit"]\nB --> H["by-product (incl last_sold) / cat / brand / branch"]',
+            'diagram' => 'flowchart TD\nA["filters: date, branch, status, cat/brand/customer"] --> B["sold lines (live sales only)"]\nB --> C["qty, gross = qty×price, discounts"]\nB --> D["net revenue = line total − invoice-discount share"]\nD --> E["profit = net revenue − qty×cost"]\nE --> F["margin = profit/net revenue %"]\nB --> G["top-10 by revenue / qty / profit"]\nB --> H["by-product (incl last sold) / cat / brand / branch"]',
         ],
         [
             'match' => ['sales report', 'sale report', 'gross profit', 'profit margin', 'net revenue', 'gross revenue', 'average sale', 'avg sale', 'sales by product', 'sales by customer', 'sales by branch', 'sales by category', 'sales by brand', 'sales by payment method', 'sales by sales person', 'sales trend', 'sales chart', 'report page', 'sales report page', 'revenue report', 'total collected', 'total outstanding'],
             'title' => 'Sales Report page — every figure, formula and filter',
             'steps' => [
-                'WHERE: POS Reports → Sales tab. FILTERS: date range (sale_date), branch, status, payment status, product, category, brand, customer, sales person — every card, chart and table respects them. Default scope: only live sales (COMPLETED/PARTIALLY_RETURNED/FULLY_RETURNED — drafts and cancelled are excluded unless you pick a status).',
-                'KPI CARDS (all computed in one query over the filtered sales): Total Sales = COUNT(invoices); Total Revenue = Σ grand_total; Total Collected = Σ amount_paid; Total Outstanding = Σ balance_due; Total Discount = Σ(line discounts + invoice discount); Total Tax = Σ(tax_total + order_tax); Total Shipping = Σ shipping_charges; Average Sale = AVG(grand_total).',
-                'PROFIT BLOCK — the formulas people ask about: gross_revenue = Σ(qty × unit_price) over sale items; net_revenue = Σ(net_base − invoice-discount share) — revenue after both discount layers, before tax; cogs = Σ(qty × unit_cost) — cost of what sold; gross_profit = net_revenue − cogs; margin = gross_profit ÷ net_revenue × 100.',
-                'RETURNS are netted out: the report separately sums COMPLETED sales returns — returns_gross, returns_net, returns_cogs, return count — so profit figures are net of returned goods and their released discount share.',
-                'CHARTS: revenue/collected/COGS/profit trend grouped daily, weekly, monthly or yearly (group_by); status pie and payment-status pie; top customers and top products ranked by revenue.',
-                'BREAKDOWN TABS — each is its own endpoint over the same filters: by product, by category, by brand, by customer, by branch, by payment method, by sales person — each row carries count, revenue, collected, outstanding, COGS and profit; the Details tab is the invoice-level list with export.',
-                'HOW THE DATA IS PULLED: api/sales-reports/summary + /charts + /by-* + /details — all live queries on the sales/sale_items/sales_returns tables, company and branch scoped; nothing is pre-aggregated or cached, so the figures are real-time. Export uses the same filtered queries.',
+                'WHERE: POS Reports → Sales tab. FILTERS: date range (the sale date), branch, status, payment status, product, category, brand, customer, sales person — every card, chart and table respects them. Default scope: only live sales (completed and returned ones — drafts and cancelled are excluded unless you pick a status).',
+                'KPI CARDS (all computed in one query over the filtered sales): Total Sales = invoice count; Total Revenue = sum of invoice totals; Total Collected = sum of payments; Total Outstanding = sum of unpaid balances; Total Discount = line discounts + invoice discount; Total Tax = line tax + order tax; Total Shipping = shipping charges; Average Sale = revenue ÷ invoices.',
+                'PROFIT BLOCK — the formulas people ask about: gross revenue = sum of (qty × selling price) over the sold lines; net revenue = line totals minus each line\'s share of the invoice-level discount — revenue after both discount layers, before tax; COGS = sum of (qty × cost) — cost of what sold; gross profit = net revenue − COGS; margin = gross profit ÷ net revenue × 100.',
+                'RETURNS are netted out: the report separately sums completed sales returns — their gross, net and cost, plus the return count — so profit figures are net of returned goods and their released discount share.',
+                'CHARTS: the trend line chart plots FOUR series — Revenue, Collected, COGS, Gross Profit — grouped daily, weekly, monthly or yearly (no dates = the current full year Jan–Dec, every period present on the axis, quiet periods = 0 not a gap). Two pies: sales count by status, sales count by payment status. Two bar lists: top 5 customers by revenue (Walk-in folds all anonymous sales together), top 5 products by QUANTITY sold.',
+                'BREAKDOWN TABS — each is its own view over the same filters: by customer (revenue is net of completed returns; a sale with several payments still counts once), by sales person, by branch (adds net revenue, COGS, gross profit, margin per branch), by payment method (counts individual payments not invoices — a sale paid part cash part card appears under both; amounts are additionally filtered by the payment date), by product, by category and by brand (item-level: qty, avg sell price = gross sales ÷ qty, gross sales, discounts, net revenue, COGS, profit, margin). The Details tab is the invoice-level list — invoice no, date, customer, sales person, branch, status, payment status, total discount (line + invoice), total, paid, balance — sortable, paginated, exportable.',
+                'FILTER SEMANTICS the page applies: status defaults to live sales only; the payment-status filter offers paid/part-paid/unpaid; the payment-method filter matches sales having at least one payment with that method; category/brand scope a sale in when ANY line item is that product type — the sale-level KPIs count the whole invoice while item-level aggregates (profit/product tabs) count only the matching items.',
+                'HOW THE DATA IS PULLED: the sales report endpoints — all live queries on the invoices, their lines and completed returns, company and branch scoped; nothing is pre-aggregated or cached, so the figures are real-time. Export uses the same filtered queries.',
             ],
             'key' => 'pos.reports',
-            'diagram' => 'flowchart TD\nA["filters: date, branch, status, product…"] --> B["sales + items + returns, scoped"]\nB --> C["KPIs: count, grand_total, paid, due"]\nB --> D["net_revenue = Σ(net_base - inv disc share)"]\nD --> E["gross_profit = net - Σ(qty×cost)"]\nE --> F["margin = profit/net %"]\nB --> G["trend daily/weekly/monthly + pies + top lists"]\nB --> H["by-product/customer/branch/method/person tabs"]',
+            'diagram' => 'flowchart TD\nA["filters: date, branch, status, product…"] --> B["invoices + lines + returns, scoped"]\nB --> C["KPIs: count, totals, paid, due"]\nB --> D["net revenue = line totals − invoice-discount shares"]\nD --> E["gross profit = net − qty×cost"]\nE --> F["margin = profit/net %"]\nB --> G["trend daily/weekly/monthly + pies + top lists"]\nB --> H["by-product/customer/branch/method/person tabs"]',
         ],
         [
             'match' => ['purchases report', 'purchase report', 'purchase spend', 'total spent', 'purchases by supplier', 'purchases by branch', 'purchases by product', 'purchases by buyer', 'purchase trend', 'received vs ordered', 'ordered qty', 'received qty', 'purchase report page', 'spend report', 'net cost', 'purchase outstanding', 'supplier spend'],
             'title' => 'Purchases Report page — every figure, formula and filter',
             'steps' => [
-                'WHERE: POS Reports → Purchases tab. FILTERS: date range (order_date), branch, status, payment status, supplier, product, buyer — everything respects them.',
-                'THE KEY IDEA — received-basis reporting: figures count only stock that actually ARRIVED. Each line is prorated by received_qty ÷ ordered_qty, so a half-received PO contributes half its value — ordered-but-not-received quantities never inflate spend.',
-                'KPI CARDS: Total POs (filtered count); Total Spent = Σ received_grand_total across POs (received share of the grand total); Total Paid = Σ payments against them; Total Outstanding = Σ received_balance_due; Total Discount = Σ(line + invoice discounts); Total Tax = Σ(tax_total + order_tax); Total Shipping = Σ shipping; Average PO = spent ÷ PO count.',
-                'LINE-ITEM MATH: gross_cost = Σ(ordered_qty × unit_cost × received ratio); line_discounts and net_cost prorated the same way; total_ordered_qty vs total_received_qty show fulfilment.',
-                'CHARTS: spend/paid/net-cost/outstanding trend by period (order_date, daily→yearly); PO status pie (PENDING→ORDERED→PARTIALLY/FULLY_RECEIVED→CANCELLED); payment-status pie; top suppliers and top purchased products.',
+                'WHERE: POS Reports → Purchases tab. FILTERS: date range (the order date), branch, status, payment status, supplier, product, buyer — everything respects them.',
+                'THE KEY IDEA — received-basis reporting: figures count only stock that actually ARRIVED. Each line is prorated by received ÷ ordered, so a half-received PO contributes half its value — ordered-but-not-received quantities never inflate spend.',
+                'KPI CARDS: Total POs (filtered count — remember, only POs with received goods appear); Total Spent = sum of each PO\'s received share of its total; Total Paid = sum of payments against them; Total Outstanding = what\'s still owed on the received value; Total Discount = line + invoice discounts; Total Tax = line tax + order tax; Total Shipping; Average PO = spent ÷ PO count.',
+                'LINE-ITEM MATH: gross cost = sum of (ordered qty × cost × received ratio); line discounts and net cost prorated the same way; ordered vs received totals show fulfilment; fulfilment rate = received ÷ ordered × 100.',
+                'PAYMENT STATUS is measured against the RECEIVED value, not the ordered total: unpaid (nothing paid), part-paid (some paid but less than the received value), paid (paid ≥ received value). So a fully-paid PO can still read part-paid if more stock arrived after the last payment — and an unpaid-but-unreceived order does not even appear.',
+                'CHARTS: spend/paid/net-cost/outstanding trend by period (order date, daily→yearly); PO status pie (draft → ordered → partly/fully received → cancelled); payment-status pie; top suppliers and top purchased products.',
                 'BREAKDOWN TABS: by supplier, by branch, by payment method, by product, by buyer — each with PO count and total spend on the received basis; the Details tab lists the individual orders.',
-                'HOW THE DATA IS PULLED: api/purchase-reports/summary + /charts + /by-* + /details — live queries on purchase_orders + purchase_order_items (received_qty > 0 only), company/branch scoped, real-time, export uses the same queries.',
+                'HOW THE DATA IS PULLED: the purchases report endpoints — live queries on the POs and their lines (lines with received goods only), company/branch scoped, real-time, export uses the same queries.',
             ],
             'key' => 'pos.reports',
-            'diagram' => 'flowchart TD\nA["filters: date, branch, status, supplier…"] --> B["POs + items, received_qty>0"]\nB --> C["spend = Σ received share of grand_total"]\nB --> D["paid + outstanding on received basis"]\nB --> E["proration: line × (received_qty/ordered_qty)"]\nB --> F["trend + status pies + top suppliers/products"]\nB --> G["by-supplier/branch/method/product/buyer tabs"]',
+            'diagram' => 'flowchart TD\nA["filters: date, branch, status, supplier…"] --> B["POs + lines with received goods"]\nB --> C["spend = received share of each PO total"]\nB --> D["paid + outstanding on received basis"]\nB --> E["proration: line × (received ÷ ordered)"]\nB --> F["trend + status pies + top suppliers/products"]\nB --> G["by-supplier/branch/method/product/buyer tabs"]',
         ],
         [
             'match' => ['adjustment report', 'adjustments report', 'stock adjustment report', 'write off report', 'shrinkage report', 'adjustments by reason', 'adjustment by branch', 'adjustment history report', 'damaged stock report', 'stock loss report', 'corrections report', 'who adjusted stock', 'stock adjusted report', 'adjustment trend'],
             'title' => 'Adjustment Report — every figure, bucket and filter',
             'steps' => [
-                'WHERE: POS Reports → Adjustments tab. FILTERS: adjustment_date range, branch, status (draft/posted/cancelled), reason — applied on stock_adjustment_items joined to their headers, so every figure is line-level.',
-                'KPIs: Total Line Items = COUNT(item rows); Total Adjustments = COUNT(DISTINCT header); Products Affected = COUNT(DISTINCT product); Total Added Qty = Σ qty where direction=ADD; Total Removed Qty = Σ qty where direction=SUBTRACT; plus header status counts — draft / posted / cancelled.',
-                'IMPORTANT — this report is QUANTITY-based, not money: it counts units added/removed, it does not show adjustment value. The financial value of write-offs lives in Accounting → the 5400 Inventory Adjustments account (each posted adjustment journals Dr/Cr 1200 Inventory ↔ 5400). If asked “what did write-offs cost”, explain both views.',
-                'CHARTS: reason distribution pie (DAMAGED/EXPIRED/FOUND/SHRINKAGE/INTERNAL_USE/CORRECTION counts), direction split (Added vs Removed qty), top products by adjusted qty, and an adjustment-count trend grouped daily/weekly/monthly/yearly.',
+                'WHERE: POS Reports → Adjustments tab. FILTERS: date range (the adjustment date), branch, status (draft/posted/cancelled), reason — applied on the adjustment lines joined to their documents, so every figure is line-level.',
+                'KPIs: Total Line Items = the filtered line count; Total Adjustments = distinct adjustment documents; Products Affected = distinct products; Total Added Qty = sum of units on add lines; Total Removed Qty = sum of units on subtract lines; plus document status counts — draft / posted / cancelled.',
+                'IMPORTANT — this report is QUANTITY-based, not money: it counts units added/removed, it does not show adjustment value. The financial value of write-offs lives in Accounting → the 5400 Inventory Adjustments account (each posted adjustment journals Inventory ↔ 5400). If asked “what did write-offs cost”, explain both views.',
+                'CHARTS: reason distribution pie (damaged/expired/found/shrinkage/internal-use/correction counts), direction split (Added vs Removed qty), top products by adjusted qty, and an adjustment-count trend grouped daily/weekly/monthly/yearly.',
                 'BREAKDOWNS: by reason (line count, added qty, removed qty, NET qty = added − removed), by branch (adjustment count + added/removed per branch — which branch is bleeding stock), by product.',
-                'DETAILS grid: per line — adjustment reference no, date, branch, product + SKU, batch, direction, reason, CURRENT qty (before), adjusted qty, NEW qty (after), header status, created-by, notes. The current→new columns are the before/after trail; created-by answers “who adjusted it”.',
-                'READ IT RIGHT: draft and cancelled headers still appear unless status-filtered — only POSTED adjustments actually changed stock (and journaled to accounting). Net qty negative in a branch = net shrinkage there.',
-                'DATA PATH: api/adjustment-reports/{summary,charts,by-reason,by-branch,by-product,details} — live queries on stock_adjustment_items + headers, company/branch scoped; export uses the same filtered query.',
+                'DETAILS grid: per line — adjustment reference no, date, branch, product + SKU, batch, direction, reason, CURRENT qty (before), adjusted qty, NEW qty (after), document status, created-by, notes. The current→new columns are the before/after trail; created-by answers “who adjusted it”.',
+                'READ IT RIGHT: draft and cancelled documents still appear unless status-filtered — only POSTED adjustments actually changed stock (and journaled to accounting). Net qty negative in a branch = net shrinkage there.',
+                'DATA PATH: the adjustment report endpoints — live queries on the adjustment lines and their documents, company/branch scoped; export uses the same filtered query.',
             ],
             'key' => 'pos.reports',
-            'diagram' => 'flowchart TD\nA["filters: date, branch, status, reason"] --> B["adjustment items + headers"]\nB --> C["line count + distinct adjustments/products"]\nB --> D{"direction"}\nD -->|ADD| E["added qty"]\nD -->|SUBTRACT| F["removed qty"]\nE & F --> G["net qty = added - removed"]\nB --> H["reason pie + trend + top products"]\nB --> I["by-reason / by-branch / by-product tabs"]\nG -.money view.-> J["Accounting: 5400 Inventory Adjustments"]',
+            'diagram' => 'flowchart TD\nA["filters: date, branch, status, reason"] --> B["adjustment lines + documents"]\nB --> C["line count + distinct adjustments/products"]\nB --> D{"direction"}\nD -->|add| E["added qty"]\nD -->|subtract| F["removed qty"]\nE & F --> G["net qty = added - removed"]\nB --> H["reason pie + trend + top products"]\nB --> I["by-reason / by-branch / by-product tabs"]\nG -.money view.-> J["Accounting: 5400 Inventory Adjustments"]',
         ],
         [
             'match' => ['customer report', 'customers report', 'top customers', 'credit analysis', 'credit utilization', 'customers by branch', 'customers by type', 'customer statement', 'customer transactions', 'download customer ledger', 'customer ledger pdf', 'customer report page', 'over credit limit'],
@@ -10292,7 +10732,7 @@ class ToolCatalog
                 'BREAKDOWNS: Top Customers (revenue, paid, outstanding, credit limit + utilization), by Branch, by Type — plus the Credit Analysis table (every customer with outstanding, their limit and utilization — over-limit rows stand out) and the Details grid (each customer with their totals).',
                 'PER-CUSTOMER DRILL: open a customer → Transactions (every invoice, payment with method/reference/collector, completed returns, deposits and credit movements) → Ledger view with opening balance → entries → closing balance, totals, advance (credit) balance and balance due.',
                 'DOWNLOADABLE LEDGER: ask me “download the ledger for <name>” and I generate the PDF link directly — same ledger, printable, with company branding. Or use the Print/PDF on the ledger view.',
-                'DATA PATH: api/customer-reports/{summary,charts,credit-analysis,by-top,by-branch,by-type,details,transactions,ledger} + /ledger/pdf — live queries on customers + sales + sale_payments + sales_returns + credit transactions, company/branch scoped.',
+                'DATA PATH: the customer report endpoints — live queries on customers, their sales, payments, completed returns and credit movements, company/branch scoped; the ledger also has a printable PDF.',
             ],
             'key' => 'pos.reports',
             'diagram' => 'flowchart TD\nA["customers + sales + payments + returns + credit"] --> B["KPIs: count, revenue, outstanding, utilization %"]\nA --> C["trend + type pie + top + branch"]\nA --> D["credit analysis: outstanding vs limit"]\nE["one customer"] --> F["transactions: invoices, payments, returns, deposits"]\nF --> G["ledger: opening -> entries -> closing"]\nG --> H["downloadable PDF"]',
@@ -10307,7 +10747,7 @@ class ToolCatalog
                 'BREAKDOWNS: Top Suppliers (spend, paid, outstanding), by Branch, by Type — plus the Payment Analysis table (what you owe each supplier and payment behaviour) and the Details grid.',
                 'PER-SUPPLIER DRILL: open a supplier → Transactions (every received purchase, every payment with method/reference, purchase returns) → Ledger view: opening balance → entries → closing balance with what you still owe.',
                 'DOWNLOADABLE LEDGER: ask me “download the ledger for <name>” and I generate the printable PDF link — or use the PDF button on the ledger view.',
-                'DATA PATH: api/supplier-reports/{summary,charts,payment-analysis,by-top,by-branch,by-type,details,transactions,ledger} + /ledger/pdf — live queries on suppliers + purchase_orders + purchase_payments + returns (received metrics), company/branch scoped.',
+                'DATA PATH: the supplier report endpoints — live queries on suppliers, their POs (received metrics), payments and returns, company/branch scoped; the ledger also has a printable PDF.',
             ],
             'key' => 'pos.reports',
             'diagram' => 'flowchart TD\nA["suppliers + POs + payments + returns"] --> B["KPIs: count, spend, outstanding"]\nA --> C["trend + type pie + top + branch"]\nA --> D["payment analysis"]\nE["one supplier"] --> F["transactions: purchases, payments, returns"]\nF --> G["ledger: opening -> entries -> closing"]\nG --> H["downloadable PDF"]',
@@ -10318,25 +10758,25 @@ class ToolCatalog
             'title' => 'Customers — creation, fields, credit, ledger and audit',
             'steps' => [
                 'CREATE: POS → Customers → New Customer (or inline from the sale form). Code auto-generates (CUST-…). Every field:',
-                'name (required) — display name used on invoices/receipts. type — individual or business (business unlocks the company-identity fields). email + phone + alt_phone — contact + notification targets. tax_number / registration_number — printed on documents for business customers. address, city, state, postal_code, country — billing identity.',
-                'opening_balance — what the customer already owed you on day one (migrated balance; seeds the ledger opening). credit_limit — max outstanding allowed; sales that push balance_due past it are flagged/blocked, and the customer report shows utilization %. payment_terms — free-text terms like “Net 30”. notes — internal. is_active — inactive customers vanish from pickers but keep history. notification_opt_out — excludes them from Send Notification campaigns. branch — the home location (or company-wide).',
+                'name (required) — display name used on invoices/receipts. type — individual or business (business unlocks the company-identity fields). email + phone + alt phone — contact + notification targets. tax number / registration number — printed on documents for business customers. address, city, state, postal code, country — billing identity.',
+                'opening balance — what the customer already owed you on day one (migrated balance; seeds the ledger opening). credit limit — max outstanding allowed; sales that push the balance past it are flagged/blocked, and the customer report shows utilization %. payment terms — free-text terms like “Net 30”. notes — internal. active flag — inactive customers vanish from pickers but keep history. notification opt-out — excludes them from Send Notification campaigns. branch — the home location (or company-wide).',
                 'DELETE RULES: the seeded Walk-in customer can NEVER be deleted (anonymous sales fold into it) — deactivate instead. A customer with any sales, quotations, proformas or returns also can’t be deleted (links would orphan) — deactivate instead. Clean customers delete into the Recycle Bin and can be restored.',
-                'MONEY SIDES: what a customer OWES you = balance_due across their sales + opening_balance − payments. What you HOLD for them = credit_balance (store credit from returns, or advance deposits) — redeemable at the till as a tender, ledgered under 2500 Customer Deposits.',
-                'SALES & PAYMENTS: every sale picks a customer — PAID invoices settle at the till, PARTIALLY_PAID/UNPAID sit as balance_due against their name (and AR account 1100). Follow-up payments post Dr tender / Cr 1100 AR; returns can refund cash or issue store credit.',
+                'MONEY SIDES: what a customer OWES you = the unpaid balance across their sales + opening balance − payments. What you HOLD for them = their credit balance (store credit from returns, or advance deposits) — redeemable at the till as a tender, ledgered under 2500 Customer Deposits.',
+                'SALES & PAYMENTS: every sale picks a customer — paid invoices settle at the till, part-paid/unpaid sit as a balance against their name (and AR account 1100). Follow-up payments post Dr tender / Cr 1100 AR; returns can refund cash or issue store credit.',
                 'CUSTOMER LEDGER (POS Reports → Customer Ledger, or the customer’s View): every invoice (debit), every payment with method/reference/collector (credit), completed returns, deposits and credit movements — opening balance → running entries → closing balance, plus total debits/credits, invoice count, advance balance and balance due. Print-ready PDF included.',
                 'AUDIT: module customer logs created, updated and deleted (recycle-bin restores appear too) — who, when, old/new values. Ask me “history of customer <name>”.',
             ],
             'key' => 'pos.customers',
-            'diagram' => 'flowchart TD\nA["New Customer: identity + contact + credit terms"] --> B["CUST- code auto"]\nB --> C{"activity"}\nC -->|sale unpaid/partial| D["balance_due - AR 1100"]\nC -->|payment| E["Dr tender / Cr 1100 AR"]\nC -->|return/deposit| F["credit_balance - 2500 Deposits"]\nF -->|redeem at till| D\nC -->|over credit_limit| G["flag/blocked + report utilization"]\nC -->|no transactions| H["deletable to Recycle Bin"]\nC -->|has history| I["deactivate only"]',
+            'diagram' => 'flowchart TD\nA["New Customer: identity + contact + credit terms"] --> B["CUST- code auto"]\nB --> C{"activity"}\nC -->|sale unpaid/partial| D["balance due - AR 1100"]\nC -->|payment| E["Dr tender / Cr 1100 AR"]\nC -->|return/deposit| F["credit balance - 2500 Deposits"]\nF -->|redeem at till| D\nC -->|over credit limit| G["flag/blocked + report utilization"]\nC -->|no transactions| H["deletable to Recycle Bin"]\nC -->|has history| I["deactivate only"]',
         ],
         [
             'match' => ['add supplier', 'add a supplier', 'create supplier', 'create a supplier', 'register a supplier', 'new supplier', 'supplier form', 'supplier fields', 'contact person', 'lead time', 'supplier bank', 'supplier code', 'deactivate supplier', 'delete supplier', 'delete a supplier', 'supplier type', 'payment terms supplier', 'supplier module', 'manage suppliers', 'edit supplier', 'supplier outstanding', 'supplier account', 'vendor', 'supplier ledger', 'history of supplier'],
             'title' => 'Suppliers — creation, fields, purchases, ledger and audit',
             'steps' => [
-                'CREATE: POS → Suppliers → New Supplier (or inline from the PO form). Code auto-generates. Fields: name (required), type (individual/business), contact_person, email, phone + alt_phone, website, tax_number, registration_number, full address block.',
-                'SUPPLIER-ONLY FIELDS: bank_name + bank_account — where you pay them (shown when settling). lead_time_days — expected delivery lag, used for reorder planning/PO expectations. payment_terms — e.g. “Net 60”. opening_balance — what you already owed them on day one. is_active / notification_opt_out / branch — same semantics as customers.',
+                'CREATE: POS → Suppliers → New Supplier (or inline from the PO form). Code auto-generates. Fields: name (required), type (individual/business), contact person, email, phone + alt phone, website, tax number, registration number, full address block.',
+                'SUPPLIER-ONLY FIELDS: bank name + bank account — where you pay them (shown when settling). lead time in days — expected delivery lag, used for reorder planning/PO expectations. payment terms — e.g. “Net 60”. opening balance — what you already owed them on day one. active flag / notification opt-out / branch — same semantics as customers.',
                 'DELETE RULES mirror customers: a supplier linked to purchase orders or GRNs can’t be deleted — deactivate instead; clean suppliers go to the Recycle Bin and can be restored.',
-                'PURCHASES & MONEY: POs are created against the supplier — nothing posts until a GRN. Each receipt books Dr 1200 Inventory / Cr 2100 Accounts Payable against them. UNPAID → PARTIALLY_PAID → PAID tracks their balance; Add Payment (Dr 2100 AP / Cr tender) settles it — CASH leaves the open drawer.',
+                'PURCHASES & MONEY: POs are created against the supplier — nothing posts until a goods receipt. Each receipt books Dr 1200 Inventory / Cr 2100 Accounts Payable against them. unpaid → part-paid → paid tracks their balance; Add Payment (Dr 2100 AP / Cr tender) settles it — cash leaves the open drawer.',
                 'SUPPLIER LEDGER: every received purchase, every payment with method/reference, and purchase returns — opening balance → closing balance with what you still owe. Available on the supplier’s record and in POS Reports (printable PDF).',
                 'WHERE THEY APPEAR: PO form supplier picker, Purchases tabs, supplier ledger, AP balance in the accounts (2100), expenses can also name a supplier as payee.',
                 'AUDIT: module supplier logs created, updated and deleted — who and when. Ask me “history of supplier <name>”.',
@@ -10350,14 +10790,15 @@ class ToolCatalog
             'title' => 'CRM leads & customers — contacts, fields, conversion, safeguards',
             'steps' => [
                 'ONE TABLE, FOUR TYPES: contacts are typed lead / customer / supplier / both — leads fill the pipeline, the rest appear in customer views. Filters: type, source, life stage, assigned user, contact status (active/inactive/converted), branch; search name/email/phone/company/assignee.',
-                'EVERY FIELD: type (required); name OR company_name (one required); prefix; email, mobile + alternate; tax_number; source_id; life_stage_id; assigned_to; full address block (2 lines, city/state/country/zip); four custom fields; marketing_opt_in (drives campaign targeting); branch.',
-                'AUTO-ASSIGN: leave assigned_to empty and the AutoAssign service picks the owner per the company’s rotation rules — or assign explicitly, and the Assign action re-homes a contact anytime.',
+                'EVERY FIELD: type (required); name OR company name (one required); prefix; email, mobile + alternate; tax number; source; life stage; assignee; full address block (2 lines, city/state/country/zip); four custom fields; marketing opt-in (drives campaign targeting); branch.',
+                'AUTO-ASSIGN: leave the assignee empty and the AutoAssign service picks the owner per the company’s rotation rules — or assign explicitly, and the Assign action re-homes a contact anytime.',
                 'DUPLICATE GUARD: on save, same-email or same-phone matches anywhere in the company (cross-branch too) come back as a WARNING, not a block — you see the possible duplicates and decide.',
-                'CONVERSION: only leads convert — Convert links/creates the matching POS CUSTOMER record (pick an existing customer or spawn a new one), stamps contact_status=converted + converted_at, and the contact then shows its real POS invoices on the detail page. A supplier conversion path exists too.',
+                'CONVERSION: only leads convert — Convert links/creates the matching POS CUSTOMER record (pick an existing customer or spawn a new one), stamps the contact as converted with a timestamp, and the contact then shows its real POS invoices on the detail page. A supplier conversion path exists too.',
                 'DETAIL VIEW: full profile + life stage + assigned + the activity stream — follow-ups, proposals, campaign sends — and for converted contacts their sales invoices with balances.',
                 'DELETE vs DEACTIVATE: deleting needs crm.contacts.delete + a reason (5+ chars) and only works on a contact with NO history — any follow-ups, proposals, a linked customer or supplier → the system refuses and tells you to set it inactive instead (history preserved).',
                 'PII PROTECTION: exports mask phone and email for users without the full-export grant, need a dedicated contact-export permission, and are themselves audit-logged.',
                 'VISIBILITY: same tier as the dashboard — without crm.view_all you only see contacts you created or are assigned to.',
+                'ASSISTANT: crm_contacts lists the directory with the same filters (type, source, stage, assignee, status, location, search, sort, page) and crm_contact opens the full card by name/company/email/phone — profile, stage, assignee, opt-in state, portal login, recent follow-ups and proposals, and for converted contacts their invoices. crm_dashboard gives the pipeline snapshot. WRITES are covered too: create_crm_contact (whole form, duplicate warning surfaces in the preview, empty assignee uses the rotation), update_crm_contact (merge, honors opt-outs) and assign_crm_contact — each previews first and needs a one-time confirmation. convert_crm_contact turns a lead into a real customer record (optionally linking an existing customer) and delete_crm_contact removes a contact — it needs a written reason plus the dedicated delete grant, and contacts with history refuse. The same view-all tier applies everywhere.',
             ],
             'key' => 'crm',
         ],
@@ -10365,11 +10806,12 @@ class ToolCatalog
             'match' => ['follow-up', 'followup', 'follow up', 'call a customer', 'reminder', 'schedule a call', 'recurring follow', 'overdue task', 'crm task', 'activity schedule', 'invoice follow'],
             'title' => 'CRM follow-ups — scheduling, types, recurrence, statuses',
             'steps' => [
-                'WHAT: scheduled activities tied to a contact (or a specific sale/invoice). Fields: contact (required), optional sale_id for invoice chasing, category (your follow-up categories), title (required), description, start_datetime (required) + optional end, TYPE (lead_followup / customer_followup / invoice_followup), assigned_to (defaults to you), branch.',
-                'RECURRENCE: is_recurring + interval + type (days/weeks/months, 1–365) — completing a recurring follow-up auto-spawns the next occurrence.',
+                'WHAT: scheduled activities tied to a contact (or a specific sale/invoice). Fields: contact (required), optional linked sale for invoice chasing, category (your follow-up categories), title (required), description, start date/time (required) + optional end, TYPE (lead / customer / invoice follow-up), assignee (defaults to you), branch.',
+                'RECURRENCE: a recurring flag + interval + unit (days/weeks/months, 1–365) — completing a recurring follow-up auto-spawns the next occurrence.',
                 'STATUSES: scheduled → completed or cancelled; a scheduled item past its start shows as overdue — that feeds the dashboard’s Due/Overdue KPIs.',
                 'SCOPE: without crm.view_all you only see follow-ups you created or are assigned to; the linked contact/sale must be inside your branch scope.',
                 'EXPORT + filters by status, type, category, assignee, branch — your daily call list.',
+                'ASSISTANT: crm_followups reads the same list — filter by status (the overdue call list), type (lead/customer/invoice), category, contact, assignee, date window, search and page. WRITES are covered too: create_crm_followup (recurrence materializes the future occurrences), update_crm_followup, update_crm_followup_status (complete/cancel) and delete_crm_followup — each previews first and needs a one-time confirmation.',
             ],
             'key' => 'crm',
         ],
@@ -10379,10 +10821,11 @@ class ToolCatalog
             'steps' => [
                 'WHAT: a formal offer to a lead/customer — subject + body (up to 100k chars) rendered by the ProposalMergeService with merge tags (contact name, company, amount…) from your saved TEMPLATES, which also support attachments.',
                 'STATUS FLOW: draft → sent → accepted | declined | revised. Only draft and revised can be edited; a sent proposal can’t be deleted; status changes (mark accepted/declined) are audited.',
-                'SEND: create-and-send or send an existing one — emails the contact (recipient override possible), stamps sent_at; status flips atomically with audit.',
+                'SEND: create-and-send or send an existing one — emails the contact (recipient override possible), stamps the sent timestamp; status flips atomically with audit.',
                 'PDF: every proposal renders a downloadable PDF.',
                 'LINK: proposals can carry a linked proforma invoice shown on the detail — the commercial offer backed by a real priced document.',
                 'LIST: filter status, search subject/contact; open proposals feed the dashboard KPI (draft + sent + revised).',
+                'ASSISTANT: crm_proposals lists them (filter by status, contact, location, search) and crm_proposal opens the card — subject, contact, template, state, rendered body, linked proforma, attachments, sent date and creator. crm_proposal_templates lists the reusable templates. WRITES are covered too: create_crm_proposal drafts one (contact, subject, body with merge tags, optional template and proforma link — nothing is emailed), update_crm_proposal edits drafts/revised only, update_crm_proposal_status records accepted/declined/revised, delete_crm_proposal removes unsent ones, and send_crm_proposal EMAILS the contact for real — it always previews the recipient bluntly and needs a one-time confirmation first. Template building and PDF export still happen on the page.',
             ],
             'key' => 'crm',
         ],
@@ -10390,11 +10833,12 @@ class ToolCatalog
             'match' => ['campaign', 'campaigns', 'email campaign', 'sms campaign', 'bulk email', 'bulk sms', 'mass mailing', 'marketing campaign', 'campaign analytics', 'unsubscribe', 'opt out', 'opt-out', 'launch campaign', 'schedule campaign', 'custom group'],
             'title' => 'CRM campaigns — email/SMS blasts, targeting, delivery analytics',
             'steps' => [
-                'WHAT: bulk email or SMS sends to a chosen audience. Fields: name, campaign_type (email/sms), target_type — all_leads, all_customers, source_wise (one source), life_stage_wise (one stage), custom_group (hand-picked contacts) — subject, message_body, scheduled_at.',
+                'WHAT: bulk email or SMS sends to a chosen audience. Fields: name, campaign type (email/sms), target — all leads, all customers, one source, one life stage, or a hand-picked custom group — subject, message body, scheduled send time.',
                 'LIFECYCLE: draft → scheduled (future send) → processing → completed; cancel pulls a scheduled campaign back to draft and discards its pending deliveries; only draft/scheduled can be edited.',
-                'AUDIENCE RULES: recipients respect marketing_opt_in and unsubscribes; campaign writes are company-wide objects — branch-restricted users read analytics but can’t create sends.',
+                'AUDIENCE RULES: recipients respect the marketing opt-in flag and unsubscribes; campaign writes are company-wide objects — branch-restricted users read analytics but can’t create sends.',
                 'DELIVERY LOGS: per-recipient rows — sent / failed / bounced / pending — the list shows live sent/failed/pending counts and the analytics endpoint breaks it down.',
                 'UNSUBSCRIBE: campaign emails carry an unsubscribe link writing to the unsubscribe log — honored on every future send.',
+                'ASSISTANT: crm_campaigns lists them with live sent/failed/pending counts (filter by state, channel, search) and crm_campaign opens one — the card plus delivery analytics (total/pending/sent/failed/bounced) and the recent delivery log. Recipient addresses are not echoed. WRITES are covered too: create_crm_campaign (draft by default; scheduled for arms it for that time; launch now queues real messages on confirm — only opted-in, non-unsubscribed contacts are mailed), update_crm_campaign (drafts/scheduled), launch_crm_campaign — the external send, always relay its estimated opted-in count and confirm — cancel_crm_campaign (back to draft, queue discarded) and delete_crm_campaign (drafts only). Company-wide only: branch-scoped users get a clear refusal.',
             ],
             'key' => 'crm',
         ],
@@ -10403,9 +10847,10 @@ class ToolCatalog
             'title' => 'CRM reports — follow-up matrix, conversion by source, pipeline',
             'steps' => [
                 'FOLLOW-UP MATRIX: per-user grid of follow-up counts in the selected window — who did what activity; the team-productivity view.',
-                'CONVERSION BY SOURCE: per lead source — total leads, converted count, conversion_rate = converted ÷ total × 100 — which channel actually produces customers (a contact counts converted when its type reaches customer/both).',
+                'CONVERSION BY SOURCE: per lead source — total leads, converted count, conversion rate = converted ÷ total × 100 — which channel actually produces customers (a contact counts converted when its type reaches customer/both).',
                 'PIPELINE: deal count per life stage in display order — the funnel snapshot feeding the dashboard Kanban numbers.',
                 'All three are live queries, company-scoped, filterable by date window and branch where offered, exportable.',
+                'ASSISTANT: crm_followup_matrix (per-user totals in a date window), crm_conversion_report (contacts, converted count and rate per source) and crm_pipeline_report (open deals per stage) read the same endpoints — the figures are identical. A location filter narrows each; head office means company-level rows only.',
             ],
             'key' => 'crm',
         ],
@@ -10415,11 +10860,12 @@ class ToolCatalog
             'steps' => [
                 'LIFE STAGES: your pipeline columns — name + display order; defaults and deletes are protected when in use.',
                 'SOURCES: where leads came from (walk-in, referral, campaign…) — feeds the conversion-by-source report; FOLLOW-UP CATEGORIES label your activity types.',
-                'ASSIGNMENT: auto_assign_leads toggle + assignment_mode — round_robin (even rotation through users) or least_loaded (whoever has the fewest open leads) — that is what fires when a contact is saved without an assignee. Plus default_lead_source_id / default_life_stage_id for new contacts.',
-                'GATEWAYS: email_gateway_config + sms_gateway_config (url/endpoint validated — no javascript:// or file:// style URLs; secrets are encrypted at rest and REDACTED in the settings audit trail so keys never leak into logs).',
-                'RETENTION: contact_retention_days — PII anonymization window; null = never erase; minimum 30 days so the eraser can’t be pointed at live records.',
+                'ASSIGNMENT: the auto-assign toggle + assignment mode — round robin (even rotation through users) or least loaded (whoever has the fewest open leads) — that is what fires when a contact is saved without an assignee. Plus default lead source / life stage for new contacts.',
+                'GATEWAYS: the email and SMS gateway configs (url/endpoint validated — no javascript:// or file:// style URLs; secrets are encrypted at rest and REDACTED in the settings audit trail so keys never leak into logs).',
+                'RETENTION: the retention-days setting — PII anonymization window; empty = never erase; minimum 30 days so the eraser can’t be pointed at live records.',
                 'CONTACT LOGINS: portal access accounts for contacts — create/deactivate customer portal logins from the contact.',
                 'SETTINGS AUDIT: every change logs old → new values with secrets redacted.',
+                'ASSISTANT: crm_metadata reads the picklists — lead sources with contact counts, pipeline stages in display order with open-deal counts, and follow-up categories with usage counts (section arg narrows to one list). WRITES are covered too (crm.settings.manage, each previews first): create_/update_/delete_ crm_source / crm_stage / crm_category manage the picklists (deletes refuse upfront when in use or the default stage), crm_settings shows the company config in words and update_crm_settings changes the default source/stage, auto-assign + mode and retention days — gateway credentials stay on the page and are never echoed. PORTAL (crm.portal.manage): crm_contact_logins lists access accounts, create_crm_contact_login grants a contact access (empty password generates a strong one shown exactly once), update_crm_contact_login renames/resets/enables/disables, delete_crm_contact_login revokes — passwords are never shown in previews and a generated one must be relayed verbatim with "shown only this once".',
             ],
             'key' => 'crm',
         ],
@@ -10428,9 +10874,9 @@ class ToolCatalog
             'title' => 'Notification templates — 13 triggers, placeholders, channel toggles',
             'steps' => [
                 'THE PAGE lists every business event that can fire a message — one template per trigger per company. Editing a template sets its subject/body AND toggles which channels it may use; disabling a trigger silences it.',
-                'THE 13 TRIGGERS: new_sale, sale_payment_received, sale_return (customer audience); completed_sale_edited, security_alert, low_stock_alert, expiry_alert, daily_sales_summary (internal); proforma_sent, quotation_sent, statement_ledger (customer); purchase_order, purchase_payment_paid (supplier). SECURITY_TRIGGERS (security_alert, completed_sale_edited) always email the configured internal recipients regardless of toggles.',
+                'THE 13 TRIGGERS: New Sale, Sale Payment Received, Sale Return (customer audience); Completed Sale Edited, Security Alert, Low Stock Alert, Expiry Alert, Daily Sales Summary (internal); Proforma Sent, Quotation Sent, Statement Ledger (customer); Purchase Order, Purchase Payment Paid (supplier). The SECURITY triggers (Security Alert, Completed Sale Edited) always email the configured internal recipients regardless of toggles.',
                 'PLACEHOLDERS (typed into bodies as {tags}): {business_name} {branch_name} {date} {contact_name} {contact_email} {contact_mobile} {doc_number} {doc_date} {total_amount} {paid_amount} {due_amount} {payment_status} {items_table} {items_list} — plus trigger extras ({invoice_no}, {po_number}, {proforma_number}, {quote_number}, {return_number}, {payment_no}). {items_table} renders an HTML table on email, a text list on SMS.',
-                'AUDIENCE decides who gets it: customer/supplier triggers go to the contact on the document; internal triggers go to the internal_recipient_ids users from settings.',
+                'AUDIENCE decides who gets it: customer/supplier triggers go to the contact on the document; internal triggers go to the internal-recipients user list from settings.',
                 'Each save writes a template audit row naming the trigger — disabling is also audited.',
             ],
             'key' => 'notifications.center',
@@ -10443,8 +10889,8 @@ class ToolCatalog
                 'EMAIL: email_mode = system (platform mailer) or custom (your SMTP). Custom takes smtp_config {host, port, encryption ssl/tls/none, username, password, timeout} + email_from_name/address. RULE: system-mail sender must use the platform domain — a custom From address forces a custom SMTP host (protects sender reputation).',
                 'SMS GATEWAY: url, method (GET/POST), to_param + message_param + sender_id/sender_param, headers, extra_params, success_field + success_value — generic HTTP adapter so any SMS provider plugs in.',
                 'WHATSAPP: url, token, instance_id, instance_param, phone_param, body_param, extra_params.',
-                'internal_recipient_ids: the user list that receives internal triggers (low stock, expiry, daily summary, security).',
-                'SCHEDULES: low_stock_schedule and expiry_alert_schedule (hourly/daily/weekly/off) + expiry_alert_days (1–365 window) — drive the console commands.',
+                'INTERNAL RECIPIENTS: the user list that receives internal triggers (low stock, expiry, daily summary, security).',
+                'SCHEDULES: the low-stock and expiry alert schedules (hourly/daily/weekly/off) + the expiry-days window (1–365) — drive the scheduled jobs.',
                 'SECRETS: gateway passwords/tokens are encrypted at rest, returned MASKED to the UI, never re-sent unless changed, and stripped from the settings audit (NtfAudit::maskSecrets). TEST EMAIL sends a live message through your configured channel to yourself.',
             ],
             'key' => 'notifications.center',
@@ -10453,7 +10899,7 @@ class ToolCatalog
             'match' => ['notification log', 'delivery log', 'notification logs', 'logs page', 'resend notification', 'resend a message', 'failed notification', 'notification failed', 'queued notification', 'message status', 'send notification', 'manual notification', 'preview notification', 'notification history', 'purge logs'],
             'title' => 'Notification logs — delivery status, resend rules, manual send',
             'steps' => [
-                'THE LOGS PAGE is the delivery ledger — every queued message: channel, recipient, subject, STATUS (queued → sending → sent | failed), timestamps, error_message on failures. Filters by channel/status/date; search recipient/subject.',
+                'THE LOGS PAGE is the delivery ledger — every queued message: channel, recipient, subject, STATUS (queued → sending → sent | failed), timestamps, the error on failures. Filters by channel/status/date; search recipient/subject.',
                 'LIFECYCLE: a notification lands queued → a job claims it (queued→sending is atomic so two workers can’t double-send) → sent or failed with a scrubbed error (secrets stripped from the message).',
                 'RESEND rules (anti-harassment): only failed or stale rows can resend — a delivered message under the cooldown (~24h) refuses; queued/sending rows refuse (already claimed).',
                 'MANUAL SEND: the Send/Preview actions let you pick channels + recipients + body with live tag preview before firing — preview renders {tags} with real data.',
@@ -10466,11 +10912,12 @@ class ToolCatalog
             'title' => 'CRM internals — portal, automation, permissions, privacy',
             'steps' => [
                 'CLIENT PORTAL: contacts can get their own login (contact-logins, needs crm.portal.manage) — inside they see their profile, their POS invoices + PDF downloads, their ledger, and their follow-ups. Tenant-checked: a login only ever sees its own contact’s records.',
-                'AUTOMATION — three scheduled jobs run the CRM on autopilot: crm:dispatch-campaigns every 5 minutes (sends due scheduled campaigns, writes per-recipient delivery logs), crm:generate-overdue-followups daily 08:00 (auto-creates urgent invoice_followup items for overdue unpaid sales — skipping ones that already have an open follow-up), crm:anonymize-contacts daily 02:30.',
-                'ANONYMIZATION: contacts inactive longer than contact_retention_days get PII-scrubbed (anonymized_at stamped, campaign log recipients scrubbed too) — CONVERTED contacts are never touched. null retention = never run.',
+                'AUTOMATION — three scheduled jobs run the CRM on autopilot: campaign dispatch every 5 minutes (sends due scheduled campaigns, writes per-recipient delivery logs), overdue-follow-up generation daily 08:00 (auto-creates urgent invoice follow-ups for overdue unpaid sales — skipping ones that already have an open follow-up), and contact anonymization daily 02:30.',
+                'ANONYMIZATION: contacts inactive longer than the retention-days setting get PII-scrubbed (stamped as anonymized, campaign log recipients scrubbed too) — CONVERTED contacts are never touched. Empty retention = never run.',
                 'PERMISSIONS (12 codes): crm.view (module), crm.view_all (see everyone’s records vs just yours/assigned), crm.leads.manage, crm.followups.manage, crm.proposals.manage, crm.campaigns.manage, crm.contacts.delete, crm.export (PII exports — unmasked), crm.reports.view, crm.portal.manage, crm.settings.manage, crm.manage.',
                 'PROPOSAL DELIVERY: sends are queued (SendProposalEmail job) — the status flips to sent only as the job dispatches.',
                 'PRIVACY POSTURE: masked exports, hashed-free but encrypted gateway secrets, redacted settings audits, mandatory delete-reasons — the module treats contact PII as controlled data.',
+                'ASSISTANT: all three automation jobs are whitelisted in run_system_task — crm.dispatch-campaigns (sends the queued messages NOW — real emails/texts, crm.campaigns.manage), crm.overdue-followups (mark elapsed + auto-create invoice chasers, crm.followups.manage) and crm.anonymize-contacts (IRREVERSIBLE PII strip past retention, crm.settings.manage). Each previews the exact command first and is scoped to this company.',
             ],
             'key' => 'crm',
         ],
@@ -10492,7 +10939,7 @@ class ToolCatalog
             'title' => 'Allocated assets page — the live custody register',
             'steps' => [
                 'THE PAGE lists every asset currently in someone’s hands. Columns: allocation Code (ALC-…), Asset (name + code), Assigned To (receiver), Qty allocated, Allocated On date, Branch, Reason. Filters: Assigned To, Branch; search by code/asset/serial; export.',
-                'ALLOCATE action lives on the All Assets page (Allocate on an unallocated asset): receiver (company user, required), allocated_qty (must be ≤ available = quantity − Σ active allocations — the error tells you exactly how many units are free), allocated_date (required), free-text reason. Generates the ALC-… code, writes the audit row. BATCH RULE: the asset only flips to ALLOCATED when every unit is spoken for — a partially allocated batch stays UNALLOCATED with reduced availability.',
+                'ALLOCATE action lives on the All Assets page (Allocate on an unallocated asset): receiver (company user, required), allocation quantity (must be ≤ available = total quantity − units already allocated — the error tells you exactly how many units are free), allocation date (required), free-text reason. Generates the ALC-… code, writes the audit row. BATCH RULE: the asset only flips to ALLOCATED when every unit is spoken for — a partially allocated batch stays UNALLOCATED with reduced availability.',
                 'REVOKE from the row action — the return: pick the returned date and write the reason/condition → generates a RVK-… revocation code and the asset drops back to UNALLOCATED (ready to reallocate or send to maintenance). The record moves to the Revoked tab — nothing is deleted.',
                 'CUSTODY RULE: an allocated asset can’t be deleted and can’t be re-allocated — revoke first. Branch-restricted users only see/act on their branches’ allocations.',
             ],
@@ -10515,12 +10962,12 @@ class ToolCatalog
             'title' => 'Asset maintenance page — service workflow, costs, attachments',
             'steps' => [
                 'THE PAGE tracks every asset in service. Columns: maintenance Code (MNT-…), Asset, Assigned To (the repairer), status badge, Cost, Started, Completed, attachment icon (downloads the stored receipt/report). Filters: status, assigned, branch.',
-                'SEND: from an asset → assigned_to (the repairer user), details (what’s wrong/work needed), start_date → MNT-… code, asset flips to MAINTENANCE — it can’t be allocated while inside.',
-                'WORKFLOW: pending → in_progress → completed. Edit/Update modifies status, cost and attachment anytime; Mark Complete is the one-click finish (also sets completion_date).',
-                'COMPLETION effects: asset returns to UNALLOCATED; and if the create_expense_on_completion setting is on and a cost was recorded, an EXPENSE is auto-booked under the configured expense category (default "Repair & Maintenance") — the repair cost lands in your expense reports and accounting without double entry.',
-                'NOTIFICATIONS (settings): sending for maintenance can email the notify_recipients list; assigning pings the technician.',
+                'SEND: from an asset → assignee (the repairer user), details (what’s wrong/work needed), start date → MNT-… code, asset flips to MAINTENANCE — it can’t be allocated while inside.',
+                'WORKFLOW: pending → in progress → completed. Edit/Update modifies status, cost and attachment anytime; Mark Complete is the one-click finish (also stamps the completion date).',
+                'COMPLETION effects: asset returns to UNALLOCATED; and if the auto-expense-on-completion setting is on and a cost was recorded, an EXPENSE is auto-booked under the configured expense category (default "Repair & Maintenance") — the repair cost lands in your expense reports and accounting without double entry.',
+                'NOTIFICATIONS (settings): sending for maintenance can email the notification-recipients list; assigning pings the technician.',
                 'ATTACHMENT: upload the invoice/report file on update — downloaded back from the row icon; the maintenance list is the per-asset service history with total spend per job.',
-                'RULES: an ALLOCATED asset cannot go to maintenance — revoke its custody first. Only a cost-bearing completion books the expense (cost ≤ 0 or already-expensed jobs don’t double-post); the expense gets a real expense_number and the completion date.',
+                'RULES: an ALLOCATED asset cannot go to maintenance — revoke its custody first. Only a cost-bearing completion books the expense (cost ≤ 0 or already-expensed jobs don’t double-post); the expense gets a real expense number and the completion date.',
             ],
             'key' => 'assets',
         ],
@@ -10529,11 +10976,11 @@ class ToolCatalog
             'title' => 'Assets internals — permissions, codes, quantity math, safeguards',
             'steps' => [
                 'PERMISSIONS (7 codes): asset.view (all three pages), asset.create, asset.edit, asset.delete (unallocated only), asset.allocate (allocate + revoke), asset.maintenance (send + update + complete), asset.manage (categories, prefixes, settings).',
-                'CODE SEQUENCES: four independent generators from the prefix settings — asset → ast_assets.asset_code, allocation → ALC, revocation → RVK (stamped on the SAME allocation row), maintenance → MNT; per-company sequences.',
-                'QUANTITY MATH: available = quantity − Σ active allocated_qty. Status flips ALLOCATED only at zero availability; a partial revoke frees units → back to UNALLOCATED. Allocating beyond availability 422s with the exact free count.',
+                'CODE SEQUENCES: four independent generators from the prefix settings — asset code, allocation → ALC, revocation → RVK (stamped on the SAME allocation record), maintenance → MNT; per-company sequences.',
+                'QUANTITY MATH: available = total quantity − units in active allocations. Status flips ALLOCATED only at zero availability; a partial revoke frees units → back to UNALLOCATED. Allocating beyond availability is refused with the exact free count.',
                 'MAINTENANCE EDIT SCOPE: the assigned sender scope edits a restricted field set (note, cost, status, dates); full edits can reassign the repairer — so a technician can update their job but not steal it.',
-                'NOTIFICATIONS: two dedicated mails — AssetSentForMaintenance (to the notify_recipients list) and AssetAssignedForMaintenance (to the repairer) — both off the settings toggles.',
-                'AUTO-EXPENSE: on completion with cost > 0 and not already expensed, creates a real Expense (expense_number, completion date, configured category — the REPMAINT "Repair & Maintenance" category is seeded with the module).',
+                'NOTIFICATIONS: two dedicated mails — one to the notification-recipients list when an asset goes for maintenance, one to the repairer when it is assigned — both off the settings toggles.',
+                'AUTO-EXPENSE: on completion with cost > 0 and not already expensed, creates a real Expense (its own expense number, the completion date, configured category — the REPMAINT "Repair & Maintenance" category is seeded with the module).',
                 'EVERYTHING TRANSACTIONAL + AUDITED: allocate/revoke/maintain run in DB transactions with codes in the audit description; branch scoping stamps custody at the asset’s branch.',
             ],
             'key' => 'assets',
@@ -10542,10 +10989,10 @@ class ToolCatalog
             'match' => ['asset categories', 'asset category', 'asset settings', 'asset prefix', 'allocation prefix', 'revocation prefix', 'maintenance prefix', 'notify recipients', 'expense on completion', 'maintenance expense category', 'add asset category', 'delete asset category'],
             'title' => 'Asset categories & settings — catalog, prefixes, notifications, expenses',
             'steps' => [
-                'CATEGORIES page: name + description rows with a live assets_count — the Delete button only shows when count is zero (in-use categories are protected); add/edit via modal. Categories drive the asset form picker and filters.',
-                'SETTINGS — Code Prefixes: asset_prefix (AST), allocation_prefix (ALLC/ALC), revocation_prefix (RVK), maintenance_prefix (MNT) — letters/digits/dash/underscore only; they stamp every auto-generated code in the module.',
-                'SETTINGS — Notifications: notify_sent_maintenance (email the notify_recipients checklist of users when an asset goes for maintenance), notify_assigned_maintenance (ping the assigned technician directly).',
-                'SETTINGS — Expenses: create_expense_on_completion auto-creates an expense entry when a maintenance job completes WITH a cost, filed under expense_category_id (defaults to the "Repair & Maintenance" category) — maintenance spend flows into expense reports/accounting automatically.',
+                'CATEGORIES page: name + description rows with a live asset count — the Delete button only shows when count is zero (in-use categories are protected); add/edit via modal. Categories drive the asset form picker and filters.',
+                'SETTINGS — Code Prefixes: the asset (AST), allocation (ALLC/ALC), revocation (RVK) and maintenance (MNT) prefixes — letters/digits/dash/underscore only; they stamp every auto-generated code in the module.',
+                'SETTINGS — Notifications: sent-for-maintenance toggle (emails a checklist of chosen users when an asset goes for maintenance) and assigned-maintenance toggle (pings the assigned technician directly).',
+                'SETTINGS — Expenses: the auto-expense-on-completion toggle creates an expense entry when a maintenance job completes WITH a cost, filed under the configured expense category (defaults to "Repair & Maintenance") — maintenance spend flows into expense reports/accounting automatically.',
                 'All settings are company-level; saving writes an audit row.',
             ],
             'key' => 'assets',
@@ -10554,32 +11001,65 @@ class ToolCatalog
             'match' => ['assets', 'fixed asset', 'company asset', 'add asset', 'new asset', 'asset form', 'asset code', 'asset image', 'warranty expiry', 'is allocatable', 'allocatable', 'asset register', 'asset list', 'delete asset', 'edit asset'],
             'title' => 'All Assets — fields, statuses, categories, settings',
             'steps' => [
-                'THE PAGE: every physical asset the company owns — name, asset_code (optional, unique per company, auto-prefix AST-… by default), category (required), branch, QUANTITY (one row can be a batch of identical units), purchase_date, purchase_price, model, serial_number, warranty_expiry_date, description, is_allocatable flag, image (≤4MB). List filters by status/category, searches name/code/serial; export included.',
+                'THE PAGE: every physical asset the company owns — name, asset code (optional, unique per company, auto-prefix AST-… by default), category (required), branch, QUANTITY (one row can be a batch of identical units), purchase date, purchase price, model, serial number, warranty expiry date, description, allocatable flag, image (≤4MB). List filters by status/category, searches name/code/serial; export included.',
                 'STATUS LIFECYCLE: UNALLOCATED (in the pool) → ALLOCATED (handed to a user) → MAINTENANCE (in repair) → back to UNALLOCATED when work completes or the allocation is revoked. New assets always start unallocated.',
                 'EDIT: same fields; a multipart PUT/POST also replaces the image (served from the private disk via the image endpoint). Deleting is only possible while UNALLOCATED — an allocated or in-maintenance asset must be revoked/completed first, so custody is never silently lost.',
                 'CATEGORIES: simple company-level catalog (name + optional description) that drives the asset picker and category filters; deleting a category in use is blocked.',
-                'SETTINGS: four code prefixes — asset_prefix, allocation_prefix, revocation_prefix, maintenance_prefix (auto numbers like AST-7, ALC-3, RVK-2, MNT-5); notification toggles notify_sent_maintenance + notify_assigned_maintenance with a notify_recipients user list — emails ping the chosen people when an asset goes into or is assigned maintenance.',
-                'SCOPE: assets carry a branch_id; branch-restricted users see and can only act on their own branches’ assets — allocate is stamped at the asset’s branch and gate-checked.',
+                'SETTINGS: four code prefixes — asset, allocation, revocation, maintenance (auto numbers like AST-7, ALC-3, RVK-2, MNT-5); notification toggles for sent-for-maintenance + assigned-maintenance with a recipients user list — emails ping the chosen people when an asset goes into or is assigned maintenance.',
+                'SCOPE: every asset belongs to a branch; branch-restricted users see and can only act on their own branches’ assets — allocate is stamped at the asset’s branch and gate-checked.',
+                'ASSISTANT READS: list_assets (the register — search, state/category/branch filters, units vs out-on-loan), get_asset (one asset’s card — details, current holders, custody + maintenance history), list_asset_allocations (who holds what right now), list_revoked_allocations (the return history), list_asset_maintenances (the service log), list_asset_categories, asset_settings (prefixes, notification toggles, auto-expense rule — needs asset.manage). CUSTODY WRITES (preview → confirm_token): allocate_asset (hand units to a person — refuses in maintenance or when fewer units are free) and revoke_asset_allocation (log a return — date + condition note, moves to the return history). MAINTENANCE WRITES (preview → confirm_token): send_asset_to_maintenance (locks the asset; refuses in-service or on-loan), update_asset_maintenance (note/cost/status/dates — completing books the auto-expense, flagged as REAL MONEY), complete_asset_maintenance. REGISTER + ADMIN (preview → confirm_token): create_asset (whole form; image stays page-side), update_asset, delete_asset (pool-only), category CRUD (in-use refuses), update_asset_settings (company-level only).',
             ],
             'key' => 'assets',
             'diagram' => 'flowchart TD\nA["Register asset (qty, price, serial, warranty)"] --> B["UNALLOCATED pool"]\nB --> C["Allocate to user → ALLOCATED"]\nC --> D["Revoke → back to UNALLOCATED"]\nB --> E["Send to maintenance → MAINTENANCE"]\nE --> F["Complete → UNALLOCATED"]',
         ],
         [
+            'match' => ['system monitor', 'who is online', 'online users', 'live sessions', 'monitor page', 'server health', 'server status', 'is the system slow', 'is the site slow', 'system alerts', 'security panel', 'blocked ip', 'blocked address', 'failed logins', 'locked accounts', 'which tills are open', 'till status', 'terminal status', 'presence'],
+            'title' => 'System Monitor — online users, tills, alerts, security and server health',
+            'steps' => [
+                'THE PAGE: a live ops dashboard split into Overview (KPI cards + server panel), Online Users (presence), Terminals (every till’s state), Activity (the sensitive-action feed), Alerts, Security and a metrics chart strip. Data refreshes on the page’s live-refresh cycle.',
+                'OVERVIEW: people online now, tills open, sales pace (per minute over the last 5), today’s revenue, terminals online vs open, alerts needing review — plus server vitals: processor load, memory, disk, database size/connections, queue depth, average response time, PHP/Laravel versions, environment.',
+                'ONLINE USERS: one row per live session — the person, role, branch, which page they are on, active vs idle (the 5-minute window), network address, browser/OS. Manage holders can force-logout a session (kicks that user out immediately; audited); branch-restricted managers can only end sessions at their own branches.',
+                'TERMINALS: every register — online (open + cashier seen recently), idle (open but cashier gone), offline (closed); cashier, branch, opening float, expected cash, sales/refunds/pay-ins/pay-outs and the closing variance.',
+                'ALERTS: one open row per rule — server load, disk, queue backlog, failed-login bursts, blocked addresses, tills left idle or open overnight, sign-ins from new devices/networks. Manage holders acknowledge and resolve them (audited); server-level alerts are read-only for tenant users.',
+                'SECURITY: recent sign-in events, accounts locked or accumulating failures, the addresses producing failed sign-ins in the last hour, and the network blocklist. Manual blocks are placed and lifted by superadmin only — they refuse EVERYTHING from that address; automatic blocks only stop sign-in attempts.',
+                'SCOPE: ordinary users see their session company (and only their branches when branch-restricted); superadmin sees every company and can narrow with the company filter.',
+                'ASSISTANT READS: system_monitor_overview (the headline KPIs + server panel), list_online_users (who is signed in, which page, active/idle, device), list_pos_terminals (till states + cash figures), list_system_alerts (filter by state/level, page through), system_security_panel (locked accounts, failed-sign-in clusters, blocked addresses, recent events), list_blocked_ips (the blocklist), system_metrics (server health over a chosen window). WRITES (preview → confirm_token): acknowledge_system_alert + resolve_system_alert (alert by words or "latest"; already-handled and foreign/server-level alerts refuse), force_logout_session (sign someone out — several sessions need a pick or all:true; never your own; branch-restricted managers stay inside their branches), and for superadmins block_ip_address / unblock_ip_address (a manual block refuses EVERYONE on that address including signed-in users — warn about shared networks; optional duration or until lifted). The every-minute collector is whitelisted as system-monitor.collect via run_system_task — box-wide by design.',
+            ],
+            'key' => 'system.monitor',
+            'diagram' => 'flowchart TD\nA["Sessions heartbeat (pulse)"] --> B["Presence: who is on which page"]\nC["Open registers"] --> D["Terminals: online / idle / offline"]\nE["Collector every minute"] --> F["Metrics + alert rules"]\nF --> G["Alerts: needs review → seen → resolved"]\nF --> H["Auto-ban bursts; superadmin manual bans"]',
+        ],
+        [
+            'match' => ['notification center', 'notification centre', 'message template', 'notification template', 'delivery log', 'email log', 'sms log', 'did the email send', 'failed notification', 'sms gateway', 'smtp', 'whatsapp gateway', 'resend notification', 'send statement', 'daily summary email'],
+            'title' => 'Notification Center — templates, gateways, sending and the delivery log',
+            'steps' => [
+                'THE PAGE: the messaging control room, separate from the personal bell inbox. Tabs cover Templates (the message per event), Settings (gateways, sender, schedules, internal recipients), Logs (every attempted send) and a manual Send modal.',
+                'TEMPLATES: one message per event — new sale, payment received, return, proforma/quotation sent, monthly statement, purchase order, supplier payment, low stock, expiry alert, daily summary, security alert. Each carries per-channel bodies (email, SMS, WhatsApp, in-app, push), auto-send toggles and an on/off switch; tags like {invoice_no} are replaced per document.',
+                'SETTINGS: mail goes through the platform mailer or a custom mail server; SMS and WhatsApp gateways are configured here; schedules drive low-stock alerts, the daily summary time and expiry alerts (including how many days ahead); internal recipients pick which staff get internal alerts. Secrets are stored encrypted and masked on screen.',
+                'LOGS: every attempted send — channel, what it was about, recipient, subject and delivered / waiting / sending / failed with the error. Failed or stale messages can be re-queued (bounded: a delivered row has a 24-hour cool-down, 3 resends max). Branch-restricted users only see their own branches.',
+                'SEND: the manual modal previews then sends a template against a document — changing the recipient, subject or body needs the separate override permission; sends are rate-limited.',
+                'SCOPE: templates, gateways and logs are per company; editing needs company-level access — branch-restricted holders read only.',
+                'ASSISTANT READS: list_notification_templates (every event with channels + on/off), notification_settings (mail mode, sender, gateway state, schedules, internal recipients — secrets stay masked), notification_delivery_logs (channel/state/trigger/search/date filters), preview_notification (render the exact message a document would send — nothing is sent). ASSISTANT WRITES (preview → confirm_token): resend_notification (re-queue a failed/stale logged message — the 24-hour cool-down and 3-resend cap refuse) and send_notification (a real templated message against a document — the document\'s own contact unless the override permission allows changing it). Template and safe-settings edits are covered too: update_notification_template (subject/body per channel, auto-send channels, on/off) and update_notification_settings (schedules + internal recipients) — both company-level only. Gateway connections and credentials always stay on the page. The five notification cron jobs are whitelisted in run_system_task.',
+            ],
+            'key' => 'notifications.center',
+        ],
+        [
             'match' => ['repair process', 'repair workflow', 'repair lifecycle', 'repair a device', 'intake a device', 'take in a device', 'device handover', 'repair from start', 'how repairs work', 'repair journey', 'customer device', 'repair status flow', 'device collection', 'repair steps', 'how does repair work', 'how do repairs work', 'repairs work', 'repair module', 'repair jobs', 'open repair'],
             'title' => 'Repair lifecycle — from customer handover to device collection',
             'steps' => [
-                'INTAKE: customer brings the device → create a JOB SHEET under the current branch (locked afterwards — moving would strand part reservations). Record customer, brand/model, serial/IMEI, device password (encrypted — only has_password is listed), physical condition + intake checklist results, issue description, technician, expected delivery date, estimated charge, warranty days. A job-sheet number is generated with the company prefix; print the receipt with QR/code128 barcode for the customer.',
+                'INTAKE: customer brings the device → create a JOB SHEET under the current branch (locked afterwards — moving would strand part reservations). Record customer, brand/model, serial/IMEI, device password (encrypted — the list only shows whether one is set, never the password), physical condition + intake checklist results, issue description, technician, expected delivery date, estimated charge, warranty days. A job-sheet number is generated with the company prefix; print the receipt with QR/code128 barcode for the customer.',
                 'DUPLICATE GUARD: if the same serial/IMEI already has an open job, an IMEI-warning is returned; the IMEI Flags list tracks flagged serials across the company.',
                 'DIAGNOSIS & WORK: the job moves through your configured STATUSES (workflow steps, each with color + sort order). Every change is written to the status log — from-status, to-status, who changed it, when, optional note — the job’s full audit trail. Technician notes accumulate on the job.',
                 'PARTS: add spare parts from product stock — status ESTIMATED (quote only) or ALLOCATED (reserved). Re-saving parts replaces all non-consumed ones; invoicing marks them USED and deducts stock.',
-                'DEPOSITS: customer can pay a deposit before the repair — suggested amount = estimated_charge × deposit_suggest_percent (setting). Deposits record receiver and can be refunded (refund is a separate segregated permission).',
-                'INVOICING: when done, create the repair INVOICE — it becomes a real POS SALE (invoice_no, the repair appears in sales): parts (now USED → stock deducted), labour/diagnostic service items (the mapped service products), extra charges, invoice discount, and payments (CASH/BANK/CHEQUE/MOBILE_MONEY/CASH_UNLINKED with payment account + register checks, deposits auto-applied). Once invoiced the job is locked.',
-                'AFTER-INVOICE: the job auto-moves to the configured post_invoice_status. Collect further payments, send the ready notification (email/SMS/WhatsApp/in-app templates), print the invoice.',
-                'COLLECTION: a status flagged releases_device is the paid-gate — the device can only leave the counter with a fully PAID invoice; unpaid release needs the repair.release_unpaid permission + a written reason, and a held deposit blocks closing until it is applied or refunded. Releasing stamps warranty_until = release date + warranty_days (never recomputed — evidence). Device credentials purge on close.',
+                'DEPOSITS: customer can pay a deposit before the repair — suggested amount = estimated charge × the deposit-percentage setting. Deposits record receiver and can be refunded (refund is a separate segregated permission).',
+                'INVOICING: when done, create the repair INVOICE — it becomes a real POS SALE (its own invoice number, the repair appears in sales): parts (now USED → stock deducted), labour/diagnostic service items (the mapped service products), extra charges, invoice discount, and payments (cash/bank/cheque/mobile money/unlinked cash with payment account + register checks, deposits auto-applied). Once invoiced the job is locked.',
+                'AFTER-INVOICE: the job auto-moves to the configured post-invoice status. Collect further payments, send the ready notification (email/SMS/WhatsApp/in-app templates), print the invoice.',
+                'COLLECTION: a status flagged "releases device" is the paid-gate — the device can only leave the counter with a fully PAID invoice; unpaid release needs the release-unpaid repair permission + a written reason, and a held deposit blocks closing until it is applied or refunded. Releasing stamps the warranty end = release date + warranty days (never recomputed — evidence). Device credentials purge on close.',
                 'CANCEL/ARCHIVE: open never-invoiced jobs are ARCHIVED with a reason (min 5 chars, audited into the status log); consumed parts or closed jobs can’t be archived. Allocated part reservations release on archive/close. Repair invoice voids need reversed payments first and can’t void your own.',
+                'ASSISTANT READS: list_repair_jobs (search + status/technician/brand/branch/date/open-only filters, sort, page), get_repair_job (the full card — status timeline, checklist, parts, deposits, invoice, warranty), repair_statuses (the pipeline explained), open_repair_jobs (quick list). Serials are masked unless you hold repair.manage; stored device passcodes are never shown by any tool.',
+                'ASSISTANT WRITES (each previews first and needs a confirm_token): create_repair_job (the whole intake form — existing customer or customer_name to quick-register, brand/model, serial, passcode, checklist + results, issue, technician, expected date, estimate, warranty, parts estimated or reserved), update_repair_job (merge fields — invoiced/closed jobs take technician notes only), change_repair_job_status (status by name — technicians move working steps; closing needs job_sheets.manage; releasing needs a paid invoice or release_unpaid + reason; held deposits block), archive_repair_job (reason required; invoiced/closed/deposit-holding/consumed-parts jobs refuse). MONEY (all preview -> confirm_token): list_repair_deposits / take_repair_deposit / refund_repair_deposit (segregated grant — cannot refund your own), list_repair_invoices, create_repair_invoice (labor/diagnostic charges, parts consumption, exclusions, discount, payments, deposit auto-apply), collect_repair_payment, void_repair_invoice (segregated grant — stock + accounting reversed, deposits un-apply), send_repair_invoice_notification (real customer message). ADMIN: list/create/update/delete_repair_brand + repair_model (brands.manage; in-use refuses), create/update/delete_repair_status + checklist CRUD + repair_settings/update_repair_settings (settings.manage; status close/release locks in use, default never deletes), list_imei_flags + flag/unflag_repair_serial (masked unless repair.manage).',
             ],
             'key' => 'repair',
-            'diagram' => 'flowchart TD\nA["Customer hands over device"] --> B["Job Sheet + receipt + barcode"]\nB --> C["Statuses: received → diagnosing → repairing"]\nC --> D["Parts: estimated → allocated"]\nD --> E["Deposit (optional)"]\nE --> F["Invoice → sale + stock deduct + payments"]\nF --> G["Notify customer ready"]\nG --> H["releases_device status: collected"]\nH --> I["Terminal status + credentials purged + warranty starts"]',
+            'diagram' => 'flowchart TD\nA["Customer hands over device"] --> B["Job Sheet + receipt + barcode"]\nB --> C["Statuses: received → diagnosing → repairing"]\nC --> D["Parts: estimated → allocated"]\nD --> E["Deposit (optional)"]\nE --> F["Invoice → sale + stock deduct + payments"]\nF --> G["Notify customer ready"]\nG --> H["release-device status: collected"]\nH --> I["Terminal status + credentials purged + warranty starts"]',
         ],
     ];
 

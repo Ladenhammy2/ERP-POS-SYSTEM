@@ -59,12 +59,12 @@ class AttendanceLocationController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'name', 'label' => 'Name', 'value' => fn($row) => $row->name],
-            ['name' => 'address', 'label' => 'Address', 'value' => fn($row) => $row->address],
-            ['name' => 'latitude', 'label' => 'Latitude', 'value' => fn($row) => $row->latitude],
-            ['name' => 'longitude', 'label' => 'Longitude', 'value' => fn($row) => $row->longitude],
-            ['name' => 'geofence_radius_meters', 'label' => 'Radius (m)', 'value' => fn($row) => $row->geofence_radius_meters],
-            ['name' => 'is_active', 'label' => 'Status', 'value' => fn($row) => $row->is_active ? 'Active' : 'Inactive'],
+            ['name' => 'name', 'label' => __('Name'), 'value' => fn($row) => $row->name],
+            ['name' => 'address', 'label' => __('Address'), 'value' => fn($row) => $row->address],
+            ['name' => 'latitude', 'label' => __('Latitude'), 'value' => fn($row) => $row->latitude],
+            ['name' => 'longitude', 'label' => __('Longitude'), 'value' => fn($row) => $row->longitude],
+            ['name' => 'geofence_radius_meters', 'label' => __('Radius (m)'), 'value' => fn($row) => $row->geofence_radius_meters],
+            ['name' => 'is_active', 'label' => __('Status'), 'value' => fn($row) => $row->is_active ? 'Active' : 'Inactive'],
         ];
     }
 
@@ -116,7 +116,7 @@ class AttendanceLocationController extends Controller
         });
 
         return response()->json([
-            'message' => 'Location created successfully',
+            'message' => __('Location created successfully'),
             'data' => $location,
         ], 201);
     }
@@ -141,7 +141,7 @@ class AttendanceLocationController extends Controller
         });
 
         return response()->json([
-            'message' => 'Location updated successfully',
+            'message' => __('Location updated successfully'),
             'data' => $location->fresh(),
         ]);
     }
@@ -157,7 +157,7 @@ class AttendanceLocationController extends Controller
                 "Deleted attendance location \"{$location->name}\"");
         });
 
-        return response()->json(['message' => 'Location deleted successfully']);
+        return response()->json(['message' => __('Location deleted successfully')]);
     }
 
     private function logAudit(string $action, ?AttendanceLocation $location, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null, ?string $description = null): void

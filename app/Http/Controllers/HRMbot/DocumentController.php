@@ -138,14 +138,14 @@ class DocumentController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'employee', 'label' => 'Employee', 'value' => fn($row) => $row->employee ? trim($row->employee->first_name . ' ' . $row->employee->last_name) : null],
-            ['name' => 'employee_number', 'label' => 'Employee #', 'value' => fn($row) => $row->employee?->employee_number],
-            ['name' => 'department', 'label' => 'Department', 'value' => fn($row) => $row->employee?->department?->name],
-            ['name' => 'document_type', 'label' => 'Document Type', 'value' => fn($row) => $row->documentType?->name],
-            ['name' => 'status', 'label' => 'Status', 'value' => fn($row) => $row->status],
-            ['name' => 'expiry', 'label' => 'Expiry', 'value' => fn($row) => $row->currentVersion?->expiry_date],
-            ['name' => 'version', 'label' => 'Version', 'value' => fn($row) => $row->currentVersion?->version_number],
-            ['name' => 'submitted', 'label' => 'Submitted', 'value' => fn($row) => $row->created_at],
+            ['name' => 'employee', 'label' => __('Employee'), 'value' => fn($row) => $row->employee ? trim($row->employee->first_name . ' ' . $row->employee->last_name) : null],
+            ['name' => 'employee_number', 'label' => __('Employee #'), 'value' => fn($row) => $row->employee?->employee_number],
+            ['name' => 'department', 'label' => __('Department'), 'value' => fn($row) => $row->employee?->department?->name],
+            ['name' => 'document_type', 'label' => __('Document Type'), 'value' => fn($row) => $row->documentType?->name],
+            ['name' => 'status', 'label' => __('Status'), 'value' => fn($row) => $row->status],
+            ['name' => 'expiry', 'label' => __('Expiry'), 'value' => fn($row) => $row->currentVersion?->expiry_date],
+            ['name' => 'version', 'label' => __('Version'), 'value' => fn($row) => $row->currentVersion?->version_number],
+            ['name' => 'submitted', 'label' => __('Submitted'), 'value' => fn($row) => $row->created_at],
         ];
     }
 
@@ -267,19 +267,19 @@ class DocumentController extends Controller
 
         if (!in_array($doc->status, ['pending_review', 'changes_requested'])) {
             return response()->json([
-                'message' => 'Only pending or changes-requested documents can be approved.',
+                'message' => __('Only pending or changes-requested documents can be approved.'),
             ], 403);
         }
 
         $pendingVersion = $doc->versions()->where('status', 'pending_review')->latest()->first();
         if (!$pendingVersion) {
-            return response()->json(['message' => 'No pending version to approve.'], 404);
+            return response()->json(['message' => __('No pending version to approve.')], 404);
         }
 
         // Maker-checker: the reviewer must not be the uploader.
         if ($pendingVersion->uploaded_by && (int) $pendingVersion->uploaded_by === (int) Auth::id()) {
             return response()->json([
-                'message' => 'You cannot approve a document you uploaded yourself.',
+                'message' => __('You cannot approve a document you uploaded yourself.'),
             ], 422);
         }
 
@@ -338,7 +338,7 @@ class DocumentController extends Controller
         $doc->load(['employee.department', 'documentType', 'currentVersion', 'reviewer', 'versions', 'auditLogs.user']);
 
         return response()->json([
-            'message' => 'Document approved successfully',
+            'message' => __('Document approved successfully'),
             'data' => $doc,
         ]);
     }
@@ -349,14 +349,14 @@ class DocumentController extends Controller
 
         if (!in_array($doc->status, ['pending_review', 'changes_requested'])) {
             return response()->json([
-                'message' => 'Only pending or changes-requested documents can be rejected.',
+                'message' => __('Only pending or changes-requested documents can be rejected.'),
             ], 403);
         }
 
         $uploader = $doc->versions()->where('status', 'pending_review')->latest()->value('uploaded_by');
         if ($uploader && (int) $uploader === (int) Auth::id()) {
             return response()->json([
-                'message' => 'You cannot reject a document you uploaded yourself.',
+                'message' => __('You cannot reject a document you uploaded yourself.'),
             ], 422);
         }
 
@@ -402,7 +402,7 @@ class DocumentController extends Controller
         $doc->load(['employee.department', 'documentType', 'currentVersion', 'reviewer', 'versions', 'auditLogs.user']);
 
         return response()->json([
-            'message' => 'Document rejected',
+            'message' => __('Document rejected'),
             'data' => $doc,
         ]);
     }
@@ -413,7 +413,7 @@ class DocumentController extends Controller
 
         if (!in_array($doc->status, ['pending_review', 'rejected'])) {
             return response()->json([
-                'message' => 'Only pending or rejected documents can have changes requested.',
+                'message' => __('Only pending or rejected documents can have changes requested.'),
             ], 403);
         }
 
@@ -421,7 +421,7 @@ class DocumentController extends Controller
         $uploader = $doc->versions()->where('status', 'pending_review')->latest()->value('uploaded_by');
         if ($uploader && (int) $uploader === (int) Auth::id()) {
             return response()->json([
-                'message' => 'You cannot request changes on a document you uploaded yourself.',
+                'message' => __('You cannot request changes on a document you uploaded yourself.'),
             ], 422);
         }
 
@@ -459,7 +459,7 @@ class DocumentController extends Controller
         $doc->load(['employee.department', 'documentType', 'currentVersion', 'reviewer', 'versions', 'auditLogs.user']);
 
         return response()->json([
-            'message' => 'Changes requested successfully',
+            'message' => __('Changes requested successfully'),
             'data' => $doc,
         ]);
     }
@@ -485,7 +485,7 @@ class DocumentController extends Controller
             $this->logAudit('updated', $doc, ['status' => $oldStatus], ['status' => 'archived'], null, 'Archived document');
         });
 
-        return response()->json(['message' => 'Document archived']);
+        return response()->json(['message' => __('Document archived')]);
     }
 
     public function destroy(Request $request, $id): JsonResponse
@@ -494,7 +494,7 @@ class DocumentController extends Controller
 
         if (!in_array($doc->status, ['pending_review', 'rejected', 'changes_requested', 'withdrawn', 'archived'])) {
             return response()->json([
-                'message' => 'Only pending, rejected, changes-requested, withdrawn, or archived documents can be deleted.',
+                'message' => __('Only pending, rejected, changes-requested, withdrawn, or archived documents can be deleted.'),
             ], 403);
         }
 
@@ -521,7 +521,7 @@ class DocumentController extends Controller
             $doc->delete();
         });
 
-        return response()->json(['message' => 'Document deleted successfully']);
+        return response()->json(['message' => __('Document deleted successfully')]);
     }
 
     public function download(Request $request, $versionId): StreamedResponse
@@ -529,7 +529,7 @@ class DocumentController extends Controller
         $version = DocumentVersion::with('employeeDocument')->findOrFail($versionId);
 
         if (!$version->fileExists()) {
-            abort(404, 'File not found.');
+            abort(404, __('File not found.'));
         }
 
         DocumentAuditLog::create([
@@ -549,7 +549,7 @@ class DocumentController extends Controller
         $version = DocumentVersion::with('employeeDocument')->findOrFail($versionId);
 
         if (!$version->fileExists()) {
-            abort(404, 'File not found.');
+            abort(404, __('File not found.'));
         }
 
         return Storage::disk('local')->response($version->storage_key, $version->original_filename, [

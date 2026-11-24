@@ -75,13 +75,13 @@ class EmployeeDeductionController extends Controller
         ], 'employee_deduction.created_at');
 
         if ($response = $this->exportTable($request, clone $query, 'employee_deductions', [
-            ['key' => 'employee', 'label' => 'Employee', 'accessor' => fn ($row) => trim(($row->employee->first_name ?? '') . ' ' . ($row->employee->last_name ?? ''))],
-            ['key' => 'employee_number', 'label' => 'Employee #', 'accessor' => fn ($row) => $row->employee->employee_number ?? ''],
-            ['key' => 'deduction', 'label' => 'Deduction', 'accessor' => fn ($row) => $row->deduction->name ?? ''],
-            ['key' => 'amount', 'label' => 'Amount', 'accessor' => fn ($row) => $row->amount ?? $row->deduction->amount],
-            ['key' => 'currency_code', 'label' => 'Currency', 'accessor' => fn ($row) => $row->currency_code ?: $row->deduction->currency_code],
-            ['key' => 'start_date', 'label' => 'Start Date', 'accessor' => fn ($row) => $row->start_date?->format('Y-m-d')],
-            ['key' => 'end_date', 'label' => 'End Date', 'accessor' => fn ($row) => $row->end_date?->format('Y-m-d')],
+            ['key' => 'employee', 'label' => __('Employee'), 'accessor' => fn ($row) => trim(($row->employee->first_name ?? '') . ' ' . ($row->employee->last_name ?? ''))],
+            ['key' => 'employee_number', 'label' => __('Employee #'), 'accessor' => fn ($row) => $row->employee->employee_number ?? ''],
+            ['key' => 'deduction', 'label' => __('Deduction'), 'accessor' => fn ($row) => $row->deduction->name ?? ''],
+            ['key' => 'amount', 'label' => __('Amount'), 'accessor' => fn ($row) => $row->amount ?? $row->deduction->amount],
+            ['key' => 'currency_code', 'label' => __('Currency'), 'accessor' => fn ($row) => $row->currency_code ?: $row->deduction->currency_code],
+            ['key' => 'start_date', 'label' => __('Start Date'), 'accessor' => fn ($row) => $row->start_date?->format('Y-m-d')],
+            ['key' => 'end_date', 'label' => __('End Date'), 'accessor' => fn ($row) => $row->end_date?->format('Y-m-d')],
         ])) {
             return $response;
         }
@@ -93,7 +93,7 @@ class EmployeeDeductionController extends Controller
     {
         $companyId = BranchScope::applyContext($request);
         if (!$companyId || (int) $employee->company_id !== (int) $companyId) {
-            abort(404, 'Employee not found.');
+            abort(404, __('Employee not found.'));
         }
 
         $query = EmployeeDeduction::with('deduction')
@@ -134,7 +134,7 @@ class EmployeeDeductionController extends Controller
         $this->payslipSyncService->syncForEmployee($validated['employee_id']);
 
         return response()->json([
-            'message' => 'Deduction assigned to employee successfully',
+            'message' => __('Deduction assigned to employee successfully'),
             'data' => $assignment->fresh(['employee.department', 'deduction']),
         ], 201);
     }
@@ -159,7 +159,7 @@ class EmployeeDeductionController extends Controller
         $this->payslipSyncService->syncForEmployee($validated['employee_id']);
 
         return response()->json([
-            'message' => 'Employee deduction updated successfully',
+            'message' => __('Employee deduction updated successfully'),
             'data' => $employeeDeduction->fresh(['employee.department', 'deduction']),
         ]);
     }
@@ -177,7 +177,7 @@ class EmployeeDeductionController extends Controller
                 ->where('status', '!=', 'draft'))
             ->exists();
         if ($used) {
-            abort(422, 'This deduction already appears on processed payslips for the employee — set an end date instead of deleting, so history stays intact.');
+            abort(422, __('This deduction already appears on processed payslips for the employee — set an end date instead of deleting, so history stays intact.'));
         }
 
         $employeeId = $employeeDeduction->employee_id;
@@ -191,7 +191,7 @@ class EmployeeDeductionController extends Controller
         // Auto-sync draft payslips for this employee
         $this->payslipSyncService->syncForEmployee($employeeId);
 
-        return response()->json(['message' => 'Employee deduction removed successfully']);
+        return response()->json(['message' => __('Employee deduction removed successfully')]);
     }
 
     /**
@@ -255,7 +255,7 @@ class EmployeeDeductionController extends Controller
         ", [$start, $start, $end, $end]);
 
         if ($query->exists()) {
-            abort(422, 'This employee already has an overlapping deduction assignment.');
+            abort(422, __('This employee already has an overlapping deduction assignment.'));
         }
     }
 

@@ -5,6 +5,7 @@ import Modal from '../../../../components/shared/Modal';
 import useServerTable from '../../../../components/shared/useServerTable';
 import { Truck } from 'lucide-react';
 import DeliveryTable from '../components/DeliveryTable';
+import { useT } from '../../../../components/shared';
 
 const inputClass = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 outline-none';
 
@@ -16,6 +17,7 @@ export default function DeliveryPage({ permissions = [], onAdd, onEdit, onView }
     const [cancelReason, setCancelReason] = useState('');
     const [actionLoading, setActionLoading] = useState(false);
     const toast = useToast();
+    const t = useT();
     const tabStatuses = {
         pending: 'pending_approval',
         in_transit: 'approved,out_for_delivery',
@@ -39,10 +41,10 @@ export default function DeliveryPage({ permissions = [], onAdd, onEdit, onView }
     const handleDelete = async (item) => {
         try {
             await axios.delete(`api/deliveries/${item.id}`);
-            toast.success('Delivery deleted successfully');
+            toast.success(t('Delivery deleted successfully'));
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete');
+            toast.error(err.response?.data?.message || t('Failed to delete'));
         }
     };
 
@@ -59,7 +61,7 @@ export default function DeliveryPage({ permissions = [], onAdd, onEdit, onView }
             closeModal?.();
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Action failed');
+            toast.error(err.response?.data?.message || t('Action failed'));
         } finally {
             setActionLoading(false);
         }
@@ -69,7 +71,7 @@ export default function DeliveryPage({ permissions = [], onAdd, onEdit, onView }
         if (!rejecting) return;
         await doAction(
             `api/deliveries/${rejecting.id}/reject`,
-            'Delivery rejected',
+            t('Delivery rejected'),
             { rejection_reason: rejectReason },
             () => { setRejecting(null); setRejectReason(''); }
         );
@@ -79,17 +81,17 @@ export default function DeliveryPage({ permissions = [], onAdd, onEdit, onView }
         if (!cancelling) return;
         await doAction(
             `api/deliveries/${cancelling.id}/cancel`,
-            'Delivery cancelled',
+            t('Delivery cancelled'),
             { cancellation_reason: cancelReason },
             () => { setCancelling(null); setCancelReason(''); }
         );
     };
 
     const tabs = [
-        { key: 'all', label: 'All Deliveries', count: counts.all },
-        { key: 'pending', label: 'Pending Approval', count: counts.pending },
-        { key: 'in_transit', label: 'In Transit', count: counts.in_transit },
-        { key: 'completed', label: 'Completed', count: counts.completed },
+        { key: 'all', label: t('All Deliveries'), count: counts.all },
+        { key: 'pending', label: t('Pending Approval'), count: counts.pending },
+        { key: 'in_transit', label: t('In Transit'), count: counts.in_transit },
+        { key: 'completed', label: t('Completed'), count: counts.completed },
     ];
 
     return (
@@ -99,8 +101,8 @@ export default function DeliveryPage({ permissions = [], onAdd, onEdit, onView }
                     <Truck className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Delivery Management</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Review, approve, and track employee delivery requests until completion.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Delivery Management')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Review, approve, and track employee delivery requests until completion.')}</p>
                 </div>
             </div>
 
@@ -137,12 +139,12 @@ export default function DeliveryPage({ permissions = [], onAdd, onEdit, onView }
                 onDelete={handleDelete}
                 onAdd={onAdd}
                 onView={onView}
-                onSubmit={(item) => doAction(`api/deliveries/${item.id}/submit-approval`, 'Delivery submitted for approval')}
+                onSubmit={(item) => doAction(`api/deliveries/${item.id}/submit-approval`, t('Delivery submitted for approval'))}
                 onApprove={handleApprove}
                 onReject={(item) => { setRejecting(item); setRejectReason(''); }}
-                onDispatch={(item) => doAction(`api/deliveries/${item.id}/dispatch`, 'Delivery dispatched')}
-                onMarkDelivered={(item) => doAction(`api/deliveries/${item.id}/mark-delivered`, 'Delivery marked as delivered')}
-                onComplete={(item) => doAction(`api/deliveries/${item.id}/complete`, 'Delivery completed')}
+                onDispatch={(item) => doAction(`api/deliveries/${item.id}/dispatch`, t('Delivery dispatched'))}
+                onMarkDelivered={(item) => doAction(`api/deliveries/${item.id}/mark-delivered`, t('Delivery marked as delivered'))}
+                onComplete={(item) => doAction(`api/deliveries/${item.id}/complete`, t('Delivery completed'))}
                 onCancel={(item) => { setCancelling(item); setCancelReason(''); }}
                 permissions={permissions}
             />
@@ -152,21 +154,21 @@ export default function DeliveryPage({ permissions = [], onAdd, onEdit, onView }
                 <Modal
                     isOpen={!!rejecting}
                     onClose={() => setRejecting(null)}
-                    title="Reject Delivery"
+                    title={t('Reject Delivery')}
                     size="md"
                 >
                     <div className="space-y-4">
                         <p className="text-sm text-gray-600 dark:text-slate-400">
-                            Rejecting delivery {rejecting.delivery_number}. The employee can edit and resubmit.
+                            {t('Rejecting delivery {num}. The employee can edit and resubmit.', { num: rejecting.delivery_number })}
                         </p>
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Rejection Reason (optional)</label>
+                            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Rejection Reason (optional)')}</label>
                             <textarea
                                 value={rejectReason}
                                 onChange={(e) => setRejectReason(e.target.value)}
                                 rows={3}
                                 className={inputClass}
-                                placeholder="Reason for rejection..."
+                                placeholder={t('Reason for rejection...')}
                             />
                         </div>
                         <div className="flex gap-3">
@@ -175,10 +177,10 @@ export default function DeliveryPage({ permissions = [], onAdd, onEdit, onView }
                                 disabled={actionLoading}
                                 className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700 disabled:opacity-50"
                             >
-                                {actionLoading ? 'Rejecting...' : 'Reject'}
+                                {actionLoading ? t('Rejecting...') : t('Reject')}
                             </button>
                             <button onClick={() => setRejecting(null)} className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition">
-                                Cancel
+                                {t('Cancel')}
                             </button>
                         </div>
                     </div>
@@ -190,21 +192,21 @@ export default function DeliveryPage({ permissions = [], onAdd, onEdit, onView }
                 <Modal
                     isOpen={!!cancelling}
                     onClose={() => setCancelling(null)}
-                    title="Cancel Delivery"
+                    title={t('Cancel Delivery')}
                     size="md"
                 >
                     <div className="space-y-4">
                         <p className="text-sm text-gray-600 dark:text-slate-400">
-                            Cancelling delivery {cancelling.delivery_number}. This action cannot be undone.
+                            {t('Cancelling delivery {num}. This action cannot be undone.', { num: cancelling.delivery_number })}
                         </p>
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Cancellation Reason (optional)</label>
+                            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Cancellation Reason (optional)')}</label>
                             <textarea
                                 value={cancelReason}
                                 onChange={(e) => setCancelReason(e.target.value)}
                                 rows={3}
                                 className={inputClass}
-                                placeholder="Reason for cancellation..."
+                                placeholder={t('Reason for cancellation...')}
                             />
                         </div>
                         <div className="flex gap-3">
@@ -213,10 +215,10 @@ export default function DeliveryPage({ permissions = [], onAdd, onEdit, onView }
                                 disabled={actionLoading}
                                 className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700 disabled:opacity-50"
                             >
-                                {actionLoading ? 'Cancelling...' : 'Cancel Delivery'}
+                                {actionLoading ? t('Cancelling...') : t('Cancel Delivery')}
                             </button>
                             <button onClick={() => setCancelling(null)} className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition">
-                                Close
+                                {t('Close')}
                             </button>
                         </div>
                     </div>

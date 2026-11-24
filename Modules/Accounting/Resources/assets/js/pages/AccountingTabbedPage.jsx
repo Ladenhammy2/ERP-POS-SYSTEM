@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import { BookOpen, Landmark, FileText, ArrowLeftRight, BarChart, Settings, Wallet, AlertTriangle, RefreshCw, Loader2 } from 'lucide-react';
-import { Modal, useToast, useCurrencyFormatter, useDateFormatter } from '@shared';
+import { Modal, useToast, useCurrencyFormatter, useDateFormatter, useT } from '@shared';
 import ChartOfAccountsPage from './ChartOfAccountsPage';
 import JournalsPage from './JournalsPage';
 import TransfersPage from './TransfersPage';
@@ -13,22 +13,22 @@ import { canImplied } from '../permissions';
 
 const SETTINGS_PERMISSIONS = ['accounts.manage', 'accounting.mappings', 'accounting.manage'];
 
-const TABS = [
-    { key: 'accounts', label: 'Chart of Accounts', icon: Landmark, permission: 'accounting.view' },
-    { key: 'journals', label: 'Journal Entries', icon: FileText, permission: 'journals.view' },
-    { key: 'transfers', label: 'Fund Transfers', icon: ArrowLeftRight, permission: 'journals.view' },
-    { key: 'payment-accounts', label: 'Payment Accounts', icon: Wallet, permission: 'accounting.view' },
-    { key: 'reconciliation', label: 'Reconciliation', icon: RefreshCw, permission: 'journals.view' },
-    { key: 'settings', label: 'Settings', icon: Settings, anyPermission: SETTINGS_PERMISSIONS },
-    { key: 'reports', label: 'Financial Reports', icon: BarChart, permission: 'accounting.reports' },
-];
-
 export default function AccountingTabbedPage({ permissions = [] }) {
+    const t = useT();
+    const TABS = [
+        { key: 'accounts', label: t('Chart of Accounts'), icon: Landmark, permission: 'accounting.view' },
+        { key: 'journals', label: t('Journal Entries'), icon: FileText, permission: 'journals.view' },
+        { key: 'transfers', label: t('Fund Transfers'), icon: ArrowLeftRight, permission: 'journals.view' },
+        { key: 'payment-accounts', label: t('Payment Accounts'), icon: Wallet, permission: 'accounting.view' },
+        { key: 'reconciliation', label: t('Reconciliation'), icon: RefreshCw, permission: 'journals.view' },
+        { key: 'settings', label: t('Settings'), icon: Settings, anyPermission: SETTINGS_PERMISSIONS },
+        { key: 'reports', label: t('Financial Reports'), icon: BarChart, permission: 'accounting.reports' },
+    ];
     const visibleTabs = useMemo(() => {
         return TABS.filter((tab) => tab.anyPermission
             ? tab.anyPermission.some((p) => canImplied(permissions, p))
             : !tab.permission || canImplied(permissions, tab.permission));
-    }, [permissions]);
+    }, [permissions, t]);
 
     const [activeTab, setActiveTab] = useState(() => {
         try {
@@ -98,10 +98,10 @@ export default function AccountingTabbedPage({ permissions = [] }) {
                 source_type: issue.source_type,
                 source_id: issue.source_id,
             });
-            toast.success(`Journal posted for ${issue.label} ${issue.reference || ''}`);
+            toast.success(t('Journal posted for {label} {ref}', { label: issue.label, ref: issue.reference || '' }));
             fetchIntegrity();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Repost failed');
+            toast.error(err.response?.data?.message || t('Repost failed'));
         } finally {
             setReposting(null);
         }
@@ -114,8 +114,8 @@ export default function AccountingTabbedPage({ permissions = [] }) {
                     <BookOpen className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Accounting</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Double-entry ledger — chart of accounts, journals, mappings and financial statements.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Accounting')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Double-entry ledger — chart of accounts, journals, mappings and financial statements.')}</p>
                 </div>
             </div>
 
@@ -151,12 +151,12 @@ export default function AccountingTabbedPage({ permissions = [] }) {
                     <div className="flex-1 text-sm">
                         <span className="font-semibold text-amber-800 dark:text-amber-300">
                             {[
-                                integrity.unposted_count > 0 && `${integrity.unposted_count} transaction${integrity.unposted_count === 1 ? '' : 's'} not posted to the ledger`,
-                                integrity.suspense_count > 0 && `${integrity.suspense_count} journal${integrity.suspense_count === 1 ? '' : 's'} routed to Suspense`,
-                                integrity.balance_drift_count > 0 && `${integrity.balance_drift_count} account${integrity.balance_drift_count === 1 ? '' : 's'} out of balance`,
+                                integrity.unposted_count > 0 && t('{n} transaction(s) not posted to the ledger', { n: integrity.unposted_count }),
+                                integrity.suspense_count > 0 && t('{n} journal(s) routed to Suspense', { n: integrity.suspense_count }),
+                                integrity.balance_drift_count > 0 && t('{n} account(s) out of balance', { n: integrity.balance_drift_count }),
                             ].filter(Boolean).join(' · ')}
                         </span>
-                        <span className="text-amber-700 dark:text-amber-400"> — click to review and repost.</span>
+                        <span className="text-amber-700 dark:text-amber-400"> — {t('click to review and repost.')}</span>
                     </div>
                 </button>
             )}
@@ -172,27 +172,27 @@ export default function AccountingTabbedPage({ permissions = [] }) {
             <Modal
                 isOpen={showIntegrity}
                 onClose={() => setShowIntegrity(false)}
-                title="Financial Integrity — Unposted & Suspense Transactions"
+                title={t('Financial Integrity — Unposted & Suspense Transactions')}
                 size="xl"
             >
                 <div className="space-y-6">
                     {integrity?.unposted?.length > 0 && (
                         <div>
                             <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">
-                                Not posted to the ledger ({integrity.unposted_count})
+                                {t('Not posted to the ledger ({n})', { n: integrity.unposted_count })}
                             </h4>
                             <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-                                These records never produced a journal — usually a closed accounting period or a posting error. Reposting is idempotent.
+                                {t('These records never produced a journal — usually a closed accounting period or a posting error. Reposting is idempotent.')}
                             </p>
                             <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
                                 <table className="w-full text-sm">
                                     <thead className="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400">
                                         <tr>
-                                            <th className="px-3 py-2 text-left">Type</th>
-                                            <th className="px-3 py-2 text-left">Reference</th>
-                                            <th className="px-3 py-2 text-left">Date</th>
-                                            <th className="px-3 py-2 text-right">Amount</th>
-                                            <th className="px-3 py-2 text-right">Action</th>
+                                            <th className="px-3 py-2 text-left">{t('Type')}</th>
+                                            <th className="px-3 py-2 text-left">{t('Reference')}</th>
+                                            <th className="px-3 py-2 text-left">{t('Date')}</th>
+                                            <th className="px-3 py-2 text-right">{t('Amount')}</th>
+                                            <th className="px-3 py-2 text-right">{t('Action')}</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -216,7 +216,7 @@ export default function AccountingTabbedPage({ permissions = [] }) {
                                                         {reposting === `${i.source_type}:${i.source_id}`
                                                             ? <Loader2 className="w-3 h-3 animate-spin" />
                                                             : <RefreshCw className="w-3 h-3" />}
-                                                        Repost
+                                                        {t('Repost')}
                                                     </button>
                                                 </td>
                                             </tr>
@@ -230,20 +230,20 @@ export default function AccountingTabbedPage({ permissions = [] }) {
                     {integrity?.suspense?.length > 0 && (
                         <div>
                             <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">
-                                Posted to Suspense ({integrity.suspense_count})
+                                {t('Posted to Suspense ({n})', { n: integrity.suspense_count })}
                             </h4>
                             <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-                                These journals contain lines routed to the Suspense account because an account mapping was missing. Fix the mapping in Settings → Account Mappings, then repost the source document.
+                                {t('These journals contain lines routed to the Suspense account because an account mapping was missing. Fix the mapping in Settings → Account Mappings, then repost the source document.')}
                             </p>
                             <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
                                 <table className="w-full text-sm">
                                     <thead className="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400">
                                         <tr>
-                                            <th className="px-3 py-2 text-left">Journal</th>
-                                            <th className="px-3 py-2 text-left">Type</th>
-                                            <th className="px-3 py-2 text-left">Reference</th>
-                                            <th className="px-3 py-2 text-left">Date</th>
-                                            <th className="px-3 py-2 text-right">Suspense Amount</th>
+                                            <th className="px-3 py-2 text-left">{t('Journal')}</th>
+                                            <th className="px-3 py-2 text-left">{t('Type')}</th>
+                                            <th className="px-3 py-2 text-left">{t('Reference')}</th>
+                                            <th className="px-3 py-2 text-left">{t('Date')}</th>
+                                            <th className="px-3 py-2 text-right">{t('Suspense Amount')}</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -265,19 +265,19 @@ export default function AccountingTabbedPage({ permissions = [] }) {
                     {integrity?.balance_drift?.length > 0 && (
                         <div>
                             <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">
-                                Balance drift ({integrity.balance_drift_count})
+                                {t('Balance drift ({n})', { n: integrity.balance_drift_count })}
                             </h4>
                             <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-                                These accounts' stored balances don't match the sum of their posted journal lines — reports built on them are wrong by the drift amount. Correct with <code>php artisan accounting:verify --fix</code>.
+                                {t("These accounts' stored balances don't match the sum of their posted journal lines — reports built on them are wrong by the drift amount. Correct with")} <code>php artisan accounting:verify --fix</code>.
                             </p>
                             <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
                                 <table className="w-full text-sm">
                                     <thead className="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400">
                                         <tr>
-                                            <th className="px-3 py-2 text-left">Account</th>
-                                            <th className="px-3 py-2 text-right">Expected</th>
-                                            <th className="px-3 py-2 text-right">Stored</th>
-                                            <th className="px-3 py-2 text-right">Drift</th>
+                                            <th className="px-3 py-2 text-left">{t('Account')}</th>
+                                            <th className="px-3 py-2 text-right">{t('Expected')}</th>
+                                            <th className="px-3 py-2 text-right">{t('Stored')}</th>
+                                            <th className="px-3 py-2 text-right">{t('Drift')}</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -297,7 +297,7 @@ export default function AccountingTabbedPage({ permissions = [] }) {
 
                     {issueCount === 0 && (
                         <p className="text-sm text-slate-500 dark:text-slate-400 py-6 text-center">
-                            All operational transactions have posted journals — nothing to review.
+                            {t('All operational transactions have posted journals — nothing to review.')}
                         </p>
                     )}
                 </div>

@@ -2,15 +2,17 @@ import React, { useState } from 'react';
 import { Activity as ActivityIcon, Award } from 'lucide-react';
 import ActivityPage from './ActivityPage';
 import ActivityBadgesPage from './ActivityBadgesPage';
+import { useT } from '../../../../components/shared';
 
 const TABS = [
-    { key: 'activities', label: 'All Activities', icon: ActivityIcon },
+    { key: 'activities', label: t('All Activities'), icon: ActivityIcon },
     // Read-only for view holders — Add/Edit/Delete stay gated inside the
     // badges page; the GET catalog is open to activities.view.
-    { key: 'badges', label: 'Badge Management', icon: Award, permissions: ['activities.view', 'activities.badges.manage'] },
+    { key: 'badges', label: t('Badge Management'), icon: Award, permissions: ['activities.view', 'activities.badges.manage'] },
 ];
 
 export default function ActivitiesTabbedPage({ initialTab = 'activities', permissions = [], onAdd, onEdit, onView }) {
+    const t = useT();
     const visibleTabs = TABS.filter((tab) => !tab.permissions || tab.permissions.some((p) => permissions.includes(p)));
     const [activeTab, setActiveTab] = useState(
         visibleTabs.some((t) => t.key === initialTab) ? initialTab : visibleTabs[0]?.key
@@ -23,8 +25,8 @@ export default function ActivitiesTabbedPage({ initialTab = 'activities', permis
                     <ActivityIcon className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Activities</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Track activities and manage badges.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Activities')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Track activities and manage badges.')}</p>
                 </div>
             </div>
 
@@ -44,7 +46,7 @@ export default function ActivitiesTabbedPage({ initialTab = 'activities', permis
                                 }`}
                             >
                                 <Icon className="w-4 h-4" />
-                                {tab.label}
+                                {t(tab.label)}
                             </button>
                         );
                     })}

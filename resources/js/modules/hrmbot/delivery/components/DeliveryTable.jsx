@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import DataTable from '../../../../components/shared/DataTable';
 import DeleteConfirmation from '../../../../components/shared/DeleteConfirmation';
 import Button from '../../../../components/shared/Button';
-import { useCurrencyFormatter, useDateFormatter, EMPLOYEE_FILTER } from '../../../../components/shared';
+import { useCurrencyFormatter, useDateFormatter, EMPLOYEE_FILTER, useT } from '../../../../components/shared';
 import { StatusBadge, PriorityBadge } from './deliveryStatus';
 import { Pencil, Trash2, Plus, Check, X, Eye, Truck, PackageCheck, MapPin, Ban, Send } from 'lucide-react';
 
@@ -10,6 +10,7 @@ export default function DeliveryTable({ table, onEdit, onDelete, onAdd, onView, 
     const [deleting, setDeleting] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
     const { formatCurrency } = useCurrencyFormatter();
+    const t = useT();
     const { formatDate } = useDateFormatter();
 
     const requestDelete = (item) => setItemToDelete(item);
@@ -26,68 +27,68 @@ export default function DeliveryTable({ table, onEdit, onDelete, onAdd, onView, 
 
     const rowActions = (row) => [
         {
-            label: 'View',
+            label: t('View'),
             icon: Eye,
             onClick: () => onView?.(row),
         },
         {
-            label: 'Submit for Approval',
+            label: t('Submit for Approval'),
             icon: Send,
             variant: 'indigo',
             show: ['draft', 'rejected'].includes(row.status) && permissions.includes('delivery.edit'),
             onClick: () => onSubmit?.(row),
         },
         {
-            label: 'Approve',
+            label: t('Approve'),
             icon: Check,
             variant: 'success',
             show: row.status === 'pending_approval' && permissions.includes('delivery.approve'),
             onClick: () => onApprove?.(row),
         },
         {
-            label: 'Reject',
+            label: t('Reject'),
             icon: X,
             variant: 'danger',
             show: row.status === 'pending_approval' && permissions.includes('delivery.approve'),
             onClick: () => onReject?.(row),
         },
         {
-            label: 'Dispatch',
+            label: t('Dispatch'),
             icon: Truck,
             variant: 'purple',
             show: row.status === 'approved' && permissions.includes('delivery.fulfill'),
             onClick: () => onDispatch?.(row),
         },
         {
-            label: 'Mark Delivered',
+            label: t('Mark Delivered'),
             icon: PackageCheck,
             variant: 'indigo',
             show: row.status === 'out_for_delivery' && permissions.includes('delivery.fulfill'),
             onClick: () => onMarkDelivered?.(row),
         },
         {
-            label: 'Complete',
+            label: t('Complete'),
             icon: Check,
             variant: 'success',
             show: row.status === 'delivered' && permissions.includes('delivery.fulfill'),
             onClick: () => onComplete?.(row),
         },
         {
-            label: 'Cancel',
+            label: t('Cancel'),
             icon: Ban,
             variant: 'danger',
             show: !['delivered', 'completed', 'cancelled'].includes(row.status) && permissions.includes('delivery.cancel'),
             onClick: () => onCancel?.(row),
         },
         {
-            label: 'Edit',
+            label: t('Edit'),
             icon: Pencil,
             variant: 'indigo',
             show: ['draft', 'rejected'].includes(row.status) && permissions.includes('delivery.edit'),
             onClick: () => onEdit?.(row),
         },
         {
-            label: 'Delete',
+            label: t('Delete'),
             icon: Trash2,
             variant: 'danger',
             show: ['draft', 'rejected', 'cancelled'].includes(row.status) && permissions.includes('delivery.delete'),
@@ -99,7 +100,7 @@ export default function DeliveryTable({ table, onEdit, onDelete, onAdd, onView, 
     const columns = [
         {
             key: 'delivery_number',
-            label: 'Delivery #',
+            label: t('Delivery #'),
             sortable: true,
             isTitle: true,
             render: (row) => (
@@ -108,7 +109,7 @@ export default function DeliveryTable({ table, onEdit, onDelete, onAdd, onView, 
         },
         {
             key: 'employee',
-            label: 'Employee',
+            label: t('Employee'),
             sortable: true,
             render: (row) => (
                 <div>
@@ -123,13 +124,13 @@ export default function DeliveryTable({ table, onEdit, onDelete, onAdd, onView, 
         },
         {
             key: 'title',
-            label: 'Title',
+            label: t('Title'),
             sortable: true,
             render: (row) => row.title || <span className="text-gray-400">—</span>,
         },
         {
             key: 'delivery_contact_name',
-            label: 'Customer',
+            label: t('Customer'),
             sortable: true,
             render: (row) => (
                 <div>
@@ -147,7 +148,7 @@ export default function DeliveryTable({ table, onEdit, onDelete, onAdd, onView, 
         },
         {
             key: 'route',
-            label: 'Route',
+            label: t('Route'),
             sortable: false,
             hideOnMobile: true,
             render: (row) => (
@@ -166,31 +167,31 @@ export default function DeliveryTable({ table, onEdit, onDelete, onAdd, onView, 
         },
         {
             key: 'priority',
-            label: 'Priority',
+            label: t('Priority'),
             sortable: true,
             render: (row) => <PriorityBadge value={row.priority} />,
         },
         {
             key: 'cost',
-            label: 'Cost',
+            label: t('Cost'),
             sortable: true,
             render: (row) => row.cost ? formatCurrency(row.cost, row.cost_currency) : <span className="text-gray-400">—</span>,
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => <StatusBadge status={row.status} />,
         },
         {
             key: 'requested_date',
-            label: 'Requested',
+            label: t('Requested'),
             sortable: true,
             render: (row) => formatDate(row.requested_date) || <span className="text-gray-400">—</span>,
         },
         {
             key: 'actions',
-            label: 'Actions',
+            label: t('Actions'),
             sortable: false,
             render: (row) => <DataTable.ActionMenu actions={rowActions} row={row} />,
         },
@@ -199,7 +200,7 @@ export default function DeliveryTable({ table, onEdit, onDelete, onAdd, onView, 
     return (
         <>
             <DataTable
-                title="Deliveries"
+                title={t('Deliveries')}
                 columns={columns}
                 {...table.tableProps}
                 searchable
@@ -208,15 +209,15 @@ export default function DeliveryTable({ table, onEdit, onDelete, onAdd, onView, 
                 filters={[EMPLOYEE_FILTER]}
                 actions={
                     permissions.includes('delivery.create') && (
-                        <Button onClick={onAdd} icon={Plus} variant="primary">New Delivery</Button>
+                        <Button onClick={onAdd} icon={Plus} variant="primary">{t('New Delivery')}</Button>
                     )
                 }
             />
             {!!itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title="Delete delivery?"
-                    message={`Are you sure you want to delete delivery ${itemToDelete.delivery_number}?`}
+                    title={t('Delete delivery?')}
+                    message={t('Are you sure you want to delete delivery {num}?', { num: itemToDelete.delivery_number })}
                     onConfirm={handleConfirmDelete}
                     onCancel={closeConfirm}
                     loading={deleting === itemToDelete?.id}

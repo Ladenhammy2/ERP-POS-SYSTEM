@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
     DataTable, DateRangePicker, FilterDropdown, KpiCard, LineChart, BarChart, PieChart,
-    useCurrencyFormatter, useCompanySettings, useDateFormatter, useColumnPresets, useToast, useServerTable, useLazyBreakdowns,
+    useCurrencyFormatter, useCompanySettings, useDateFormatter, useColumnPresets, useToast, useT, useServerTable, useLazyBreakdowns,
     SUPPLIER_FILTER, USER_FILTER, BRANCH_FILTER,
 } from '../../../../components/shared';
 import {
@@ -11,18 +11,18 @@ import {
 } from 'lucide-react';
 
 const PAYMENT_METHOD_OPTIONS = [
-    { value: 'CASH', label: 'Cash' },
-    { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
-    { value: 'CHEQUE', label: 'Cheque' },
-    { value: 'MOBILE_MONEY', label: 'Mobile Money' },
-    { value: 'CASH_UNLINKED', label: 'Cash (Unlinked)' },
+    { value: 'CASH', label: t('Cash') },
+    { value: 'BANK_TRANSFER', label: t('Bank Transfer') },
+    { value: 'CHEQUE', label: t('Cheque') },
+    { value: 'MOBILE_MONEY', label: t('Mobile Money') },
+    { value: 'CASH_UNLINKED', label: t('Cash (Unlinked)') },
 ];
 
 const GROUP_BY_OPTIONS = [
-    { value: 'daily', label: 'Daily' },
-    { value: 'weekly', label: 'Weekly' },
-    { value: 'monthly', label: 'Monthly' },
-    { value: 'yearly', label: 'Yearly' },
+    { value: 'daily', label: t('Daily') },
+    { value: 'weekly', label: t('Weekly') },
+    { value: 'monthly', label: t('Monthly') },
+    { value: 'yearly', label: t('Yearly') },
 ];
 
 const METHOD_BADGE = {
@@ -41,10 +41,10 @@ const AGING_BADGE = {
 };
 
 const BREAKDOWN_TABS = [
-    { key: 'supplier', label: 'By Supplier', icon: Truck },
-    { key: 'payment_method', label: 'By Payment Method', icon: CreditCard },
-    { key: 'buyer', label: 'By Buyer', icon: User },
-    { key: 'branch', label: 'By Branch', icon: Building2 },
+    { key: 'supplier', label: t('By Supplier'), icon: Truck },
+    { key: 'payment_method', label: t('By Payment Method'), icon: CreditCard },
+    { key: 'buyer', label: t('By Buyer'), icon: User },
+    { key: 'branch', label: t('By Branch'), icon: Building2 },
 ];
 
 const BREAKDOWN_ENDPOINTS = {
@@ -56,6 +56,7 @@ const BREAKDOWN_ENDPOINTS = {
 
 export default function PurchasePaymentReportPage({ permissions = [] }) {
     const toast = useToast();
+    const t = useT();
     const { formatCurrency } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
     const { formatDate } = useDateFormatter();
@@ -106,19 +107,19 @@ export default function PurchasePaymentReportPage({ permissions = [] }) {
         setLoadingSummary(true);
         axios.get('api/purchase-payment-reports/summary', { params })
             .then((res) => setSummary(res.data.data))
-            .catch(() => toast.error('Failed to load payment summary'))
+            .catch(() => toast.error(t('Failed to load payment summary')))
             .finally(() => setLoadingSummary(false));
 
         setLoadingCharts(true);
         axios.get('api/purchase-payment-reports/charts', { params })
             .then((res) => setCharts(res.data.data))
-            .catch(() => toast.error('Failed to load chart data'))
+            .catch(() => toast.error(t('Failed to load chart data')))
             .finally(() => setLoadingCharts(false));
 
         setLoadingOutstanding(true);
         axios.get('api/purchase-payment-reports/outstanding', { params })
             .then((res) => setOutstanding(res.data.data || []))
-            .catch(() => toast.error('Failed to load outstanding payables'))
+            .catch(() => toast.error(t('Failed to load outstanding payables')))
             .finally(() => setLoadingOutstanding(false));
 
     }, [buildParams, toast]);
@@ -134,8 +135,8 @@ export default function PurchasePaymentReportPage({ permissions = [] }) {
     const filterConfig = useMemo(() => [
         BRANCH_FILTER,
         SUPPLIER_FILTER,
-        { ...USER_FILTER, key: 'buyer_id', label: 'Buyer' },
-        { key: 'payment_method', label: 'Payment Method', options: PAYMENT_METHOD_OPTIONS },
+        { ...USER_FILTER, key: 'buyer_id', label: t('Buyer') },
+        { key: 'payment_method', label: t('Payment Method'), options: PAYMENT_METHOD_OPTIONS },
     ], []);
 
     const filterValues = useMemo(() => ({
@@ -155,27 +156,27 @@ export default function PurchasePaymentReportPage({ permissions = [] }) {
     // --- DataTable columns ---
 
     const supplierColumns = useMemo(() => [
-        { key: 'supplier_name', label: 'Supplier', sortable: true, render: (row) => <span className="font-medium whitespace-nowrap">{row.supplier_name}</span> },
-        { key: 'supplier_code', label: 'Code', sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.supplier_code}</span> },
-        { key: 'payment_count', label: 'Payments', sortable: true, className: 'text-center' },
+        { key: 'supplier_name', label: t('Supplier'), sortable: true, render: (row) => <span className="font-medium whitespace-nowrap">{row.supplier_name}</span> },
+        { key: 'supplier_code', label: t('Code'), sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.supplier_code}</span> },
+        { key: 'payment_count', label: t('Payments'), sortable: true, className: 'text-center' },
         {
-            key: 'total_paid', label: 'Total Paid', sortable: true, className: 'text-right',
+            key: 'total_paid', label: t('Total Paid'), sortable: true, className: 'text-right',
             render: (row) => <span className="font-medium text-green-600 dark:text-green-400 whitespace-nowrap">{formatCurrency(row.total_paid, currencyCode)}</span>,
         },
         {
-            key: 'last_payment_date', label: 'Last Payment', sortable: true,
+            key: 'last_payment_date', label: t('Last Payment'), sortable: true,
             render: (row) => row.last_payment_date ? <span className="whitespace-nowrap">{formatDate(row.last_payment_date)}</span> : <span className="text-slate-400">—</span>,
         },
     ], [formatCurrency, formatDate, currencyCode]);
 
     const methodColumns = useMemo(() => [
         {
-            key: 'payment_method_label', label: 'Payment Method', sortable: true,
+            key: 'payment_method_label', label: t('Payment Method'), sortable: true,
             render: (row) => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${METHOD_BADGE[row.payment_method] || ''}`}>{row.payment_method_label}</span>,
         },
-        { key: 'payment_count', label: 'Transactions', sortable: true, className: 'text-center' },
+        { key: 'payment_count', label: t('Transactions'), sortable: true, className: 'text-center' },
         {
-            key: 'total_amount', label: 'Total Amount', sortable: true, className: 'text-right',
+            key: 'total_amount', label: t('Total Amount'), sortable: true, className: 'text-right',
             render: (row) => <span className="font-medium whitespace-nowrap">{formatCurrency(row.total_amount, currencyCode)}</span>,
         },
         {
@@ -185,62 +186,62 @@ export default function PurchasePaymentReportPage({ permissions = [] }) {
     ], [formatCurrency, currencyCode]);
 
     const buyerColumns = useMemo(() => [
-        { key: 'buyer_name', label: 'Buyer', sortable: true, render: (row) => <span className="font-medium whitespace-nowrap">{row.buyer_name}</span> },
-        { key: 'payment_count', label: 'Payments', sortable: true, className: 'text-center' },
+        { key: 'buyer_name', label: t('Buyer'), sortable: true, render: (row) => <span className="font-medium whitespace-nowrap">{row.buyer_name}</span> },
+        { key: 'payment_count', label: t('Payments'), sortable: true, className: 'text-center' },
         {
-            key: 'total_paid', label: 'Total Paid', sortable: true, className: 'text-right',
+            key: 'total_paid', label: t('Total Paid'), sortable: true, className: 'text-right',
             render: (row) => <span className="font-medium text-green-600 dark:text-green-400 whitespace-nowrap">{formatCurrency(row.total_paid, currencyCode)}</span>,
         },
     ], [formatCurrency, currencyCode]);
 
     const branchColumns = useMemo(() => [
-        { key: 'branch_name', label: 'Branch', sortable: true, render: (row) => <span className="font-medium whitespace-nowrap">{row.branch_name}</span> },
-        { key: 'branch_code', label: 'Code', sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.branch_code}</span> },
-        { key: 'payment_count', label: 'Payments', sortable: true, className: 'text-center' },
+        { key: 'branch_name', label: t('Branch'), sortable: true, render: (row) => <span className="font-medium whitespace-nowrap">{row.branch_name}</span> },
+        { key: 'branch_code', label: t('Code'), sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.branch_code}</span> },
+        { key: 'payment_count', label: t('Payments'), sortable: true, className: 'text-center' },
         {
-            key: 'total_paid', label: 'Total Paid', sortable: true, className: 'text-right',
+            key: 'total_paid', label: t('Total Paid'), sortable: true, className: 'text-right',
             render: (row) => <span className="font-medium text-green-600 dark:text-green-400 whitespace-nowrap">{formatCurrency(row.total_paid, currencyCode)}</span>,
         },
     ], [formatCurrency, currencyCode]);
 
     const outstandingColumns = useMemo(() => [
-        { key: 'po_number', label: 'PO Number', sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.po_number}</span> },
-        { key: 'order_date', label: 'Order Date', sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.order_date)}</span> },
-        { key: 'supplier', label: 'Supplier', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.supplier?.name || '—'}</span> },
-        { key: 'branch', label: 'Branch', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.branch?.name || '—'}</span> },
+        { key: 'po_number', label: t('PO Number'), sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.po_number}</span> },
+        { key: 'order_date', label: t('Order Date'), sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.order_date)}</span> },
+        { key: 'supplier', label: t('Supplier'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.supplier?.name || '—'}</span> },
+        { key: 'branch', label: t('Branch'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.branch?.name || '—'}</span> },
         grandTotalColumn(),
-        cashPaidColumn({ key: 'total_paid', label: 'Paid' }),
-        balanceDueColumn({ label: 'Balance' }),
+        cashPaidColumn({ key: 'total_paid', label: t('Paid') }),
+        balanceDueColumn({ label: t('Balance') }),
         {
-            key: 'days_outstanding', label: 'Days Overdue', sortable: true, className: 'text-right',
+            key: 'days_outstanding', label: t('Days Overdue'), sortable: true, className: 'text-right',
             render: (row) => {
                 const d = row.days_outstanding;
                 const cls = d > 90 ? 'text-red-600 dark:text-red-400 font-bold' : d > 60 ? 'text-orange-600 dark:text-orange-400 font-medium' : d > 30 ? 'text-amber-600 dark:text-amber-400' : 'text-green-600 dark:text-green-400';
-                return <span className={`whitespace-nowrap ${cls}`}>{d}d</span>;
+                return <span className={`whitespace-nowrap ${cls}`}>{t('{n}d', { n: d })}</span>;
             },
         },
         {
-            key: 'aging_bucket', label: 'Aging', sortable: true,
-            render: (row) => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${AGING_BADGE[row.aging_bucket] || ''}`}>{row.aging_bucket} days</span>,
+            key: 'aging_bucket', label: t('Aging'), sortable: true,
+            render: (row) => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${AGING_BADGE[row.aging_bucket] || ''}`}>{t('{n} days', { n: row.aging_bucket })}</span>,
         },
     ], [formatCurrency, formatDate, currencyCode, grandTotalColumn, cashPaidColumn, balanceDueColumn]);
 
     const detailColumns = useMemo(() => [
-        { key: 'payment_no', label: 'Payment No', sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.payment_no}</span> },
-        { key: 'payment_date', label: 'Date', sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.payment_date)}</span> },
-        { key: 'purchaseOrder', label: 'PO Number', sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.purchaseOrder?.po_number || '—'}</span> },
-        { key: 'supplier', label: 'Supplier', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.purchaseOrder?.supplier?.name || '—'}</span> },
-        { key: 'grn', label: 'GRN', sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.goodsReceivedNote?.grn_number || '—'}</span> },
+        { key: 'payment_no', label: t('Payment No'), sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.payment_no}</span> },
+        { key: 'payment_date', label: t('Date'), sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.payment_date)}</span> },
+        { key: 'purchaseOrder', label: t('PO Number'), sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.purchaseOrder?.po_number || '—'}</span> },
+        { key: 'supplier', label: t('Supplier'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.purchaseOrder?.supplier?.name || '—'}</span> },
+        { key: 'grn', label: t('GRN'), sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.goodsReceivedNote?.grn_number || '—'}</span> },
         {
-            key: 'amount', label: 'Amount', sortable: true, className: 'text-right',
+            key: 'amount', label: t('Amount'), sortable: true, className: 'text-right',
             render: (row) => <span className="font-medium text-green-600 dark:text-green-400 whitespace-nowrap">{formatCurrency(row.amount, currencyCode)}</span>,
         },
         {
-            key: 'payment_method', label: 'Method', sortable: true,
+            key: 'payment_method', label: t('Method'), sortable: true,
             render: (row) => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${METHOD_BADGE[row.payment_method] || ''}`}>{row.payment_method?.replace(/_/g, ' ')}</span>,
         },
-        { key: 'reference_no', label: 'Reference', sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.reference_no || '—'}</span> },
-        { key: 'creator', label: 'Recorded By', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.creator?.name || '—'}</span> },
+        { key: 'reference_no', label: t('Reference'), sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.reference_no || '—'}</span> },
+        { key: 'creator', label: t('Recorded By'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.creator?.name || '—'}</span> },
     ], [formatCurrency, formatDate, currencyCode]);
 
     // --- Totals ---
@@ -277,13 +278,13 @@ export default function PurchasePaymentReportPage({ permissions = [] }) {
     const renderBreakdownTable = () => {
         switch (activeBreakdownTab) {
             case 'supplier':
-                return <DataTable card={false} title="Payments by Supplier" columns={supplierColumns} data={breakdowns.supplier || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="purchase-payments-by-supplier" emptyMessage="No supplier payment data." totals={supplierTotals} showAddedOn={false} />;
+                return <DataTable card={false} title={t('Payments by Supplier')} columns={supplierColumns} data={breakdowns.supplier || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="purchase-payments-by-supplier" emptyMessage={t('No supplier payment data.')} totals={supplierTotals} showAddedOn={false} />;
             case 'payment_method':
-                return <DataTable card={false} title="Payments by Method" columns={methodColumns} data={breakdowns.payment_method || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="purchase-payments-by-method" emptyMessage="No payment method data." totals={methodTotals} showAddedOn={false} />;
+                return <DataTable card={false} title={t('Payments by Method')} columns={methodColumns} data={breakdowns.payment_method || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="purchase-payments-by-method" emptyMessage={t('No payment method data.')} totals={methodTotals} showAddedOn={false} />;
             case 'buyer':
-                return <DataTable card={false} title="Payments by Buyer" columns={buyerColumns} data={breakdowns.buyer || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="purchase-payments-by-buyer" emptyMessage="No buyer data." totals={buyerTotals} showAddedOn={false} />;
+                return <DataTable card={false} title={t('Payments by Buyer')} columns={buyerColumns} data={breakdowns.buyer || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="purchase-payments-by-buyer" emptyMessage={t('No buyer data.')} totals={buyerTotals} showAddedOn={false} />;
             case 'branch':
-                return <DataTable card={false} title="Payments by Branch" columns={branchColumns} data={breakdowns.branch || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="purchase-payments-by-branch" emptyMessage="No branch data." totals={branchTotals} showAddedOn={false} />;
+                return <DataTable card={false} title={t('Payments by Branch')} columns={branchColumns} data={breakdowns.branch || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="purchase-payments-by-branch" emptyMessage={t('No branch data.')} totals={branchTotals} showAddedOn={false} />;
             default: return null;
         }
     };
@@ -293,15 +294,15 @@ export default function PurchasePaymentReportPage({ permissions = [] }) {
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-800 dark:text-white mb-1">Purchase Payment Analytics</h1>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">Track supplier payments, outstanding payables, aging analysis, and payment method breakdowns</p>
+                    <h1 className="text-2xl font-bold text-gray-800 dark:text-white mb-1">{t('Purchase Payment Analytics')}</h1>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{t('Track supplier payments, outstanding payables, aging analysis, and payment method breakdowns')}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                     <DateRangePicker startDate={dateRange.start} endDate={dateRange.end} onChange={(start, end) => setDateRange({ start, end })} />
                     <div className="flex items-center gap-2">
-                        <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Group By</label>
+                        <label className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('Group By')}</label>
                         <select value={groupBy} onChange={(e) => setGroupBy(e.target.value)} className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                            {GROUP_BY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                            {GROUP_BY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
                         </select>
                     </div>
                 </div>
@@ -311,50 +312,50 @@ export default function PurchasePaymentReportPage({ permissions = [] }) {
 
             {/* Primary KPIs */}
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-                <KpiCard title="Total Paid" value={summary ? formatCurrency(summary.total_paid, currencyCode) : '—'} icon={DollarSign} color="green" loading={loadingSummary} />
-                <KpiCard title="Total Outstanding" value={summary ? formatCurrency(summary.total_outstanding, currencyCode) : '—'} icon={AlertCircle} color="red" loading={loadingSummary} />
-                <KpiCard title="Total Ordered" value={summary ? formatCurrency(summary.total_ordered, currencyCode) : '—'} icon={ShoppingCart} color="indigo" loading={loadingSummary} />
-                <KpiCard title="Avg Payment" value={summary ? formatCurrency(summary.avg_payment_value, currencyCode) : '—'} icon={Calculator} color="purple" loading={loadingSummary} />
-                <KpiCard title="This Month" value={summary ? formatCurrency(summary.total_this_month, currencyCode) : '—'} icon={Calendar} color="blue" loading={loadingSummary} />
+                <KpiCard title={t('Total Paid')} value={summary ? formatCurrency(summary.total_paid, currencyCode) : '—'} icon={DollarSign} color="green" loading={loadingSummary} />
+                <KpiCard title={t('Total Outstanding')} value={summary ? formatCurrency(summary.total_outstanding, currencyCode) : '—'} icon={AlertCircle} color="red" loading={loadingSummary} />
+                <KpiCard title={t('Total Ordered')} value={summary ? formatCurrency(summary.total_ordered, currencyCode) : '—'} icon={ShoppingCart} color="indigo" loading={loadingSummary} />
+                <KpiCard title={t('Avg Payment')} value={summary ? formatCurrency(summary.avg_payment_value, currencyCode) : '—'} icon={Calculator} color="purple" loading={loadingSummary} />
+                <KpiCard title={t('This Month')} value={summary ? formatCurrency(summary.total_this_month, currencyCode) : '—'} icon={Calendar} color="blue" loading={loadingSummary} />
             </div>
 
             {/* Secondary KPIs */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <KpiCard title="Total Payments" value={summary?.total_payments?.toLocaleString() ?? '—'} icon={Wallet} color="blue" loading={loadingSummary} />
-                <KpiCard title="Fully Paid POs" value={summary?.fully_paid_count?.toLocaleString() ?? '—'} icon={CheckCircle} color="green" loading={loadingSummary} />
-                <KpiCard title="Partially Paid" value={summary?.partially_paid_count?.toLocaleString() ?? '—'} icon={Clock} color="amber" loading={loadingSummary} />
-                <KpiCard title="Unpaid POs" value={summary?.unpaid_count?.toLocaleString() ?? '—'} icon={XCircle} color="red" loading={loadingSummary} />
+                <KpiCard title={t('Total Payments')} value={summary?.total_payments?.toLocaleString() ?? '—'} icon={Wallet} color="blue" loading={loadingSummary} />
+                <KpiCard title={t('Fully Paid POs')} value={summary?.fully_paid_count?.toLocaleString() ?? '—'} icon={CheckCircle} color="green" loading={loadingSummary} />
+                <KpiCard title={t('Partially Paid')} value={summary?.partially_paid_count?.toLocaleString() ?? '—'} icon={Clock} color="amber" loading={loadingSummary} />
+                <KpiCard title={t('Unpaid POs')} value={summary?.unpaid_count?.toLocaleString() ?? '—'} icon={XCircle} color="red" loading={loadingSummary} />
             </div>
 
             {/* Charts Row 1 */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
-                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Payment Trend {currencyCode ? `(${currencyCode})` : ''}</h3>
-                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>Loading chart...</div>
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Payment Trend')} {currencyCode ? `(${currencyCode})` : ''}</h3>
+                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>{t('Loading chart...')}</div>
                         : charts?.trend ? <LineChart data={charts.trend} height={350} />
-                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>No data available.</div>}
+                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>{t('No data available.')}</div>}
                 </div>
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
-                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Payment Methods</h3>
-                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>Loading chart...</div>
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Payment Methods')}</h3>
+                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>{t('Loading chart...')}</div>
                         : charts?.method_distribution?.length > 0 ? <PieChart data={charts.method_distribution} height={350} />
-                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>No data available.</div>}
+                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '350px' }}>{t('No data available.')}</div>}
                 </div>
             </div>
 
             {/* Charts Row 2 */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
-                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Payables Aging {currencyCode ? `(${currencyCode})` : ''}</h3>
-                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
-                        : charts?.aging?.length > 0 && charts.aging.some((d) => d.value > 0) ? <BarChart data={charts.aging} color="#ef4444" height={300} currency={currencyCode} seriesName="Outstanding" />
-                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Payables Aging')} {currencyCode ? `(${currencyCode})` : ''}</h3>
+                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>{t('Loading chart...')}</div>
+                        : charts?.aging?.length > 0 && charts.aging.some((d) => d.value > 0) ? <BarChart data={charts.aging} color="#ef4444" height={300} currency={currencyCode} seriesName={t('Outstanding')} />
+                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>{t('No data available.')}</div>}
                 </div>
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
-                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Top 5 Suppliers by Outstanding</h3>
-                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
-                        : charts?.top_suppliers?.length > 0 ? <BarChart data={charts.top_suppliers} color="#f59e0b" height={300} currency={currencyCode} seriesName="Outstanding" />
-                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Top 5 Suppliers by Outstanding')}</h3>
+                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>{t('Loading chart...')}</div>
+                        : charts?.top_suppliers?.length > 0 ? <BarChart data={charts.top_suppliers} color="#f59e0b" height={300} currency={currencyCode} seriesName={t('Outstanding')} />
+                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>{t('No data available.')}</div>}
                 </div>
             </div>
 
@@ -368,7 +369,7 @@ export default function PurchasePaymentReportPage({ permissions = [] }) {
                             return (
                                 <button key={tab.key} onClick={() => setActiveBreakdownTab(tab.key)}
                                     className={`inline-flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${isActive ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}>
-                                    <Icon className="w-4 h-4" />{tab.label}
+                                    <Icon className="w-4 h-4" />{t(tab.label)}
                                 </button>
                             );
                         })}
@@ -378,10 +379,10 @@ export default function PurchasePaymentReportPage({ permissions = [] }) {
             </div>
 
             {/* Outstanding Payables */}
-            <DataTable title="Outstanding Payables" columns={outstandingColumns} data={outstanding} loading={loadingOutstanding} searchable exportable permissions={permissions} exportFilename="outstanding-payables" emptyMessage="No outstanding payables." totals={outstandingTotals} />
+            <DataTable title={t('Outstanding Payables')} columns={outstandingColumns} data={outstanding} loading={loadingOutstanding} searchable exportable permissions={permissions} exportFilename="outstanding-payables" emptyMessage={t('No outstanding payables.')} totals={outstandingTotals} />
 
             {/* Payment Details */}
-            <DataTable title="Payment Transactions" columns={detailColumns} {...detailsTable.tableProps} searchable exportable permissions={permissions} exportFilename="purchase-payment-transactions" emptyMessage="No payment transactions found." totals={detailTotals} />
+            <DataTable title={t('Payment Transactions')} columns={detailColumns} {...detailsTable.tableProps} searchable exportable permissions={permissions} exportFilename="purchase-payment-transactions" emptyMessage={t('No payment transactions found.')} totals={detailTotals} />
         </div>
     );
 }

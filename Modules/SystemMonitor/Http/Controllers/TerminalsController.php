@@ -32,7 +32,8 @@ class TerminalsController extends Controller
             })
             ->when($companies !== null, fn ($q) => $q->whereIn('r.company_id', $companies))
             ->when($request->filled('status'), fn ($q) => $q->where('r.status', $request->string('status')))
-            ->orderByRaw("FIELD(r.status, 'OPEN') desc")
+            // OPEN first — portable across MySQL and SQLite (FIELD() is MySQL-only).
+            ->orderByRaw("CASE WHEN r.status = 'OPEN' THEN 0 ELSE 1 END")
             ->orderByDesc('r.opened_at')
             ->select([
                 'r.id', 'r.register_no', 'r.status', 'r.opened_at', 'r.closed_at',

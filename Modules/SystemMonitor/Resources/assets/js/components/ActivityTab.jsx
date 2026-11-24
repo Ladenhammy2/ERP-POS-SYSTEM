@@ -1,18 +1,26 @@
 import React, { useEffect, useMemo } from 'react';
-import { DataTable, useDateFormatter, useServerTable } from '@shared';
-
-const MODULE_OPTIONS = [
-    'sales', 'purchases', 'products', 'customers', 'suppliers', 'pos_registers',
-    'stock_transfer', 'stock_adjustment', 'expense', 'employee', 'payroll',
-    'user', 'role', 'permission', 'settings', 'company', 'branch', 'auth',
-    'crm', 'repair', 'accounting', 'notifications', 'system_monitor',
-].map((m) => ({ value: m, label: m.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) }));
+import { DataTable, useDateFormatter, useServerTable, useT } from '@shared';
 
 /**
  * Live activity feed — audit_logs paged server-side. The auto-refresh
  * poll re-runs the current page's query via table.refresh().
  */
 export default function ActivityTab({ params, permissions, pollSeconds }) {
+    const t = useT();
+    const MODULE_OPTIONS = [
+        { value: 'sales', label: t('Sales') }, { value: 'purchases', label: t('Purchases') },
+        { value: 'products', label: t('Products') }, { value: 'customers', label: t('Customers') },
+        { value: 'suppliers', label: t('Suppliers') }, { value: 'pos_registers', label: t('Pos registers') },
+        { value: 'stock_transfer', label: t('Stock transfer') }, { value: 'stock_adjustment', label: t('Stock adjustment') },
+        { value: 'expense', label: t('Expense') }, { value: 'employee', label: t('Employee') },
+        { value: 'payroll', label: t('Payroll') }, { value: 'user', label: t('User') },
+        { value: 'role', label: t('Role') }, { value: 'permission', label: t('Permission') },
+        { value: 'settings', label: t('Settings') }, { value: 'company', label: t('Company') },
+        { value: 'branch', label: t('Branch') }, { value: 'auth', label: t('Auth') },
+        { value: 'crm', label: t('Crm') }, { value: 'repair', label: t('Repair') },
+        { value: 'accounting', label: t('Accounting') }, { value: 'notifications', label: t('Notifications') },
+        { value: 'system_monitor', label: t('System monitor') },
+    ];
     const { formatDateTime } = useDateFormatter();
 
     const table = useServerTable('system-monitor/api/activity', {
@@ -29,10 +37,10 @@ export default function ActivityTab({ params, permissions, pollSeconds }) {
     const sensitiveActions = table.extra?.sensitive_actions || [];
 
     const columns = useMemo(() => [
-        { key: 'created_at', label: 'Time', render: (r) => formatDateTime(r.created_at) },
-        { key: 'user_name', label: 'User', render: (r) => r.user_name || 'System' },
+        { key: 'created_at', label: t('Time'), render: (r) => formatDateTime(r.created_at) },
+        { key: 'user_name', label: t('User'), render: (r) => r.user_name || t('System') },
         {
-            key: 'module', label: 'Module',
+            key: 'module', label: t('Module'),
             render: (r) => (
                 <span className="inline-flex px-2 py-0.5 text-xs font-medium rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300">
                     {r.module}
@@ -40,7 +48,7 @@ export default function ActivityTab({ params, permissions, pollSeconds }) {
             ),
         },
         {
-            key: 'action', label: 'Action',
+            key: 'action', label: t('Action'),
             render: (r) => {
                 const sensitive = sensitiveActions.includes(r.action);
                 return (
@@ -53,7 +61,7 @@ export default function ActivityTab({ params, permissions, pollSeconds }) {
             },
         },
         {
-            key: 'description', label: 'Reference',
+            key: 'description', label: t('Reference'),
             render: (r) => (
                 <div>
                     <div className="text-sm">{r.subject_name || '—'}</div>
@@ -61,26 +69,26 @@ export default function ActivityTab({ params, permissions, pollSeconds }) {
                 </div>
             ),
         },
-        { key: 'company_name', label: 'Company', render: (r) => r.company_name || '—' },
-        { key: 'ip_address', label: 'IP', render: (r) => <span className="text-xs">{r.ip_address || '—'}</span> },
-    ], [formatDateTime, sensitiveActions]);
+        { key: 'company_name', label: t('Company'), render: (r) => r.company_name || '—' },
+        { key: 'ip_address', label: t('IP'), render: (r) => <span className="text-xs">{r.ip_address || '—'}</span> },
+    ], [formatDateTime, sensitiveActions, t]);
 
     const filters = [
-        { key: 'module', label: 'Module', options: MODULE_OPTIONS },
+        { key: 'module', label: t('Module'), options: MODULE_OPTIONS },
         {
-            key: 'sensitive', label: 'Severity',
-            options: [{ value: '1', label: 'Sensitive actions only' }],
+            key: 'sensitive', label: t('Severity'),
+            options: [{ value: '1', label: t('Sensitive actions only') }],
         },
     ];
 
     return (
         <DataTable
-            title="Activity Feed"
+            title={t('Activity Feed')}
             columns={columns}
             {...table.tableProps}
             searchable={true}
             filters={filters}
-            emptyMessage="No activity recorded."
+            emptyMessage={t('No activity recorded.')}
             showAddedOn={false}
         />
     );

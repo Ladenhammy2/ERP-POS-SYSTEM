@@ -130,7 +130,7 @@ class ExpiryAlertCommand extends Command
 
             $settings->update(['expiry_alert_state' => ['hash' => $hash, 'sent_at' => now()->toIso8601String()]]);
 
-            $this->info("Company {$companyId}: expiry alert dispatched ({$rows->count()} batches, {$expiredCount} expired).");
+            $this->info(__('Company :id: expiry alert dispatched (:count batches, :expired expired).', ['id' => $companyId, 'count' => $rows->count(), 'expired' => $expiredCount]));
         }
 
         return self::SUCCESS;

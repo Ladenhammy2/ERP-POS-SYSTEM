@@ -4,7 +4,7 @@ import { Plus, Pencil, Trash2, UserCheck, Wrench, ImageIcon } from 'lucide-react
 import {
     DataTable, Button, Modal, DeleteConfirmation, FormLabel,
     AsyncSelect, DateChooser, ExpandableTextarea, ADDED_BY_FILTER,
-    useToast, useCurrencyFormatter, useDateFormatter, useServerTable,
+    useToast, useCurrencyFormatter, useDateFormatter, useServerTable, useT,
 } from '@shared';
 
 const inputCls = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-sm text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
@@ -25,6 +25,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export default function AssetsPage({ permissions = [] }) {
     const toast = useToast();
+    const t = useT();
+    const STATUS_LABELS = { allocated: t('allocated'), unallocated: t('unallocated'), maintenance: t('maintenance') };
     const { formatCurrency } = useCurrencyFormatter();
     const { formatDate } = useDateFormatter();
     const can = (p) => !permissions?.length || permissions.includes(p);
@@ -85,16 +87,16 @@ export default function AssetsPage({ permissions = [] }) {
 
             if (editing) {
                 await axios.post(`asset/api/assets/${editing.id}`, fd); // POST → multipart update route
-                toast.success('Asset updated');
+                toast.success(t('Asset updated'));
             } else {
                 await axios.post('asset/api/assets', fd);
-                toast.success('Asset created');
+                toast.success(t('Asset created'));
             }
             setFormOpen(false);
             table.refresh();
             loadMeta();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Save failed');
+            toast.error(e.response?.data?.message || t('Save failed'));
         } finally {
             setSaving(false);
         }
@@ -103,11 +105,11 @@ export default function AssetsPage({ permissions = [] }) {
     const destroy = async () => {
         try {
             await axios.delete(`asset/api/assets/${deleting.id}`);
-            toast.success('Asset deleted');
+            toast.success(t('Asset deleted'));
             setDeleting(null);
             table.refresh();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Delete failed');
+            toast.error(e.response?.data?.message || t('Delete failed'));
         }
     };
 
@@ -115,11 +117,11 @@ export default function AssetsPage({ permissions = [] }) {
         setSaving(true);
         try {
             await axios.post(`asset/api/assets/${allocating.id}/allocate`, allocForm);
-            toast.success('Asset allocated');
+            toast.success(t('Asset allocated'));
             setAllocating(null);
             table.refresh();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Allocation failed');
+            toast.error(e.response?.data?.message || t('Allocation failed'));
         } finally {
             setSaving(false);
         }
@@ -129,11 +131,11 @@ export default function AssetsPage({ permissions = [] }) {
         setSaving(true);
         try {
             await axios.post(`asset/api/assets/${maintaining.id}/maintenance`, maintForm);
-            toast.success('Asset sent to maintenance');
+            toast.success(t('Asset sent to maintenance'));
             setMaintaining(null);
             table.refresh();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Failed');
+            toast.error(e.response?.data?.message || t('Failed'));
         } finally {
             setSaving(false);
         }
@@ -141,42 +143,42 @@ export default function AssetsPage({ permissions = [] }) {
 
     const statusBadge = (s) => (
         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_STYLES[s] || ''}`}>
-            {s?.replace('_', ' ')}
+            {STATUS_LABELS[s] || s}
         </span>
     );
 
     const tableFilters = useMemo(() => [
         {
             key: 'branch_id',
-            label: 'Branch',
+            label: t('Branch'),
             options: [
-                { value: 'none', label: 'Company-wide' },
+                { value: 'none', label: t('Company-wide') },
                 ...(meta.branches || []).map((b) => ({ value: String(b.id), label: b.name })),
             ],
             accessor: (row) => (row.branch_id ? String(row.branch_id) : 'none'),
         },
         ...(meta.categories?.length ? [{
             key: 'category_id',
-            label: 'Category',
+            label: t('Category'),
             options: meta.categories.map((c) => ({ value: String(c.id), label: c.name })),
             accessor: (row) => String(row.category_id),
         }] : []),
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             options: [
-                { value: 'unallocated', label: 'Unallocated' },
-                { value: 'allocated', label: 'Allocated' },
-                { value: 'maintenance', label: 'Maintenance' },
+                { value: 'unallocated', label: t('Unallocated') },
+                { value: 'allocated', label: t('Allocated') },
+                { value: 'maintenance', label: t('Maintenance') },
             ],
             accessor: (row) => row.status,
         },
         ADDED_BY_FILTER,
-    ], [meta.branches, meta.categories]);
+    ], [meta.branches, meta.categories, t]);
 
     const columns = useMemo(() => [
-        { key: 'asset_code', label: 'Code', render: (r) => <span className="font-mono text-xs">{r.asset_code}</span> },
-        { key: 'name', label: 'Asset', render: (r) => (
+        { key: 'asset_code', label: t('Code'), render: (r) => <span className="font-mono text-xs">{r.asset_code}</span> },
+        { key: 'name', label: t('Asset'), render: (r) => (
             <div className="flex items-center gap-2">
                 {r.image
                     ? <img src={`asset/api/assets/${r.id}/image`} alt="" className="w-8 h-8 rounded object-cover" />
@@ -187,106 +189,106 @@ export default function AssetsPage({ permissions = [] }) {
                 </div>
             </div>
         ) },
-        { key: 'category', label: 'Category', render: (r) => r.category?.name || '—' },
-        { key: 'branch', label: 'Branch', render: (r) => r.branch?.name || 'Company-wide' },
-        { key: 'qty', label: 'Qty', className: 'text-right', render: (r) => (
-            <span>{r.allocated_qty_sum > 0 ? `${r.quantity - r.allocated_qty_sum}/${r.quantity} avail.` : r.quantity}</span>
+        { key: 'category', label: t('Category'), render: (r) => r.category?.name || '—' },
+        { key: 'branch', label: t('Branch'), render: (r) => r.branch?.name || t('Company-wide') },
+        { key: 'qty', label: t('Qty'), className: 'text-right', render: (r) => (
+            <span>{r.allocated_qty_sum > 0 ? t('{avail}/{total} avail.', { avail: r.quantity - r.allocated_qty_sum, total: r.quantity }) : r.quantity}</span>
         ) },
-        { key: 'purchase_price', label: 'Price', className: 'text-right', render: (r) => formatCurrency(r.purchase_price) },
-        { key: 'warranty_expiry_date', label: 'Warranty', render: (r) => r.warranty_expiry_date ? formatDate(r.warranty_expiry_date) : '—' },
-        { key: 'status', label: 'Status', render: (r) => statusBadge(r.status) },
-    ], [formatCurrency, formatDate]);
+        { key: 'purchase_price', label: t('Price'), className: 'text-right', render: (r) => formatCurrency(r.purchase_price) },
+        { key: 'warranty_expiry_date', label: t('Warranty'), render: (r) => r.warranty_expiry_date ? formatDate(r.warranty_expiry_date) : '—' },
+        { key: 'status', label: t('Status'), render: (r) => statusBadge(r.status) },
+    ], [formatCurrency, formatDate, t]);
 
     const rowActions = useMemo(() => [
         ...(can('asset.allocate') ? [{
-            label: 'Allocate', icon: UserCheck, onClick: (r) => {
+            label: t('Allocate'), icon: UserCheck, onClick: (r) => {
                 setAllocating(r);
                 setAllocForm({ receiver_id: '', allocated_qty: 1, allocated_date: today(), reason: '' });
             },
             show: (r) => r.status !== 'maintenance' && r.is_allocatable && (r.quantity - (r.allocated_qty_sum || 0)) > 0,
         }] : []),
         ...(can('asset.maintenance') ? [{
-            label: 'Send to Maintenance', icon: Wrench, onClick: (r) => {
+            label: t('Send to Maintenance'), icon: Wrench, onClick: (r) => {
                 setMaintaining(r);
                 setMaintForm({ assigned_to: '', details: '', start_date: today() });
             },
             show: (r) => r.status === 'unallocated',
         }] : []),
-        ...(can('asset.edit') ? [{ label: 'Edit', icon: Pencil, onClick: openEdit }] : []),
+        ...(can('asset.edit') ? [{ label: t('Edit'), icon: Pencil, onClick: openEdit }] : []),
         ...(can('asset.delete') ? [{
-            label: 'Delete', icon: Trash2, danger: true, onClick: (r) => setDeleting(r),
+            label: t('Delete'), icon: Trash2, danger: true, onClick: (r) => setDeleting(r),
             show: (r) => r.status === 'unallocated',
         }] : []),
-    ], [permissions]);
+    ], [permissions, t]);
 
     return (
         <div className="space-y-6">
             <DataTable
                 {...table.tableProps}
-                title="Assets"
+                title={t('Assets')}
                 columns={columns}
                 permissions={permissions}
                 searchable
-                searchPlaceholder="Search code, name, serial…"
+                searchPlaceholder={t('Search code, name, serial…')}
                 filters={tableFilters}
                 exportFilename="assets"
-                emptyMessage="No assets yet — click Add Asset."
+                emptyMessage={t('No assets yet — click Add Asset.')}
                 rowActions={rowActions}
-                actions={can('asset.create') && <Button icon={Plus} size="sm" onClick={openCreate}>Add Asset</Button>}
+                actions={can('asset.create') && <Button icon={Plus} size="sm" onClick={openCreate}>{t('Add Asset')}</Button>}
             />
 
             {/* Create / Edit */}
-            <Modal isOpen={formOpen} onClose={() => setFormOpen(false)} title={editing ? `Edit ${editing.asset_code}` : 'Add Asset'} size="xl">
+            <Modal isOpen={formOpen} onClose={() => setFormOpen(false)} title={editing ? t('Edit {code}', { code: editing.asset_code }) : t('Add Asset')} size="xl">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div><FormLabel required>Name</FormLabel><input className={`${inputCls} mt-1.5`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-                    <div><FormLabel>Asset Code</FormLabel><input className={`${inputCls} mt-1.5`} value={form.asset_code} onChange={(e) => setForm({ ...form, asset_code: e.target.value })} disabled={!!editing} placeholder={meta.next_code} /></div>
-                    <div><FormLabel required>Category</FormLabel>
+                    <div><FormLabel required>{t('Name')}</FormLabel><input className={`${inputCls} mt-1.5`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+                    <div><FormLabel>{t('Asset Code')}</FormLabel><input className={`${inputCls} mt-1.5`} value={form.asset_code} onChange={(e) => setForm({ ...form, asset_code: e.target.value })} disabled={!!editing} placeholder={meta.next_code} /></div>
+                    <div><FormLabel required>{t('Category')}</FormLabel>
                         <div className="mt-1.5">
                             <AsyncSelect
                                 value={form.category_id}
                                 onChange={(val) => setForm({ ...form, category_id: val })}
                                 options={meta.categories || []}
                                 itemLabel={(c) => c.name}
-                                placeholder="Select category"
+                                placeholder={t('Select category')}
                                 showSearchIcon={false}
                             />
                         </div>
                     </div>
-                    <div><FormLabel>Branch</FormLabel>
+                    <div><FormLabel>{t('Branch')}</FormLabel>
                         <div className="mt-1.5">
                             <AsyncSelect
                                 value={form.branch_id}
                                 onChange={(val) => setForm({ ...form, branch_id: val })}
                                 options={meta.branches || []}
                                 itemLabel={(b) => b.name}
-                                placeholder="Company-wide (all branches)"
+                                placeholder={t('Company-wide (all branches)')}
                                 showSearchIcon={false}
                             />
                         </div>
                     </div>
-                    <div><FormLabel required>Quantity</FormLabel><input type="number" min="1" className={`${inputCls} mt-1.5`} value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} /></div>
-                    <div><FormLabel>Purchase Price</FormLabel><input type="number" step="0.0001" min="0" className={`${inputCls} mt-1.5`} value={form.purchase_price} onChange={(e) => setForm({ ...form, purchase_price: e.target.value })} /></div>
-                    <div><FormLabel>Purchase Date</FormLabel><div className="mt-1.5"><DateChooser value={form.purchase_date} onChange={(v) => setForm({ ...form, purchase_date: v })} /></div></div>
-                    <div><FormLabel>Warranty Expiry</FormLabel><div className="mt-1.5"><DateChooser value={form.warranty_expiry_date} onChange={(v) => setForm({ ...form, warranty_expiry_date: v })} /></div></div>
-                    <div><FormLabel>Model</FormLabel><input className={`${inputCls} mt-1.5`} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} /></div>
-                    <div><FormLabel>Serial Number</FormLabel><input className={`${inputCls} mt-1.5`} value={form.serial_number} onChange={(e) => setForm({ ...form, serial_number: e.target.value })} /></div>
-                    <div className="md:col-span-2"><FormLabel>Description</FormLabel><ExpandableTextarea className={`${inputCls} mt-1.5`} value={form.description} onChange={(v) => setForm({ ...form, description: v })} /></div>
-                    <div><FormLabel>Image</FormLabel><input type="file" accept="image/*" className={`${inputCls} mt-1.5`} onChange={(e) => setImageFile(e.target.files[0] || null)} /></div>
+                    <div><FormLabel required>{t('Quantity')}</FormLabel><input type="number" min="1" className={`${inputCls} mt-1.5`} value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} /></div>
+                    <div><FormLabel>{t('Purchase Price')}</FormLabel><input type="number" step="0.0001" min="0" className={`${inputCls} mt-1.5`} value={form.purchase_price} onChange={(e) => setForm({ ...form, purchase_price: e.target.value })} /></div>
+                    <div><FormLabel>{t('Purchase Date')}</FormLabel><div className="mt-1.5"><DateChooser value={form.purchase_date} onChange={(v) => setForm({ ...form, purchase_date: v })} /></div></div>
+                    <div><FormLabel>{t('Warranty Expiry')}</FormLabel><div className="mt-1.5"><DateChooser value={form.warranty_expiry_date} onChange={(v) => setForm({ ...form, warranty_expiry_date: v })} /></div></div>
+                    <div><FormLabel>{t('Model')}</FormLabel><input className={`${inputCls} mt-1.5`} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} /></div>
+                    <div><FormLabel>{t('Serial Number')}</FormLabel><input className={`${inputCls} mt-1.5`} value={form.serial_number} onChange={(e) => setForm({ ...form, serial_number: e.target.value })} /></div>
+                    <div className="md:col-span-2"><FormLabel>{t('Description')}</FormLabel><ExpandableTextarea className={`${inputCls} mt-1.5`} value={form.description} onChange={(v) => setForm({ ...form, description: v })} /></div>
+                    <div><FormLabel>{t('Image')}</FormLabel><input type="file" accept="image/*" className={`${inputCls} mt-1.5`} onChange={(e) => setImageFile(e.target.files[0] || null)} /></div>
                     <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300 mt-6">
                         <input type="checkbox" checked={form.is_allocatable} onChange={(e) => setForm({ ...form, is_allocatable: e.target.checked })} />
-                        Allocatable to users
+                        {t('Allocatable to users')}
                     </label>
                 </div>
                 <div className="flex justify-end gap-2 mt-6">
-                    <Button variant="secondary" onClick={() => setFormOpen(false)}>Cancel</Button>
-                    <Button onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+                    <Button variant="secondary" onClick={() => setFormOpen(false)}>{t('Cancel')}</Button>
+                    <Button onClick={save} disabled={saving}>{saving ? t('Saving…') : t('Save')}</Button>
                 </div>
             </Modal>
 
             {/* Allocate */}
-            <Modal isOpen={!!allocating} onClose={() => setAllocating(null)} title={`Allocate ${allocating?.asset_code}`} size="md">
+            <Modal isOpen={!!allocating} onClose={() => setAllocating(null)} title={t('Allocate {code}', { code: allocating?.asset_code })} size="md">
                 <div className="space-y-4">
-                    <div><FormLabel required>Assign To</FormLabel>
+                    <div><FormLabel required>{t('Assign To')}</FormLabel>
                         <div className="mt-1.5">
                             <AsyncSelect
                                 value={allocForm.receiver_id}
@@ -296,26 +298,26 @@ export default function AssetsPage({ permissions = [] }) {
                                 valueKey="id"
                                 itemLabel={(u) => u.name || `#${u.id}`}
                                 itemSublabel={(u) => u.email || null}
-                                placeholder="Select a user"
+                                placeholder={t('Select a user')}
                             />
                         </div>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
-                        <div><FormLabel required>Quantity</FormLabel><input type="number" min="1" max={allocating ? allocating.quantity - (allocating.allocated_qty_sum || 0) : 1} className={`${inputCls} mt-1.5`} value={allocForm.allocated_qty} onChange={(e) => setAllocForm({ ...allocForm, allocated_qty: e.target.value })} /></div>
-                        <div><FormLabel required>Date</FormLabel><div className="mt-1.5"><DateChooser value={allocForm.allocated_date} onChange={(v) => setAllocForm({ ...allocForm, allocated_date: v })} /></div></div>
+                        <div><FormLabel required>{t('Quantity')}</FormLabel><input type="number" min="1" max={allocating ? allocating.quantity - (allocating.allocated_qty_sum || 0) : 1} className={`${inputCls} mt-1.5`} value={allocForm.allocated_qty} onChange={(e) => setAllocForm({ ...allocForm, allocated_qty: e.target.value })} /></div>
+                        <div><FormLabel required>{t('Date')}</FormLabel><div className="mt-1.5"><DateChooser value={allocForm.allocated_date} onChange={(v) => setAllocForm({ ...allocForm, allocated_date: v })} /></div></div>
                     </div>
-                    <div><FormLabel>Reason</FormLabel><ExpandableTextarea className={`${inputCls} mt-1.5`} value={allocForm.reason} onChange={(v) => setAllocForm({ ...allocForm, reason: v })} /></div>
+                    <div><FormLabel>{t('Reason')}</FormLabel><ExpandableTextarea className={`${inputCls} mt-1.5`} value={allocForm.reason} onChange={(v) => setAllocForm({ ...allocForm, reason: v })} /></div>
                 </div>
                 <div className="flex justify-end gap-2 mt-6">
-                    <Button variant="secondary" onClick={() => setAllocating(null)}>Cancel</Button>
-                    <Button onClick={doAllocate} disabled={saving || !allocForm.receiver_id}>{saving ? 'Allocating…' : 'Allocate'}</Button>
+                    <Button variant="secondary" onClick={() => setAllocating(null)}>{t('Cancel')}</Button>
+                    <Button onClick={doAllocate} disabled={saving || !allocForm.receiver_id}>{saving ? t('Allocating…') : t('Allocate')}</Button>
                 </div>
             </Modal>
 
             {/* Send to maintenance */}
-            <Modal isOpen={!!maintaining} onClose={() => setMaintaining(null)} title={`Send ${maintaining?.asset_code} to Maintenance`} size="md">
+            <Modal isOpen={!!maintaining} onClose={() => setMaintaining(null)} title={t('Send {code} to Maintenance', { code: maintaining?.asset_code })} size="md">
                 <div className="space-y-4">
-                    <div><FormLabel>Assign To (technician)</FormLabel>
+                    <div><FormLabel>{t('Assign To (technician)')}</FormLabel>
                         <div className="mt-1.5">
                             <AsyncSelect
                                 value={maintForm.assigned_to}
@@ -325,23 +327,23 @@ export default function AssetsPage({ permissions = [] }) {
                                 valueKey="id"
                                 itemLabel={(u) => u.name || `#${u.id}`}
                                 itemSublabel={(u) => u.email || null}
-                                placeholder="Unassigned"
+                                placeholder={t('Unassigned')}
                             />
                         </div>
                     </div>
-                    <div><FormLabel>Start Date</FormLabel><div className="mt-1.5"><DateChooser value={maintForm.start_date} onChange={(v) => setMaintForm({ ...maintForm, start_date: v })} /></div></div>
-                    <div><FormLabel>Send Details</FormLabel><ExpandableTextarea className={`${inputCls} mt-1.5`} value={maintForm.details} onChange={(v) => setMaintForm({ ...maintForm, details: v })} placeholder="Fault description, vendor, courier info…" /></div>
+                    <div><FormLabel>{t('Start Date')}</FormLabel><div className="mt-1.5"><DateChooser value={maintForm.start_date} onChange={(v) => setMaintForm({ ...maintForm, start_date: v })} /></div></div>
+                    <div><FormLabel>{t('Send Details')}</FormLabel><ExpandableTextarea className={`${inputCls} mt-1.5`} value={maintForm.details} onChange={(v) => setMaintForm({ ...maintForm, details: v })} placeholder={t('Fault description, vendor, courier info…')} /></div>
                 </div>
                 <div className="flex justify-end gap-2 mt-6">
-                    <Button variant="secondary" onClick={() => setMaintaining(null)}>Cancel</Button>
-                    <Button onClick={doMaintenance} disabled={saving}>{saving ? 'Sending…' : 'Send to Maintenance'}</Button>
+                    <Button variant="secondary" onClick={() => setMaintaining(null)}>{t('Cancel')}</Button>
+                    <Button onClick={doMaintenance} disabled={saving}>{saving ? t('Sending…') : t('Send to Maintenance')}</Button>
                 </div>
             </Modal>
 
             <DeleteConfirmation
                 isOpen={!!deleting}
-                title="Delete Asset"
-                message={`Are you sure you want to delete "${deleting?.asset_code} — ${deleting?.name}"? This action cannot be undone.`}
+                title={t('Delete Asset')}
+                message={t('Are you sure you want to delete "{name}"? This action cannot be undone.', { name: `${deleting?.asset_code} — ${deleting?.name}` })}
                 onConfirm={destroy}
                 onCancel={() => setDeleting(null)}
             />

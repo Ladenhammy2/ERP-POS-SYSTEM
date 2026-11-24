@@ -74,12 +74,16 @@ class PayslipReportController extends Controller
             9 => 'Sep', 10 => 'Oct', 11 => 'Nov', 12 => 'Dec',
         ];
 
-        $monthlyRows = function ($currencyField, $currency) {
+        $monthExpr = DB::getDriverName() === 'sqlite'
+            ? "CAST(strftime('%m', pay_date) AS INTEGER)"
+            : 'MONTH(pay_date)';
+
+        $monthlyRows = function ($currencyField, $currency) use ($year, $monthExpr) {
             if (!$currency) return collect();
             return Payslip::whereYear('pay_date', $year)
                 ->whereIn('status', ['paid', 'approved'])
                 ->where($currencyField, $currency)
-                ->selectRaw('MONTH(pay_date) as month, SUM(basic_salary) as basic, SUM(basic_salary_2) as basic_2, SUM(total_allowances) as allowances, SUM(total_allowances_2) as allowances_2, SUM(total_deductions) as deductions, SUM(total_deductions_2) as deductions_2, SUM(net_pay) as net, SUM(net_pay_2) as net_2')
+                ->selectRaw("{$monthExpr} as month, SUM(basic_salary) as basic, SUM(basic_salary_2) as basic_2, SUM(total_allowances) as allowances, SUM(total_allowances_2) as allowances_2, SUM(total_deductions) as deductions, SUM(total_deductions_2) as deductions_2, SUM(net_pay) as net, SUM(net_pay_2) as net_2")
                 ->groupBy('month')
                 ->get()
                 ->keyBy('month');
@@ -316,10 +320,10 @@ class PayslipReportController extends Controller
         };
 
         if ($response = $this->exportTable($request, clone $query, 'payslip_employee_details', [
-            ['key' => 'name', 'label' => 'Employee', 'accessor' => fn ($row) => trim($row->first_name . ' ' . $row->last_name)],
-            ['key' => 'employee_number', 'label' => 'Employee ID', 'accessor' => fn ($row) => $row->employee_number],
-            ['key' => 'position', 'label' => 'Position', 'accessor' => fn ($row) => $row->job_title],
-            ['key' => 'department', 'label' => 'Department', 'accessor' => fn ($row) => $row->department?->name],
+            ['key' => 'name', 'label' => __('Employee'), 'accessor' => fn ($row) => trim($row->first_name . ' ' . $row->last_name)],
+            ['key' => 'employee_number', 'label' => __('Employee ID'), 'accessor' => fn ($row) => $row->employee_number],
+            ['key' => 'position', 'label' => __('Position'), 'accessor' => fn ($row) => $row->job_title],
+            ['key' => 'department', 'label' => __('Department'), 'accessor' => fn ($row) => $row->department?->name],
         ])) {
             return $response;
         }

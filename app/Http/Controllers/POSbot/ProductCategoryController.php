@@ -72,12 +72,12 @@ class ProductCategoryController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'name', 'label' => 'Name', 'accessor' => fn ($row) => $row->name],
-            ['name' => 'code', 'label' => 'Code', 'accessor' => fn ($row) => $row->code],
-            ['name' => 'parent', 'label' => 'Parent', 'accessor' => fn ($row) => $row->parent?->name],
-            ['name' => 'description', 'label' => 'Description', 'accessor' => fn ($row) => $row->description],
-            ['name' => 'sort_order', 'label' => 'Order', 'accessor' => fn ($row) => $row->sort_order],
-            ['name' => 'is_active', 'label' => 'Status', 'accessor' => fn ($row) => $row->is_active ? 'Active' : 'Inactive'],
+            ['name' => 'name', 'label' => __('Name'), 'accessor' => fn ($row) => $row->name],
+            ['name' => 'code', 'label' => __('Code'), 'accessor' => fn ($row) => $row->code],
+            ['name' => 'parent', 'label' => __('Parent'), 'accessor' => fn ($row) => $row->parent?->name],
+            ['name' => 'description', 'label' => __('Description'), 'accessor' => fn ($row) => $row->description],
+            ['name' => 'sort_order', 'label' => __('Order'), 'accessor' => fn ($row) => $row->sort_order],
+            ['name' => 'is_active', 'label' => __('Status'), 'accessor' => fn ($row) => $row->is_active ? 'Active' : 'Inactive'],
         ];
     }
 
@@ -169,7 +169,7 @@ class ProductCategoryController extends Controller
         });
 
         return response()->json([
-            'message' => 'Product category created successfully',
+            'message' => __('Product category created successfully'),
             'data' => $category,
         ], 201);
     }
@@ -210,7 +210,7 @@ class ProductCategoryController extends Controller
         });
 
         return response()->json([
-            'message' => 'Product category updated successfully',
+            'message' => __('Product category updated successfully'),
             'data' => $productCategory->fresh(['parent']),
         ]);
     }
@@ -226,11 +226,11 @@ class ProductCategoryController extends Controller
         if (Product::withTrashed()->withoutGlobalScopes()
             ->where('company_id', $productCategory->company_id)
             ->where('category_id', $productCategory->id)->exists()) {
-            return response()->json(['message' => 'Cannot delete a category that is in use by products'], 422);
+            return response()->json(['message' => __('Cannot delete a category that is in use by products')], 422);
         }
 
         if ($productCategory->children()->exists()) {
-            return response()->json(['message' => 'Cannot delete a category that has child categories'], 422);
+            return response()->json(['message' => __('Cannot delete a category that has child categories')], 422);
         }
 
         $oldValues = $productCategory->getAttributes();
@@ -242,7 +242,7 @@ class ProductCategoryController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $name);
         });
 
-        return response()->json(['message' => 'Product category deleted successfully']);
+        return response()->json(['message' => __('Product category deleted successfully')]);
     }
 
     /**
@@ -257,7 +257,7 @@ class ProductCategoryController extends Controller
         }
 
         if ($category && (int) $category->id === (int) $parentId) {
-            abort(422, 'A category cannot be its own parent.');
+            abort(422, __('A category cannot be its own parent.'));
         }
 
         // Walk the proposed parent's ancestor chain. If the category being
@@ -273,12 +273,12 @@ class ProductCategoryController extends Controller
                 return;
             }
             if ($category && (int) $next === (int) $category->id) {
-                abort(422, 'A category cannot be moved under its own descendant.');
+                abort(422, __('A category cannot be moved under its own descendant.'));
             }
             if (isset($visited[$next])) {
                 // A legacy cycle already exists — refuse to extend it
                 // rather than loop forever.
-                abort(422, 'The selected parent belongs to a circular category chain.');
+                abort(422, __('The selected parent belongs to a circular category chain.'));
             }
             $visited[$next] = true;
             $cursor = $next;

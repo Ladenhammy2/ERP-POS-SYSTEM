@@ -40,7 +40,7 @@ class RepairInvoiceService
     {
         if ($jobSheet->sale_id) {
             throw new HttpResponseException(response()->json([
-                'message' => "An invoice ({$jobSheet->sale?->invoice_no}) already exists for job sheet {$jobSheet->job_sheet_no}.",
+                'message' => __('An invoice (:invoice) already exists for job sheet :job.', ['invoice' => $jobSheet->sale?->invoice_no, 'job' => $jobSheet->job_sheet_no]),
             ], 422));
         }
 
@@ -100,7 +100,7 @@ class RepairInvoiceService
 
         if ($items === []) {
             throw new HttpResponseException(response()->json([
-                'message' => 'Nothing to invoice — add labor, diagnostic, or parts lines.',
+                'message' => __('Nothing to invoice — add labor, diagnostic, or parts lines.'),
             ], 422));
         }
 
@@ -124,7 +124,7 @@ class RepairInvoiceService
                 + (! empty($item['_reserved']) ? (float) ($ownReserved[$item['product_id']] ?? 0) : 0);
             if ($availableToThisJob < (float) $item['quantity']) {
                 throw new HttpResponseException(response()->json([
-                    'message' => "Insufficient stock for product {$product->name}. Available: {$masterStock->available_quantity}, Requested: {$item['quantity']}",
+                    'message' => __('Insufficient stock for product :name. Available: :available, Requested: :requested', ['name' => $product->name, 'available' => $masterStock->available_quantity, 'requested' => $item['quantity']]),
                 ], 422));
             }
         }
@@ -148,7 +148,7 @@ class RepairInvoiceService
                 ->whereKey($jobSheet->id)->lockForUpdate()->first();
             if (! $lockedJob || $lockedJob->sale_id) {
                 throw new HttpResponseException(response()->json([
-                    'message' => "Job sheet {$jobSheet->job_sheet_no} has already been invoiced.",
+                    'message' => __('Job sheet :no has already been invoiced.', ['no' => $jobSheet->job_sheet_no]),
                 ], 422));
             }
 
@@ -232,12 +232,12 @@ class RepairInvoiceService
                     if ($batch && ((int) $batch->product_id !== (int) $item['product_id']
                         || (int) ($batch->branch_id ?? 0) !== (int) ($branchId ?? 0))) {
                         throw new HttpResponseException(response()->json([
-                            'message' => "Batch {$batch->batch_number} does not belong to product {$product->name} at this location.",
+                            'message' => __('Batch :batch does not belong to product :name at this location.', ['batch' => $batch->batch_number, 'name' => $product->name]),
                         ], 422));
                     }
                     if (! $batch || ! $batch->subtractQuantityIfAvailable($qty)) {
                         throw new HttpResponseException(response()->json([
-                            'message' => "Insufficient stock in batch {$batch?->batch_number} for product {$product->name}. Requested: {$qty}",
+                            'message' => __('Insufficient stock in batch :batch for product :name. Requested: :qty', ['batch' => $batch?->batch_number, 'name' => $product->name, 'qty' => $qty]),
                         ], 422));
                     }
                 }
@@ -250,7 +250,7 @@ class RepairInvoiceService
                 }
                 if (! $masterStock->subtractQuantityIfAvailable($qty)) {
                     throw new HttpResponseException(response()->json([
-                        'message' => "Insufficient stock for product {$product->name}. Available: ".(float) $masterStock->fresh()->available_quantity.", Requested: {$qty}",
+                        'message' => __('Insufficient stock for product :name. Available: :available, Requested: :qty', ['name' => $product->name, 'available' => (float) $masterStock->fresh()->available_quantity, 'qty' => $qty]),
                     ], 422));
                 }
 

@@ -78,10 +78,10 @@ final class RepairDepositService
         $amount = round((float) $data['amount'], 4);
 
         if ($amount > $locked->balance + 0.0001) {
-            self::deny("Refund exceeds the deposit's remaining balance (".number_format($locked->balance, 2).').');
+            self::deny(__('Refund exceeds the deposit\'s remaining balance (:amount).', ['amount' => number_format($locked->balance, 2)]));
         }
         if ((int) $locked->received_by === (int) Auth::id() && ! Auth::user()?->hasPermission('repair.manage')) {
-            self::deny('You cannot refund a deposit you received — ask a manager.');
+            self::deny(__('You cannot refund a deposit you received — ask a manager.'));
         }
 
         $method = $data['payment_method'];
@@ -207,13 +207,13 @@ final class RepairDepositService
             ->whereKey($job->id)->lockForUpdate()->first();
 
         if (! $locked || $locked->trashed()) {
-            self::deny('This job sheet no longer exists.', 404);
+            self::deny(__('This job sheet no longer exists.'), 404);
         }
         if ($locked->sale_id) {
-            self::deny("Job {$locked->job_sheet_no} is already invoiced — collect payment on the invoice instead.");
+            self::deny(__('Job :no is already invoiced — collect payment on the invoice instead.', ['no' => $locked->job_sheet_no]));
         }
         if ($locked->status?->is_terminal) {
-            self::deny("Job {$locked->job_sheet_no} is closed — you can't {$action} it.");
+            self::deny(__('Job :no is closed — you can\'t :action it.', ['no' => $locked->job_sheet_no, 'action' => $action]));
         }
 
         return $locked;

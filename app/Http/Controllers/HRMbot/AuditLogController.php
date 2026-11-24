@@ -76,14 +76,14 @@ class AuditLogController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'user', 'label' => 'User', 'accessor' => fn($row) => $row->user?->name ?: 'System'],
-            ['name' => 'impersonator', 'label' => 'Impersonated By', 'accessor' => fn($row) => $row->impersonator?->name ?: ''],
-            ['name' => 'module', 'label' => 'Module', 'accessor' => fn($row) => $row->module],
-            ['name' => 'action', 'label' => 'Action', 'accessor' => fn($row) => $row->action],
-            ['name' => 'subject', 'label' => 'Subject', 'accessor' => fn($row) => $row->subject_name],
-            ['name' => 'description', 'label' => 'Description', 'accessor' => fn($row) => $row->description],
-            ['name' => 'ip_address', 'label' => 'IP Address', 'accessor' => fn($row) => $row->ip_address],
-            ['name' => 'created_at', 'label' => 'Date & Time', 'accessor' => fn($row) => $row->created_at],
+            ['name' => 'user', 'label' => __('User'), 'accessor' => fn($row) => $row->user?->name ?: 'System'],
+            ['name' => 'impersonator', 'label' => __('Impersonated By'), 'accessor' => fn($row) => $row->impersonator?->name ?: ''],
+            ['name' => 'module', 'label' => __('Module'), 'accessor' => fn($row) => $row->module],
+            ['name' => 'action', 'label' => __('Action'), 'accessor' => fn($row) => $row->action],
+            ['name' => 'subject', 'label' => __('Subject'), 'accessor' => fn($row) => $row->subject_name],
+            ['name' => 'description', 'label' => __('Description'), 'accessor' => fn($row) => $row->description],
+            ['name' => 'ip_address', 'label' => __('IP Address'), 'accessor' => fn($row) => $row->ip_address],
+            ['name' => 'created_at', 'label' => __('Date & Time'), 'accessor' => fn($row) => $row->created_at],
         ];
     }
 }

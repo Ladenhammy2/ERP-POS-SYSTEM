@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
 import { FileText, List, Clock, CheckCircle, XCircle, AlertTriangle, Upload, Settings as SettingsIcon } from 'lucide-react';
 import DocumentPage from './DocumentPage';
+import { useT } from '../../../../components/shared';
 import DocumentTypePage from './DocumentTypePage';
 
 const TABS = [
-    { key: 'documents', label: 'Document Management', icon: FileText },
-    { key: 'document_types', label: 'Document Types', icon: List },
+    { key: 'documents', label: t('Document Management'), icon: FileText },
+    { key: 'document_types', label: t('Document Types'), icon: List },
 ];
 
 export default function DocumentsTabbedPage({ permissions = [], onReview, onView, onManageTypes, initialTab = 'documents' }) {
+    const t = useT();
     const canManageTypes = permissions.includes('document_type.manage');
     const [activeTab, setActiveTab] = useState(
         initialTab === 'document_types' && !canManageTypes ? 'documents' : initialTab
@@ -21,8 +23,8 @@ export default function DocumentsTabbedPage({ permissions = [], onReview, onView
                     <FileText className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Documents</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Manage documents and document types.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Documents')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Manage documents and document types.')}</p>
                 </div>
             </div>
 
@@ -42,7 +44,7 @@ export default function DocumentsTabbedPage({ permissions = [], onReview, onView
                                 }`}
                             >
                                 <Icon className="w-4 h-4" />
-                                {tab.label}
+                                {t(tab.label)}
                             </button>
                         );
                     })}

@@ -22,28 +22,28 @@ class AssetAllocationController extends Controller
     protected function indexExportColumns(): array
     {
         return [
-            ['key' => 'allocation_code', 'label' => 'Code'],
-            ['key' => 'asset.name', 'label' => 'Asset'],
-            ['key' => 'asset.asset_code', 'label' => 'Asset Code'],
-            ['key' => 'receiver.name', 'label' => 'Assigned To'],
-            ['key' => 'allocated_qty', 'label' => 'Qty'],
-            ['key' => 'allocated_date', 'label' => 'Allocated On', 'format' => 'date'],
-            ['key' => 'branch.name', 'label' => 'Branch'],
-            ['key' => 'reason', 'label' => 'Reason'],
+            ['key' => 'allocation_code', 'label' => __('Code')],
+            ['key' => 'asset.name', 'label' => __('Asset')],
+            ['key' => 'asset.asset_code', 'label' => __('Asset Code')],
+            ['key' => 'receiver.name', 'label' => __('Assigned To')],
+            ['key' => 'allocated_qty', 'label' => __('Qty')],
+            ['key' => 'allocated_date', 'label' => __('Allocated On'), 'format' => 'date'],
+            ['key' => 'branch.name', 'label' => __('Branch')],
+            ['key' => 'reason', 'label' => __('Reason')],
         ];
     }
 
     protected function revokedExportColumns(): array
     {
         return [
-            ['key' => 'revoke_code', 'label' => 'Revocation Code'],
-            ['key' => 'allocation_code', 'label' => 'Allocation'],
-            ['key' => 'asset.name', 'label' => 'Asset'],
-            ['key' => 'receiver.name', 'label' => 'Returned By'],
-            ['key' => 'allocated_qty', 'label' => 'Qty'],
-            ['key' => 'revoked_date', 'label' => 'Returned On', 'format' => 'date'],
-            ['key' => 'revokedBy.name', 'label' => 'Revoked By'],
-            ['key' => 'revoke_reason', 'label' => 'Reason / Condition'],
+            ['key' => 'revoke_code', 'label' => __('Revocation Code')],
+            ['key' => 'allocation_code', 'label' => __('Allocation')],
+            ['key' => 'asset.name', 'label' => __('Asset')],
+            ['key' => 'receiver.name', 'label' => __('Returned By')],
+            ['key' => 'allocated_qty', 'label' => __('Qty')],
+            ['key' => 'revoked_date', 'label' => __('Returned On'), 'format' => 'date'],
+            ['key' => 'revokedBy.name', 'label' => __('Revoked By')],
+            ['key' => 'revoke_reason', 'label' => __('Reason / Condition')],
         ];
     }
 
@@ -173,6 +173,6 @@ class AssetAllocationController extends Controller
             'user_agent' => request()->userAgent(),
         ]);
 
-        return response()->json(['message' => 'Allocation revoked.', 'data' => $allocation->refresh()]);
+        return response()->json(['message' => __('Allocation revoked.'), 'data' => $allocation->refresh()]);
     }
 }

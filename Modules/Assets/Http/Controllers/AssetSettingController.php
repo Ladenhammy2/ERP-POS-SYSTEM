@@ -51,6 +51,6 @@ class AssetSettingController extends Controller
             AssetSetting::set($key, $value);
         }
 
-        return response()->json(['message' => 'Asset settings saved.']);
+        return response()->json(['message' => __('Asset settings saved.')]);
     }
 }

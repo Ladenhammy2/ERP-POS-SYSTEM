@@ -12,24 +12,25 @@ import CouponsTab from './CouponsTab';
 import AffiliatesTab from './AffiliatesTab';
 import CommunicatorTab from './CommunicatorTab';
 import SettingsTab from './SettingsTab';
-
-const TABS = [
-    { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { key: 'businesses', label: 'Businesses', icon: Building2 },
-    { key: 'subscriptions', label: 'Subscriptions', icon: Receipt },
-    { key: 'payments', label: 'Payments', icon: CreditCard },
-    { key: 'packages', label: 'Packages', icon: Package },
-    { key: 'coupons', label: 'Coupons', icon: Ticket },
-    { key: 'affiliates', label: 'Affiliates', icon: Handshake },
-    { key: 'communicator', label: 'Communicator', icon: Megaphone },
-    { key: 'settings', label: 'Settings', icon: Settings },
-];
+import { useT } from '@shared';
 
 /**
  * Platform-owner console — rendered only for is_superadmin users (the
  * backend `superadmin` middleware enforces the same gate).
  */
 export default function SuperadminTabbedPage({ permissions = [], user = null }) {
+    const t = useT();
+    const TABS = [
+        { key: 'dashboard', label: t('Dashboard'), icon: LayoutDashboard },
+        { key: 'businesses', label: t('Businesses'), icon: Building2 },
+        { key: 'subscriptions', label: t('Subscriptions'), icon: Receipt },
+        { key: 'payments', label: t('Payments'), icon: CreditCard },
+        { key: 'packages', label: t('Packages'), icon: Package },
+        { key: 'coupons', label: t('Coupons'), icon: Ticket },
+        { key: 'affiliates', label: t('Affiliates'), icon: Handshake },
+        { key: 'communicator', label: t('Communicator'), icon: Megaphone },
+        { key: 'settings', label: t('Settings'), icon: Settings },
+    ];
     const [activeTab, setActiveTab] = useState(() => {
         try {
             const saved = localStorage.getItem('superadmin_active_tab');
@@ -49,8 +50,8 @@ export default function SuperadminTabbedPage({ permissions = [], user = null }) 
                     <Shield className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Superadmin</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Platform management — businesses, subscriptions, packages and billing.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Superadmin')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Platform management — businesses, subscriptions, packages and billing.')}</p>
                 </div>
             </div>
 

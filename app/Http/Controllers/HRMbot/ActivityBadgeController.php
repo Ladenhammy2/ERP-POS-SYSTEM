@@ -44,9 +44,9 @@ class ActivityBadgeController extends Controller
         ], 'name');
 
         if ($response = $this->exportTable($request, clone $query, 'activity_badges', [
-            ['key' => 'name', 'label' => 'Name', 'accessor' => fn ($row) => $row->name],
-            ['key' => 'description', 'label' => 'Description', 'accessor' => fn ($row) => $row->description],
-            ['key' => 'user_badges_count', 'label' => 'Awarded', 'accessor' => fn ($row) => $row->user_badges_count ?? 0],
+            ['key' => 'name', 'label' => __('Name'), 'accessor' => fn ($row) => $row->name],
+            ['key' => 'description', 'label' => __('Description'), 'accessor' => fn ($row) => $row->description],
+            ['key' => 'user_badges_count', 'label' => __('Awarded'), 'accessor' => fn ($row) => $row->user_badges_count ?? 0],
         ])) {
             return $response;
         }
@@ -102,7 +102,7 @@ class ActivityBadgeController extends Controller
         });
 
         return response()->json([
-            'message' => 'Badge created successfully',
+            'message' => __('Badge created successfully'),
             'data' => $badge,
         ], 201);
     }
@@ -125,7 +125,7 @@ class ActivityBadgeController extends Controller
         });
 
         return response()->json([
-            'message' => 'Badge updated successfully',
+            'message' => __('Badge updated successfully'),
             'data' => $activityBadge->fresh(),
         ]);
     }
@@ -141,7 +141,7 @@ class ActivityBadgeController extends Controller
                 "Deleted activity badge \"{$activityBadge->name}\"");
         });
 
-        return response()->json(['message' => 'Badge deleted successfully']);
+        return response()->json(['message' => __('Badge deleted successfully')]);
     }
 
     public function award(Request $request, Activity $activity): JsonResponse
@@ -162,7 +162,7 @@ class ActivityBadgeController extends Controller
             ->toArray();
 
         if (empty($userIds)) {
-            return response()->json(['message' => 'No eligible participants to award.'], 422);
+            return response()->json(['message' => __('No eligible participants to award.')], 422);
         }
 
         $awarded = DB::transaction(function () use ($userIds, $badge, $activity, $points) {
@@ -213,7 +213,7 @@ class ActivityBadgeController extends Controller
         });
 
         return response()->json([
-            'message' => "Badge awarded to {$awarded} participant(s).",
+            'message' => __('Badge awarded to :p1 participant(s).', ['p1' => $awarded]),
             'awarded_count' => $awarded,
         ]);
     }

@@ -23,13 +23,13 @@ class VerifyAuditChainCommand extends Command
         $result = AuditLog::verifyChain();
 
         if ($result['ok']) {
-            $this->info("Audit chain intact — {$result['checked']} hashed rows verified"
+            $this->info(__('Audit chain intact — :p1 hashed rows verified', ['p1' => $result['checked']])
                 . ($result['legacy'] ? ", {$result['legacy']} legacy un-hashed rows skipped" : '') . '.');
 
             return self::SUCCESS;
         }
 
-        $this->error("Audit chain BROKEN at audit_logs.id = {$result['first_bad_id']}"
+        $this->error(__('Audit chain BROKEN at audit_logs.id = :p1', ['p1' => $result['first_bad_id']])
             . " ({$result['checked']} rows verified before the break; {$result['legacy']} legacy rows).");
 
         return self::FAILURE;

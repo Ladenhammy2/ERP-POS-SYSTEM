@@ -22,7 +22,7 @@ class RequireCrmPermission
         $user = Auth::user();
 
         if (! $user) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return response()->json(['message' => __('Unauthenticated.')], 401);
         }
 
         // C1 — package gating is enforced server-side, not just on the
@@ -36,7 +36,7 @@ class RequireCrmPermission
             );
             if (! in_array('Crm', $enabled, true)) {
                 return response()->json([
-                    'message' => 'The CRM module is not enabled for this company.',
+                    'message' => __('The CRM module is not enabled for this company.'),
                 ], 403);
             }
         }
@@ -46,7 +46,7 @@ class RequireCrmPermission
         }
 
         return response()->json([
-            'message' => 'You do not have permission to perform this action.',
+            'message' => __('You do not have permission to perform this action.'),
         ], 403);
     }
 }

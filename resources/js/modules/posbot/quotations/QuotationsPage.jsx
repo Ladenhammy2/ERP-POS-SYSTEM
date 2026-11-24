@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import { printUrl } from '../../../lib/printDoc';
 import {
-    useToast, DataTable, useCurrencyFormatter, useCompanySettings,
+    useToast, useT, DataTable, useCurrencyFormatter, useCompanySettings,
     useDateFormatter, useColumnPresets, DeleteConfirmation, Modal, Button,
     DateRangePicker, ADDED_BY_FILTER, BRANCH_FILTER, useServerTable,
 } from '../../../components/shared';
@@ -13,12 +13,12 @@ import {
 const inputCls = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500';
 
 const STATUS_META = {
-    DRAFT: { label: 'Draft', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    SENT: { label: 'Sent', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-    ACCEPTED: { label: 'Accepted', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    REJECTED: { label: 'Rejected', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
-    EXPIRED: { label: 'Expired', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    CONVERTED: { label: 'Converted', cls: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400' },
+    DRAFT: { label: t('Draft'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    SENT: { label: t('Sent'), cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+    ACCEPTED: { label: t('Accepted'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    REJECTED: { label: t('Rejected'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    EXPIRED: { label: t('Expired'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    CONVERTED: { label: t('Converted'), cls: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400' },
 };
 
 const STATUS_OPTIONS = Object.entries(STATUS_META).map(([value, meta]) => ({ value, label: meta.label }));
@@ -30,6 +30,7 @@ export default function QuotationsPage({ onAdd, onView, onEdit, onConvert, permi
     const [converting, setConverting] = useState(false);
     const [shortageInfo, setShortageInfo] = useState(null);
     const toast = useToast();
+    const t = useT();
     const { formatCurrency, toFixed } = useCurrencyFormatter();
     const { settings, company } = useCompanySettings();
     const { formatDate } = useDateFormatter();
@@ -60,11 +61,11 @@ export default function QuotationsPage({ onAdd, onView, onEdit, onConvert, permi
         if (!itemToDelete) return;
         try {
             await axios.delete(`api/quotations/${itemToDelete.id}`);
-            toast.success('Quotation deleted successfully');
+            toast.success(t('Quotation deleted successfully'));
             setItemToDelete(null);
             fetchQuotations();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete quotation');
+            toast.error(err.response?.data?.message || t('Failed to delete quotation'));
             setItemToDelete(null);
         }
     };
@@ -72,10 +73,10 @@ export default function QuotationsPage({ onAdd, onView, onEdit, onConvert, permi
     const handleSend = async (row) => {
         try {
             await axios.post(`api/quotations/${row.id}/send`);
-            toast.success('Quotation marked as sent');
+            toast.success(t('Quotation marked as sent'));
             fetchQuotations();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to send quotation');
+            toast.error(err.response?.data?.message || t('Failed to send quotation'));
         }
     };
 
@@ -84,7 +85,7 @@ export default function QuotationsPage({ onAdd, onView, onEdit, onConvert, permi
         setConverting(true);
         try {
             const res = await axios.post(`api/quotations/${convertItem.id}/convert`, { partial });
-            toast.success(res.data.message || 'Quotation converted to sale successfully');
+            toast.success(res.data.message || t('Quotation converted to sale successfully'));
             setConvertItem(null);
             setShortageInfo(null);
             const saleId = res.data.data?.sale?.id;
@@ -97,7 +98,7 @@ export default function QuotationsPage({ onAdd, onView, onEdit, onConvert, permi
             if (err.response?.status === 422 && err.response?.data?.data?.shortages) {
                 setShortageInfo(err.response.data.data.shortages);
             } else {
-                toast.error(err.response?.data?.message || 'Failed to convert quotation');
+                toast.error(err.response?.data?.message || t('Failed to convert quotation'));
             }
         } finally {
             setConverting(false);
@@ -107,7 +108,7 @@ export default function QuotationsPage({ onAdd, onView, onEdit, onConvert, permi
     const tableFilters = useMemo(() => [
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             options: STATUS_OPTIONS,
             accessor: (row) => row.status,
         },
@@ -126,18 +127,18 @@ export default function QuotationsPage({ onAdd, onView, onEdit, onConvert, permi
     const columns = useMemo(() => [
         {
             key: 'quote_number',
-            label: 'Quote #',
+            label: t('Quote #'),
             sortable: true,
             render: (row) => <span className="font-mono text-xs font-medium text-slate-700 dark:text-slate-200">{row.quote_number}</span>,
         },
         {
             key: 'customer',
-            label: 'Customer',
+            label: t('Customer'),
             sortable: true,
-            exportValue: (row) => row.customer?.name || 'Walk-in Customer',
+            exportValue: (row) => row.customer?.name || t('Walk-in Customer'),
             render: (row) => (
                 <div className="flex flex-col">
-                    <span className="text-sm text-slate-700 dark:text-slate-200">{row.customer?.name || 'Walk-in Customer'}</span>
+                    <span className="text-sm text-slate-700 dark:text-slate-200">{row.customer?.name || t('Walk-in Customer')}</span>
                     {row.customer?.phone && (
                         <span className="text-xs text-slate-400">{row.customer.phone}</span>
                     )}
@@ -146,7 +147,7 @@ export default function QuotationsPage({ onAdd, onView, onEdit, onConvert, permi
         },
         {
             key: 'branch',
-            label: 'Branch',
+            label: t('Branch'),
             sortable: false,
             hideOnMobile: true,
             exportValue: (row) => row.branch?.name || companyName,
@@ -156,14 +157,14 @@ export default function QuotationsPage({ onAdd, onView, onEdit, onConvert, permi
         },
         {
             key: 'quote_date',
-            label: 'Quote Date',
+            label: t('Quote Date'),
             sortable: true,
             render: (row) => <span className="text-sm text-slate-600 dark:text-slate-300">{formatDate(row.quote_date)}</span>,
             exportValue: (row) => formatDate(row.quote_date),
         },
         {
             key: 'valid_until',
-            label: 'Valid Until',
+            label: t('Valid Until'),
             sortable: true,
             render: (row) => {
                 const expired = row.status !== 'CONVERTED' && row.valid_until && new Date(row.valid_until) < new Date();
@@ -178,13 +179,13 @@ export default function QuotationsPage({ onAdd, onView, onEdit, onConvert, permi
         grandTotalColumn(),
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => {
                 const meta = STATUS_META[row.status] || STATUS_META.DRAFT;
                 return (
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${meta.cls}`}>
-                        {meta.label}
+                        {t(meta.label)}
                     </span>
                 );
             },
@@ -197,30 +198,30 @@ export default function QuotationsPage({ onAdd, onView, onEdit, onConvert, permi
 
     const rowActions = [
         {
-            label: 'View',
+            label: t('View'),
             icon: Eye,
             onClick: (row) => onView?.(row),
         },
         {
-            label: 'Edit',
+            label: t('Edit'),
             icon: Pencil,
             variant: 'indigo',
             show: (row) => canEditQuotations && (row.status === 'DRAFT' || row.status === 'SENT'),
             onClick: (row) => onEdit?.(row),
         },
         {
-            label: 'Print Quotation',
+            label: t('Print Quotation'),
             icon: Printer,
             onClick: (row) => printPdf(`api/quotations/${row.id}/pdf`),
         },
         {
-            label: 'Send to Customer',
+            label: t('Send to Customer'),
             icon: Send,
             show: (row) => canEditQuotations && row.status === 'DRAFT',
             onClick: (row) => handleSend(row),
         },
         {
-            label: 'Convert to Sale',
+            label: t('Convert to Sale'),
             icon: Rocket,
             variant: 'green',
             show: (row) => canCreateQuotations && ['DRAFT', 'SENT', 'ACCEPTED'].includes(row.status),
@@ -230,7 +231,7 @@ export default function QuotationsPage({ onAdd, onView, onEdit, onConvert, permi
             },
         },
         {
-            label: 'Delete',
+            label: t('Delete'),
             icon: Trash2,
             danger: true,
             show: (row) => canDeleteQuotations && row.status !== 'CONVERTED',
@@ -244,9 +245,9 @@ export default function QuotationsPage({ onAdd, onView, onEdit, onConvert, permi
                 <div>
                     <h2 className="text-xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
                         <FileText className="w-5 h-5 text-indigo-500" />
-                        Quotations
+                        {t('Quotations')}
                     </h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Manage your sales quotations and convert them to sales when ready.</p>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Manage your sales quotations and convert them to sales when ready.')}</p>
                 </div>
                 {canCreateQuotations && (
                     <button
@@ -254,32 +255,32 @@ export default function QuotationsPage({ onAdd, onView, onEdit, onConvert, permi
                         className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition shadow-sm"
                     >
                         <Plus className="w-4 h-4" />
-                        New Quotation
+                        {t('New Quotation')}
                     </button>
                 )}
             </div>
 
             <DataTable
-                title="All Quotations"
+                title={t('All Quotations')}
                 columns={columns}
                 {...quotationsTable.tableProps}
                 searchable
-                searchPlaceholder="Search quote # or customer..."
+                searchPlaceholder={t('Search quote # or customer...')}
                 exportable
                 exportFilename="quotations"
                 permissions={permissions}
                 filters={tableFilters}
                 rowActions={rowActions}
                 totals={totals}
-                emptyMessage="No quotations found. Click 'New Quotation' to create one."
+                emptyMessage={t("No quotations found. Click 'New Quotation' to create one.")}
                 actions={dataTableActions}
             />
 
             {itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title="Delete Quotation"
-                    message={`Are you sure you want to delete quotation "${itemToDelete.quote_number}"? This action cannot be undone.`}
+                    title={t('Delete Quotation')}
+                    message={t('Are you sure you want to delete quotation "{no}"? This action cannot be undone.', { no: itemToDelete.quote_number })}
                     onConfirm={handleDelete}
                     onCancel={() => setItemToDelete(null)}
                 />
@@ -288,18 +289,18 @@ export default function QuotationsPage({ onAdd, onView, onEdit, onConvert, permi
             <Modal
                 isOpen={!!convertItem}
                 onClose={() => { setConvertItem(null); setShortageInfo(null); }}
-                title={`Convert Quotation — ${convertItem?.quote_number || ''}`}
+                title={t('Convert Quotation — {no}', { no: convertItem?.quote_number || '' })}
                 size="md"
                 footer={
                     <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-                        <Button variant="danger_outline" onClick={() => { setConvertItem(null); setShortageInfo(null); }}>Cancel</Button>
+                        <Button variant="danger_outline" onClick={() => { setConvertItem(null); setShortageInfo(null); }}>{t('Cancel')}</Button>
                         {shortageInfo ? (
                             <Button variant="primary" onClick={() => handleConvert(true)} disabled={converting}>
-                                {converting ? 'Converting...' : 'Create Partial Sale'}
+                                {converting ? t('Converting...') : t('Create Partial Sale')}
                             </Button>
                         ) : (
                             <Button variant="primary" onClick={() => handleConvert(false)} disabled={converting}>
-                                {converting ? 'Converting...' : 'Convert to Sale'}
+                                {converting ? t('Converting...') : t('Convert to Sale')}
                             </Button>
                         )}
                     </div>
@@ -308,12 +309,12 @@ export default function QuotationsPage({ onAdd, onView, onEdit, onConvert, permi
                 <div className="space-y-4">
                     {!shortageInfo && (
                         <div className="text-sm text-slate-600 dark:text-slate-300">
-                            <p>Converting this quotation to a sale will:</p>
+                            <p>{t('Converting this quotation to a sale will:')}</p>
                             <ul className="list-disc list-inside mt-2 space-y-1 text-xs">
-                                <li>Check current stock availability for all quoted items</li>
-                                <li>Create a completed sale with stock deductions</li>
-                                <li>Mark this quotation as <strong>CONVERTED</strong></li>
-                                <li>Link the quotation to the new sale</li>
+                                <li>{t('Check current stock availability for all quoted items')}</li>
+                                <li>{t('Create a completed sale with stock deductions')}</li>
+                                <li>{t('Mark this quotation as CONVERTED')}</li>
+                                <li>{t('Link the quotation to the new sale')}</li>
                             </ul>
                         </div>
                     )}
@@ -321,10 +322,10 @@ export default function QuotationsPage({ onAdd, onView, onEdit, onConvert, permi
                         <div className="space-y-3">
                             <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
                                 <p className="text-sm font-medium text-amber-800 dark:text-amber-400">
-                                    Some quoted items are out of stock or insufficient.
+                                    {t('Some quoted items are out of stock or insufficient.')}
                                 </p>
                                 <p className="text-xs text-amber-700 dark:text-amber-500 mt-1">
-                                    You can create a partial sale with only the in-stock items, or cancel and wait for stock.
+                                    {t('You can create a partial sale with only the in-stock items, or cancel and wait for stock.')}
                                 </p>
                             </div>
                             <div className="space-y-2">
@@ -332,12 +333,12 @@ export default function QuotationsPage({ onAdd, onView, onEdit, onConvert, permi
                                     <div key={i} className="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-800">
                                         <div className="flex flex-col">
                                             <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{s.product_name}</span>
-                                            {s.sku && <span className="text-xs text-slate-400">SKU: {s.sku}</span>}
+                                            {s.sku && <span className="text-xs text-slate-400">{t('SKU: {sku}', { sku: s.sku })}</span>}
                                         </div>
                                         <div className="text-right text-xs">
-                                            <div className="text-slate-600 dark:text-slate-300">Quoted: {toFixed(s.quoted_qty)}</div>
-                                            <div className="text-red-600 dark:text-red-400">Available: {toFixed(s.available_qty)}</div>
-                                            <div className="text-red-700 dark:text-red-500 font-medium">Short by: {toFixed(s.shortfall)}</div>
+                                            <div className="text-slate-600 dark:text-slate-300">{t('Quoted: {qty}', { qty: toFixed(s.quoted_qty) })}</div>
+                                            <div className="text-red-600 dark:text-red-400">{t('Available: {qty}', { qty: toFixed(s.available_qty) })}</div>
+                                            <div className="text-red-700 dark:text-red-500 font-medium">{t('Short by: {qty}', { qty: toFixed(s.shortfall) })}</div>
                                         </div>
                                     </div>
                                 ))}

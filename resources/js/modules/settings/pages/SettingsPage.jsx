@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { useToast, FormContainer } from '../../../components/shared';
+import { useToast, FormContainer, useT } from '../../../components/shared';
 import CompanyForm from '../../company/components/CompanyForm';
 
 export default function SettingsPage({ user, readOnly = false }) {
@@ -8,6 +8,7 @@ export default function SettingsPage({ user, readOnly = false }) {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const toast = useToast();
+    const t = useT();
 
     const fetchCompany = async () => {
         setLoading(true);
@@ -15,7 +16,7 @@ export default function SettingsPage({ user, readOnly = false }) {
             const res = await axios.get('api/company/current');
             setCompany(res.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load company profile');
+            toast.error(err.response?.data?.message || t('Failed to load company profile'));
         } finally {
             setLoading(false);
         }
@@ -36,10 +37,10 @@ export default function SettingsPage({ user, readOnly = false }) {
             await axios.post(`api/companies/${company.id}`, formData, {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
-            toast.success('Company profile saved successfully');
+            toast.success(t('Company profile saved successfully'));
             await fetchCompany();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save company profile');
+            toast.error(err.response?.data?.message || t('Failed to save company profile'));
         } finally {
             setSaving(false);
         }
@@ -47,8 +48,8 @@ export default function SettingsPage({ user, readOnly = false }) {
 
     return (
         <FormContainer
-            title="Settings"
-            description="Manage your company profile and preferences."
+            title={t('Settings')}
+            description={t('Manage your company profile and preferences.')}
             loading={loading}
         >
             <CompanyForm

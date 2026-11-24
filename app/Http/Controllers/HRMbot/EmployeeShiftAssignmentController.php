@@ -93,13 +93,13 @@ class EmployeeShiftAssignmentController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'employee', 'label' => 'Employee', 'value' => fn($row) => $row->employee?->name],
-            ['name' => 'employee_number', 'label' => 'Employee #', 'value' => fn($row) => $row->employee?->employee_number],
-            ['name' => 'shift', 'label' => 'Shift', 'value' => fn($row) => $row->shiftDefinition?->name],
-            ['name' => 'effective_from', 'label' => 'From', 'value' => fn($row) => $row->effective_from, 'format' => 'date'],
+            ['name' => 'employee', 'label' => __('Employee'), 'value' => fn($row) => $row->employee?->name],
+            ['name' => 'employee_number', 'label' => __('Employee #'), 'value' => fn($row) => $row->employee?->employee_number],
+            ['name' => 'shift', 'label' => __('Shift'), 'value' => fn($row) => $row->shiftDefinition?->name],
+            ['name' => 'effective_from', 'label' => __('From'), 'value' => fn($row) => $row->effective_from, 'format' => 'date'],
             ['name' => 'effective_to', 'label' => 'To', 'value' => fn($row) => $row->effective_to, 'format' => 'date'],
-            ['name' => 'days_of_week', 'label' => 'Days', 'value' => fn($row) => $this->formatDays($row->days_of_week)],
-            ['name' => 'recording_method', 'label' => 'Recording', 'value' => fn($row) => $row->recording_method],
+            ['name' => 'days_of_week', 'label' => __('Days'), 'value' => fn($row) => $this->formatDays($row->days_of_week)],
+            ['name' => 'recording_method', 'label' => __('Recording'), 'value' => fn($row) => $row->recording_method],
         ];
     }
 
@@ -130,7 +130,7 @@ class EmployeeShiftAssignmentController extends Controller
         $assignment->load(['employee.department', 'shiftDefinition']);
 
         return response()->json([
-            'message' => 'Shift assignment created successfully',
+            'message' => __('Shift assignment created successfully'),
             'data' => $assignment,
         ], 201);
     }
@@ -155,7 +155,7 @@ class EmployeeShiftAssignmentController extends Controller
         $shiftAssignment->load(['employee.department', 'shiftDefinition']);
 
         return response()->json([
-            'message' => 'Shift assignment updated successfully',
+            'message' => __('Shift assignment updated successfully'),
             'data' => $shiftAssignment->fresh(),
         ]);
     }
@@ -170,7 +170,7 @@ class EmployeeShiftAssignmentController extends Controller
                 "Ended shift assignment for \"{$shiftAssignment->employee?->name}\"");
         });
 
-        return response()->json(['message' => 'Shift assignment deleted successfully']);
+        return response()->json(['message' => __('Shift assignment deleted successfully')]);
     }
 
     private function rules(): array

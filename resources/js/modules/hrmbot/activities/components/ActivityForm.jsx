@@ -3,8 +3,10 @@ import axios from 'axios';
 import Button from '../../../../components/shared/Button';
 import { FormSection, FormLabel, AsyncSelect } from '../../../../components/shared';
 import { CATEGORIES, LOCATION_TYPES } from './activityConstants';
+import { useT } from '../../../../components/shared';
 
 export default function ActivityForm({ activity, onSubmit, onCancel, loading }) {
+    const t = useT();
     const [form, setForm] = useState({
         title: '',
         category: 'TeamBuilding',
@@ -123,7 +125,7 @@ export default function ActivityForm({ activity, onSubmit, onCancel, loading }) 
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
-            <FormSection title="Basic Information">
+            <FormSection title={t('Basic Information')}>
                 <div className="sm:col-span-2">
                     <FormLabel className={labelClass}>Activity Title *</FormLabel>
                     <input name="title" required value={form.title} onChange={handleChange} className={inputClass} />
@@ -132,25 +134,25 @@ export default function ActivityForm({ activity, onSubmit, onCancel, loading }) 
                     <FormLabel className={labelClass}>Category *</FormLabel>
                     <select name="category" value={form.category} onChange={handleChange} className={inputClass}>
                         {CATEGORIES.map((c) => (
-                            <option key={c.value} value={c.value}>{c.label}</option>
+                            <option key={c.value} value={c.value}>{t(c.label)}</option>
                         ))}
                     </select>
                 </div>
                 {activity && (
                     <div>
-                        <FormLabel className={labelClass}>Status</FormLabel>
+                        <FormLabel className={labelClass}>{t('Status')}</FormLabel>
                         <div className={`${inputClass} bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400`}>
-                            {activity.status} — managed via Publish/Cancel
+                            {t(activity.status)} — {t('managed via Publish/Cancel')}
                         </div>
                     </div>
                 )}
                 <div className="sm:col-span-2">
-                    <FormLabel className={labelClass}>Description</FormLabel>
+                    <FormLabel className={labelClass}>{t('Description')}</FormLabel>
                     <textarea name="description" rows={3} value={form.description} onChange={handleChange} className={inputClass} />
                 </div>
             </FormSection>
 
-            <FormSection title="Date, Time & Location">
+            <FormSection title={t('Date, Time & Location')}>
                 <div>
                     <FormLabel className={labelClass}>Start Date & Time *</FormLabel>
                     <input name="start_datetime" type="datetime-local" required value={form.start_datetime} onChange={handleChange} className={inputClass} />
@@ -160,30 +162,30 @@ export default function ActivityForm({ activity, onSubmit, onCancel, loading }) 
                     <input name="end_datetime" type="datetime-local" required value={form.end_datetime} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Location Type</FormLabel>
+                    <FormLabel className={labelClass}>{t('Location Type')}</FormLabel>
                     <select name="location_type" value={form.location_type} onChange={handleChange} className={inputClass}>
                         {LOCATION_TYPES.map((l) => (
-                            <option key={l.value} value={l.value}>{l.label}</option>
+                            <option key={l.value} value={l.value}>{t(l.label)}</option>
                         ))}
                     </select>
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>RSVP Deadline</FormLabel>
+                    <FormLabel className={labelClass}>{t('RSVP Deadline')}</FormLabel>
                     <input name="rsvp_deadline" type="datetime-local" value={form.rsvp_deadline} onChange={handleChange} className={inputClass} />
                 </div>
                 <div className="sm:col-span-2">
-                    <FormLabel className={labelClass}>Venue Address / Meeting Link</FormLabel>
-                    <input name="venue_address_or_link" value={form.venue_address_or_link} onChange={handleChange} className={inputClass} placeholder="Physical address or virtual meeting link" />
+                    <FormLabel className={labelClass}>{t('Venue Address / Meeting Link')}</FormLabel>
+                    <input name="venue_address_or_link" value={form.venue_address_or_link} onChange={handleChange} className={inputClass} placeholder={t('Physical address or virtual meeting link')} />
                 </div>
             </FormSection>
 
-            <FormSection title="Capacity & Budget">
+            <FormSection title={t('Capacity & Budget')}>
                 <div>
-                    <FormLabel className={labelClass}>Max Capacity</FormLabel>
-                    <input name="max_capacity" type="number" min="1" value={form.max_capacity} onChange={handleChange} className={inputClass} placeholder="Leave empty for unlimited" />
+                    <FormLabel className={labelClass}>{t('Max Capacity')}</FormLabel>
+                    <input name="max_capacity" type="number" min="1" value={form.max_capacity} onChange={handleChange} className={inputClass} placeholder={t('Leave empty for unlimited')} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Organizer</FormLabel>
+                    <FormLabel className={labelClass}>{t('Organizer')}</FormLabel>
                     <AsyncSelect
                         value={form.organizer_user_id}
                         onChange={(val) => setForm((prev) => ({ ...prev, organizer_user_id: val }))}
@@ -192,30 +194,30 @@ export default function ActivityForm({ activity, onSubmit, onCancel, loading }) 
                         valueKey="id"
                         itemLabel={(u) => u.name || `#${u.id}`}
                         itemSublabel={(u) => u.email || null}
-                        placeholder="Select organizer"
+                        placeholder={t('Select organizer')}
                     />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Budget (Primary)</FormLabel>
+                    <FormLabel className={labelClass}>{t('Budget (Primary)')}</FormLabel>
                     <input name="budget" type="number" step="0.01" min="0" value={form.budget} onChange={handleChange} className={inputClass} placeholder="0.00" />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Budget (Secondary)</FormLabel>
+                    <FormLabel className={labelClass}>{t('Budget (Secondary)')}</FormLabel>
                     <input name="budget_2" type="number" step="0.01" min="0" value={form.budget_2} onChange={handleChange} className={inputClass} placeholder="0.00" />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Actual Cost (Primary)</FormLabel>
+                    <FormLabel className={labelClass}>{t('Actual Cost (Primary)')}</FormLabel>
                     <input name="actual_cost" type="number" step="0.01" min="0" value={form.actual_cost} onChange={handleChange} className={inputClass} placeholder="0.00" />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Actual Cost (Secondary)</FormLabel>
+                    <FormLabel className={labelClass}>{t('Actual Cost (Secondary)')}</FormLabel>
                     <input name="actual_cost_2" type="number" step="0.01" min="0" value={form.actual_cost_2} onChange={handleChange} className={inputClass} placeholder="0.00" />
                 </div>
             </FormSection>
 
-            <FormSection title="Target Audience">
+            <FormSection title={t('Target Audience')}>
                 <div className="sm:col-span-2">
-                    <FormLabel className={labelClass}>Target Departments</FormLabel>
+                    <FormLabel className={labelClass}>{t('Target Departments')}</FormLabel>
                     {targetDepartments.length > 0 && (
                         <div className="flex flex-wrap gap-2 mt-1 mb-2">
                             {targetDepartments.map((id) => (
@@ -225,7 +227,7 @@ export default function ActivityForm({ activity, onSubmit, onCancel, loading }) 
                                     onClick={() => handleDeptToggle(id)}
                                     className="px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-600 text-white"
                                 >
-                                    {departmentOptions[id]?.name || `Department #${id}`}
+                                    {departmentOptions[id]?.name || t('Department #{id}', { id })}
                                 </button>
                             ))}
                         </div>
@@ -234,7 +236,7 @@ export default function ActivityForm({ activity, onSubmit, onCancel, loading }) 
                         value={departmentSearch}
                         onChange={(e) => setDepartmentSearch(e.target.value)}
                         className={`${inputClass} mb-2`}
-                        placeholder="Search departments..."
+                        placeholder={t('Search departments...')}
                     />
                     <div className="flex flex-wrap gap-2">
                         {departments.map((dept) => {
@@ -255,22 +257,22 @@ export default function ActivityForm({ activity, onSubmit, onCancel, loading }) 
                             );
                         })}
                         {departments.length === 0 && (
-                            <span className="text-sm text-slate-400">No departments found</span>
+                            <span className="text-sm text-slate-400">{t('No departments found')}</span>
                         )}
                     </div>
                 </div>
                 <div className="sm:col-span-2">
-                    <FormLabel className={labelClass}>Target Locations (comma-separated)</FormLabel>
-                    <input value={targetLocations} onChange={(e) => setTargetLocations(e.target.value)} className={inputClass} placeholder="e.g. Headquarters, Branch Office" />
+                    <FormLabel className={labelClass}>{t('Target Locations (comma-separated)')}</FormLabel>
+                    <input value={targetLocations} onChange={(e) => setTargetLocations(e.target.value)} className={inputClass} placeholder={t('e.g. Headquarters, Branch Office')} />
                 </div>
             </FormSection>
 
             <div className="flex justify-end gap-3 pt-2">
                 <Button type="button" variant="danger_outline" onClick={onCancel}>
-                    Cancel
+                    {t('Cancel')}
                 </Button>
                 <Button type="submit" variant="primary" disabled={loading}>
-                    {loading ? 'Saving...' : activity ? 'Update Activity' : 'Create Activity'}
+                    {loading ? t('Saving...') : activity ? t('Update Activity') : t('Create Activity')}
                 </Button>
             </div>
         </form>

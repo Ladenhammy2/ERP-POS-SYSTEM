@@ -219,6 +219,51 @@ class UserSecurityPhase2Test extends TestCase
         $this->assertSame(['last_login_ip' => '127.0.0.1'], $row->new_values);
     }
 
+    // ---------------------------------------------------------------
+    // Audit diffs never store credential material — create/update/delete
+    // all pass the full getAttributes() dump; the AuditLog mutators scrub
+    // password/remember_token before it reaches storage or the chain.
+    // ---------------------------------------------------------------
+
+    public function test_user_audit_diffs_never_store_credential_material(): void
+    {
+        $admin = $this->makeAdmin();
+        $role = $this->makeRole('cashier', ['sales.view']);
+
+        $rawDiff = function (string $action, int $subjectId, string $column) {
+            return json_decode(\Illuminate\Support\Facades\DB::table('audit_logs')
+                ->where('module', 'user')->where('action', $action)
+                ->where('subject_id', $subjectId)->latest('id')->value($column), true);
+        };
+
+        // create — full attribute dump goes through the mutator.
+        $this->actingAs($admin)->postJson('/api/users', [
+            'name' => 'Audited User', 'email' => 'audited@x.com',
+            'password' => 'Cr3ate!d', 'role' => $role->id, 'status' => 'active',
+        ])->assertStatus(201);
+        $created = User::where('email', 'audited@x.com')->firstOrFail();
+        $createDiff = $rawDiff('created', $created->id, 'new_values');
+        $this->assertSame('[redacted]', $createDiff['password']);
+        $this->assertSame('[redacted]', $createDiff['remember_token']);
+        $this->assertStringNotContainsString($created->password, json_encode($createDiff));
+
+        // update — both sides of the diff.
+        $this->actingAs($admin)->putJson("/api/users/{$created->id}", [
+            'name' => 'Audited Renamed', 'email' => 'audited@x.com',
+            'password' => 'N3w!pass', 'role' => $role->id, 'status' => 'active',
+        ])->assertStatus(200);
+        $this->assertSame('[redacted]', $rawDiff('updated', $created->id, 'new_values')['password']);
+        $this->assertSame('[redacted]', $rawDiff('updated', $created->id, 'old_values')['password']);
+
+        // delete — the old_values snapshot (deleted rows key off subject_name,
+        // the subject itself is gone by the time the audit writes).
+        $this->actingAs($admin)->deleteJson("/api/users/{$created->id}")->assertStatus(200);
+        $deleteDiff = json_decode(\Illuminate\Support\Facades\DB::table('audit_logs')
+            ->where('module', 'user')->where('action', 'deleted')
+            ->where('subject_name', 'Audited Renamed')->latest('id')->value('old_values'), true);
+        $this->assertSame('[redacted]', $deleteDiff['password']);
+    }
+
     public function test_login_from_same_or_first_ip_does_not_flag(): void
     {
         $this->makeRole('cashier', ['sales.view']);

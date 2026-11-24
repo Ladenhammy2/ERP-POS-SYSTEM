@@ -156,12 +156,15 @@ class SalaryDistributionReportController extends Controller
 
         // Monthly payroll trend from payslips per currency — paid/approved
         // only, matching the payslip report's base filter.
+        $monthExpr = DB::getDriverName() === 'sqlite'
+            ? "CAST(strftime('%m', payslips.pay_date) AS INTEGER)"
+            : 'MONTH(payslips.pay_date)';
         $monthlyData = Payslip::query()
             ->join('employees', 'payslips.employee_id', '=', 'employees.id')
             ->where('employees.company_id', $cid)
             ->whereYear('payslips.pay_date', $year)
             ->whereIn('payslips.status', ['paid', 'approved'])
-            ->selectRaw('MONTH(payslips.pay_date) as month, payslips.currency_code, SUM(payslips.gross_pay) as gross, SUM(payslips.net_pay) as net')
+            ->selectRaw("{$monthExpr} as month, payslips.currency_code, SUM(payslips.gross_pay) as gross, SUM(payslips.net_pay) as net")
             ->groupBy('month', 'payslips.currency_code')
             ->get();
 
@@ -357,14 +360,14 @@ class SalaryDistributionReportController extends Controller
         ];
 
         if ($response = $this->exportTable($request, clone $query, 'employee_salaries', [
-            ['key' => 'employee_name', 'label' => 'Employee', 'accessor' => fn ($row) => $mapRow($row)['employee_name']],
-            ['key' => 'department', 'label' => 'Department', 'accessor' => fn ($row) => $mapRow($row)['department']],
-            ['key' => 'job_title', 'label' => 'Job Title', 'accessor' => fn ($row) => $mapRow($row)['job_title']],
-            ['key' => 'employment_type', 'label' => 'Type', 'accessor' => fn ($row) => $mapRow($row)['employment_type']],
-            ['key' => 'salary_1', 'label' => 'Salary', 'accessor' => fn ($row) => $mapRow($row)['salary_1']],
-            ['key' => 'currency_1', 'label' => 'Currency', 'accessor' => fn ($row) => $mapRow($row)['currency_1']],
-            ['key' => 'date_of_hire', 'label' => 'Hired', 'accessor' => fn ($row) => $mapRow($row)['date_of_hire']],
-            ['key' => 'status', 'label' => 'Status', 'accessor' => fn ($row) => $mapRow($row)['status']],
+            ['key' => 'employee_name', 'label' => __('Employee'), 'accessor' => fn ($row) => $mapRow($row)['employee_name']],
+            ['key' => 'department', 'label' => __('Department'), 'accessor' => fn ($row) => $mapRow($row)['department']],
+            ['key' => 'job_title', 'label' => __('Job Title'), 'accessor' => fn ($row) => $mapRow($row)['job_title']],
+            ['key' => 'employment_type', 'label' => __('Type'), 'accessor' => fn ($row) => $mapRow($row)['employment_type']],
+            ['key' => 'salary_1', 'label' => __('Salary'), 'accessor' => fn ($row) => $mapRow($row)['salary_1']],
+            ['key' => 'currency_1', 'label' => __('Currency'), 'accessor' => fn ($row) => $mapRow($row)['currency_1']],
+            ['key' => 'date_of_hire', 'label' => __('Hired'), 'accessor' => fn ($row) => $mapRow($row)['date_of_hire']],
+            ['key' => 'status', 'label' => __('Status'), 'accessor' => fn ($row) => $mapRow($row)['status']],
         ])) {
             return $response;
         }

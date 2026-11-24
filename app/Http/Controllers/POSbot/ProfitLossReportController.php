@@ -148,10 +148,10 @@ class ProfitLossReportController extends Controller
         }
 
         $data['revenue'] = [
-            ['label' => 'Gross Sales', 'value' => $grossSales],
-            ['label' => 'Less: Sales Returns', 'value' => -$salesReturns],
-            ['label' => 'Less: Sales Discounts', 'value' => -$salesDiscounts],
-            ['label' => 'Shipping Income', 'value' => $salesShipping],
+            ['label' => __('Gross Sales'), 'value' => $grossSales],
+            ['label' => __('Less: Sales Returns'), 'value' => -$salesReturns],
+            ['label' => __('Less: Sales Discounts'), 'value' => -$salesDiscounts],
+            ['label' => __('Shipping Income'), 'value' => $salesShipping],
         ];
         $data['net_revenue'] = $netRevenue;
         $data['revenue_subtotal'] = $netRevenue + $salesShipping;
@@ -225,12 +225,12 @@ class ProfitLossReportController extends Controller
         $totalCogs = $salesCogs + $purchaseShipping - $purchaseReturns + $inventoryWriteOffs - $inventoryAdditions - $salesReturnsCogs;
 
         $data['cogs'] = [
-            ['label' => 'COGS (Sold Items)', 'value' => $salesCogs],
-            ['label' => 'Add: Purchase Shipping', 'value' => $purchaseShipping],
-            ['label' => 'Less: Purchase Returns', 'value' => -$purchaseReturns],
-            ['label' => 'Less: COGS of Sales Returns', 'value' => -$salesReturnsCogs],
-            ['label' => 'Add: Inventory Write-offs', 'value' => $inventoryWriteOffs],
-            ['label' => 'Less: Inventory Additions', 'value' => -$inventoryAdditions],
+            ['label' => __('COGS (Sold Items)'), 'value' => $salesCogs],
+            ['label' => __('Add: Purchase Shipping'), 'value' => $purchaseShipping],
+            ['label' => __('Less: Purchase Returns'), 'value' => -$purchaseReturns],
+            ['label' => __('Less: COGS of Sales Returns'), 'value' => -$salesReturnsCogs],
+            ['label' => __('Add: Inventory Write-offs'), 'value' => $inventoryWriteOffs],
+            ['label' => __('Less: Inventory Additions'), 'value' => -$inventoryAdditions],
         ];
         $data['total_cogs'] = $totalCogs;
 
@@ -275,7 +275,7 @@ class ProfitLossReportController extends Controller
                 }
             } else {
                 $val = (float) (clone $expQuery)->sum('amount_paid');
-                $operatingExpenses[] = ['label' => 'General Expenses', 'value' => $val];
+                $operatingExpenses[] = ['label' => __('General Expenses'), 'value' => $val];
                 $totalOpEx += $val;
             }
         }
@@ -289,7 +289,7 @@ class ProfitLossReportController extends Controller
 
             $payrollTotal = (float) (clone $payQuery)->sum('gross_pay');
             if ($payrollTotal > 0) {
-                $operatingExpenses[] = ['label' => 'Salaries & Wages', 'value' => $payrollTotal];
+                $operatingExpenses[] = ['label' => __('Salaries & Wages'), 'value' => $payrollTotal];
                 $totalOpEx += $payrollTotal;
             }
         }
@@ -373,7 +373,7 @@ class ProfitLossReportController extends Controller
             $monthlyRevenue = DB::table('sale_items')
                 ->join('sales', 'sale_items.sale_id', '=', 'sales.id')->whereNull('sales.deleted_at')
                 ->whereIn('sale_items.sale_id', clone $saleIds)
-                ->selectRaw("DATE_FORMAT(sales.sale_date, '%b %Y') as month, SUM(sale_items.net_base - " . \App\Support\InvoiceDiscount::saleItemShareSql() . ") as revenue, SUM(sale_items.quantity * sale_items.unit_cost) as cogs")
+                ->selectRaw($this->monthLabelSql('sales.sale_date') . " as month, SUM(sale_items.net_base - " . \App\Support\InvoiceDiscount::saleItemShareSql() . ") as revenue, SUM(sale_items.quantity * sale_items.unit_cost) as cogs")
                 ->groupBy('month')
                 ->get()
                 ->keyBy('month');
@@ -381,7 +381,7 @@ class ProfitLossReportController extends Controller
             // Shipping by month (separate to avoid line-item duplication)
             $monthlyShipping = DB::table('sales')->whereNull('sales.deleted_at')
                 ->whereIn('id', clone $saleIds)
-                ->selectRaw("DATE_FORMAT(sale_date, '%b %Y') as month, SUM(COALESCE(shipping_charges, 0)) as shipping")
+                ->selectRaw($this->monthLabelSql('sale_date') . " as month, SUM(COALESCE(shipping_charges, 0)) as shipping")
                 ->groupBy('month')
                 ->get()
                 ->keyBy('month');
@@ -401,14 +401,14 @@ class ProfitLossReportController extends Controller
                 $monthlyReturns = DB::table('sales_return_items')
                     ->join('sales_returns', 'sales_return_items.sales_return_id', '=', 'sales_returns.id')->whereNull('sales_returns.deleted_at')
                     ->whereIn('sales_return_items.sales_return_id', clone $returnIds)
-                    ->selectRaw("DATE_FORMAT(sales_returns.return_date, '%b %Y') as month, SUM(sales_return_items.net_base) as return_revenue")
+                    ->selectRaw($this->monthLabelSql('sales_returns.return_date') . " as month, SUM(sales_return_items.net_base) as return_revenue")
                     ->groupBy('month')
                     ->get()
                     ->keyBy('month');
                 $monthlyReturnCogs = DB::table('sales_return_items')
                     ->join('sales_returns', 'sales_return_items.sales_return_id', '=', 'sales_returns.id')->whereNull('sales_returns.deleted_at')
                     ->whereIn('sales_return_items.sales_return_id', clone $returnIds)
-                    ->selectRaw("DATE_FORMAT(sales_returns.return_date, '%b %Y') as month, SUM(sales_return_items.quantity * sales_return_items.unit_cost) as return_cogs")
+                    ->selectRaw($this->monthLabelSql('sales_returns.return_date') . " as month, SUM(sales_return_items.quantity * sales_return_items.unit_cost) as return_cogs")
                     ->groupBy('month')
                     ->get()
                     ->keyBy('month');
@@ -443,7 +443,7 @@ class ProfitLossReportController extends Controller
                 ->where('stock_adjustment_headers.adjustment_date', '<=', $dateTo);
             BranchScope::constrain($adjQuery, 'stock_adjustment_headers.branch_id', $branchId);
             $monthlyAdj = $adjQuery
-                ->selectRaw("DATE_FORMAT(stock_adjustment_headers.adjustment_date, '%b %Y') as month,
+                ->selectRaw($this->monthLabelSql('stock_adjustment_headers.adjustment_date') . " as month,
                     SUM(CASE WHEN stock_adjustment_items.direction = 'SUBTRACT' THEN 1 ELSE -1 END
                         * ABS(stock_adjustment_items.adjusted_quantity)
                         * COALESCE(product_batches.unit_cost, products.cost_price)) as net")
@@ -458,7 +458,7 @@ class ProfitLossReportController extends Controller
             $payQuery = DB::table('payslips')->where('company_id', $companyId);
             BranchScope::constrain($payQuery, 'branch_id', $branchId);
             $payQuery->where('pay_date', '>=', $dateFrom)->where('pay_date', '<=', $dateTo);
-            $payRows = $payQuery->selectRaw("DATE_FORMAT(pay_date, '%b %Y') as month, SUM(gross_pay) as total")->groupBy('month')->get();
+            $payRows = $payQuery->selectRaw($this->monthLabelSql('pay_date') . " as month, SUM(gross_pay) as total")->groupBy('month')->get();
             foreach ($payRows as $r) {
                 $monthlyOpEx[$r->month] = ($monthlyOpEx[$r->month] ?? 0) + (float) $r->total;
             }
@@ -468,7 +468,7 @@ class ProfitLossReportController extends Controller
                 ->whereIn('payment_status', ['PARTIALLY_PAID', 'PAID']);
             BranchScope::constrain($expQuery, 'branch_id', $branchId);
             $expQuery->where('expense_date', '>=', $dateFrom)->where('expense_date', '<=', $dateTo);
-            $expRows = $expQuery->selectRaw("DATE_FORMAT(expense_date, '%b %Y') as month, SUM(amount_paid) as total")->groupBy('month')->get();
+            $expRows = $expQuery->selectRaw($this->monthLabelSql('expense_date') . " as month, SUM(amount_paid) as total")->groupBy('month')->get();
             foreach ($expRows as $r) {
                 $monthlyOpEx[$r->month] = ($monthlyOpEx[$r->month] ?? 0) + (float) $r->total;
             }
@@ -718,16 +718,16 @@ class ProfitLossReportController extends Controller
             : $rows->sortBy($sortable['product_name'])->values();
 
         if ($resp = $this->maybeExport($request, $rows->all(), [
-            ['key' => 'product_name', 'label' => 'Product'],
+            ['key' => 'product_name', 'label' => __('Product')],
             ['key' => 'sku', 'label' => 'SKU'],
-            ['key' => 'opening_qty', 'label' => 'Opening Qty'],
-            ['key' => 'closing_qty', 'label' => 'Closing Qty'],
-            ['key' => 'cost_price', 'label' => 'Cost Price', 'format' => 'money'],
-            ['key' => 'selling_price', 'label' => 'Selling Price', 'format' => 'money'],
-            ['key' => 'opening_value_purchase', 'label' => 'Opening (Purchase)', 'format' => 'money'],
-            ['key' => 'opening_value_sales', 'label' => 'Opening (Sales)', 'format' => 'money'],
-            ['key' => 'closing_value_purchase', 'label' => 'Closing (Purchase)', 'format' => 'money'],
-            ['key' => 'closing_value_sales', 'label' => 'Closing (Sales)', 'format' => 'money'],
+            ['key' => 'opening_qty', 'label' => __('Opening Qty')],
+            ['key' => 'closing_qty', 'label' => __('Closing Qty')],
+            ['key' => 'cost_price', 'label' => __('Cost Price'), 'format' => 'money'],
+            ['key' => 'selling_price', 'label' => __('Selling Price'), 'format' => 'money'],
+            ['key' => 'opening_value_purchase', 'label' => __('Opening (Purchase)'), 'format' => 'money'],
+            ['key' => 'opening_value_sales', 'label' => __('Opening (Sales)'), 'format' => 'money'],
+            ['key' => 'closing_value_purchase', 'label' => __('Closing (Purchase)'), 'format' => 'money'],
+            ['key' => 'closing_value_sales', 'label' => __('Closing (Sales)'), 'format' => 'money'],
         ], 'stock-valuation', 'Stock Valuation')) {
             return $resp;
         }
@@ -908,6 +908,24 @@ class ProfitLossReportController extends Controller
         }
 
         return $rows;
+    }
+
+    /**
+     * 'M Y' month label (e.g. "Nov 2026") for the monthly trend buckets —
+     * must match the Carbon->format('M Y') labels built in charts().
+     * DATE_FORMAT on MySQL; SQLite (tests) gets the strftime equivalent.
+     */
+    private function monthLabelSql(string $column): string
+    {
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            return "(CASE strftime('%m', {$column})
+                WHEN '01' THEN 'Jan' WHEN '02' THEN 'Feb' WHEN '03' THEN 'Mar'
+                WHEN '04' THEN 'Apr' WHEN '05' THEN 'May' WHEN '06' THEN 'Jun'
+                WHEN '07' THEN 'Jul' WHEN '08' THEN 'Aug' WHEN '09' THEN 'Sep'
+                WHEN '10' THEN 'Oct' WHEN '11' THEN 'Nov' WHEN '12' THEN 'Dec'
+                ELSE '' END || ' ' || strftime('%Y', {$column}))";
+        }
+        return "DATE_FORMAT({$column}, '%b %Y')";
     }
 
     private function columnExists(string $table, string $column): bool

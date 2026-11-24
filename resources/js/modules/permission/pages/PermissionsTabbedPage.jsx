@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
 import { Key, List } from 'lucide-react';
+import { useT } from '../../../components/shared';
 import PermissionListPage from './PermissionListPage';
 import AssignPermissionPage from './AssignPermissionPage';
 
 const TABS = [
-    { key: 'list', label: 'Permission List', icon: List },
-    { key: 'assign', label: 'Assign Permissions', icon: Key },
+    { key: 'list', label: t('Permission List'), icon: List },
+    { key: 'assign', label: t('Assign Permissions'), icon: Key },
 ];
 
 export default function PermissionsTabbedPage({ initialTab = 'list', permissions = [], user = null }) {
+    const t = useT();
     // permissions.list / permissions.assign are exact-match codes —
     // .manage never implies them server-side, and manage itself is
     // platform-reserved (superadmin only). The Assign tab needs all of:
@@ -38,8 +40,8 @@ export default function PermissionsTabbedPage({ initialTab = 'list', permissions
                     <Key className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Permissions</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Manage permissions and assign them to roles.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Permissions')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Manage permissions and assign them to roles.')}</p>
                 </div>
             </div>
 
@@ -59,7 +61,7 @@ export default function PermissionsTabbedPage({ initialTab = 'list', permissions
                                 }`}
                             >
                                 <Icon className="w-4 h-4" />
-                                {tab.label}
+                                {t(tab.label)}
                             </button>
                         );
                     })}
@@ -74,8 +76,7 @@ export default function PermissionsTabbedPage({ initialTab = 'list', permissions
             )}
             {visibleTabs.length === 0 && (
                 <p className="text-sm text-slate-500 dark:text-slate-400">
-                    You don't have access to the permission tools — ask an administrator
-                    for <code>permissions.list</code> or <code>permissions.assign</code>.
+                    {t("You don't have access to the permission tools — ask an administrator for {codes}.", { codes: 'permissions.list / permissions.assign' })}
                 </p>
             )}
         </div>

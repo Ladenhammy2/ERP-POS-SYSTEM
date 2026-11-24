@@ -265,7 +265,7 @@
                     @if($logoBase64)
                         <img src="data:{{ $logoMime ?? 'image/png' }};base64,{{ $logoBase64 }}" alt="Company Logo" class="logo">
                     @else
-                        <div class="logo-placeholder">LOGO</div>
+                        <div class="logo-placeholder">{{ __('LOGO') }}</div>
                     @endif
                     <div style="margin-top: 12px;">
                         <div class="company-name">{{ $company?->name ?? 'Company' }}</div>
@@ -280,7 +280,7 @@
                     </div>
                 </td>
                 <td style="width: 40%; text-align: right;">
-                    <div class="adjustment-title">STOCK ADJUSTMENT</div>
+                    <div class="adjustment-title">{{ __('STOCK ADJUSTMENT') }}</div>
                     <div class="adjustment-no">{{ $adjustment->reference_no }}</div>
                     <div class="adjustment-meta">
                         Adjustment Date: {{ $adjustment->adjustment_date?->format($dateFormat) }}<br>
@@ -292,7 +292,7 @@
     </div>
 
     <div class="location-section">
-        <div class="section-label">Branch / Location</div>
+        <div class="section-label">{{ __('Branch / Location') }}</div>
         @if($location)
             @php $loc = is_object($location) ? $location : (object) $location; @endphp
             <div class="branch-name">{{ $loc->name }}</div>
@@ -326,15 +326,15 @@
         <thead>
             <tr>
                 <th style="width: 5%;">#</th>
-                <th style="width: 21%;">Product</th>
+                <th style="width: 21%;">{{ __('Product') }}</th>
                 <th style="width: 10%;">Batch #</th>
-                <th style="width: 9%;" class="center">Direction</th>
-                <th style="width: 9%;" class="right">Current Qty</th>
-                <th style="width: 8%;" class="right">Adj Qty</th>
-                <th style="width: 9%;" class="right">New Qty</th>
-                <th style="width: 10%;" class="right">Unit Cost</th>
-                <th style="width: 10%;" class="right">Value</th>
-                <th style="width: 9%;">Reason</th>
+                <th style="width: 9%;" class="center">{{ __('Direction') }}</th>
+                <th style="width: 9%;" class="right">{{ __('Current Qty') }}</th>
+                <th style="width: 8%;" class="right">{{ __('Adj Qty') }}</th>
+                <th style="width: 9%;" class="right">{{ __('New Qty') }}</th>
+                <th style="width: 10%;" class="right">{{ __('Unit Cost') }}</th>
+                <th style="width: 10%;" class="right">{{ __('Value') }}</th>
+                <th style="width: 9%;">{{ __('Reason') }}</th>
             </tr>
         </thead>
         <tbody>
@@ -369,23 +369,23 @@
     <div class="totals-section">
         <table class="totals-table">
             <tr>
-                <td class="label">Total Line Items</td>
+                <td class="label">{{ __('Total Line Items') }}</td>
                 <td class="value">{{ $adjustment->total_items }}</td>
             </tr>
             <tr>
-                <td class="label">Net Stock Adjustment</td>
+                <td class="label">{{ __('Net Stock Adjustment') }}</td>
                 <td class="value">{{ ($adjustment->net_quantity >= 0 ? '+' : '') . $fmtNum($adjustment->net_quantity) }} units</td>
             </tr>
             <tr>
-                <td class="label">Value Added</td>
+                <td class="label">{{ __('Value Added') }}</td>
                 <td class="value">{{ $currencyCode }} {{ $fmtNum($adjustment->value_added) }}</td>
             </tr>
             <tr>
-                <td class="label">Value Written Off</td>
+                <td class="label">{{ __('Value Written Off') }}</td>
                 <td class="value">{{ $currencyCode }} {{ $fmtNum($adjustment->value_written_off) }}</td>
             </tr>
             <tr class="grand-total">
-                <td class="label">Net Adjustment Value</td>
+                <td class="label">{{ __('Net Adjustment Value') }}</td>
                 <td class="value">{{ $currencyCode }} {{ ($adjustment->net_value >= 0 ? '+' : '-') . $fmtNum(abs($adjustment->net_value)) }}</td>
             </tr>
         </table>
@@ -393,7 +393,7 @@
 
     @if($adjustment->notes)
     <div class="notes-section">
-        <h4>Audit Notes</h4>
+        <h4>{{ __('Audit Notes') }}</h4>
         <p>{{ $adjustment->notes }}</p>
     </div>
     @endif
@@ -402,10 +402,10 @@
         <table class="signature-table">
             <tr>
                 <td>
-                    <div class="signature-line">Prepared By (Signature)</div>
+                    <div class="signature-line">{{ __('Prepared By (Signature)') }}</div>
                 </td>
                 <td>
-                    <div class="signature-line">Approved By (Signature)</div>
+                    <div class="signature-line">{{ __('Approved By (Signature)') }}</div>
                 </td>
             </tr>
         </table>

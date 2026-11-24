@@ -23,12 +23,12 @@ class VerifyBackupCommand extends Command
         }
 
         if (! $result['ok']) {
-            $this->error("FAILED: {$result['filename']} — do not rely on this backup.");
+            $this->error(__('FAILED: :file — do not rely on this backup.', ['file' => $result['filename']]));
 
             return self::FAILURE;
         }
 
-        $this->info("OK: {$result['filename']} verified.");
+        $this->info(__('OK: :file verified.', ['file' => $result['filename']]));
 
         return self::SUCCESS;
     }

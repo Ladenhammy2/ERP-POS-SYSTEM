@@ -21,7 +21,7 @@ class EmployeeAttendanceCorrectionController extends Controller
         // Inactive (terminated) employees lose ALL portal access even while
         // their user account stays active.
         if ($employee && $employee->status !== 'active') {
-            abort(403, 'Your employee account is inactive.');
+            abort(403, __('Your employee account is inactive.'));
         }
 
         return $employee;
@@ -31,7 +31,7 @@ class EmployeeAttendanceCorrectionController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $corrections = AttendanceCorrection::withoutGlobalScope('branch')->where('employee_id', $employee->id)
@@ -46,7 +46,7 @@ class EmployeeAttendanceCorrectionController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $validated = $request->validate([
@@ -69,7 +69,7 @@ class EmployeeAttendanceCorrectionController extends Controller
                 ->where('status', 'PENDING')
                 ->count();
             if ($pending >= 5) {
-                abort(422, 'You have too many pending correction requests — wait for review before submitting more.');
+                abort(422, __('You have too many pending correction requests — wait for review before submitting more.'));
             }
 
             // A closed payroll period (soft-deleted on close) is locked —
@@ -80,7 +80,7 @@ class EmployeeAttendanceCorrectionController extends Controller
                 ->onlyTrashed()
                 ->exists();
             if ($closedPeriod) {
-                abort(422, 'The payroll period covering this date is closed — corrections are no longer accepted for it.');
+                abort(422, __('The payroll period covering this date is closed — corrections are no longer accepted for it.'));
             }
 
             $correction = AttendanceCorrection::create(array_merge($validated, [
@@ -106,7 +106,7 @@ class EmployeeAttendanceCorrectionController extends Controller
         });
 
         return response()->json([
-            'message' => 'Correction request submitted successfully',
+            'message' => __('Correction request submitted successfully'),
             'data' => $correction,
         ], 201);
     }

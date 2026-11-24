@@ -21,14 +21,14 @@ class PurchasePaymentReportController extends Controller
     protected function detailExportColumns(): array
     {
         return [
-            ['key' => 'payment_no', 'label' => 'Payment No'],
-            ['key' => 'payment_date', 'label' => 'Date', 'format' => 'date'],
-            ['key' => 'purchase_order.po_number', 'label' => 'PO Number'],
-            ['key' => 'purchase_order.supplier.name', 'label' => 'Supplier'],
-            ['key' => 'amount', 'label' => 'Amount', 'format' => 'money'],
-            ['key' => 'payment_method', 'label' => 'Method'],
-            ['key' => 'reference_no', 'label' => 'Reference'],
-            ['key' => 'creator.name', 'label' => 'Recorded By'],
+            ['key' => 'payment_no', 'label' => __('Payment No')],
+            ['key' => 'payment_date', 'label' => __('Date'), 'format' => 'date'],
+            ['key' => 'purchase_order.po_number', 'label' => __('PO Number')],
+            ['key' => 'purchase_order.supplier.name', 'label' => __('Supplier')],
+            ['key' => 'amount', 'label' => __('Amount'), 'format' => 'money'],
+            ['key' => 'payment_method', 'label' => __('Method')],
+            ['key' => 'reference_no', 'label' => __('Reference')],
+            ['key' => 'creator.name', 'label' => __('Recorded By')],
         ];
     }
     /**
@@ -196,12 +196,16 @@ class PurchasePaymentReportController extends Controller
         if (!$dateFrom) $dateFrom = now()->startOfYear()->toDateString();
         if (!$dateTo) $dateTo = now()->endOfYear()->toDateString();
 
+        $sqlite = DB::connection()->getDriverName() === 'sqlite';
         switch ($groupBy) {
             case 'daily': $dateFormat = '%Y-%m-%d'; break;
-            case 'weekly': $dateFormat = '%x-W%v'; break;
+            case 'weekly': $dateFormat = $sqlite ? '%Y-W%W' : '%x-W%v'; break;
             case 'yearly': $dateFormat = '%Y'; break;
             default: $dateFormat = '%Y-%m'; break;
         }
+        $periodSql = fn (string $column) => $sqlite
+            ? "strftime('{$dateFormat}', {$column})"
+            : "DATE_FORMAT({$column}, '{$dateFormat}')";
 
         $allPeriods = $this->generatePeriodRange($dateFrom, $dateTo, $groupBy);
 
@@ -209,7 +213,7 @@ class PurchasePaymentReportController extends Controller
         $query = $this->applyFilters($request, $query);
 
         $trendData = (clone $query)
-            ->selectRaw("DATE_FORMAT(purchase_payments.payment_date, '{$dateFormat}') as period")
+            ->selectRaw("{$periodSql('purchase_payments.payment_date')} as period")
             ->selectRaw('SUM(amount) as total')
             ->groupBy('period')
             ->orderBy('period')
@@ -244,7 +248,8 @@ class PurchasePaymentReportController extends Controller
                 break;
             case 'weekly':
                 $cursor = $start->copy()->startOfWeek();
-                while ($cursor->lte($end)) { $periods[] = $cursor->format('o-\WW'); $cursor->addWeek(); }
+                $weekFormat = DB::connection()->getDriverName() === 'sqlite' ? 'Y-\WW' : 'o-\WW';
+                while ($cursor->lte($end)) { $periods[] = $cursor->format($weekFormat); $cursor->addWeek(); }
                 break;
             case 'yearly':
                 $cursor = $start->copy()->startOfYear();

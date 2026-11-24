@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { useToast, DeleteConfirmation, Button, DataTable, Modal, FormLabel, BRANCH_FILTER, useServerTable } from '../../../components/shared';
+import { useToast, DeleteConfirmation, Button, DataTable, Modal, FormLabel, BRANCH_FILTER, useServerTable, useT } from '../../../components/shared';
 import { Plus, Pencil, Trash2, Layers, Copy, Palette, ChevronDown, CircleDot, List } from 'lucide-react';
 
 const emptyForm = {
@@ -14,17 +14,17 @@ const emptyForm = {
 };
 
 const displayTypeOptions = [
-    { value: 'buttons', label: 'Buttons / Chips', icon: CircleDot, desc: 'Best for short lists (e.g. S, M, L)' },
-    { value: 'swatches', label: 'Color Swatches', icon: Palette, desc: 'Shows color hex circles' },
-    { value: 'dropdown', label: 'Dropdown List', icon: ChevronDown, desc: 'Best for long option lists' },
-    { value: 'radio', label: 'Radio List', icon: List, desc: 'Single-select radio buttons' },
+    { value: 'buttons', label: t('Buttons / Chips'), icon: CircleDot, desc: 'Best for short lists (e.g. S, M, L)' },
+    { value: 'swatches', label: t('Color Swatches'), icon: Palette, desc: 'Shows color hex circles' },
+    { value: 'dropdown', label: t('Dropdown List'), icon: ChevronDown, desc: 'Best for long option lists' },
+    { value: 'radio', label: t('Radio List'), icon: List, desc: 'Single-select radio buttons' },
 ];
 
 const displayTypeBadge = {
-    buttons: { label: 'Buttons', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-    swatches: { label: 'Swatches', cls: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400' },
-    dropdown: { label: 'Dropdown', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    radio: { label: 'Radio', cls: 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400' },
+    buttons: { label: t('Buttons'), cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+    swatches: { label: t('Swatches'), cls: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400' },
+    dropdown: { label: t('Dropdown'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    radio: { label: t('Radio'), cls: 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400' },
 };
 
 export default function ProductVariationPage({ permissions = [] }) {
@@ -35,6 +35,7 @@ export default function ProductVariationPage({ permissions = [] }) {
     const [itemToDelete, setItemToDelete] = useState(null);
     const [deleteName, setDeleteName] = useState('');
     const toast = useToast();
+    const t = useT();
 
     const canCreate = permissions.includes('product_variations.create');
     const canEdit = permissions.includes('product_variations.edit');
@@ -75,12 +76,12 @@ export default function ProductVariationPage({ permissions = [] }) {
     const handleSave = async (e) => {
         e.preventDefault();
         if (!form.name.trim()) {
-            toast.error('Attribute name is required');
+            toast.error(t('Attribute name is required'));
             return;
         }
         const cleanValues = form.values.filter((v) => v.value.trim());
         if (cleanValues.length === 0) {
-            toast.error('At least one value is required');
+            toast.error(t('At least one value is required'));
             return;
         }
         setSaving(true);
@@ -88,15 +89,15 @@ export default function ProductVariationPage({ permissions = [] }) {
             const payload = { ...form, values: cleanValues };
             if (editing) {
                 await axios.put(`api/product-attributes/${editing.id}`, payload);
-                toast.success('Attribute updated successfully');
+                toast.success(t('Attribute updated successfully'));
             } else {
                 await axios.post('api/product-attributes', payload);
-                toast.success('Attribute created successfully');
+                toast.success(t('Attribute created successfully'));
             }
             setModalOpen(false);
             await table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save attribute');
+            toast.error(err.response?.data?.message || t('Failed to save attribute'));
         } finally {
             setSaving(false);
         }
@@ -105,27 +106,27 @@ export default function ProductVariationPage({ permissions = [] }) {
     const handleDuplicate = async (row) => {
         try {
             await axios.post(`api/product-attributes/${row.id}/duplicate`);
-            toast.success('Attribute duplicated successfully');
+            toast.success(t('Attribute duplicated successfully'));
             await table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to duplicate attribute');
+            toast.error(err.response?.data?.message || t('Failed to duplicate attribute'));
         }
     };
 
     const handleConfirmDelete = async () => {
         if (!itemToDelete) return;
         if (deleteName.trim() !== itemToDelete.name) {
-            toast.error('Name does not match. Please type the exact attribute name.');
+            toast.error(t('Name does not match. Please type the exact attribute name.'));
             return;
         }
         try {
             await axios.delete(`api/product-attributes/${itemToDelete.id}`);
-            toast.success('Attribute deleted successfully');
+            toast.success(t('Attribute deleted successfully'));
             setItemToDelete(null);
             setDeleteName('');
             await table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete attribute');
+            toast.error(err.response?.data?.message || t('Failed to delete attribute'));
         }
     };
 
@@ -154,7 +155,7 @@ export default function ProductVariationPage({ permissions = [] }) {
     const columns = [
         {
             key: 'name',
-            label: 'Attribute Name',
+            label: t('Attribute Name'),
             sortable: true,
             render: (row) => (
                 <div className="flex items-center gap-3">
@@ -172,20 +173,20 @@ export default function ProductVariationPage({ permissions = [] }) {
         },
         {
             key: 'display_type',
-            label: 'Display Type',
+            label: t('Display Type'),
             sortable: true,
             render: (row) => {
                 const badge = displayTypeBadge[row.display_type] || displayTypeBadge.buttons;
                 return (
                     <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${badge.cls}`}>
-                        {badge.label}
+                        {t(badge.label)}
                     </span>
                 );
             },
         },
         {
             key: 'values',
-            label: 'Values / Options',
+            label: t('Values / Options'),
             render: (row) => {
                 const vals = row.values || [];
                 const maxShow = 5;
@@ -209,27 +210,27 @@ export default function ProductVariationPage({ permissions = [] }) {
                         ))}
                         {remaining > 0 && (
                             <span className="px-2 py-0.5 rounded-md text-xs bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400 font-medium">
-                                +{remaining} more
+                                +{t('{n} more', { n: remaining })}
                             </span>
                         )}
-                        {vals.length === 0 && <span className="text-xs text-slate-400">No values</span>}
+                        {vals.length === 0 && <span className="text-xs text-slate-400">{t('No values')}</span>}
                     </div>
                 );
             },
         },
         {
             key: 'values_count',
-            label: 'Usage',
+            label: t('Usage'),
             sortable: true,
             render: (row) => (
                 <span className="text-sm text-slate-500 dark:text-slate-400">
-                    {row.values_count ?? row.values?.length ?? 0} options
+                    {t('{count} options', { count: row.values_count ?? row.values?.length ?? 0 })}
                 </span>
             ),
         },
         {
             key: 'is_active',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => (
                 <span
@@ -239,16 +240,16 @@ export default function ProductVariationPage({ permissions = [] }) {
                             : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                     }`}
                 >
-                    {row.is_active ? 'Active' : 'Inactive'}
+                    {row.is_active ? t('Active') : t('Inactive')}
                 </span>
             ),
         },
     ];
 
     const actions = [
-        ...(canEdit ? [{ icon: Pencil, label: 'Edit', onClick: openEdit }] : []),
-        ...(canEdit ? [{ icon: Copy, label: 'Duplicate', onClick: handleDuplicate }] : []),
-        ...(canDelete ? [{ icon: Trash2, label: 'Delete', onClick: (row) => { setItemToDelete(row); setDeleteName(''); }, danger: true }] : []),
+        ...(canEdit ? [{ icon: Pencil, label: t('Edit'), onClick: openEdit }] : []),
+        ...(canEdit ? [{ icon: Copy, label: t('Duplicate'), onClick: handleDuplicate }] : []),
+        ...(canDelete ? [{ icon: Trash2, label: t('Delete'), onClick: (row) => { setItemToDelete(row); setDeleteName(''); }, danger: true }] : []),
     ];
 
     return (
@@ -257,16 +258,16 @@ export default function ProductVariationPage({ permissions = [] }) {
                 <div>
                     <h2 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
                         <Layers className="w-5 h-5" />
-                        Product Variations & Attributes
+                        {t('Product Variations & Attributes')}
                     </h2>
                     <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-                        Define master options and values for your POS catalog.
+                        {t('Define master options and values for your POS catalog.')}
                     </p>
                 </div>
                 {canCreate && (
                     <Button onClick={openCreate} variant="primary">
                         <Plus className="w-4 h-4 mr-1" />
-                        Create Attribute
+                        {t('Create Attribute')}
                     </Button>
                 )}
             </div>
@@ -282,15 +283,15 @@ export default function ProductVariationPage({ permissions = [] }) {
                     BRANCH_FILTER,
                     {
                         key: 'display_type',
-                        label: 'Display Type',
+                        label: t('Display Type'),
                         options: displayTypeOptions.map((opt) => ({ value: opt.value, label: opt.label })),
                     },
                     {
                         key: 'is_active',
-                        label: 'Status',
+                        label: t('Status'),
                         options: [
-                            { value: '1', label: 'Active' },
-                            { value: '0', label: 'Inactive' },
+                            { value: '1', label: t('Active') },
+                            { value: '0', label: t('Inactive') },
                         ],
                         accessor: (row) => String(row.is_active ? 1 : 0),
                     },
@@ -301,14 +302,14 @@ export default function ProductVariationPage({ permissions = [] }) {
             <Modal
                 isOpen={modalOpen}
                 onClose={() => setModalOpen(false)}
-                title={editing ? 'Edit Attribute' : 'Create Attribute'}
+                title={editing ? t('Edit Attribute') : t('Create Attribute')}
                 size="2xl"
             >
                 <form onSubmit={handleSave} className="space-y-6">
                     {/* General Settings */}
                     <div>
                         <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 mb-4">
-                            General Settings
+                            {t('General Settings')}
                         </h4>
                         <div className="space-y-5">
                             <div className="grid grid-cols-2 gap-5">
@@ -320,24 +321,24 @@ export default function ProductVariationPage({ permissions = [] }) {
                                         value={form.name}
                                         onChange={(e) => setForm({ ...form, name: e.target.value })}
                                         className="w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                        placeholder="e.g. Shirt Size"
+                                        placeholder={t('e.g. Shirt Size')}
                                     />
                                 </div>
                                 <div>
-                                    <FormLabel>Public Label</FormLabel>
+                                    <FormLabel>{t('Public Label')}</FormLabel>
                                     <input
                                         type="text"
                                         value={form.label}
                                         onChange={(e) => setForm({ ...form, label: e.target.value })}
                                         className="w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                        placeholder="e.g. Size (shown on receipt)"
+                                        placeholder={t('e.g. Size (shown on receipt)')}
                                     />
                                 </div>
                             </div>
 
                             {/* POS Control Style */}
                             <div>
-                                <FormLabel>POS Control Style</FormLabel>
+                                <FormLabel>{t('POS Control Style')}</FormLabel>
                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-2">
                                     {displayTypeOptions.map((opt) => {
                                         const Icon = opt.icon;
@@ -355,20 +356,20 @@ export default function ProductVariationPage({ permissions = [] }) {
                                             >
                                                 <Icon className={`w-5 h-5 ${selected ? 'text-indigo-500' : 'text-slate-400'}`} />
                                                 <span className={`text-xs font-medium ${selected ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-400'}`}>
-                                                    {opt.label}
+                                                    {t(opt.label)}
                                                 </span>
                                             </button>
                                         );
                                     })}
                                 </div>
                                 <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
-                                    {displayTypeOptions.find((o) => o.value === form.display_type)?.desc}
+                                    {t(displayTypeOptions.find((o) => o.value === form.display_type)?.desc || '')}
                                 </p>
                             </div>
 
                             <div className="grid grid-cols-2 gap-5">
                                 <div>
-                                    <FormLabel>Sort Order</FormLabel>
+                                    <FormLabel>{t('Sort Order')}</FormLabel>
                                     <input
                                         type="number"
                                         min="0"
@@ -386,7 +387,7 @@ export default function ProductVariationPage({ permissions = [] }) {
                                         className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                                     />
                                     <label htmlFor="attr_active" className="text-sm text-slate-700 dark:text-slate-300">
-                                        Active
+                                        {t('Active')}
                                     </label>
                                 </div>
                             </div>
@@ -397,19 +398,19 @@ export default function ProductVariationPage({ permissions = [] }) {
                     <div>
                         <div className="flex items-center justify-between mb-4">
                             <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                                Values Management
+                                {t('Values Management')}
                             </h4>
                             <Button type="button" variant="ghost" size="sm" onClick={addValue}>
                                 <Plus className="w-4 h-4 mr-1" />
-                                Add Value
+                                {t('Add Value')}
                             </Button>
                         </div>
 
                         {/* Header row */}
                         <div className={`grid gap-3 px-3 py-2 text-xs font-medium text-slate-400 dark:text-slate-500 ${form.display_type === 'swatches' ? 'grid-cols-[1fr_56px_80px_36px]' : 'grid-cols-[1fr_80px_36px]'}`}>
-                            <span>Value Name</span>
-                            {form.display_type === 'swatches' && <span>Color</span>}
-                            <span>Code</span>
+                            <span>{t('Value Name')}</span>
+                            {form.display_type === 'swatches' && <span>{t('Color')}</span>}
+                            <span>{t('Code')}</span>
                             <span></span>
                         </div>
 
@@ -425,7 +426,7 @@ export default function ProductVariationPage({ permissions = [] }) {
                                         value={val.value}
                                         onChange={(e) => updateValue(idx, 'value', e.target.value)}
                                         className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                        placeholder="e.g. Small"
+                                        placeholder={t('e.g. Small')}
                                     />
                                     {form.display_type === 'swatches' && (
                                         <input
@@ -453,7 +454,7 @@ export default function ProductVariationPage({ permissions = [] }) {
                             ))}
                             {form.values.length === 0 && (
                                 <div className="text-center py-6 text-sm text-slate-400 dark:text-slate-500">
-                                    No values yet. Click "Add Value" to start.
+                                    {t('No values yet. Click "Add Value" to start.')}
                                 </div>
                             )}
                         </div>
@@ -461,10 +462,10 @@ export default function ProductVariationPage({ permissions = [] }) {
 
                     <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
                         <Button type="button" variant="danger_outline" onClick={() => setModalOpen(false)}>
-                            Cancel
+                            {t('Cancel')}
                         </Button>
                         <Button type="submit" variant="primary" disabled={saving}>
-                            {saving ? 'Saving...' : editing ? 'Update Variation' : 'Create Variation'}
+                            {saving ? t('Saving...') : editing ? t('Update Variation') : t('Create Variation')}
                         </Button>
                     </div>
                 </form>
@@ -474,16 +475,15 @@ export default function ProductVariationPage({ permissions = [] }) {
             <Modal
                 isOpen={!!itemToDelete}
                 onClose={() => { setItemToDelete(null); setDeleteName(''); }}
-                title="Delete Attribute"
+                title={t('Delete Attribute')}
                 size="md"
             >
                 <div className="space-y-4">
                     <p className="text-sm text-slate-600 dark:text-slate-300">
-                        Are you sure you want to delete <strong className="text-slate-800 dark:text-white">{itemToDelete?.name}</strong>?
-                        This will permanently remove the attribute and all its values. This action cannot be undone.
+                        {t('Are you sure you want to delete {name}? This will permanently remove the attribute and all its values. This action cannot be undone.', { name: itemToDelete?.name })}
                     </p>
                     <div>
-                        <FormLabel>Type the attribute name to confirm</FormLabel>
+                        <FormLabel>{t('Type the attribute name to confirm')}</FormLabel>
                         <input
                             type="text"
                             value={deleteName}
@@ -494,7 +494,7 @@ export default function ProductVariationPage({ permissions = [] }) {
                     </div>
                     <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 pt-2">
                         <Button type="button" variant="secondary" onClick={() => { setItemToDelete(null); setDeleteName(''); }}>
-                            Cancel
+                            {t('Cancel')}
                         </Button>
                         <Button
                             type="button"
@@ -504,7 +504,7 @@ export default function ProductVariationPage({ permissions = [] }) {
                             className="!bg-red-600 hover:!bg-red-700 disabled:!bg-slate-300 dark:disabled:!bg-slate-700"
                         >
                             <Trash2 className="w-4 h-4 mr-1" />
-                            Delete
+                            {t('Delete')}
                         </Button>
                     </div>
                 </div>

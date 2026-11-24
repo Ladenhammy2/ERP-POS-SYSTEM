@@ -3,7 +3,7 @@ import DataTable from '../../../../components/shared/DataTable';
 import DeleteConfirmation from '../../../../components/shared/DeleteConfirmation';
 import Button from '../../../../components/shared/Button';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
-import { EMPLOYEE_FILTER } from '../../../../components/shared';
+import { EMPLOYEE_FILTER, useT } from '../../../../components/shared';
 import { Pencil, Trash2, Plus, Check, X, Eye, GitCompare, Send } from 'lucide-react';
 
 const statusStyles = {
@@ -46,6 +46,7 @@ function getExecutionProgress(plan) {
 }
 
 export default function WeeklyPlanTable({ table, onEdit, onDelete, onAdd, onView, onChanges, onApprovePlan, onRejectPlan, onApproveExecution, onRejectExecution, onSubmitReview, permissions = [], currentUserId = null }) {
+    const t = useT();
     const { formatDateWithDay } = useDateFormatter();
     const [deleting, setDeleting] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
@@ -64,26 +65,26 @@ export default function WeeklyPlanTable({ table, onEdit, onDelete, onAdd, onView
 
     const rowActions = [
         {
-            label: 'View',
+            label: t('View'),
             icon: Eye,
             onClick: (row) => onView?.(row),
         },
         {
-            label: 'View Changes',
+            label: t('View Changes'),
             icon: GitCompare,
             variant: 'info',
             show: (row) => ['executing', 'execution_pending'].includes(row.status),
             onClick: (row) => onChanges?.(row),
         },
         {
-            label: 'Submit for Approval',
+            label: t('Submit for Approval'),
             icon: Send,
             variant: 'info',
             show: (row) => ['draft', 'rejected'].includes(row.status) && permissions.includes('weekly_plan.edit'),
             onClick: (row) => onSubmitReview?.(row),
         },
         {
-            label: 'Approve Plan',
+            label: t('Approve Plan'),
             icon: Check,
             variant: 'success',
             // SoD — the creator can't decide on their own plan (server 403s too).
@@ -91,34 +92,34 @@ export default function WeeklyPlanTable({ table, onEdit, onDelete, onAdd, onView
             onClick: (row) => onApprovePlan?.(row),
         },
         {
-            label: 'Reject Plan',
+            label: t('Reject Plan'),
             icon: X,
             danger: true,
             show: (row) => row.status === 'plan_pending' && permissions.includes('weekly_plan.approve') && Number(row.created_by) !== Number(currentUserId),
             onClick: (row) => onRejectPlan?.(row),
         },
         {
-            label: 'Approve Execution',
+            label: t('Approve Execution'),
             icon: Check,
             variant: 'success',
             show: (row) => row.status === 'execution_pending' && permissions.includes('weekly_plan.approve'),
             onClick: (row) => onApproveExecution?.(row),
         },
         {
-            label: 'Reject Execution',
+            label: t('Reject Execution'),
             icon: X,
             danger: true,
             show: (row) => row.status === 'execution_pending' && permissions.includes('weekly_plan.approve'),
             onClick: (row) => onRejectExecution?.(row),
         },
         {
-            label: 'Edit',
+            label: t('Edit'),
             icon: Pencil,
             show: (row) => ['draft', 'rejected'].includes(row.status) && permissions.includes('weekly_plan.edit'),
             onClick: (row) => onEdit?.(row),
         },
         {
-            label: 'Delete',
+            label: t('Delete'),
             icon: Trash2,
             danger: true,
             show: (row) => row.status !== 'completed' && permissions.includes('weekly_plan.delete'),
@@ -130,7 +131,7 @@ export default function WeeklyPlanTable({ table, onEdit, onDelete, onAdd, onView
     const columns = [
         {
             key: 'employee',
-            label: 'Employee',
+            label: t('Employee'),
             sortable: true,
             isTitle: true,
             render: (row) => (
@@ -146,35 +147,35 @@ export default function WeeklyPlanTable({ table, onEdit, onDelete, onAdd, onView
         },
         {
             key: 'title',
-            label: 'Title',
+            label: t('Title'),
             sortable: true,
             render: (row) => row.title || <span className="text-gray-400">—</span>,
         },
         {
             key: 'week_start_date',
-            label: 'Week Start',
+            label: t('Week Start'),
             sortable: true,
             render: (row) => formatDateWithDay(row.week_start_date) || row.week_start_date,
         },
         {
             key: 'week_end_date',
-            label: 'Week End',
+            label: t('Week End'),
             sortable: true,
             render: (row) => formatDateWithDay(row.week_end_date) || row.week_end_date,
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => (
                 <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${statusStyles[row.status] || statusStyles.draft}`}>
-                    {statusLabels[row.status] || row.status}
+                    {t(statusLabels[row.status] || row.status)}
                 </span>
             ),
         },
         {
             key: 'execution_progress',
-            label: 'Execution',
+            label: t('Execution'),
             sortable: false,
             hideOnMobile: true,
             render: (row) => {
@@ -183,7 +184,7 @@ export default function WeeklyPlanTable({ table, onEdit, onDelete, onAdd, onView
                 }
                 const { completed, total, pct } = getExecutionProgress(row);
                 return (
-                    <div className="flex items-center gap-2 min-w-[100px]" title={`${completed} of ${total} visits fully logged`}>
+                    <div className="flex items-center gap-2 min-w-[100px]" title={t('{completed} of {total} visits fully logged', { completed, total })}>
                         <div className="flex-1 bg-gray-200 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
                             <div
                                 className={`h-full rounded-full transition-all ${pct === 100 ? 'bg-emerald-500' : 'bg-cyan-500'}`}
@@ -197,21 +198,21 @@ export default function WeeklyPlanTable({ table, onEdit, onDelete, onAdd, onView
         },
         {
             key: 'plan_approver',
-            label: 'Plan Approver',
+            label: t('Plan Approver'),
             sortable: false,
             hideOnMobile: true,
-            render: (row) => row.plan_approver?.name || (row.plan_approved_at ? 'Approved' : '-'),
+            render: (row) => row.plan_approver?.name || (row.plan_approved_at ? t('Approved') : '-'),
         },
         {
             key: 'execution_approver',
-            label: 'Execution Approver',
+            label: t('Execution Approver'),
             sortable: false,
             hideOnMobile: true,
-            render: (row) => row.execution_approver?.name || (row.execution_approved_at ? 'Approved' : '-'),
+            render: (row) => row.execution_approver?.name || (row.execution_approved_at ? t('Approved') : '-'),
         },
         {
             key: 'actions',
-            label: 'Actions',
+            label: t('Actions'),
             sortable: false,
             render: (row) => <DataTable.ActionMenu actions={rowActions} row={row} />,
         },
@@ -220,7 +221,7 @@ export default function WeeklyPlanTable({ table, onEdit, onDelete, onAdd, onView
     return (
         <>
             <DataTable
-                title="Weekly Plans"
+                title={t('Weekly Plans')}
                 columns={columns}
                 {...table.tableProps}
                 searchable
@@ -229,15 +230,15 @@ export default function WeeklyPlanTable({ table, onEdit, onDelete, onAdd, onView
                 filters={[EMPLOYEE_FILTER]}
                 actions={
                     permissions.includes('weekly_plan.create') && (
-                        <Button onClick={onAdd} icon={Plus} variant="primary">New Weekly Plan</Button>
+                        <Button onClick={onAdd} icon={Plus} variant="primary">{t('New Weekly Plan')}</Button>
                     )
                 }
             />
             {!!itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title="Delete weekly plan?"
-                    message={`Are you sure you want to delete this weekly plan for ${itemToDelete.employee?.first_name} ${itemToDelete.employee?.last_name}?`}
+                    title={t('Delete weekly plan?')}
+                    message={t('Are you sure you want to delete this weekly plan for {name}?', { name: `${itemToDelete.employee?.first_name} ${itemToDelete.employee?.last_name}` })}
                     onConfirm={handleConfirmDelete}
                     onCancel={closeConfirm}
                     loading={deleting === itemToDelete?.id}

@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import Button from '../../../../components/shared/Button';
 import SignaturePad from '../../../../components/shared/SignaturePad';
-import { FormSection, FormLabel, AsyncSelect, DateChooser } from '../../../../components/shared';
+import { FormSection, FormLabel, AsyncSelect, DateChooser, useT } from '../../../../components/shared';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 import { Save } from 'lucide-react';
 
 const inputClass = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
 
 export default function DeliveryForm({ delivery, employees, onSubmit, onCancel, loading, currentUser }) {
+    const t = useT();
     const { toDateInputValue } = useDateFormatter();
     const [form, setForm] = useState({
         employee_id: '',
@@ -73,7 +74,7 @@ export default function DeliveryForm({ delivery, employees, onSubmit, onCancel, 
 
     return (
         <form onSubmit={handleSubmit} className="space-y-4">
-            <FormSection title="General Information" columns={2}>
+            <FormSection title={t('General Information')} columns={2}>
                 <div>
                     <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Employee *</FormLabel>
                     <AsyncSelect
@@ -84,33 +85,33 @@ export default function DeliveryForm({ delivery, employees, onSubmit, onCancel, 
                         valueKey="id"
                         itemLabel={(emp) => `${emp.first_name || ''} ${emp.last_name || ''}`.trim() || `#${emp.id}`}
                         itemSublabel={(emp) => emp.employee_code || emp.employee_number || emp.email || null}
-                        placeholder="Select employee"
+                        placeholder={t('Select employee')}
                         disabled={!!delivery}
                     />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Title</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Title')}</FormLabel>
                     <input
                         type="text"
                         value={form.title}
                         onChange={(e) => handleChange('title', e.target.value)}
                         className={inputClass}
-                        placeholder="e.g. Document delivery to client"
+                        placeholder={t('e.g. Document delivery to client')}
                     />
                 </div>
                 <div className="sm:col-span-2">
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Description</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Description')}</FormLabel>
                     <textarea
                         value={form.description}
                         onChange={(e) => handleChange('description', e.target.value)}
                         rows={2}
                         className={inputClass}
-                        placeholder="What is being delivered?"
+                        placeholder={t('What is being delivered?')}
                     />
                 </div>
             </FormSection>
 
-            <FormSection title="Pickup Details" columns={2}>
+            <FormSection title={t('Pickup Details')} columns={2}>
                 <div className="sm:col-span-2">
                     <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Pickup Location *</FormLabel>
                     <input
@@ -119,11 +120,11 @@ export default function DeliveryForm({ delivery, employees, onSubmit, onCancel, 
                         onChange={(e) => handleChange('pickup_location', e.target.value)}
                         required
                         className={inputClass}
-                        placeholder="Pickup address"
+                        placeholder={t('Pickup address')}
                     />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Pickup Contact Name</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Pickup Contact Name')}</FormLabel>
                     <input
                         type="text"
                         value={form.pickup_contact_name}
@@ -132,7 +133,7 @@ export default function DeliveryForm({ delivery, employees, onSubmit, onCancel, 
                     />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Pickup Contact Phone</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Pickup Contact Phone')}</FormLabel>
                     <input
                         type="text"
                         value={form.pickup_contact_phone}
@@ -142,7 +143,7 @@ export default function DeliveryForm({ delivery, employees, onSubmit, onCancel, 
                 </div>
             </FormSection>
 
-            <FormSection title="Delivery Details" columns={2}>
+            <FormSection title={t('Delivery Details')} columns={2}>
                 <div className="sm:col-span-2">
                     <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Delivery Location *</FormLabel>
                     <input
@@ -151,11 +152,11 @@ export default function DeliveryForm({ delivery, employees, onSubmit, onCancel, 
                         onChange={(e) => handleChange('delivery_location', e.target.value)}
                         required
                         className={inputClass}
-                        placeholder="Delivery address"
+                        placeholder={t('Delivery address')}
                     />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Delivery Contact Name</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Delivery Contact Name')}</FormLabel>
                     <input
                         type="text"
                         value={form.delivery_contact_name}
@@ -164,7 +165,7 @@ export default function DeliveryForm({ delivery, employees, onSubmit, onCancel, 
                     />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Delivery Contact Phone</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Delivery Contact Phone')}</FormLabel>
                     <input
                         type="text"
                         value={form.delivery_contact_phone}
@@ -174,17 +175,17 @@ export default function DeliveryForm({ delivery, employees, onSubmit, onCancel, 
                 </div>
             </FormSection>
 
-            <FormSection title="Schedule & Cost" columns={3}>
+            <FormSection title={t('Schedule & Cost')} columns={3}>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Priority</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Priority')}</FormLabel>
                     <select
                         value={form.priority}
                         onChange={(e) => handleChange('priority', e.target.value)}
                         className={inputClass}
                     >
-                        <option value="low">Low</option>
-                        <option value="medium">Medium</option>
-                        <option value="high">High</option>
+                        <option value="low">{t('Low')}</option>
+                        <option value="medium">{t('Medium')}</option>
+                        <option value="high">{t('High')}</option>
                     </select>
                 </div>
                 <div>
@@ -198,7 +199,7 @@ export default function DeliveryForm({ delivery, employees, onSubmit, onCancel, 
                     />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Cost (optional)</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Cost (optional)')}</FormLabel>
                     <input
                         type="number"
                         step="any"
@@ -210,7 +211,7 @@ export default function DeliveryForm({ delivery, employees, onSubmit, onCancel, 
                     />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Cost Currency (optional)</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Cost Currency (optional)')}</FormLabel>
                     <AsyncSelect
                         value={form.cost_currency}
                         onChange={(val) => handleChange('cost_currency', val)}
@@ -219,24 +220,24 @@ export default function DeliveryForm({ delivery, employees, onSubmit, onCancel, 
                         valueKey="code"
                         itemLabel={(c) => c.code || `#${c.id}`}
                         itemSublabel={(c) => c.name || null}
-                        placeholder="Select currency"
+                        placeholder={t('Select currency')}
                     />
                 </div>
             </FormSection>
 
-            <FormSection title="Invoice & Requester" columns={3}>
+            <FormSection title={t('Invoice & Requester')} columns={3}>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Invoice Number</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Invoice Number')}</FormLabel>
                     <input
                         type="text"
                         value={form.invoice_number}
                         onChange={(e) => handleChange('invoice_number', e.target.value)}
                         className={inputClass}
-                        placeholder="e.g. INV-2026-001"
+                        placeholder={t('e.g. INV-2026-001')}
                     />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Invoice Total</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Invoice Total')}</FormLabel>
                     <input
                         type="number"
                         step="any"
@@ -248,22 +249,22 @@ export default function DeliveryForm({ delivery, employees, onSubmit, onCancel, 
                     />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Requested By</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Requested By')}</FormLabel>
                     <input
                         type="text"
                         value={form.requested_by}
                         onChange={(e) => handleChange('requested_by', e.target.value)}
                         className={`${inputClass} bg-gray-50 dark:bg-slate-800/50`}
-                        placeholder="Auto-filled from logged in user"
+                        placeholder={t('Auto-filled from logged in user')}
                         readOnly
                     />
-                    <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">Automatically set to the logged-in user.</p>
+                    <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">{t('Automatically set to the logged-in user.')}</p>
                 </div>
             </FormSection>
 
-            <FormSection title="E-Signature" columns={1}>
+            <FormSection title={t('E-Signature')} columns={1}>
                 <div className="sm:col-span-2">
-                    <p className="text-xs text-gray-500 dark:text-slate-400 mb-2">The requester's signature confirming this delivery request.</p>
+                    <p className="text-xs text-gray-500 dark:text-slate-400 mb-2">{t('The requester\'s signature confirming this delivery request.')}</p>
                     <SignaturePad
                         value={form.signature}
                         onChange={(dataUrl) => handleChange('signature', dataUrl)}
@@ -273,25 +274,25 @@ export default function DeliveryForm({ delivery, employees, onSubmit, onCancel, 
                 </div>
             </FormSection>
 
-            <FormSection title="Additional Notes" columns={1}>
+            <FormSection title={t('Additional Notes')} columns={1}>
                 <div className="sm:col-span-2">
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Notes</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Notes')}</FormLabel>
                     <textarea
                         value={form.notes}
                         onChange={(e) => handleChange('notes', e.target.value)}
                         rows={2}
                         className={inputClass}
-                        placeholder="Additional notes..."
+                        placeholder={t('Additional notes...')}
                     />
                 </div>
             </FormSection>
 
             <div className="flex items-center gap-3 pt-2">
                 <Button type="submit" variant="primary" icon={Save} loading={loading}>
-                    {delivery ? 'Update Delivery' : 'Create Delivery'}
+                    {delivery ? t('Update Delivery') : t('Create Delivery')}
                 </Button>
                 <Button type="button" variant="danger_outline" onClick={onCancel}>
-                    Cancel
+                    {t('Cancel')}
                 </Button>
             </div>
         </form>

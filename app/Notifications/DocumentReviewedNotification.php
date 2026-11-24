@@ -30,17 +30,17 @@ class DocumentReviewedNotification extends Notification
             ->greeting("Hello {$notifiable->name},");
 
         return match ($this->outcome) {
-            'approved' => $mail->line("Your **{$type}** document has been reviewed and approved."),
-            'rejected' => $mail->line("Your **{$type}** document was rejected.")
-                ->line("**Reason:** {$this->reason}")
-                ->line('Please upload a corrected version from your documents page.'),
-            'expired' => $mail->line("Your **{$type}** document has passed its expiry date.")
-                ->line('Please upload a renewed version from your documents page.'),
-            'expiring' => $mail->line("Your **{$type}** document is approaching its expiry date ({$this->reason}).")
-                ->line('Please upload a renewed version from your documents page.'),
-            default => $mail->line("Changes were requested on your **{$type}** document.")
-                ->line("**Details:** {$this->reason}")
-                ->line('Please upload a corrected version from your documents page.'),
+            'approved' => $mail->line(__('Your **:p1** document has been reviewed and approved.', ['p1' => $type])),
+            'rejected' => $mail->line(__('Your **:p1** document was rejected.', ['p1' => $type]))
+                ->line(__('**Reason:** :p1', ['p1' => $this->reason]))
+                ->line(__('Please upload a corrected version from your documents page.')),
+            'expired' => $mail->line(__('Your **:p1** document has passed its expiry date.', ['p1' => $type]))
+                ->line(__('Please upload a renewed version from your documents page.')),
+            'expiring' => $mail->line(__('Your **:p1** document is approaching its expiry date (:p2).', ['p1' => $type, 'p2' => $this->reason]))
+                ->line(__('Please upload a renewed version from your documents page.')),
+            default => $mail->line(__('Changes were requested on your **:p1** document.', ['p1' => $type]))
+                ->line(__('**Details:** :p1', ['p1' => $this->reason]))
+                ->line(__('Please upload a corrected version from your documents page.')),
         };
     }
 

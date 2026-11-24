@@ -230,7 +230,7 @@
     @endphp
 
     <div class="sheet">
-        <div class="title">PACKING SLIP</div>
+        <div class="title">{{ __('PACKING SLIP') }}</div>
         <div class="top-meta"><strong>Date:</strong> {{ $sale->sale_date?->format($dateFormat) ?: now($timezone)->format($dateFormat) }}</div>
 
         <table class="company-row">
@@ -252,7 +252,7 @@
                     @if($logoBase64)
                         <img src="data:{{ $logoMime ?? 'image/png' }};base64,{{ $logoBase64 }}" alt="Company Logo" class="company-logo">
                     @else
-                        <div class="company-logo-placeholder">LOGO</div>
+                        <div class="company-logo-placeholder">{{ __('LOGO') }}</div>
                     @endif
                     <div class="company-right-name">{{ strtoupper($displayCompanyLegalName) }}</div>
                     @if($companyTagline)
@@ -267,7 +267,7 @@
         <table class="party-row">
             <tr>
                 <td class="party-col">
-                    <div class="section-title">Ship To</div>
+                    <div class="section-title">{{ __('Ship To') }}</div>
                     <div class="section-text">
                         {{ $sale->customer?->name ?? 'Walk-in Customer' }}<br>
                         {{ $shippingAddress ?: 'No shipping address provided.' }}<br>
@@ -276,7 +276,7 @@
                     </div>
                 </td>
                 <td class="party-col">
-                    <div class="section-title">Bill To</div>
+                    <div class="section-title">{{ __('Bill To') }}</div>
                     <div class="section-text">
                         {{ $sale->customer?->name ?? 'Walk-in Customer' }}<br>
                         {{ $billingAddress ?: ($shippingAddress ?: 'No billing address provided.') }}<br>
@@ -288,8 +288,8 @@
                     <div class="order-box">
                         <table>
                             <tr>
-                                <th>Order Date</th>
-                                <th>Order Number</th>
+                                <th>{{ __('Order Date') }}</th>
+                                <th>{{ __('Order Number') }}</th>
                                 <th>Job</th>
                             </tr>
                             <tr>
@@ -307,8 +307,8 @@
             <thead>
                 <tr>
                     <th class="item-no">Item #</th>
-                    <th class="item-desc">Description</th>
-                    <th class="item-qty center">Quantity</th>
+                    <th class="item-desc">{{ __('Description') }}</th>
+                    <th class="item-qty center">{{ __('Quantity') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -330,7 +330,7 @@
         </table>
 
         <div class="footer">
-            <div class="footer-title">THANK YOU FOR YOUR BUSINESS</div>
+            <div class="footer-title">{{ __('THANK YOU FOR YOUR BUSINESS') }}</div>
             <div class="footer-text">{{ implode(' • ', $footerCompanyBits) }}</div>
         </div>
     </div>

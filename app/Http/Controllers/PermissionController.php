@@ -83,7 +83,7 @@ class PermissionController extends Controller
         $this->logAudit('created', $permission, null, $permission->getAttributes());
 
         return response()->json([
-            'message' => 'Permission created successfully',
+            'message' => __('Permission created successfully'),
             'data' => $permission,
         ], 201);
     }
@@ -121,7 +121,7 @@ class PermissionController extends Controller
         $this->logAudit('updated', $permission, $oldValues, $permission->fresh()->getAttributes());
 
         return response()->json([
-            'message' => 'Permission updated successfully',
+            'message' => __('Permission updated successfully'),
             'data' => $permission,
         ]);
     }
@@ -148,7 +148,7 @@ class PermissionController extends Controller
         $this->logAudit('deleted', null, $oldValues, null, $permName);
 
         return response()->json([
-            'message' => 'Permission deleted successfully',
+            'message' => __('Permission deleted successfully'),
         ]);
     }
 
@@ -270,7 +270,7 @@ class PermissionController extends Controller
         }
 
         return response()->json([
-            'message' => 'Permissions assigned successfully',
+            'message' => __('Permissions assigned successfully'),
             'data' => $role,
         ]);
     }
@@ -295,7 +295,7 @@ class PermissionController extends Controller
             'user_agent' => request()->userAgent(),
         ]);
 
-        return response()->json(['message' => 'Forbidden: ' . $reason . '.'], 403);
+        return response()->json(['message' => __('Forbidden: ') . $reason . '.'], 403);
     }
 
     private function logAudit(string $action, ?Permission $permission, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null): void

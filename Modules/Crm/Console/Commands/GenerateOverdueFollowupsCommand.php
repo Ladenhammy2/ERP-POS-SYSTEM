@@ -17,7 +17,7 @@ class GenerateOverdueFollowupsCommand extends Command
         $flipped = $followups->markOverdue();
         $created = $overdue->generate($this->option('company') ? (int) $this->option('company') : null);
 
-        $this->info("Marked {$flipped} follow-up(s) overdue; generated {$created} invoice follow-up(s).");
+        $this->info(__('Marked :flipped follow-up(s) overdue; generated :created invoice follow-up(s).', ['flipped' => $flipped, 'created' => $created]));
 
         return self::SUCCESS;
     }

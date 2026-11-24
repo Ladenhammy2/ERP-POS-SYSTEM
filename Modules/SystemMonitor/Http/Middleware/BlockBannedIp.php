@@ -25,7 +25,7 @@ class BlockBannedIp
     {
         if ((bool) config('systemmonitor.ip_blocking.enabled', true)
             && app(IpBlockService::class)->isBlocked($request->ip(), $request->user() !== null)) {
-            abort(403, 'Access from this network has been blocked.');
+            abort(403, __('Access from this network has been blocked.'));
         }
 
         return $next($request);

@@ -85,7 +85,7 @@ class ContactLoginController extends Controller
         });
 
         return response()->json([
-            'message' => 'Portal login created.',
+            'message' => __('Portal login created.'),
             'data' => $login->load('contact:id,first_name,last_name,company_name'),
             'generated_password' => $generated,
         ], 201);
@@ -126,7 +126,7 @@ class ContactLoginController extends Controller
         });
 
         return response()->json([
-            'message' => 'Portal login updated.',
+            'message' => __('Portal login updated.'),
             'data' => $contactLogin->fresh(),
             'generated_password' => $generated,
         ]);
@@ -141,7 +141,7 @@ class ContactLoginController extends Controller
             $contactLogin->delete();
         });
 
-        return response()->json(['message' => 'Portal login deleted.']);
+        return response()->json(['message' => __('Portal login deleted.')]);
     }
 
     private function logAudit(string $action, CrmContactLogin $login): void

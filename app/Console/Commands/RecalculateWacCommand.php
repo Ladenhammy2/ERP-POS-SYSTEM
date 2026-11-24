@@ -23,18 +23,18 @@ class RecalculateWacCommand extends Command
         if ($productId) {
             $product = Product::find($productId);
             if (!$product) {
-                $this->error("Product #{$productId} not found.");
+                $this->error(__('Product #:p1 not found.', ['p1' => $productId]));
                 return self::FAILURE;
             }
             $this->reportDivergence($product);
             $oldWac = (float) $product->weighted_average_cost;
             $newWac = $wacService->recalculate((int) $productId);
-            $this->info("Product #{$productId} ({$product->name}): WAC {$oldWac} -> {$newWac}");
+            $this->info(__('Product #:p1 (:p2): WAC :p3 -> :p4', ['p1' => $productId, 'p2' => $product->name, 'p3' => $oldWac, 'p4' => $newWac]));
             return self::SUCCESS;
         }
 
         $products = Product::all();
-        $this->info("Recalculating WAC for {$products->count()} products...");
+        $this->info(__('Recalculating WAC for :p1 products...', ['p1' => $products->count()]));
 
         $bar = $this->output->createProgressBar($products->count());
         $bar->start();
@@ -56,7 +56,7 @@ class RecalculateWacCommand extends Command
 
         $bar->finish();
         $this->newLine();
-        $this->info("Done. {$updated} product(s) had their WAC updated.");
+        $this->info(__('Done. :p1 product(s) had their WAC updated.', ['p1' => $updated]));
 
         // Non-lot products sell without batch attribution — their batch
         // totals can exceed real stock, so a recalculated WAC is an

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import Button from '../../../components/shared/Button';
-import { FormSection, FormLabel, AsyncSelect, DateChooser } from '../../../components/shared';
+import { FormSection, FormLabel, AsyncSelect, DateChooser, useT } from '../../../components/shared';
 
 function getAllTimezones() {
     try {
@@ -47,6 +47,7 @@ const dateFormats = [
 ];
 
 export default function CompanyForm({ company, onSubmit, onCancel, loading, user, readOnly = false }) {
+    const t = useT();
     const [form, setForm] = useState({
         name: '',
         legal_name: '',
@@ -179,76 +180,76 @@ export default function CompanyForm({ company, onSubmit, onCancel, loading, user
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
         <fieldset disabled={readOnly} className="contents">
-            <FormSection title="Basic Information">
+            <FormSection title={t('Basic Information')}>
                 <div className="sm:col-span-2">
                     <FormLabel className={labelClass}>Company Name *</FormLabel>
                     <input name="name" required value={form.name} onChange={handleChange} className={inputClass} />
                 </div>
                 <div className="sm:col-span-2">
-                    <FormLabel className={labelClass}>Legal Name</FormLabel>
+                    <FormLabel className={labelClass}>{t('Legal Name')}</FormLabel>
                     <input name="legal_name" value={form.legal_name} onChange={handleChange} className={inputClass} />
                 </div>
                 <div className="sm:col-span-2">
-                    <FormLabel className={labelClass}>Description</FormLabel>
+                    <FormLabel className={labelClass}>{t('Description')}</FormLabel>
                     <textarea name="description" rows={3} value={form.description} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Email</FormLabel>
+                    <FormLabel className={labelClass}>{t('Email')}</FormLabel>
                     <input name="email" type="email" value={form.email} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Phone</FormLabel>
+                    <FormLabel className={labelClass}>{t('Phone')}</FormLabel>
                     <input name="phone" value={form.phone} onChange={handleChange} className={inputClass} />
                 </div>
                 <div className="sm:col-span-2">
-                    <FormLabel className={labelClass}>Website</FormLabel>
+                    <FormLabel className={labelClass}>{t('Website')}</FormLabel>
                     <input name="website" type="url" value={form.website} onChange={handleChange} className={inputClass} />
                 </div>
                 <div className="sm:col-span-2">
                     <FormLabel className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
-                        <input name="is_active" type="checkbox" checked={form.is_active} onChange={handleChange} disabled={!user?.is_superadmin} title={!user?.is_superadmin ? 'Only the platform owner can suspend or reactivate a business' : ''} className="rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-indigo-500 disabled:opacity-50" />
-                        Active{!user?.is_superadmin && <span className="text-xs text-slate-400">(platform owner only)</span>}
+                        <input name="is_active" type="checkbox" checked={form.is_active} onChange={handleChange} disabled={!user?.is_superadmin} title={!user?.is_superadmin ? t('Only the platform owner can suspend or reactivate a business') : ''} className="rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-indigo-500 disabled:opacity-50" />
+                        {t('Active')}{!user?.is_superadmin && <span className="text-xs text-slate-400">{t('(platform owner only)')}</span>}
                     </FormLabel>
                 </div>
             </FormSection>
 
-            <FormSection title="Address">
+            <FormSection title={t('Address')}>
                 <div className="sm:col-span-2">
-                    <FormLabel className={labelClass}>Address</FormLabel>
+                    <FormLabel className={labelClass}>{t('Address')}</FormLabel>
                     <textarea name="address" rows={2} value={form.address} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>City</FormLabel>
+                    <FormLabel className={labelClass}>{t('City')}</FormLabel>
                     <input name="city" value={form.city} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>State / Province</FormLabel>
+                    <FormLabel className={labelClass}>{t('State / Province')}</FormLabel>
                     <input name="state" value={form.state} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Postal Code</FormLabel>
+                    <FormLabel className={labelClass}>{t('Postal Code')}</FormLabel>
                     <input name="postal_code" value={form.postal_code} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Country</FormLabel>
+                    <FormLabel className={labelClass}>{t('Country')}</FormLabel>
                     <input name="country" value={form.country} onChange={handleChange} className={inputClass} />
                 </div>
             </FormSection>
 
-            <FormSection title="Tax & Registration">
+            <FormSection title={t('Tax & Registration')}>
                 <div>
-                    <FormLabel className={labelClass}>Tax Number</FormLabel>
+                    <FormLabel className={labelClass}>{t('Tax Number')}</FormLabel>
                     <input name="tax_number" value={form.tax_number} onChange={handleChange} className={inputClass} />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Registration Number</FormLabel>
+                    <FormLabel className={labelClass}>{t('Registration Number')}</FormLabel>
                     <input name="registration_number" value={form.registration_number} onChange={handleChange} className={inputClass} />
                 </div>
             </FormSection>
 
-            <FormSection title="Preferences">
+            <FormSection title={t('Preferences')}>
                 <div>
-                    <FormLabel className={labelClass}>Default Currency</FormLabel>
+                    <FormLabel className={labelClass}>{t('Default Currency')}</FormLabel>
                     <AsyncSelect
                         value={form.default_currency_code}
                         onChange={(val) => setForm((prev) => ({ ...prev, default_currency_code: val }))}
@@ -257,21 +258,21 @@ export default function CompanyForm({ company, onSubmit, onCancel, loading, user
                         valueKey="code"
                         itemLabel={(c) => c.code || `#${c.id}`}
                         itemSublabel={(c) => c.name || null}
-                        placeholder="Select currency"
+                        placeholder={t('Select currency')}
                         disabled={readOnly}
                     />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Timezone</FormLabel>
+                    <FormLabel className={labelClass}>{t('Timezone')}</FormLabel>
                     <input
                         type="text"
-                        placeholder="Search timezone..."
+                        placeholder={t('Search timezone...')}
                         value={tzSearch}
                         onChange={(e) => setTzSearch(e.target.value)}
                         className={inputClass + ' mb-2'}
                     />
                     <select name="timezone" value={form.timezone} onChange={handleChange} className={inputClass} size={8}>
-                        <option value="">Select timezone</option>
+                        <option value="">{t('Select timezone')}</option>
                         {sortedRegions
                             .filter((region) => !tzSearch || region.toLowerCase().includes(tzSearch.toLowerCase()) || timezoneGroups[region].some((tz) => tz.toLowerCase().includes(tzSearch.toLowerCase())))
                             .map((region) => (
@@ -286,7 +287,7 @@ export default function CompanyForm({ company, onSubmit, onCancel, loading, user
                     </select>
                     {form.timezone && (
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                            Current: {form.timezone} (UTC{(() => {
+                            {t('Current')}: {form.timezone} (UTC{(() => {
                                 try {
                                     const offset = new Intl.DateTimeFormat('en-US', { timeZone: form.timezone, timeZoneName: 'shortOffset' }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value || '';
                                     return offset.replace('GMT', '');
@@ -296,33 +297,33 @@ export default function CompanyForm({ company, onSubmit, onCancel, loading, user
                     )}
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Date Format</FormLabel>
+                    <FormLabel className={labelClass}>{t('Date Format')}</FormLabel>
                     <select name="date_format" value={form.date_format} onChange={handleChange} className={inputClass}>
-                        <option value="">Select date format</option>
+                        <option value="">{t('Select date format')}</option>
                         {dateFormats.map((df) => (
                             <option key={df} value={df}>{df}</option>
                         ))}
                     </select>
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Currency Symbol Position</FormLabel>
+                    <FormLabel className={labelClass}>{t('Currency Symbol Position')}</FormLabel>
                     <select name="currency_symbol_position" value={form.currency_symbol_position} onChange={handleChange} className={inputClass}>
-                        <option value="after">After value (1,234.50 USD)</option>
-                        <option value="before">Before value (USD 1,234.50)</option>
+                        <option value="after">{t('After value (1,234.50 USD)')}</option>
+                        <option value="before">{t('Before value (USD 1,234.50)')}</option>
                     </select>
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Default Retail Profit Margin (%)</FormLabel>
+                    <FormLabel className={labelClass}>{t('Default Retail Profit Margin (%)')}</FormLabel>
                     <input name="default_retail_profit_percent" type="number" step="0.01" min="0" max="100" placeholder="0" value={form.default_retail_profit_percent} onChange={handleChange} className={inputClass} />
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Used as the default retail profit % when creating new products.</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t('Used as the default retail profit % when creating new products.')}</p>
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Default Wholesale Profit Margin (%)</FormLabel>
+                    <FormLabel className={labelClass}>{t('Default Wholesale Profit Margin (%)')}</FormLabel>
                     <input name="default_wholesale_profit_percent" type="number" step="0.01" min="0" max="100" placeholder="0" value={form.default_wholesale_profit_percent} onChange={handleChange} className={inputClass} />
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Used as the default wholesale profit % when creating new products.</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t('Used as the default wholesale profit % when creating new products.')}</p>
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Fiscal Year Start</FormLabel>
+                    <FormLabel className={labelClass}>{t('Fiscal Year Start')}</FormLabel>
                     <DateChooser
                         name="fiscal_year_start"
                         value={form.fiscal_year_start}
@@ -332,11 +333,11 @@ export default function CompanyForm({ company, onSubmit, onCancel, loading, user
                     />
                 </div>
                 <div className="sm:col-span-2">
-                    <FormLabel className={labelClass}>Logo</FormLabel>
+                    <FormLabel className={labelClass}>{t('Logo')}</FormLabel>
                     {preview && (
                         <img
                             src={preview}
-                            alt="Company logo"
+                            alt={t('Company logo')}
                             className="w-24 h-24 object-contain rounded-lg border border-slate-200 dark:border-slate-700 mb-3"
                         />
                     )}
@@ -347,14 +348,14 @@ export default function CompanyForm({ company, onSubmit, onCancel, loading, user
                         onChange={handleFileChange}
                         className={inputClass}
                     />
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Accepted: jpg, png, gif, svg. Max 2MB.</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t('Accepted: jpg, png, gif, svg. Max 2MB.')}</p>
                 </div>
                 <div className="sm:col-span-2">
-                    <FormLabel className={labelClass}>Company Letterhead</FormLabel>
+                    <FormLabel className={labelClass}>{t('Company Letterhead')}</FormLabel>
                     {letterheadPreview && (
                         <img
                             src={letterheadPreview}
-                            alt="Company letterhead"
+                            alt={t('Company letterhead')}
                             className="w-full max-h-32 object-contain rounded-lg border border-slate-200 dark:border-slate-700 mb-3"
                         />
                     )}
@@ -365,7 +366,7 @@ export default function CompanyForm({ company, onSubmit, onCancel, loading, user
                         onChange={handleLetterheadChange}
                         className={inputClass}
                     />
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">A banner image displayed at the top of invoice PDFs. Accepted: jpg, png, gif, svg. Max 2MB.</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t('A banner image displayed at the top of invoice PDFs. Accepted: jpg, png, gif, svg. Max 2MB.')}</p>
                 </div>
             </FormSection>
 
@@ -373,10 +374,10 @@ export default function CompanyForm({ company, onSubmit, onCancel, loading, user
             {!readOnly && (
                 <div className="flex justify-end gap-3 pt-2">
                     <Button type="button" variant="danger_outline" onClick={onCancel}>
-                        Cancel
+                        {t('Cancel')}
                     </Button>
                     <Button type="submit" variant="primary" disabled={loading}>
-                        {loading ? 'Saving...' : company ? 'Update Company' : 'Create Company'}
+                        {loading ? t('Saving...') : company ? t('Update Company') : t('Create Company')}
                     </Button>
                 </div>
             )}

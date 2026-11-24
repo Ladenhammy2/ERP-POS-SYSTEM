@@ -27,15 +27,15 @@ class FollowupController extends Controller
     protected function indexExportColumns(): array
     {
         return [
-            ['key' => 'title', 'label' => 'Title'],
-            ['key' => 'contact.display_name', 'label' => 'Contact'],
-            ['key' => 'type', 'label' => 'Type'],
-            ['key' => 'category.name', 'label' => 'Category'],
-            ['key' => 'start_datetime', 'label' => 'Start', 'format' => 'datetime'],
-            ['key' => 'end_datetime', 'label' => 'End', 'format' => 'datetime'],
-            ['key' => 'sale.invoice_no', 'label' => 'Invoice'],
-            ['key' => 'assignee.name', 'label' => 'Assigned'],
-            ['key' => 'status', 'label' => 'Status'],
+            ['key' => 'title', 'label' => __('Title')],
+            ['key' => 'contact.display_name', 'label' => __('Contact')],
+            ['key' => 'type', 'label' => __('Type')],
+            ['key' => 'category.name', 'label' => __('Category')],
+            ['key' => 'start_datetime', 'label' => __('Start'), 'format' => 'datetime'],
+            ['key' => 'end_datetime', 'label' => __('End'), 'format' => 'datetime'],
+            ['key' => 'sale.invoice_no', 'label' => __('Invoice')],
+            ['key' => 'assignee.name', 'label' => __('Assigned')],
+            ['key' => 'status', 'label' => __('Status')],
         ];
     }
 
@@ -128,7 +128,7 @@ class FollowupController extends Controller
         // Replayed submission — the request's first row already exists.
         if ($existing = Idempotent::existing(CrmFollowup::class, $request)) {
             return response()->json([
-                'message' => 'Follow-up already created.',
+                'message' => __('Follow-up already created.'),
                 'data' => $existing->fresh(['category:id,name,color_code', 'assignee:id,name']),
                 'occurrences' => 1,
                 'replayed' => true,
@@ -184,8 +184,8 @@ class FollowupController extends Controller
 
         return response()->json([
             'message' => $count > 1
-                ? "Follow-up created with {$count} occurrences."
-                : 'Follow-up created successfully.',
+                ? __('Follow-up created with :count occurrences.', ['count' => $count])
+                : __('Follow-up created successfully.'),
             'data' => $followup->fresh(['category:id,name,color_code', 'assignee:id,name']),
             'occurrences' => $count,
         ], 201);
@@ -219,7 +219,7 @@ class FollowupController extends Controller
         });
 
         return response()->json([
-            'message' => 'Follow-up updated successfully.',
+            'message' => __('Follow-up updated successfully.'),
             'data' => $followup->fresh(['category:id,name,color_code', 'assignee:id,name']),
         ]);
     }
@@ -240,7 +240,7 @@ class FollowupController extends Controller
         });
 
         return response()->json([
-            'message' => "Follow-up marked {$validated['status']}.",
+            'message' => __('Follow-up marked :status.', ['status' => $validated['status']]),
             'data' => $followup->fresh(),
         ]);
     }
@@ -254,7 +254,7 @@ class FollowupController extends Controller
             $followup->delete();
         });
 
-        return response()->json(['message' => 'Follow-up deleted successfully.']);
+        return response()->json(['message' => __('Follow-up deleted successfully.')]);
     }
 
     /**

@@ -22,7 +22,7 @@ class RequireLoyaltyPermission
         $user = Auth::user();
 
         if (! $user) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return response()->json(['message' => __('Unauthenticated.')], 401);
         }
 
         // Package gating is enforced server-side
@@ -33,7 +33,7 @@ class RequireLoyaltyPermission
             );
             if (! in_array('LoyaltyPromotions', $enabled, true)) {
                 return response()->json([
-                    'message' => 'The Loyalty & Promotions module is not enabled for this company.',
+                    'message' => __('The Loyalty & Promotions module is not enabled for this company.'),
                 ], 403);
             }
         }
@@ -43,7 +43,7 @@ class RequireLoyaltyPermission
         }
 
         return response()->json([
-            'message' => 'You do not have permission to perform this action.',
+            'message' => __('You do not have permission to perform this action.'),
         ], 403);
     }
 }

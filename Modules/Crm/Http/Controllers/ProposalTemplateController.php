@@ -51,7 +51,7 @@ class ProposalTemplateController extends Controller
             return $template;
         });
 
-        return response()->json(['message' => 'Template created.', 'data' => $template], 201);
+        return response()->json(['message' => __('Template created.'), 'data' => $template], 201);
     }
 
     public function update(Request $request, CrmProposalTemplate $proposalTemplate): JsonResponse
@@ -81,7 +81,7 @@ class ProposalTemplateController extends Controller
             $this->logAudit('updated', $proposalTemplate, $oldValues);
         });
 
-        return response()->json(['message' => 'Template updated.', 'data' => $proposalTemplate]);
+        return response()->json(['message' => __('Template updated.'), 'data' => $proposalTemplate]);
     }
 
     public function destroy(CrmProposalTemplate $proposalTemplate): JsonResponse
@@ -93,7 +93,7 @@ class ProposalTemplateController extends Controller
             $proposalTemplate->delete();
         });
 
-        return response()->json(['message' => 'Template deleted.']);
+        return response()->json(['message' => __('Template deleted.')]);
     }
 
     private function logAudit(string $action, CrmProposalTemplate $template, ?array $oldValues = null): void

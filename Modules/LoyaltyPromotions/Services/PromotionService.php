@@ -92,36 +92,36 @@ class PromotionService
             ->first();
 
         if (! $promoCode || ! $promoCode->promotion) {
-            return ['valid' => false, 'message' => 'Invalid promotion code.'];
+            return ['valid' => false, 'message' => __('Invalid promotion code.')];
         }
 
         $promo = $promoCode->promotion;
         if ($promo->status !== 'ACTIVE') {
-            return ['valid' => false, 'message' => 'This promotion is no longer active.'];
+            return ['valid' => false, 'message' => __('This promotion is no longer active.')];
         }
 
         if ($promoCode->expires_at && now()->gt($promoCode->expires_at)) {
-            return ['valid' => false, 'message' => 'This promotion code has expired.'];
+            return ['valid' => false, 'message' => __('This promotion code has expired.')];
         }
 
         if ($promo->starts_at && now()->lt($promo->starts_at)) {
-            return ['valid' => false, 'message' => 'This promotion has not started yet.'];
+            return ['valid' => false, 'message' => __('This promotion has not started yet.')];
         }
 
         if ($promo->ends_at && now()->gt($promo->ends_at)) {
-            return ['valid' => false, 'message' => 'This promotion has ended.'];
+            return ['valid' => false, 'message' => __('This promotion has ended.')];
         }
 
         if ($promoCode->single_use && $promoCode->redemptions_count >= 1) {
-            return ['valid' => false, 'message' => 'This single-use code has already been redeemed.'];
+            return ['valid' => false, 'message' => __('This single-use code has already been redeemed.')];
         }
 
         if ($promoCode->max_redemptions !== null && $promoCode->redemptions_count >= $promoCode->max_redemptions) {
-            return ['valid' => false, 'message' => 'This code has reached its maximum redemptions limit.'];
+            return ['valid' => false, 'message' => __('This code has reached its maximum redemptions limit.')];
         }
 
         if ($promoCode->customer_id && (int) $promoCode->customer_id !== (int) $customerId) {
-            return ['valid' => false, 'message' => 'This promotion code is not valid for this customer.'];
+            return ['valid' => false, 'message' => __('This promotion code is not valid for this customer.')];
         }
 
         return [
@@ -170,7 +170,7 @@ class PromotionService
                     'promo_code_id' => $promoCodeId,
                     'code' => $codeStr,
                     'amount' => (float) ($app['amount'] ?? 0),
-                    'label' => $app['name'] ?? 'Promotion',
+                    'label' => $app['name'] ?? __('Promotion'),
                     'created_at' => now(),
                 ]);
 

@@ -233,7 +233,7 @@ class CashFlowReportTest extends TestCase
         $this->assertCount(1, $res->json('data'));
     }
 
-    public function test_voided_journals_are_excluded(): void
+    public function test_voided_journal_and_its_reversal_net_to_zero(): void
     {
         [$user, $company] = $this->setupCompanyScope();
         $cash = $this->paymentAccount($company);
@@ -243,15 +243,25 @@ class CashFlowReportTest extends TestCase
             [$cash, 100, 0],
             [$sales, 0, 100],
         ]);
-        $this->postJournal($company, $user, '2026-03-06', 'pos_sale', [
+        $dead = $this->postJournal($company, $user, '2026-03-06', 'pos_sale', [
             [$cash, 700, 0],
             [$sales, 0, 700],
-        ], ['status' => 'voided', 'posted_at' => null]);
+        ]);
 
-        $res = $this->actingAs($user)->getJson('accounting/api/accounting/reports/cash-flow?from=2026-03-01&to=2026-03-31');
+        // The real void path — the original flips to 'voided' while a posted
+        // mirror reversal is created. Reports count BOTH legs, so the pair
+        // cancels instead of leaving a one-sided negative.
+        app(\Modules\Accounting\Services\LedgerService::class)
+            ->reverse($dead->load('lines'), 'test void');
 
-        $this->assertEquals(100, $res->json('totals.inflow'));
-        $this->assertCount(1, $res->json('data'));
+        // Unbounded window: inflow counts the live 100 + the voided original's
+        // 700, outflow counts the reversal's 700 — net cash moved is 100.
+        $res = $this->actingAs($user)->getJson('accounting/api/accounting/reports/cash-flow');
+
+        $this->assertEquals(800, $res->json('totals.inflow'));
+        $this->assertEquals(700, $res->json('totals.outflow'));
+        $this->assertEquals(100, $res->json('totals.net'));
+        $this->assertEquals(100, $res->json('totals.closing'));
     }
 
     public function test_account_filter_scopes_to_one_payment_account(): void

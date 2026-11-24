@@ -19,7 +19,7 @@ class BackfillAdvanceSalaryDeductionsCommand extends Command
 
     public function handle(PayslipSyncService $syncService): int
     {
-        $this->info('Backfilling advance salary deductions...');
+        $this->info(__('Backfilling advance salary deductions...'));
         $this->newLine();
 
         // ────────────────────────────────────────────────
@@ -30,11 +30,11 @@ class BackfillAdvanceSalaryDeductionsCommand extends Command
             ->get();
 
         if ($approvedRequests->isEmpty()) {
-            $this->warn('No approved advance salary requests found. Nothing to backfill.');
+            $this->warn(__('No approved advance salary requests found. Nothing to backfill.'));
             return self::SUCCESS;
         }
 
-        $this->info("Found {$approvedRequests->count()} approved advance salary request(s).");
+        $this->info(__('Found :p1 approved advance salary request(s).', ['p1' => $approvedRequests->count()]));
 
         // Group by company to ensure deduction master records exist
         $companyIds = $approvedRequests->pluck('company_id')->unique();
@@ -61,7 +61,7 @@ class BackfillAdvanceSalaryDeductionsCommand extends Command
             $deductionMap[$companyId] = $deduction->id;
         }
 
-        $this->info("Step 1 complete: Ensured " . count($deductionMap) . " ADVANCE_SALARY deduction master record(s) exist.");
+        $this->info(__('Step 1 complete: Ensured ') . count($deductionMap) . " ADVANCE_SALARY deduction master record(s) exist.");
 
         // ────────────────────────────────────────────────
         // Step 2: Fix NULL company_id on existing EmployeeDeduction records
@@ -81,7 +81,7 @@ class BackfillAdvanceSalaryDeductionsCommand extends Command
             }
         }
 
-        $this->info("Step 2 complete: Fixed NULL company_id on {$fixedCompanyId} EmployeeDeduction record(s).");
+        $this->info(__('Step 2 complete: Fixed NULL company_id on :p1 EmployeeDeduction record(s).', ['p1' => $fixedCompanyId]));
 
         // ────────────────────────────────────────────────
         // Step 3: Create missing EmployeeDeduction records for approved requests
@@ -92,7 +92,7 @@ class BackfillAdvanceSalaryDeductionsCommand extends Command
         foreach ($approvedRequests as $advRequest) {
             $deductionId = $deductionMap[$advRequest->company_id] ?? null;
             if (!$deductionId) {
-                $this->warn("  Skipping request #{$advRequest->id}: no deduction master record for company {$advRequest->company_id}");
+                $this->warn(__('  Skipping request #:p1: no deduction master record for company :p2', ['p1' => $advRequest->id, 'p2' => $advRequest->company_id]));
                 continue;
             }
 
@@ -125,7 +125,7 @@ class BackfillAdvanceSalaryDeductionsCommand extends Command
             $created++;
         }
 
-        $this->info("Step 3 complete: Created {$created} missing EmployeeDeduction record(s), {$alreadyExisted} already existed.");
+        $this->info(__('Step 3 complete: Created :p1 missing EmployeeDeduction record(s), :p2 already existed.', ['p1' => $created, 'p2' => $alreadyExisted]));
 
         // ────────────────────────────────────────────────
         // Step 4: Sync payslips for affected employees
@@ -149,23 +149,23 @@ class BackfillAdvanceSalaryDeductionsCommand extends Command
             }
         }
 
-        $this->info("Step 4 complete: Synced {$syncedDraft} draft payslip(s).");
+        $this->info(__('Step 4 complete: Synced :p1 draft payslip(s).', ['p1' => $syncedDraft]));
 
         if ($skippedNonDraft > 0) {
             $this->newLine();
-            $this->warn("WARNING: {$skippedNonDraft} non-draft (approved/paid) payslip(s) were NOT updated.");
-            $this->warn("  The sync service only updates draft payslips. Approved/paid payslips are frozen snapshots.");
-            $this->warn("  If you need to add the advance salary deduction to a paid payslip, you must manually:");
-            $this->warn("    1. Change the payslip status back to 'draft'");
-            $this->warn("    2. Run: php artisan advance-salary:backfill");
-            $this->warn("    3. Re-approve the payslip");
+            $this->warn(__('WARNING: :p1 non-draft (approved/paid) payslip(s) were NOT updated.', ['p1' => $skippedNonDraft]));
+            $this->warn(__('  The sync service only updates draft payslips. Approved/paid payslips are frozen snapshots.'));
+            $this->warn(__('  If you need to add the advance salary deduction to a paid payslip, you must manually:'));
+            $this->warn(__('    1. Change the payslip status back to \'draft\''));
+            $this->warn(__('    2. Run: php artisan advance-salary:backfill'));
+            $this->warn(__('    3. Re-approve the payslip'));
         }
 
         // ────────────────────────────────────────────────
         // Summary
         // ────────────────────────────────────────────────
         $this->newLine();
-        $this->info('Backfill summary:');
+        $this->info(__('Backfill summary:'));
         $this->table(
             ['Step', 'Description', 'Records affected'],
             [

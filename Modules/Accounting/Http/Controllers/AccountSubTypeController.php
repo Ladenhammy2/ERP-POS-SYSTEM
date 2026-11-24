@@ -66,7 +66,7 @@ class AccountSubTypeController extends Controller
 
         $code = $this->uniqueCode($validated['name'], $validated['account_type'], $companyId);
         if (!$code) {
-            return response()->json(['message' => 'A sub-type with a similar name already exists for this account type.'], 422);
+            return response()->json(['message' => __('A sub-type with a similar name already exists for this account type.')], 422);
         }
 
         $subType = AccountSubType::create([
@@ -80,7 +80,7 @@ class AccountSubTypeController extends Controller
         $this->logAudit('created', $subType);
 
         return response()->json([
-            'message' => 'Account sub-type created successfully',
+            'message' => __('Account sub-type created successfully'),
             'data' => $subType,
         ], 201);
     }
@@ -97,12 +97,12 @@ class AccountSubTypeController extends Controller
         ]);
 
         if ($accountSubType->is_system && array_key_exists('is_active', $validated) && !$validated['is_active']) {
-            return response()->json(['message' => 'System sub-types cannot be deactivated'], 422);
+            return response()->json(['message' => __('System sub-types cannot be deactivated')], 422);
         }
 
         // code is immutable — it's the value stored on acc_accounts.
         if ($validated['account_type'] !== $accountSubType->account_type && $accountSubType->accountsCount() > 0) {
-            return response()->json(['message' => 'Cannot change the account type while accounts still use this sub-type.'], 422);
+            return response()->json(['message' => __('Cannot change the account type while accounts still use this sub-type.')], 422);
         }
 
         $oldAttributes = $accountSubType->getAttributes();
@@ -111,7 +111,7 @@ class AccountSubTypeController extends Controller
         $this->logAudit('updated', $accountSubType, $oldAttributes);
 
         return response()->json([
-            'message' => 'Account sub-type updated successfully',
+            'message' => __('Account sub-type updated successfully'),
             'data' => $accountSubType->fresh(),
         ]);
     }
@@ -121,18 +121,18 @@ class AccountSubTypeController extends Controller
         \App\Support\BranchScope::assertCanViewCompanyLevel();
 
         if ($accountSubType->is_system) {
-            return response()->json(['message' => 'System sub-types cannot be deleted'], 422);
+            return response()->json(['message' => __('System sub-types cannot be deleted')], 422);
         }
 
         if ($accountSubType->accountsCount() > 0) {
-            return response()->json(['message' => 'Cannot delete a sub-type assigned to existing accounts.'], 422);
+            return response()->json(['message' => __('Cannot delete a sub-type assigned to existing accounts.')], 422);
         }
 
         $accountSubType->delete();
 
         $this->logAudit('deleted', $accountSubType);
 
-        return response()->json(['message' => 'Account sub-type deleted successfully']);
+        return response()->json(['message' => __('Account sub-type deleted successfully')]);
     }
 
     /**

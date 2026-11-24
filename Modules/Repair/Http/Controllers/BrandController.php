@@ -23,10 +23,10 @@ class BrandController extends Controller
     protected function indexExportColumns(): array
     {
         return [
-            ['key' => 'name', 'label' => 'Brand'],
-            ['key' => 'category', 'label' => 'Category'],
-            ['key' => 'models_count', 'label' => 'Models'],
-            ['label' => 'Status', 'value' => fn ($row) => $row->is_active ? 'Active' : 'Inactive'],
+            ['key' => 'name', 'label' => __('Brand')],
+            ['key' => 'category', 'label' => __('Category')],
+            ['key' => 'models_count', 'label' => __('Models')],
+            ['label' => __('Status'), 'value' => fn ($row) => $row->is_active ? __('Active') : __('Inactive')],
         ];
     }
 
@@ -69,7 +69,7 @@ class BrandController extends Controller
 
         $exists = RepBrand::where('name', $validated['name'])->exists();
         if ($exists) {
-            return response()->json(['message' => 'A brand with this name already exists.'], 422);
+            return response()->json(['message' => __('A brand with this name already exists.')], 422);
         }
 
         $brand = DB::transaction(function () use ($validated) {
@@ -80,7 +80,7 @@ class BrandController extends Controller
         });
 
         return response()->json([
-            'message' => 'Brand created.',
+            'message' => __('Brand created.'),
             'data' => $brand,
         ], 201);
     }
@@ -102,7 +102,7 @@ class BrandController extends Controller
                 && RepJobSheet::withoutGlobalScopes()->where('company_id', $brand->company_id)
                     ->where('brand_id', $brand->id)->exists()) {
                 throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
-                    'message' => "Brand '{$brand->name}' is used by job sheets — it can't be deactivated.",
+                    'message' => __('Brand \':name\' is used by job sheets — it can\'t be deactivated.', ['name' => $brand->name]),
                 ], 422));
             }
             $before = $brand->only(array_keys($validated));
@@ -110,7 +110,7 @@ class BrandController extends Controller
             RepairAudit::log('brand_updated', $brand, "Brand '{$brand->name}' updated", $before, $brand->only(array_keys($validated)), 'Brand', $brand->name);
         });
 
-        return response()->json(['message' => 'Brand updated.', 'data' => $brand]);
+        return response()->json(['message' => __('Brand updated.'), 'data' => $brand]);
     }
 
     public function destroy(RepBrand $brand): JsonResponse
@@ -125,7 +125,7 @@ class BrandController extends Controller
             RepairAudit::log('brand_deactivated', $brand, "Brand '{$brand->name}' deactivated", ['is_active' => true], ['is_active' => false], 'Brand', $brand->name);
         });
 
-        return response()->json(['message' => 'Brand deactivated.']);
+        return response()->json(['message' => __('Brand deactivated.')]);
     }
 
     // ---- Device models (nested under brands) ----
@@ -133,10 +133,10 @@ class BrandController extends Controller
     protected function allModelsExportColumns(): array
     {
         return [
-            ['key' => 'name', 'label' => 'Model'],
-            ['label' => 'Brand', 'value' => fn ($row) => $row->brand?->name],
-            ['key' => 'job_sheets_count', 'label' => 'Job Sheets'],
-            ['label' => 'Status', 'value' => fn ($row) => $row->is_active ? 'Active' : 'Inactive'],
+            ['key' => 'name', 'label' => __('Model')],
+            ['label' => __('Brand'), 'value' => fn ($row) => $row->brand?->name],
+            ['key' => 'job_sheets_count', 'label' => __('Job Sheets')],
+            ['label' => __('Status'), 'value' => fn ($row) => $row->is_active ? __('Active') : __('Inactive')],
         ];
     }
 
@@ -199,7 +199,7 @@ class BrandController extends Controller
             return $model;
         });
 
-        return response()->json(['message' => 'Model created.', 'data' => $model], 201);
+        return response()->json(['message' => __('Model created.'), 'data' => $model], 201);
     }
 
     public function updateModel(Request $request, RepDeviceModel $model): JsonResponse
@@ -216,7 +216,7 @@ class BrandController extends Controller
                 && RepJobSheet::withoutGlobalScopes()->where('company_id', $model->company_id)
                     ->where('model_id', $model->id)->exists()) {
                 throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
-                    'message' => "Model '{$model->name}' is used by job sheets — it can't be deactivated.",
+                    'message' => __('Model \':name\' is used by job sheets — it can\'t be deactivated.', ['name' => $model->name]),
                 ], 422));
             }
             $before = $model->only(array_keys($validated));
@@ -224,7 +224,7 @@ class BrandController extends Controller
             RepairAudit::log('device_model_updated', $model, "Model '{$model->name}' updated", $before, $model->only(array_keys($validated)), 'DeviceModel', $model->name);
         });
 
-        return response()->json(['message' => 'Model updated.', 'data' => $model]);
+        return response()->json(['message' => __('Model updated.'), 'data' => $model]);
     }
 
     public function destroyModel(RepDeviceModel $model): JsonResponse
@@ -239,6 +239,6 @@ class BrandController extends Controller
             RepairAudit::log('device_model_deactivated', $model, "Model '{$model->name}' deactivated", ['is_active' => true], ['is_active' => false], 'DeviceModel', $model->name);
         });
 
-        return response()->json(['message' => 'Model deactivated.']);
+        return response()->json(['message' => __('Model deactivated.')]);
     }
 }

@@ -22,7 +22,7 @@ class RequireNotificationPermission
         $user = Auth::user();
 
         if (! $user) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return response()->json(['message' => __('Unauthenticated.')], 401);
         }
 
         // N1 — package gating is enforced server-side, not just on the
@@ -37,7 +37,7 @@ class RequireNotificationPermission
             );
             if (! in_array('Notifications', $enabled, true)) {
                 return response()->json([
-                    'message' => 'The Notifications module is not enabled for this company.',
+                    'message' => __('The Notifications module is not enabled for this company.'),
                 ], 403);
             }
         }
@@ -47,7 +47,7 @@ class RequireNotificationPermission
         }
 
         return response()->json([
-            'message' => 'You do not have permission to perform this action.',
+            'message' => __('You do not have permission to perform this action.'),
         ], 403);
     }
 }

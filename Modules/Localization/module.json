@@ -1,0 +1,10 @@
+{
+    "name": "Localization",
+    "alias": "localization",
+    "title": "Languages & Translations",
+    "version": "1.0.0",
+    "description": "Multi-language UI (Arabic first): per-user language preference, RTL support, translated validation/auth messages and a language switcher — plug-and-play module.",
+    "providers": [
+        "Modules\\Localization\\Providers\\LocalizationServiceProvider"
+    ]
+}

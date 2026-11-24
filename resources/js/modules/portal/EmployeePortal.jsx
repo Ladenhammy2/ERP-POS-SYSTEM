@@ -49,34 +49,35 @@ import {
     LogOut,
     Package,
 } from 'lucide-react';
+import { t } from '@app/lib/translate';
 
 const portalMenuSections = [
     {
-        label: 'Self Service',
+        label: t('Self Service'),
         items: [
-            { label: 'Dashboard', icon: LayoutDashboard, key: 'portal_dashboard', module: 'HRM' },
-            { label: 'My Profile', icon: User, key: 'portal_profile' },
-            { label: 'My Payslips', icon: Receipt, key: 'portal_payslips', module: 'HRM' },
-            { label: 'My Leave', icon: CalendarX, key: 'portal_leave', module: 'HRM' },
-            { label: 'My Calendar', icon: Calendar, key: 'portal_calendar', module: 'HRM' },
-            { label: 'My Meetings', icon: Video, key: 'portal_meetings', module: 'HRM' },
-            { label: 'My Activities', icon: Activity, key: 'portal_activities', module: 'HRM' },
-            { label: 'My Badges', icon: Award, key: 'portal_activity_badges', module: 'HRM' },
-            { label: 'My Notifications', icon: Bell, key: 'portal_notifications' },
-            { label: 'My Advance Salary', icon: Wallet, key: 'portal_advance_salary', module: 'HRM' },
-            { label: 'My Weekly Plans', icon: CalendarClock, key: 'portal_weekly_plans', module: 'HRM' },
-            { label: 'My Deliveries', icon: Truck, key: 'portal_deliveries', module: 'HRM' },
-            { label: 'My Sales', icon: ShoppingCart, key: 'portal_sales' },
-            { label: 'My Documents', icon: FileText, key: 'portal_documents', module: 'HRM' },
-            { label: 'My Attendance', icon: Clock, key: 'portal_attendance', module: 'HRM' },
-            { label: 'My Corrections', icon: Edit3, key: 'portal_corrections', module: 'HRM' },
-            { label: 'My Allowances & Deductions', icon: Gift, key: 'portal_allowances', module: 'HRM' },
+            { label: t('Dashboard'), icon: LayoutDashboard, key: 'portal_dashboard', module: 'HRM' },
+            { label: t('My Profile'), icon: User, key: 'portal_profile' },
+            { label: t('My Payslips'), icon: Receipt, key: 'portal_payslips', module: 'HRM' },
+            { label: t('My Leave'), icon: CalendarX, key: 'portal_leave', module: 'HRM' },
+            { label: t('My Calendar'), icon: Calendar, key: 'portal_calendar', module: 'HRM' },
+            { label: t('My Meetings'), icon: Video, key: 'portal_meetings', module: 'HRM' },
+            { label: t('My Activities'), icon: Activity, key: 'portal_activities', module: 'HRM' },
+            { label: t('My Badges'), icon: Award, key: 'portal_activity_badges', module: 'HRM' },
+            { label: t('My Notifications'), icon: Bell, key: 'portal_notifications' },
+            { label: t('My Advance Salary'), icon: Wallet, key: 'portal_advance_salary', module: 'HRM' },
+            { label: t('My Weekly Plans'), icon: CalendarClock, key: 'portal_weekly_plans', module: 'HRM' },
+            { label: t('My Deliveries'), icon: Truck, key: 'portal_deliveries', module: 'HRM' },
+            { label: t('My Sales'), icon: ShoppingCart, key: 'portal_sales' },
+            { label: t('My Documents'), icon: FileText, key: 'portal_documents', module: 'HRM' },
+            { label: t('My Attendance'), icon: Clock, key: 'portal_attendance', module: 'HRM' },
+            { label: t('My Corrections'), icon: Edit3, key: 'portal_corrections', module: 'HRM' },
+            { label: t('My Allowances & Deductions'), icon: Gift, key: 'portal_allowances', module: 'HRM' },
         ],
     },
     {
-        label: 'Account',
+        label: t('Account'),
         items: [
-            { label: 'Log out', icon: LogOut, key: 'logout' },
+            { label: t('Log out'), icon: LogOut, key: 'logout' },
         ],
     },
 ];
@@ -96,7 +97,7 @@ const isPortalHrmKey = (key) =>
 const ModuleUnavailable = () => (
     <div className="flex flex-col items-center justify-center py-24 text-center">
         <Package className="h-10 w-10 text-slate-300 dark:text-slate-600 mb-3" />
-        <p className="text-sm text-slate-500 dark:text-slate-400">This module isn't installed or enabled.</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400">{t('This module isn\'t installed or enabled.')}</p>
     </div>
 );
 

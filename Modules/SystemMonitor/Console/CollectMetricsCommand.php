@@ -126,7 +126,7 @@ class CollectMetricsCommand extends Command
                 && collect($recent)->every(fn ($l) => $l !== null && ($l / $cores) * 100 > (float) ($cfg['cpu_percent'] ?? 85));
             if (count($recent) >= $sustained - 1 && $over) {
                 $this->fireAlert('cpu_high', null, 'critical',
-                    "Server CPU load high: {$load['1m']} for {$sustained}+ minutes", ['load' => $load, 'pct' => round($pct, 1)]);
+                    __('Server CPU load high: :load for :n+ minutes', ['load' => $load['1m'], 'n' => $sustained]), ['load' => $load, 'pct' => round($pct, 1)]);
             } else {
                 SystemAlert::clear('cpu_high', null);
             }
@@ -134,7 +134,7 @@ class CollectMetricsCommand extends Command
 
         if ($disk && ($disk['pct'] ?? 0) > (float) ($cfg['disk_percent'] ?? 90)) {
             $this->fireAlert('disk_full', null, 'critical',
-                "Disk usage at {$disk['pct']}% ({$disk['used_gb']}GB of {$disk['total_gb']}GB)", $disk);
+                __('Disk usage at :pct% (:used GB of :total GB)', ['pct' => $disk['pct'], 'used' => $disk['used_gb'], 'total' => $disk['total_gb']]), $disk);
         } else {
             SystemAlert::clear('disk_full', null);
         }
@@ -142,7 +142,7 @@ class CollectMetricsCommand extends Command
         if ($queue) {
             if (($queue['failed'] ?? 0) > 0 || ($queue['pending'] ?? 0) > (int) ($cfg['queue_pending'] ?? 50)) {
                 $this->fireAlert('queue_backlog', null, 'warning',
-                    "Queue: {$queue['pending']} pending, {$queue['failed']} failed", $queue);
+                    __('Queue: :pending pending, :failed failed', ['pending' => $queue['pending'], 'failed' => $queue['failed']]), $queue);
             } else {
                 SystemAlert::clear('queue_backlog', null);
             }
@@ -163,7 +163,7 @@ class CollectMetricsCommand extends Command
             $n = (int) ($byCompany[$cid] ?? 0);
             if ($n >= $threshold) {
                 $this->fireAlert('failed_logins', $cid, 'warning',
-                    "{$n} failed logins in the last 10 minutes", ['attempts' => $n, 'window_min' => 10]);
+                    __(':n failed logins in the last 10 minutes', ['n' => $n]), ['attempts' => $n, 'window_min' => 10]);
             } else {
                 SystemAlert::clear('failed_logins', $cid);
             }
@@ -198,14 +198,14 @@ class CollectMetricsCommand extends Command
                 // lock out real users, so flag it for a human instead.
                 if ($blocks->isSharedNetwork($o->ip_address)) {
                     SystemAlert::raise('shared_ip_burst', $o->company_id, 'warning',
-                        "{$o->n} failed logins in {$banWindow} minutes from shared network {$o->ip_address} — not auto-banned (many users sign in from it); review and ban manually if needed",
+                        __(':n failed logins in :window minutes from shared network :ip — not auto-banned (many users sign in from it); review and ban manually if needed', ['n' => $o->n, 'window' => $banWindow, 'ip' => $o->ip_address]),
                         ['ip' => $o->ip_address, 'attempts' => $o->n, 'window_min' => $banWindow],
                         "ip:{$o->ip_address}:shared");
                     continue;
                 }
                 $blocks->ban(
                     $o->ip_address,
-                    "{$o->n} failed logins in {$banWindow} minutes — auto-banned",
+                    __(':n failed logins in :window minutes — auto-banned', ['n' => $o->n, 'window' => $banWindow]),
                     'auto',
                     $o->company_id,
                     $banMinutes,
@@ -231,14 +231,14 @@ class CollectMetricsCommand extends Command
             $stale = $reg->last_activity === null || $reg->last_activity < now()->subMinutes($idleMin)->getTimestamp();
             if ($stale) {
                 $this->fireAlert('register_idle', $reg->company_id, 'info',
-                    "Register {$reg->register_no} is open but {$reg->cashier} has been idle {$idleMin}+ minutes",
+                    __('Register :no is open but :cashier has been idle :min+ minutes', ['no' => $reg->register_no, 'cashier' => $reg->cashier, 'min' => $idleMin]),
                     ['register_id' => $reg->id]);
             } else {
                 SystemAlert::clear('register_idle', $reg->company_id);
             }
             if ($reg->opened_at && now()->diffInHours($reg->opened_at) >= $maxHrs) {
                 $this->fireAlert('register_unclosed', $reg->company_id, 'warning',
-                    "Register {$reg->register_no} has been open over {$maxHrs} hours — was it left overnight?",
+                    __('Register :no has been open over :hours hours — was it left overnight?', ['no' => $reg->register_no, 'hours' => $maxHrs]),
                     ['register_id' => $reg->id, 'opened_at' => (string) $reg->opened_at]);
             } else {
                 SystemAlert::clear('register_unclosed', $reg->company_id);
@@ -249,14 +249,17 @@ class CollectMetricsCommand extends Command
     /**
      * Alert labels for the security_alert template's {event} tag.
      */
-    private const ALERT_LABELS = [
-        'cpu_high' => 'Server CPU load high',
-        'disk_full' => 'Disk nearly full',
-        'queue_backlog' => 'Queue backlog',
-        'failed_logins' => 'Repeated failed logins',
-        'register_idle' => 'Register idle',
-        'register_unclosed' => 'Register left open',
-    ];
+    private static function alertLabels(): array
+    {
+        return [
+            'cpu_high' => __('Server CPU load high'),
+            'disk_full' => __('Disk nearly full'),
+            'queue_backlog' => __('Queue backlog'),
+            'failed_logins' => __('Repeated failed logins'),
+            'register_idle' => __('Register idle'),
+            'register_unclosed' => __('Register left open'),
+        ];
+    }
 
     /**
      * Raise the alert row AND notify — the Notifications module's
@@ -288,7 +291,7 @@ class CollectMetricsCommand extends Command
                     // {actor}/{subject_name}/{detail}/{ip_address}/
                     // {occurred_at} — without them the bell shows literal
                     // placeholders.
-                    'event' => (self::ALERT_LABELS[$rule] ?? ucwords(str_replace('_', ' ', $rule))) . " ({$severity})",
+                    'event' => (self::alertLabels()[$rule] ?? ucwords(str_replace('_', ' ', $rule))) . " ({$severity})",
                     'actor' => 'system monitor',
                     'subject_name' => $context['subject_name'] ?? ($companyId
                         ? (DB::table('companies')->where('id', $companyId)->value('name') ?? "company #{$companyId}")

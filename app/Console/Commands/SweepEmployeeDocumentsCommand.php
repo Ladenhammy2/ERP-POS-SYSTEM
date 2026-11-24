@@ -75,7 +75,7 @@ class SweepEmployeeDocumentsCommand extends Command
                 }
             });
 
-        $this->info("documents:sweep — {$expired} expired, {$reminded} reminder(s) sent.");
+        $this->info(__('documents:sweep — :p1 expired, :p2 reminder(s) sent.', ['p1' => $expired, 'p2' => $reminded]));
         return self::SUCCESS;
     }
 }

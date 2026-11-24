@@ -74,11 +74,27 @@ class OpenAiClient implements ChatClient
             if ($response->successful()) {
                 break;
             }
-            $msg = $response->json('error.message') ?? 'Assistant provider request failed ('.$response->status().')';
-            $retryable = $response->status() === 429
+            $msg = $response->json('error.message') ?? __('Assistant provider request failed (:status)', ['status' => $response->status()]);
+            // The model emitted malformed tool-call arguments (truncated or
+            // invalid JSON); Groq rejects the whole turn with tool_use_failed.
+            // It's nondeterministic — retry with a corrective nudge instead of
+            // surfacing a raw error to the user.
+            $toolUseFailed = str_contains(strtolower($msg), 'failed to parse tool call')
+                || in_array($response->json('error.code'), ['tool_use_failed'], true)
+                || in_array($response->json('error.type'), ['tool_use_failed'], true);
+            $retryable = $toolUseFailed
+                || $response->status() === 429
                 || str_contains(strtolower($msg), 'rate limit');
             if (! $retryable || ++$attempts >= 4) {
                 throw new RuntimeException($msg);
+            }
+            if ($toolUseFailed) {
+                $payload['messages'][] = [
+                    'role' => 'user',
+                    'content' => 'Retry your previous answer. If you call a tool, its arguments MUST be strictly valid JSON — complete, unshortened, no comments or trailing commas. Keep arguments minimal: only fields the user actually gave you.',
+                ];
+                usleep(400_000);
+                continue;
             }
             $wait = (int) $response->header('Retry-After');
             if ($wait <= 0 && preg_match('/try again in ([\d.]+)s/i', $msg, $m)) {

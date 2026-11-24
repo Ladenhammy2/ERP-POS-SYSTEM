@@ -96,13 +96,13 @@ class AdvanceSalaryRequestController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'employee', 'label' => 'Employee', 'accessor' => fn($row) => $row->employee ? trim($row->employee->first_name . ' ' . $row->employee->last_name) : null],
-            ['name' => 'employee_number', 'label' => 'Employee #', 'accessor' => fn($row) => $row->employee?->employee_number],
-            ['name' => 'amount', 'label' => 'Amount', 'accessor' => fn($row) => trim($row->amount . ' ' . $row->currency_code)],
-            ['name' => 'requested_month', 'label' => 'Month', 'accessor' => fn($row) => $row->requested_month],
-            ['name' => 'reason', 'label' => 'Reason', 'accessor' => fn($row) => $row->reason],
-            ['name' => 'status', 'label' => 'Status', 'accessor' => fn($row) => $row->status],
-            ['name' => 'created_at', 'label' => 'Requested At', 'accessor' => fn($row) => $row->created_at],
+            ['name' => 'employee', 'label' => __('Employee'), 'accessor' => fn($row) => $row->employee ? trim($row->employee->first_name . ' ' . $row->employee->last_name) : null],
+            ['name' => 'employee_number', 'label' => __('Employee #'), 'accessor' => fn($row) => $row->employee?->employee_number],
+            ['name' => 'amount', 'label' => __('Amount'), 'accessor' => fn($row) => trim($row->amount . ' ' . $row->currency_code)],
+            ['name' => 'requested_month', 'label' => __('Month'), 'accessor' => fn($row) => $row->requested_month],
+            ['name' => 'reason', 'label' => __('Reason'), 'accessor' => fn($row) => $row->reason],
+            ['name' => 'status', 'label' => __('Status'), 'accessor' => fn($row) => $row->status],
+            ['name' => 'created_at', 'label' => __('Requested At'), 'accessor' => fn($row) => $row->created_at],
         ];
     }
 
@@ -119,7 +119,7 @@ class AdvanceSalaryRequestController extends Controller
     {
         if (!in_array($advanceSalaryRequest->status, ['pending', 'stalled'])) {
             return response()->json([
-                'message' => 'Only pending or stalled requests can be approved.',
+                'message' => __('Only pending or stalled requests can be approved.'),
             ], 422);
         }
 
@@ -127,7 +127,7 @@ class AdvanceSalaryRequestController extends Controller
         // advance — approval posts the disbursement journal.
         if ($advanceSalaryRequest->employee?->user_id && (int) $advanceSalaryRequest->employee->user_id === (int) Auth::id()) {
             return response()->json([
-                'message' => 'You cannot approve your own advance salary request.',
+                'message' => __('You cannot approve your own advance salary request.'),
             ], 422);
         }
 
@@ -194,7 +194,7 @@ class AdvanceSalaryRequestController extends Controller
         });
 
         return response()->json([
-            'message' => 'Advance salary request approved. A deduction has been added to the employee\'s payslip.',
+            'message' => __("Advance salary request approved. A deduction has been added to the employee's payslip."),
             'data' => $advanceSalaryRequest->fresh(['employee.department', 'processor']),
         ]);
     }
@@ -203,14 +203,14 @@ class AdvanceSalaryRequestController extends Controller
     {
         if (!in_array($advanceSalaryRequest->status, ['pending', 'stalled'])) {
             return response()->json([
-                'message' => 'Only pending or stalled requests can be rejected.',
+                'message' => __('Only pending or stalled requests can be rejected.'),
             ], 422);
         }
 
         // Maker-checker: decision steps belong to a different user.
         if ($advanceSalaryRequest->employee?->user_id && (int) $advanceSalaryRequest->employee->user_id === (int) Auth::id()) {
             return response()->json([
-                'message' => 'You cannot reject your own advance salary request.',
+                'message' => __('You cannot reject your own advance salary request.'),
             ], 422);
         }
 
@@ -230,7 +230,7 @@ class AdvanceSalaryRequestController extends Controller
         $this->logAudit('rejected', $advanceSalaryRequest, $oldValues, $advanceSalaryRequest->fresh()->getAttributes());
 
         return response()->json([
-            'message' => 'Advance salary request rejected.',
+            'message' => __('Advance salary request rejected.'),
             'data' => $advanceSalaryRequest->fresh(['employee.department', 'processor']),
         ]);
     }
@@ -239,14 +239,14 @@ class AdvanceSalaryRequestController extends Controller
     {
         if (!in_array($advanceSalaryRequest->status, ['pending', 'stalled'])) {
             return response()->json([
-                'message' => 'Only pending or stalled requests can be stalled.',
+                'message' => __('Only pending or stalled requests can be stalled.'),
             ], 422);
         }
 
         // Maker-checker: decision steps belong to a different user.
         if ($advanceSalaryRequest->employee?->user_id && (int) $advanceSalaryRequest->employee->user_id === (int) Auth::id()) {
             return response()->json([
-                'message' => 'You cannot stall your own advance salary request.',
+                'message' => __('You cannot stall your own advance salary request.'),
             ], 422);
         }
 
@@ -265,7 +265,7 @@ class AdvanceSalaryRequestController extends Controller
         $this->logAudit('updated', $advanceSalaryRequest, $oldValues, $advanceSalaryRequest->fresh()->getAttributes(), null, 'Stalled advance salary request');
 
         return response()->json([
-            'message' => 'Advance salary request stalled.',
+            'message' => __('Advance salary request stalled.'),
             'data' => $advanceSalaryRequest->fresh(['employee.department', 'processor']),
         ]);
     }
@@ -274,7 +274,7 @@ class AdvanceSalaryRequestController extends Controller
     {
         if ($advanceSalaryRequest->status === 'approved') {
             return response()->json([
-                'message' => 'Approved requests cannot be deleted — their deductions are live on payslips.',
+                'message' => __('Approved requests cannot be deleted — their deductions are live on payslips.'),
             ], 422);
         }
 
@@ -284,7 +284,7 @@ class AdvanceSalaryRequestController extends Controller
             $advanceSalaryRequest->delete();
         });
 
-        return response()->json(['message' => 'Advance salary request deleted.']);
+        return response()->json(['message' => __('Advance salary request deleted.')]);
     }
 
     private function logAudit(string $action, ?AdvanceSalaryRequest $request, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null, ?string $customDescription = null): void
@@ -347,7 +347,7 @@ class AdvanceSalaryRequestController extends Controller
 
         if (!$period) {
             $suffix = $total > 1 ? " (installment {$installment} of {$total})" : '';
-            abort(422, "No active payroll period covers {$monthLabel}{$suffix}. Create one before approving this advance.");
+            abort(422, __('No active payroll period covers :p1:p2. Create one before approving this advance.', ['p1' => $monthLabel, 'p2' => $suffix]));
         }
 
         return $period;

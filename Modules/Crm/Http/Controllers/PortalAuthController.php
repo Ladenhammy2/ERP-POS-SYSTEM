@@ -25,7 +25,9 @@ class PortalAuthController extends Controller
         $throttleKey = 'crm-portal:'.$request->ip().'|'.strtolower($credentials['username']);
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             return response()->json([
-                'message' => 'Too many login attempts. Try again in '.RateLimiter::availableIn($throttleKey).' seconds.',
+                'message' => __('Too many login attempts. Try again in :seconds seconds.', [
+                    'seconds' => RateLimiter::availableIn($throttleKey),
+                ]),
             ], 429);
         }
 
@@ -35,7 +37,7 @@ class PortalAuthController extends Controller
         // that never trip the per-IP limiter.
         if ($login?->locked_until && $login->locked_until->isFuture()) {
             return response()->json([
-                'message' => 'This account is temporarily locked. Try again later.',
+                'message' => __('This account is temporarily locked. Try again later.'),
             ], 429);
         }
 
@@ -60,11 +62,11 @@ class PortalAuthController extends Controller
                 });
             }
 
-            return response()->json(['message' => 'Invalid credentials.'], 422);
+            return response()->json(['message' => __('Invalid credentials.')], 422);
         }
 
         if (! $login->is_active) {
-            return response()->json(['message' => 'Portal access is disabled for this account.'], 403);
+            return response()->json(['message' => __('Portal access is disabled for this account.')], 403);
         }
 
         // The contact global scope filters by current_company_id, which
@@ -84,7 +86,7 @@ class PortalAuthController extends Controller
         $request->session()->put('crm_portal_pwd_stamp', $login->password_changed_at?->toDateTimeString());
 
         return response()->json([
-            'message' => 'Logged in.',
+            'message' => __('Logged in.'),
             'data' => ['contact' => $contact->only('id', 'first_name', 'last_name', 'company_name', 'email', 'type')],
         ]);
     }
@@ -93,7 +95,7 @@ class PortalAuthController extends Controller
     {
         $request->session()->forget('crm_contact_id');
 
-        return response()->json(['message' => 'Logged out.']);
+        return response()->json(['message' => __('Logged out.')]);
     }
 
     /**

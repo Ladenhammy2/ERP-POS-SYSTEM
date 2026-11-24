@@ -21,20 +21,20 @@ class ProductSaleReportController extends Controller
     protected function detailExportColumns(): array
     {
         return [
-            ['key' => 'sale.invoice_no', 'label' => 'Invoice #'],
-            ['key' => 'sale.sale_date', 'label' => 'Date', 'format' => 'date'],
-            ['key' => 'product.name', 'label' => 'Product'],
+            ['key' => 'sale.invoice_no', 'label' => __('Invoice #')],
+            ['key' => 'sale.sale_date', 'label' => __('Date'), 'format' => 'date'],
+            ['key' => 'product.name', 'label' => __('Product')],
             ['key' => 'product.sku', 'label' => 'SKU'],
-            ['key' => 'product.category.name', 'label' => 'Category'],
-            ['key' => 'sale.branch.name', 'label' => 'Branch'],
-            ['label' => 'Customer', 'value' => fn ($row) => $row->sale?->customer?->name ?: 'Walk-in Customer'],
+            ['key' => 'product.category.name', 'label' => __('Category')],
+            ['key' => 'sale.branch.name', 'label' => __('Branch')],
+            ['label' => __('Customer'), 'value' => fn ($row) => $row->sale?->customer?->name ?: 'Walk-in Customer'],
             ['key' => 'quantity', 'label' => 'Qty'],
-            ['key' => 'unit_price', 'label' => 'Unit Price', 'format' => 'money'],
-            ['key' => 'discount_amount', 'label' => 'Discount', 'format' => 'money'],
-            ['key' => 'invoice_discount_share', 'label' => 'Invoice Discount', 'format' => 'money'],
-            ['key' => 'line_total', 'label' => 'Line Total', 'format' => 'money'],
-            ['label' => 'Profit', 'value' => fn ($row) => ((float) $row->net_base - (float) ($row->invoice_discount_share ?? 0)) - (((float) $row->quantity) * ((float) $row->unit_cost)), 'format' => 'money'],
-            ['label' => 'Margin', 'value' => function ($row) {
+            ['key' => 'unit_price', 'label' => __('Unit Price'), 'format' => 'money'],
+            ['key' => 'discount_amount', 'label' => __('Discount'), 'format' => 'money'],
+            ['key' => 'invoice_discount_share', 'label' => __('Invoice Discount'), 'format' => 'money'],
+            ['key' => 'line_total', 'label' => __('Line Total'), 'format' => 'money'],
+            ['label' => __('Profit'), 'value' => fn ($row) => ((float) $row->net_base - (float) ($row->invoice_discount_share ?? 0)) - (((float) $row->quantity) * ((float) $row->unit_cost)), 'format' => 'money'],
+            ['label' => __('Margin'), 'value' => function ($row) {
                 $netBase = (float) $row->net_base - (float) ($row->invoice_discount_share ?? 0);
                 $profit = $netBase - (((float) $row->quantity) * ((float) $row->unit_cost));
                 return $netBase > 0 ? round(($profit / $netBase) * 100, 2) : 0;
@@ -194,12 +194,17 @@ class ProductSaleReportController extends Controller
         if (!$dateFrom) $dateFrom = now()->startOfYear()->toDateString();
         if (!$dateTo) $dateTo = now()->endOfYear()->toDateString();
 
+        // MySQL-only — SQLite (tests) gets the strftime equivalent.
+        $sqlite = DB::connection()->getDriverName() === 'sqlite';
         switch ($groupBy) {
             case 'daily': $dateFormat = '%Y-%m-%d'; break;
-            case 'weekly': $dateFormat = '%x-W%v'; break;
+            case 'weekly': $dateFormat = $sqlite ? '%Y-W%W' : '%x-W%v'; break;
             case 'yearly': $dateFormat = '%Y'; break;
             default: $dateFormat = '%Y-%m'; break;
         }
+        $periodSql = $sqlite
+            ? "strftime('{$dateFormat}', sales.sale_date)"
+            : "DATE_FORMAT(sales.sale_date, '{$dateFormat}')";
 
         $allPeriods = $this->generatePeriodRange($dateFrom, $dateTo, $groupBy);
 
@@ -207,7 +212,7 @@ class ProductSaleReportController extends Controller
         $itemTrend = SaleItem::query()
             ->whereIn('sale_id', $saleIds)
             ->join('sales', 'sale_items.sale_id', '=', 'sales.id')->whereNull('sales.deleted_at')
-            ->selectRaw("DATE_FORMAT(sales.sale_date, '{$dateFormat}') as period")
+            ->selectRaw("{$periodSql} as period")
             ->selectRaw('SUM(sale_items.net_base - ' . InvoiceDiscount::saleItemShareSql() . ') as net_revenue')
             ->selectRaw('SUM(sale_items.quantity * sale_items.unit_cost) as cogs')
             ->selectRaw('SUM(sale_items.quantity) as qty')
@@ -255,7 +260,8 @@ class ProductSaleReportController extends Controller
                 break;
             case 'weekly':
                 $cursor = $start->copy()->startOfWeek();
-                while ($cursor->lte($end)) { $periods[] = $cursor->format('o-\WW'); $cursor->addWeek(); }
+                $weekFormat = DB::connection()->getDriverName() === 'sqlite' ? 'Y-\WW' : 'o-\WW';
+                while ($cursor->lte($end)) { $periods[] = $cursor->format($weekFormat); $cursor->addWeek(); }
                 break;
             case 'yearly':
                 $cursor = $start->copy()->startOfYear();
@@ -512,6 +518,15 @@ class ProductSaleReportController extends Controller
             });
         }
 
+        // Customer grouping is always the primary ordering — every line of
+        // one customer stays contiguous regardless of the column sort the
+        // user picks (that sort only orders rows within each group).
+        // customer_id breaks ties between same-named customers.
+        $customerDir = $request->input('sort') === 'customer'
+            && strtolower((string) $request->input('dir')) === 'desc' ? 'desc' : 'asc';
+        $query->orderBy(DB::raw("COALESCE(customers.name, 'Walk-in Customer')"), $customerDir)
+            ->orderBy('sales.customer_id', $customerDir);
+
         $this->applySort($query, $request, [
             'invoice_no' => 'sales.invoice_no',
             'sale_date' => 'sales.sale_date',
@@ -548,6 +563,7 @@ class ProductSaleReportController extends Controller
                 'sale_date' => $item->sale?->sale_date,
                 'branch' => $item->sale?->branch?->name,
                 'customer' => $item->sale?->customer?->name ?: 'Walk-in Customer',
+                'customer_id' => $item->sale?->customer_id,
                 'product_name' => $item->product?->name,
                 'sku' => $item->product?->sku,
                 'category' => $item->product?->category?->name,

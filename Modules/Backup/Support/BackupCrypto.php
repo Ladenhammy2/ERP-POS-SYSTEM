@@ -32,7 +32,7 @@ class BackupCrypto
         $hex = (string) config('backup.encryption_key');
         $raw = @hex2bin($hex);
         if ($raw === false || strlen($raw) !== 32) {
-            throw new \RuntimeException('BACKUP_ENCRYPTION_KEY must be 64 hex chars (32 bytes) — generate with: php -r "echo bin2hex(random_bytes(32));"');
+            throw new \RuntimeException(__('BACKUP_ENCRYPTION_KEY must be 64 hex chars (32 bytes) — generate with: php -r "echo bin2hex(random_bytes(32));"'));
         }
 
         return [
@@ -51,7 +51,7 @@ class BackupCrypto
         $in = fopen($src, 'rb');
         $out = fopen($dst, 'wb');
         if (! $in || ! $out) {
-            throw new \RuntimeException('Cannot open backup files for encryption.');
+            throw new \RuntimeException(__('Cannot open backup files for encryption.'));
         }
 
         $mac = hash_init('sha256', HASH_HMAC, $macKey);
@@ -67,7 +67,7 @@ class BackupCrypto
             $cipher = openssl_encrypt($plain, 'aes-256-ctr', $encKey, OPENSSL_RAW_DATA, $iv);
             if ($cipher === false) {
                 fclose($in); fclose($out);
-                throw new \RuntimeException('openssl_encrypt failed during backup encryption.');
+                throw new \RuntimeException(__('openssl_encrypt failed during backup encryption.'));
             }
             $frame = pack('N', strlen($cipher)).$iv.$cipher;
             fwrite($out, $frame);
@@ -91,7 +91,7 @@ class BackupCrypto
         $in = fopen($src, 'rb');
         $out = fopen($dst, 'wb');
         if (! $in || ! $out) {
-            throw new \RuntimeException('Cannot open backup files for decryption.');
+            throw new \RuntimeException(__('Cannot open backup files for decryption.'));
         }
 
         fread($in, strlen(self::MAGIC)); // verified already
@@ -99,19 +99,19 @@ class BackupCrypto
             $head = fread($in, 4);
             if ($head === false || strlen($head) < 4) {
                 fclose($in); fclose($out);
-                throw new \RuntimeException('Truncated encrypted backup.');
+                throw new \RuntimeException(__('Truncated encrypted backup.'));
             }
             $len = unpack('N', $head)[1];
             $iv = fread($in, 16);
             $cipher = self::readFully($in, $len);
             if (strlen($iv) !== 16 || strlen($cipher) !== $len) {
                 fclose($in); fclose($out);
-                throw new \RuntimeException('Truncated encrypted backup frame.');
+                throw new \RuntimeException(__('Truncated encrypted backup frame.'));
             }
             $plain = openssl_decrypt($cipher, 'aes-256-ctr', $encKey, OPENSSL_RAW_DATA, $iv);
             if ($plain === false) {
                 fclose($in); fclose($out);
-                throw new \RuntimeException('openssl_decrypt failed — wrong key or corrupt frame.');
+                throw new \RuntimeException(__('openssl_decrypt failed — wrong key or corrupt frame.'));
             }
             fwrite($out, $plain);
 
@@ -121,7 +121,7 @@ class BackupCrypto
             }
             if ($next === false || $next === '') {
                 fclose($in); fclose($out);
-                throw new \RuntimeException('Encrypted backup missing MAC trailer.');
+                throw new \RuntimeException(__('Encrypted backup missing MAC trailer.'));
             }
             // push the 4 length bytes back for the next frame — they ARE the next len
             fseek($in, -strlen(self::MAC_MAGIC), SEEK_CUR);
@@ -139,7 +139,7 @@ class BackupCrypto
         [, $macKey] = self::keys();
         $size = filesize($src);
         if ($size < strlen(self::MAGIC) + 4 + 16 + strlen(self::MAC_MAGIC) + 32) {
-            throw new \RuntimeException('File too small to be an encrypted backup.');
+            throw new \RuntimeException(__('File too small to be an encrypted backup.'));
         }
 
         $in = fopen($src, 'rb');
@@ -148,7 +148,7 @@ class BackupCrypto
         $magic = fread($in, strlen(self::MAGIC));
         if ($magic !== self::MAGIC) {
             fclose($in);
-            throw new \RuntimeException('Not an encrypted backup (bad magic).');
+            throw new \RuntimeException(__('Not an encrypted backup (bad magic).'));
         }
         hash_update($mac, $magic);
 
@@ -169,7 +169,7 @@ class BackupCrypto
 
         if ($tailMagic !== self::MAC_MAGIC || strlen($tailMac) !== 32
             || ! hash_equals(hash_final($mac, true), $tailMac)) {
-            throw new \RuntimeException('Encrypted backup failed integrity check (HMAC mismatch) — file tampered or truncated.');
+            throw new \RuntimeException(__('Encrypted backup failed integrity check (HMAC mismatch) — file tampered or truncated.'));
         }
     }
 

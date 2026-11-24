@@ -3,8 +3,12 @@ import axios from 'axios';
 import ClockWidget from './MyClockWidget';
 import { useToast } from '../../components/shared/ToastProvider';
 import { useDateFormatter } from '../../components/shared/useDateFormatter';
+import { useT } from '../../components/shared';
+
+const STATUS_LABELS = { PRESENT: 'Present', LATE: 'Late', ABSENT: 'Absent', ON_LEAVE: 'On Leave' };
 
 export default function MyAttendance() {
+    const t = useT();
     const { formatDate, formatTime } = useDateFormatter();
     const [history, setHistory] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -15,7 +19,7 @@ export default function MyAttendance() {
             const res = await axios.get('api/self/attendance/history');
             setHistory(res.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load attendance history');
+            toast.error(err.response?.data?.message || t('Failed to load attendance history'));
         } finally {
             setLoading(false);
         }
@@ -33,21 +37,21 @@ export default function MyAttendance() {
                 </div>
                 <div className="lg:col-span-2">
                     <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                        <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Recent Attendance</h3>
+                        <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Recent Attendance')}</h3>
                         {loading ? (
-                            <p className="text-gray-400 dark:text-slate-500 text-sm">Loading...</p>
+                            <p className="text-gray-400 dark:text-slate-500 text-sm">{t('Loading...')}</p>
                         ) : history.length === 0 ? (
-                            <p className="text-gray-400 dark:text-slate-500 text-sm">No attendance records yet.</p>
+                            <p className="text-gray-400 dark:text-slate-500 text-sm">{t('No attendance records yet.')}</p>
                         ) : (
                             <div className="overflow-x-auto">
                                 <table className="w-full text-sm">
                                     <thead>
                                         <tr className="text-left text-gray-400 dark:text-slate-500 border-b border-gray-100 dark:border-slate-800">
-                                            <th className="pb-2 font-medium">Date</th>
-                                            <th className="pb-2 font-medium">Status</th>
-                                            <th className="pb-2 font-medium">In</th>
-                                            <th className="pb-2 font-medium">Out</th>
-                                            <th className="pb-2 font-medium">Worked</th>
+                                            <th className="pb-2 font-medium">{t('Date')}</th>
+                                            <th className="pb-2 font-medium">{t('Status')}</th>
+                                            <th className="pb-2 font-medium">{t('In')}</th>
+                                            <th className="pb-2 font-medium">{t('Out')}</th>
+                                            <th className="pb-2 font-medium">{t('Worked')}</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
@@ -62,7 +66,7 @@ export default function MyAttendance() {
                                                         record.status === 'ON_LEAVE' ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400' :
                                                         'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
                                                     }`}>
-                                                        {record.status?.replace('_', ' ')}
+                                                        {t(STATUS_LABELS[record.status] || record.status?.replace('_', ' '))}
                                                     </span>
                                                 </td>
                                                 <td className="py-2.5 text-gray-500 dark:text-slate-400">

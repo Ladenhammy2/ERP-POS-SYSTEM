@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import Button from '../../../components/shared/Button';
-import { FormSection, FormLabel } from '../../../components/shared';
+import { FormSection, FormLabel, useT } from '../../../components/shared';
 
 export default function BranchForm({ branch, onSubmit, onCancel, loading }) {
+    const t = useT();
     const [form, setForm] = useState({
         name: branch?.name || '',
         code: branch?.code || '',
@@ -32,68 +33,68 @@ export default function BranchForm({ branch, onSubmit, onCancel, loading }) {
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
-            <FormSection title="Branch Information">
+            <FormSection title={t('Branch Information')}>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <FormLabel required>Name</FormLabel>
+                        <FormLabel required>{t('Name')}</FormLabel>
                         <input
                             type="text"
                             value={form.name}
                             onChange={(e) => handleChange('name', e.target.value)}
                             className={inputClass}
-                            placeholder="e.g. Downtown Store"
+                            placeholder={t('e.g. Downtown Store')}
                             required
                         />
                     </div>
                     <div>
-                        <FormLabel>Branch Code</FormLabel>
+                        <FormLabel>{t('Branch Code')}</FormLabel>
                         <input
                             type="text"
                             value={form.code}
                             onChange={(e) => handleChange('code', e.target.value)}
                             className={inputClass}
-                            placeholder="e.g. BR-001"
+                            placeholder={t('e.g. BR-001')}
                         />
                     </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <FormLabel>Email</FormLabel>
+                        <FormLabel>{t('Email')}</FormLabel>
                         <input
                             type="email"
                             value={form.email}
                             onChange={(e) => handleChange('email', e.target.value)}
                             className={inputClass}
-                            placeholder="branch@example.com"
+                            placeholder={t('branch@example.com')}
                         />
                     </div>
                     <div>
-                        <FormLabel>Phone</FormLabel>
+                        <FormLabel>{t('Phone')}</FormLabel>
                         <input
                             type="text"
                             value={form.phone}
                             onChange={(e) => handleChange('phone', e.target.value)}
                             className={inputClass}
-                            placeholder="+1234567890"
+                            placeholder={t('+1234567890')}
                         />
                     </div>
                 </div>
             </FormSection>
 
-            <FormSection title="Address">
+            <FormSection title={t('Address')}>
                 <div>
-                    <FormLabel>Street Address</FormLabel>
+                    <FormLabel>{t('Street Address')}</FormLabel>
                     <textarea
                         value={form.address}
                         onChange={(e) => handleChange('address', e.target.value)}
                         className={inputClass}
                         rows={2}
-                        placeholder="123 Main Street"
+                        placeholder={t('123 Main Street')}
                     />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
-                        <FormLabel>City</FormLabel>
+                        <FormLabel>{t('City')}</FormLabel>
                         <input
                             type="text"
                             value={form.city}
@@ -102,7 +103,7 @@ export default function BranchForm({ branch, onSubmit, onCancel, loading }) {
                         />
                     </div>
                     <div>
-                        <FormLabel>State / Province</FormLabel>
+                        <FormLabel>{t('State / Province')}</FormLabel>
                         <input
                             type="text"
                             value={form.state}
@@ -111,7 +112,7 @@ export default function BranchForm({ branch, onSubmit, onCancel, loading }) {
                         />
                     </div>
                     <div>
-                        <FormLabel>Postal Code</FormLabel>
+                        <FormLabel>{t('Postal Code')}</FormLabel>
                         <input
                             type="text"
                             value={form.postal_code}
@@ -121,7 +122,7 @@ export default function BranchForm({ branch, onSubmit, onCancel, loading }) {
                     </div>
                 </div>
                 <div>
-                    <FormLabel>Country</FormLabel>
+                    <FormLabel>{t('Country')}</FormLabel>
                     <input
                         type="text"
                         value={form.country}
@@ -131,7 +132,7 @@ export default function BranchForm({ branch, onSubmit, onCancel, loading }) {
                 </div>
             </FormSection>
 
-            <FormSection title="Settings">
+            <FormSection title={t('Settings')}>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="flex items-center gap-3">
                         <input
@@ -142,7 +143,7 @@ export default function BranchForm({ branch, onSubmit, onCancel, loading }) {
                             className="w-4 h-4 rounded border-gray-300 dark:border-slate-600 text-[#00b4a0] focus:ring-[#00b4a0]"
                         />
                         <label htmlFor="is_head_office" className={labelClass}>
-                            Head Office
+                            {t('Head Office')}
                         </label>
                     </div>
                     <div className="flex items-center gap-3">
@@ -154,28 +155,28 @@ export default function BranchForm({ branch, onSubmit, onCancel, loading }) {
                             className="w-4 h-4 rounded border-gray-300 dark:border-slate-600 text-[#00b4a0] focus:ring-[#00b4a0]"
                         />
                         <label htmlFor="is_active" className={labelClass}>
-                            Active
+                            {t('Active')}
                         </label>
                     </div>
                 </div>
                 <div>
-                    <FormLabel>Description</FormLabel>
+                    <FormLabel>{t('Description')}</FormLabel>
                     <textarea
                         value={form.description}
                         onChange={(e) => handleChange('description', e.target.value)}
                         className={inputClass}
                         rows={3}
-                        placeholder="Optional notes about this branch"
+                        placeholder={t('Optional notes about this branch')}
                     />
                 </div>
             </FormSection>
 
             <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 pt-4 border-t border-gray-200 dark:border-slate-700">
                 <Button type="button" variant="danger_outline" onClick={onCancel} disabled={loading}>
-                    Cancel
+                    {t('Cancel')}
                 </Button>
                 <Button type="submit" variant="primary" disabled={loading}>
-                    {loading ? 'Saving...' : branch ? 'Update Branch' : 'Create Branch'}
+                    {loading ? t('Saving...') : branch ? t('Update Branch') : t('Create Branch')}
                 </Button>
             </div>
         </form>

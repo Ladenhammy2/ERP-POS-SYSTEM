@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import DataTable from '../../../../components/shared/DataTable';
 import DeleteConfirmation from '../../../../components/shared/DeleteConfirmation';
 import Button from '../../../../components/shared/Button';
+import { useT } from '../../../../components/shared';
 import { Pencil, Trash2, Plus } from 'lucide-react';
 
 export default function LeaveTypeTable({ table, onEdit, onDelete, onAdd, permissions = [] }) {
+    const t = useT();
     const [deleting, setDeleting] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
 
@@ -22,13 +24,13 @@ export default function LeaveTypeTable({ table, onEdit, onDelete, onAdd, permiss
 
     const rowActions = [
         {
-            label: 'Edit',
+            label: t('Edit'),
             icon: Pencil,
             show: permissions.includes('leave.edit'),
             onClick: (row) => onEdit?.(row),
         },
         {
-            label: 'Delete',
+            label: t('Delete'),
             icon: Trash2,
             danger: true,
             show: (row) => permissions.includes('leave.delete') && !(row.leave_requests_count > 0),
@@ -38,11 +40,11 @@ export default function LeaveTypeTable({ table, onEdit, onDelete, onAdd, permiss
     ];
 
     const columns = [
-        { key: 'name', label: 'Name', sortable: true },
-        { key: 'code', label: 'Code', sortable: true },
+        { key: 'name', label: t('Name'), sortable: true },
+        { key: 'code', label: t('Code'), sortable: true },
         {
             key: 'default_days',
-            label: 'Default Days',
+            label: t('Default Days'),
             sortable: true,
             render: (row) => (
                 <span className="text-sm font-medium text-gray-700 dark:text-slate-300">
@@ -52,7 +54,7 @@ export default function LeaveTypeTable({ table, onEdit, onDelete, onAdd, permiss
         },
         {
             key: 'is_paid',
-            label: 'Paid',
+            label: t('Paid'),
             sortable: false,
             render: (row) => (
                 <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
@@ -60,13 +62,13 @@ export default function LeaveTypeTable({ table, onEdit, onDelete, onAdd, permiss
                         ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
                         : 'bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300'
                 }`}>
-                    {row.is_paid ? 'Yes' : 'No'}
+                    {row.is_paid ? t('Yes') : t('No')}
                 </span>
             ),
         },
         {
             key: 'is_carry_forward',
-            label: 'Carry Forward',
+            label: t('Carry Forward'),
             sortable: false,
             render: (row) => (
                 <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
@@ -74,13 +76,13 @@ export default function LeaveTypeTable({ table, onEdit, onDelete, onAdd, permiss
                         ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
                         : 'bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300'
                 }`}>
-                    {row.is_carry_forward ? 'Yes' : 'No'}
+                    {row.is_carry_forward ? t('Yes') : t('No')}
                 </span>
             ),
         },
         {
             key: 'leave_requests_count',
-            label: 'Requests',
+            label: t('Requests'),
             sortable: true,
             render: (row) => (
                 <span className="text-sm text-gray-600 dark:text-slate-400">
@@ -90,7 +92,7 @@ export default function LeaveTypeTable({ table, onEdit, onDelete, onAdd, permiss
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => (
                 <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
@@ -98,13 +100,13 @@ export default function LeaveTypeTable({ table, onEdit, onDelete, onAdd, permiss
                         ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
                         : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
                 }`}>
-                    {row.status}
+                    {t(row.status)}
                 </span>
             ),
         },
         {
             key: 'actions',
-            label: 'Actions',
+            label: t('Actions'),
             sortable: false,
             render: (row) => <DataTable.ActionMenu actions={rowActions} row={row} />,
         },
@@ -113,7 +115,7 @@ export default function LeaveTypeTable({ table, onEdit, onDelete, onAdd, permiss
     return (
         <>
             <DataTable
-                title="Leave Types"
+                title={t('Leave Types')}
                 columns={columns}
                 {...table.tableProps}
                 searchable={true}
@@ -121,40 +123,40 @@ export default function LeaveTypeTable({ table, onEdit, onDelete, onAdd, permiss
                 filters={[
                     {
                         key: 'status',
-                        label: 'Status',
+                        label: t('Status'),
                         options: [
-                            { label: 'Active', value: 'active' },
-                            { label: 'Inactive', value: 'inactive' },
+                            { label: t('Active'), value: 'active' },
+                            { label: t('Inactive'), value: 'inactive' },
                         ],
                     },
                     {
                         key: 'is_paid',
-                        label: 'Paid',
+                        label: t('Paid'),
                         options: [
-                            { label: 'Paid', value: '1' },
-                            { label: 'Unpaid', value: '0' },
+                            { label: t('Paid'), value: '1' },
+                            { label: t('Unpaid'), value: '0' },
                         ],
                     },
                     {
                         key: 'is_carry_forward',
-                        label: 'Carry Forward',
+                        label: t('Carry Forward'),
                         options: [
-                            { label: 'Allowed', value: '1' },
-                            { label: 'Not Allowed', value: '0' },
+                            { label: t('Allowed'), value: '1' },
+                            { label: t('Not Allowed'), value: '0' },
                         ],
                     },
                 ]}
                 actions={
                     permissions.includes('leave.create') && (
-                        <Button onClick={onAdd} icon={Plus} variant="primary">Add Leave Type</Button>
+                        <Button onClick={onAdd} icon={Plus} variant="primary">{t('Add Leave Type')}</Button>
                     )
                 }
             />
             {!!itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title={`Delete ${itemToDelete.name}?`}
-                    message="Are you sure you want to delete this leave type? Related balances will also be removed."
+                    title={t('Delete {name}?', { name: itemToDelete.name })}
+                    message={t('Are you sure you want to delete this leave type? Related balances will also be removed.')}
                     onConfirm={handleConfirmDelete}
                     onCancel={closeConfirm}
                     loading={deleting === itemToDelete?.id}

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import DataTable from '../../../../components/shared/DataTable';
 import DeleteConfirmation from '../../../../components/shared/DeleteConfirmation';
 import Button from '../../../../components/shared/Button';
-import { useCurrencyFormatter, EMPLOYEE_FILTER } from '../../../../components/shared';
+import { useCurrencyFormatter, EMPLOYEE_FILTER, useT } from '../../../../components/shared';
 import { Pencil, Trash2, Plus, Eye, Check, DollarSign, Printer, Ban } from 'lucide-react';
 
 const statusColors = {
@@ -17,6 +17,7 @@ export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, o
     const [itemToDelete, setItemToDelete] = useState(null);
     const [itemToCancel, setItemToCancel] = useState(null);
     const [cancelling, setCancelling] = useState(null);
+    const t = useT();
     const { toFixed } = useCurrencyFormatter();
 
     const requestDelete = (item) => setItemToDelete(item);
@@ -40,9 +41,9 @@ export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, o
     };
 
     const cancelMessage = (row) => {
-        if (row.status === 'paid') return 'Cancelling a paid payslip voids the payment and accrual journals. Continue?';
-        if (row.status === 'approved') return 'Cancelling an approved payslip voids the accrual journal. Continue?';
-        return 'Cancel this draft payslip?';
+        if (row.status === 'paid') return t('Cancelling a paid payslip voids the payment and accrual journals. Continue?');
+        if (row.status === 'approved') return t('Cancelling an approved payslip voids the accrual journal. Continue?');
+        return t('Cancel this draft payslip?');
     };
 
     const handlePrint = (row) => {
@@ -51,46 +52,46 @@ export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, o
 
     const rowActions = [
         {
-            label: 'View',
+            label: t('View'),
             icon: Eye,
             onClick: (row) => onView?.(row),
         },
         {
-            label: 'Print',
+            label: t('Print'),
             icon: Printer,
             variant: 'info',
             show: permissions.includes('payslip.print'),
             onClick: (row) => handlePrint(row),
         },
         {
-            label: 'Edit',
+            label: t('Edit'),
             icon: Pencil,
             show: (row) => permissions.includes('payslip.edit') && row.status === 'draft',
             onClick: (row) => onEdit?.(row),
         },
         {
-            label: 'Approve',
+            label: t('Approve'),
             icon: Check,
             variant: 'info',
             show: (row) => permissions.includes('payslip.approve') && row.status === 'draft',
             onClick: (row) => onApprove?.(row),
         },
         {
-            label: 'Mark Paid',
+            label: t('Mark Paid'),
             icon: DollarSign,
             variant: 'success',
             show: (row) => permissions.includes('payslip.pay') && row.status === 'approved',
             onClick: (row) => onMarkPaid?.(row),
         },
         {
-            label: 'Cancel',
+            label: t('Cancel'),
             icon: Ban,
             danger: true,
             show: (row) => permissions.includes('payslip.cancel') && row.status !== 'cancelled',
             onClick: (row) => setItemToCancel(row),
         },
         {
-            label: 'Delete',
+            label: t('Delete'),
             icon: Trash2,
             danger: true,
             show: (row) => permissions.includes('payslip.delete') && row.status !== 'paid',
@@ -100,22 +101,22 @@ export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, o
     ];
 
     const columns = [
-        { key: 'payslip_number', label: 'Payslip #', sortable: true, isTitle: true },
+        { key: 'payslip_number', label: t('Payslip #'), sortable: true, isTitle: true },
         {
             key: 'employee',
-            label: 'Employee',
+            label: t('Employee'),
             sortable: true,
             render: (row) => row.employee ? `${row.employee.first_name} ${row.employee.last_name}` : '-',
         },
         {
             key: 'payroll_period',
-            label: 'Period',
+            label: t('Period'),
             sortable: false,
             render: (row) => row.payroll_period?.name || '-',
         },
         {
             key: 'gross_pay',
-            label: 'Gross',
+            label: t('Gross'),
             sortable: true,
             render: (row) => {
                 const cur1 = row.currency_code;
@@ -133,7 +134,7 @@ export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, o
         },
         {
             key: 'total_allowances',
-            label: 'Allowances',
+            label: t('Allowances'),
             sortable: false,
             render: (row) => {
                 const cur1 = row.currency_code;
@@ -151,7 +152,7 @@ export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, o
         },
         {
             key: 'total_deductions',
-            label: 'Deductions',
+            label: t('Deductions'),
             sortable: false,
             render: (row) => {
                 const cur1 = row.currency_code;
@@ -169,7 +170,7 @@ export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, o
         },
         {
             key: 'net_pay',
-            label: 'Net Pay',
+            label: t('Net Pay'),
             sortable: true,
             render: (row) => {
                 const cur1 = row.currency_code;
@@ -191,17 +192,17 @@ export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, o
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => (
                 <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${statusColors[row.status] || statusColors.draft}`}>
-                    {row.status}
+                    {t(row.status)}
                 </span>
             ),
         },
         {
             key: 'actions',
-            label: 'Actions',
+            label: t('Actions'),
             sortable: false,
             render: (row) => <DataTable.ActionMenu actions={rowActions} row={row} />,
         },
@@ -211,17 +212,17 @@ export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, o
         EMPLOYEE_FILTER,
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             options: [
-                { value: 'draft', label: 'Draft' },
-                { value: 'approved', label: 'Approved' },
-                { value: 'paid', label: 'Paid' },
-                { value: 'cancelled', label: 'Cancelled' },
+                { value: 'draft', label: t('Draft') },
+                { value: 'approved', label: t('Approved') },
+                { value: 'paid', label: t('Paid') },
+                { value: 'cancelled', label: t('Cancelled') },
             ],
         },
         {
             key: 'payroll_period_id',
-            label: 'Payroll Period',
+            label: t('Payroll Period'),
             asyncOptions: {
                 endpoint: 'api/payroll-periods/search',
                 valueKey: 'id',
@@ -235,7 +236,7 @@ export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, o
         },
         {
             key: 'currency_code',
-            label: 'Currency',
+            label: t('Currency'),
             options: ['USD', 'EUR', 'GBP', 'KES', 'UGX', 'TZS', 'ZMW'].map((c) => ({ value: c, label: c })),
         },
     ];
@@ -243,7 +244,7 @@ export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, o
     return (
         <>
             <DataTable
-                title="Payslips"
+                title={t('Payslips')}
                 columns={columns}
                 {...table.tableProps}
                 searchable
@@ -253,7 +254,7 @@ export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, o
                 actions={
                     permissions.includes('payslip.create') && (
                         <Button onClick={onAdd} icon={Plus} variant="primary">
-                            Add Payslip
+                            {t('Add Payslip')}
                         </Button>
                     )
                 }
@@ -261,8 +262,8 @@ export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, o
             {!!itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title={`Delete ${itemToDelete.payslip_number}?`}
-                    message="Are you sure you want to delete this payslip? This action cannot be undone."
+                    title={t('Delete {name}?', { name: itemToDelete.payslip_number })}
+                    message={t('Are you sure you want to delete this payslip? This action cannot be undone.')}
                     onConfirm={handleConfirmDelete}
                     onCancel={closeConfirm}
                     loading={deleting === itemToDelete?.id}
@@ -271,7 +272,7 @@ export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, o
             {!!itemToCancel && (
                 <DeleteConfirmation
                     isOpen={!!itemToCancel}
-                    title={`Cancel ${itemToCancel.payslip_number}?`}
+                    title={t('Cancel {name}?', { name: itemToCancel.payslip_number })}
                     message={cancelMessage(itemToCancel)}
                     onConfirm={handleConfirmCancel}
                     onCancel={() => setItemToCancel(null)}

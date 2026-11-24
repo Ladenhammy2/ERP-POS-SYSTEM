@@ -27,14 +27,14 @@ class AssetController extends Controller
     protected function indexExportColumns(): array
     {
         return [
-            ['key' => 'asset_code', 'label' => 'Code'],
-            ['key' => 'name', 'label' => 'Asset'],
-            ['key' => 'category.name', 'label' => 'Category'],
-            ['key' => 'branch.name', 'label' => 'Branch'],
-            ['key' => 'quantity', 'label' => 'Qty'],
-            ['key' => 'purchase_price', 'label' => 'Price', 'format' => 'money'],
-            ['key' => 'warranty_expiry_date', 'label' => 'Warranty', 'format' => 'date'],
-            ['key' => 'status', 'label' => 'Status'],
+            ['key' => 'asset_code', 'label' => __('Code')],
+            ['key' => 'name', 'label' => __('Asset')],
+            ['key' => 'category.name', 'label' => __('Category')],
+            ['key' => 'branch.name', 'label' => __('Branch')],
+            ['key' => 'quantity', 'label' => __('Qty')],
+            ['key' => 'purchase_price', 'label' => __('Price'), 'format' => 'money'],
+            ['key' => 'warranty_expiry_date', 'label' => __('Warranty'), 'format' => 'date'],
+            ['key' => 'status', 'label' => __('Status')],
         ];
     }
 
@@ -167,7 +167,7 @@ class AssetController extends Controller
 
         $this->audit('created', "Created asset {$asset->asset_code} — {$asset->name}", $asset->id);
 
-        return response()->json(['message' => 'Asset created.', 'data' => $asset->load(['category:id,name', 'branch:id,name'])], 201);
+        return response()->json(['message' => __('Asset created.'), 'data' => $asset->load(['category:id,name', 'branch:id,name'])], 201);
     }
 
     public function update(Request $request, Asset $asset): JsonResponse
@@ -206,7 +206,7 @@ class AssetController extends Controller
 
         $this->audit('updated', "Updated asset {$asset->asset_code} — {$asset->name}", $asset->id);
 
-        return response()->json(['message' => 'Asset updated.', 'data' => $asset->load(['category:id,name', 'branch:id,name'])]);
+        return response()->json(['message' => __('Asset updated.'), 'data' => $asset->load(['category:id,name', 'branch:id,name'])]);
     }
 
     public function destroy(Asset $asset): JsonResponse
@@ -214,7 +214,7 @@ class AssetController extends Controller
         \App\Support\BranchScope::assertWritable($asset->branch_id);
 
         if ($asset->status !== Asset::STATUS_UNALLOCATED) {
-            return response()->json(['message' => 'Only unallocated assets can be deleted. Revoke allocations or complete maintenance first.'], 422);
+            return response()->json(['message' => __('Only unallocated assets can be deleted. Revoke allocations or complete maintenance first.')], 422);
         }
 
         if ($asset->image) {
@@ -224,7 +224,7 @@ class AssetController extends Controller
         $this->audit('deleted', "Deleted asset {$asset->asset_code} — {$asset->name}", $asset->id);
         $asset->delete();
 
-        return response()->json(['message' => 'Asset deleted.']);
+        return response()->json(['message' => __('Asset deleted.')]);
     }
 
     public function image(Asset $asset)
@@ -263,7 +263,7 @@ class AssetController extends Controller
 
         $this->audit('created', "Allocated asset {$asset->asset_code} ({$allocation->allocation_code})", $asset->id);
 
-        return response()->json(['message' => 'Asset allocated.', 'data' => $allocation->load('receiver:id,name')], 201);
+        return response()->json(['message' => __('Asset allocated.'), 'data' => $allocation->load('receiver:id,name')], 201);
     }
 
     public function sendToMaintenance(Request $request, Asset $asset): JsonResponse
@@ -284,7 +284,7 @@ class AssetController extends Controller
 
         $this->audit('created', "Sent asset {$asset->asset_code} to maintenance ({$maintenance->maintenance_code})", $asset->id);
 
-        return response()->json(['message' => 'Asset sent to maintenance.', 'data' => $maintenance], 201);
+        return response()->json(['message' => __('Asset sent to maintenance.'), 'data' => $maintenance], 201);
     }
 
     private function audit(string $action, string $description, ?int $subjectId = null): void

@@ -117,7 +117,7 @@ class SendController extends Controller
         );
 
         return empty($logIds)
-            ? response()->json(['message' => 'Nothing to send — no recipients for the chosen channels.'], 422)
+            ? response()->json(['message' => __('Nothing to send — no recipients for the chosen channels.')], 422)
             : response()->json(['message' => count($logIds).' notification(s) queued.', 'log_ids' => $logIds]);
     }
 
@@ -136,22 +136,22 @@ class SendController extends Controller
         $recipient = $preview['recipient'] ?? [];
 
         if (! empty($validated['email']) && $validated['email'] !== ($recipient['email'] ?? null)) {
-            abort(403, 'Changing the recipient requires the notifications.override permission.');
+            abort(403, __('Changing the recipient requires the notifications.override permission.'));
         }
         if (! empty($validated['phone']) && $validated['phone'] !== ($recipient['phone'] ?? null)) {
-            abort(403, 'Changing the recipient requires the notifications.override permission.');
+            abort(403, __('Changing the recipient requires the notifications.override permission.'));
         }
         if (! empty($validated['user_ids'])) {
-            abort(403, 'Choosing in-app recipients requires the notifications.override permission.');
+            abort(403, __('Choosing in-app recipients requires the notifications.override permission.'));
         }
         if (! empty($validated['subject'])
             && $validated['subject'] !== ($preview['bodies']['email']['subject'] ?? '')
             && $validated['subject'] !== ($preview['bodies']['in_app']['subject'] ?? '')) {
-            abort(403, 'Changing the subject requires the notifications.override permission.');
+            abort(403, __('Changing the subject requires the notifications.override permission.'));
         }
         foreach (($validated['bodies'] ?? []) as $channel => $body) {
             if ($body !== null && $body !== '' && $body !== ($preview['bodies'][$channel]['body'] ?? null)) {
-                abort(403, 'Editing the message body requires the notifications.override permission.');
+                abort(403, __('Editing the message body requires the notifications.override permission.'));
             }
         }
     }
@@ -166,7 +166,7 @@ class SendController extends Controller
 
         if (RateLimiter::tooManyAttempts($key, $maxAttempts)) {
             return response()->json([
-                'message' => 'Too many requests — please wait before sending again.',
+                'message' => __('Too many requests — please wait before sending again.'),
                 'retry_after' => RateLimiter::availableIn($key),
             ], 429);
         }
@@ -176,7 +176,7 @@ class SendController extends Controller
         if ($bucket === 'send') {
             $coKey = 'ntf:send:co:' . BranchScope::companyId();
             if (RateLimiter::tooManyAttempts($coKey, 500)) {
-                return response()->json(['message' => 'Daily notification limit reached for this company.'], 429);
+                return response()->json(['message' => __('Daily notification limit reached for this company.')], 429);
             }
             RateLimiter::hit($coKey, 86400);
         }

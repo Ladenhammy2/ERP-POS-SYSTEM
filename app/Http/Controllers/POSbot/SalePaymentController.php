@@ -73,14 +73,14 @@ class SalePaymentController extends Controller
             && (int) $validated['collected_by'] !== (int) Auth::id()
             && ! Auth::user()->hasPermission('sales.manage')) {
             return response()->json([
-                'message' => 'Attributing a payment to another collector requires the sales.manage permission.',
+                'message' => __('Attributing a payment to another collector requires the sales.manage permission.'),
             ], 403);
         }
 
         // Store credit is held per customer — a walk-in has none to spend.
         if ($validated['payment_method'] === 'STORE_CREDIT' && ! $sale->customer_id) {
             return response()->json([
-                'message' => 'Store credit payments require a named customer on the sale.',
+                'message' => __('Store credit payments require a named customer on the sale.'),
             ], 422);
         }
 
@@ -97,7 +97,7 @@ class SalePaymentController extends Controller
 
         if ($balanceDue <= 0) {
             return response()->json([
-                'message' => 'This sale is already fully paid.',
+                'message' => __('This sale is already fully paid.'),
             ], 422);
         }
 
@@ -110,7 +110,7 @@ class SalePaymentController extends Controller
 
         if (!$isCash && $amount > $balanceDue + 0.01) {
             return response()->json([
-                'message' => "Payment amount ({$amount}) exceeds remaining balance due ({$balanceDue}). Overpayment is only allowed for cash payments.",
+                'message' => __('Payment amount (:p1) exceeds remaining balance due (:p2). Overpayment is only allowed for cash payments.', ['p1' => $amount, 'p2' => $balanceDue]),
             ], 422);
         }
 
@@ -198,14 +198,14 @@ class SalePaymentController extends Controller
     {
         if ($payment->payment_method === 'STORE_CREDIT') {
             return response()->json([
-                'message' => 'Store credit payments cannot be edited — delete it to restore the credit, or void the owning document.',
+                'message' => __('Store credit payments cannot be edited — delete it to restore the credit, or void the owning document.'),
                 'deposit_application' => true,
             ], 422);
         }
 
         return $payment->payment_method === 'DEPOSIT'
             ? response()->json([
-                'message' => 'This payment applies a customer deposit and is managed by its source document — void that document to reverse it.',
+                'message' => __('This payment applies a customer deposit and is managed by its source document — void that document to reverse it.'),
                 'deposit_application' => true,
             ], 422)
             : null;
@@ -214,7 +214,7 @@ class SalePaymentController extends Controller
     private function storeResponse(SalePayment $payment, Sale $sale, bool $replayed): JsonResponse
     {
         return response()->json([
-            'message' => 'Payment recorded successfully.',
+            'message' => __('Payment recorded successfully.'),
             'replayed' => $replayed,
             'data' => $payment,
             'summary' => [
@@ -230,7 +230,7 @@ class SalePaymentController extends Controller
     public function update(Request $request, Sale $sale, SalePayment $payment): JsonResponse
     {
         if ((int) $payment->sale_id !== (int) $sale->id) {
-            return response()->json(['message' => 'Payment does not belong to this sale.'], 404);
+            return response()->json(['message' => __('Payment does not belong to this sale.')], 404);
         }
         if ($deny = $this->denyDepositApplication($payment)) {
             return $deny;
@@ -250,7 +250,7 @@ class SalePaymentController extends Controller
             && (int) $validated['collected_by'] !== (int) Auth::id()
             && ! Auth::user()->hasPermission('sales.manage')) {
             return response()->json([
-                'message' => 'Attributing a payment to another collector requires the sales.manage permission.',
+                'message' => __('Attributing a payment to another collector requires the sales.manage permission.'),
             ], 403);
         }
 
@@ -266,7 +266,7 @@ class SalePaymentController extends Controller
         if ($projectedTotalPaid > $effectiveTotal + 0.01) {
             $remaining = $effectiveTotal - $otherPaymentsTotal;
             return response()->json([
-                'message' => "Payment amount ({$newAmount}) exceeds remaining balance due ({$remaining}).",
+                'message' => __('Payment amount (:p1) exceeds remaining balance due (:p2).', ['p1' => $newAmount, 'p2' => $remaining]),
             ], 422);
         }
 
@@ -318,7 +318,7 @@ class SalePaymentController extends Controller
         $payment->load(['creator:id,name', 'collector:id,name']);
 
         return response()->json([
-            'message' => 'Payment updated successfully.',
+            'message' => __('Payment updated successfully.'),
             'data' => $payment,
             'summary' => [
                 'grand_total' => (float) $sale->grand_total,
@@ -332,7 +332,7 @@ class SalePaymentController extends Controller
     public function destroy(Sale $sale, SalePayment $payment): JsonResponse
     {
         if ((int) $payment->sale_id !== (int) $sale->id) {
-            return response()->json(['message' => 'Payment does not belong to this sale.'], 404);
+            return response()->json(['message' => __('Payment does not belong to this sale.')], 404);
         }
         // STORE_CREDIT payments CAN be deleted — the credit is restored
         // below. DEPOSIT payments stay locked to their source document.
@@ -381,7 +381,7 @@ class SalePaymentController extends Controller
         });
 
         return response()->json([
-            'message' => 'Payment deleted successfully.',
+            'message' => __('Payment deleted successfully.'),
             'summary' => [
                 'grand_total' => (float) $sale->grand_total,
                 'amount_paid' => (float) $sale->amount_paid,
@@ -394,7 +394,7 @@ class SalePaymentController extends Controller
     public function pdf(Sale $sale, SalePayment $payment)
     {
         if ((int) $payment->sale_id !== (int) $sale->id) {
-            return response()->json(['message' => 'Payment does not belong to this sale.'], 404);
+            return response()->json(['message' => __('Payment does not belong to this sale.')], 404);
         }
 
         $payment->loadMissing([

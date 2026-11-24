@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { KpiCard, useToast, fetchAllPages, useLiveRefresh } from '@shared';
+import { KpiCard, useToast, fetchAllPages, useLiveRefresh, useT } from '@shared';
 import { canImplied } from '../permissions';
 import { Users, UserCheck, CalendarClock, AlertTriangle, FileText, RefreshCw, Loader2, TrendingUp } from 'lucide-react';
 
 export default function CrmDashboardPage({ onOpenContact, permissions = [] }) {
     const toast = useToast();
+    const t = useT();
     // Stage moves PUT the contact — requires crm.leads.manage server-side.
     const canMove = canImplied(permissions, 'crm.leads.manage');
     const [stats, setStats] = useState(null);
@@ -23,7 +24,7 @@ export default function CrmDashboardPage({ onOpenContact, permissions = [] }) {
             setStats(dashRes.data.data);
             setLeads(leadsRes);
         } catch (e) {
-            if (!silent) toast.error('Failed to load CRM dashboard');
+            if (!silent) toast.error(t('Failed to load CRM dashboard'));
         } finally {
             if (!silent) setLoading(false);
         }
@@ -37,10 +38,10 @@ export default function CrmDashboardPage({ onOpenContact, permissions = [] }) {
         setMoving(lead.id);
         try {
             await axios.put(`crm/api/contacts/${lead.id}`, { life_stage_id: Number(stageId) });
-            toast.success(`Moved ${displayName(lead)} stage`);
+            toast.success(t('Moved {name} stage', { name: displayName(lead) }));
             load();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Failed to move lead');
+            toast.error(e.response?.data?.message || t('Failed to move lead'));
         } finally {
             setMoving(null);
         }
@@ -60,17 +61,17 @@ export default function CrmDashboardPage({ onOpenContact, permissions = [] }) {
     return (
         <div className="space-y-4">
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-                <KpiCard title="Open Leads" value={totals.leads ?? 0} icon={Users} color="blue" />
-                <KpiCard title="Customers" value={totals.customers ?? 0} icon={UserCheck} color="green" />
-                <KpiCard title="Converted (Month)" value={totals.converted_this_month ?? 0} icon={TrendingUp} color="purple" />
-                <KpiCard title="Follow-ups Due" value={totals.followups_today ?? 0} icon={CalendarClock} color="amber" />
-                <KpiCard title="Overdue" value={totals.followups_overdue ?? 0} icon={AlertTriangle} color="red" />
-                <KpiCard title="Open Proposals" value={totals.proposals_open ?? 0} icon={FileText} color="gray" />
+                <KpiCard title={t('Open Leads')} value={totals.leads ?? 0} icon={Users} color="blue" />
+                <KpiCard title={t('Customers')} value={totals.customers ?? 0} icon={UserCheck} color="green" />
+                <KpiCard title={t('Converted (Month)')} value={totals.converted_this_month ?? 0} icon={TrendingUp} color="purple" />
+                <KpiCard title={t('Follow-ups Due')} value={totals.followups_today ?? 0} icon={CalendarClock} color="amber" />
+                <KpiCard title={t('Overdue')} value={totals.followups_overdue ?? 0} icon={AlertTriangle} color="red" />
+                <KpiCard title={t('Open Proposals')} value={totals.proposals_open ?? 0} icon={FileText} color="gray" />
             </div>
 
             <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wide">Pipeline</h2>
-                <button onClick={load} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300" title="Refresh">
+                <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wide">{t('Pipeline')}</h2>
+                <button onClick={load} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300" title={t('Refresh')}>
                     <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                 </button>
             </div>
@@ -87,7 +88,7 @@ export default function CrmDashboardPage({ onOpenContact, permissions = [] }) {
                             </div>
                             <div className="p-2 space-y-2 max-h-[480px] overflow-y-auto">
                                 {stageLeads.length === 0 && (
-                                    <p className="text-xs text-gray-400 text-center py-4">No leads</p>
+                                    <p className="text-xs text-gray-400 text-center py-4">{t('No leads')}</p>
                                 )}
                                 {stageLeads.map((lead) => (
                                     <div key={lead.id} className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 p-2.5 shadow-sm">
@@ -103,7 +104,7 @@ export default function CrmDashboardPage({ onOpenContact, permissions = [] }) {
                                             <select
                                                 value={lead.life_stage_id || ''}
                                                 disabled={!canMove || moving === lead.id}
-                                                title={canMove ? undefined : 'Requires crm.leads.manage'}
+                                                title={canMove ? undefined : t('Requires crm.leads.manage')}
                                                 onChange={(e) => moveLead(lead, e.target.value)}
                                                 className="text-[11px] border border-gray-200 dark:border-gray-700 rounded px-1 py-0.5 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
                                             >

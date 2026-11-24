@@ -26,7 +26,7 @@ class EmployeeWeeklyPlanController extends Controller
         // Inactive (terminated) employees lose ALL portal access even while
         // their user account stays active.
         if ($employee && $employee->status !== 'active') {
-            abort(403, 'Your employee account is inactive.');
+            abort(403, __('Your employee account is inactive.'));
         }
 
         return $employee;
@@ -68,7 +68,7 @@ class EmployeeWeeklyPlanController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $plans = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)
@@ -83,7 +83,7 @@ class EmployeeWeeklyPlanController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)
@@ -92,7 +92,7 @@ class EmployeeWeeklyPlanController extends Controller
             ->first();
 
         if (!$plan) {
-            return response()->json(['message' => 'Weekly plan not found.'], 404);
+            return response()->json(['message' => __('Weekly plan not found.')], 404);
         }
 
         return response()->json(['data' => $plan]);
@@ -102,7 +102,7 @@ class EmployeeWeeklyPlanController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $validated = $request->validate([
@@ -139,7 +139,7 @@ class EmployeeWeeklyPlanController extends Controller
                 ->first();
             if ($existing) {
                 return response()->json([
-                    'message' => 'Weekly plan already created',
+                    'message' => __('Weekly plan already created'),
                     'data' => $existing,
                     'idempotent_replay' => true,
                 ]);
@@ -205,7 +205,7 @@ class EmployeeWeeklyPlanController extends Controller
         $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->withoutGlobalScope('branch')->orderBy('plan_date')]);
 
         return response()->json([
-            'message' => 'Weekly plan created successfully',
+            'message' => __('Weekly plan created successfully'),
             'data' => $plan,
         ], 201);
     }
@@ -214,23 +214,23 @@ class EmployeeWeeklyPlanController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
-            return response()->json(['message' => 'Weekly plan not found.'], 404);
+            return response()->json(['message' => __('Weekly plan not found.')], 404);
         }
 
         if ($plan->created_by !== null && $plan->created_by !== Auth::id()) {
             return response()->json([
-                'message' => 'This weekly plan was assigned to you and cannot be edited.',
+                'message' => __('This weekly plan was assigned to you and cannot be edited.'),
             ], 403);
         }
 
         if (!in_array($plan->status, ['draft', 'rejected', 'plan_approved', 'executing'])) {
             return response()->json([
-                'message' => 'This plan can no longer be edited in its current status.',
+                'message' => __('This plan can no longer be edited in its current status.'),
             ], 403);
         }
 
@@ -392,7 +392,7 @@ class EmployeeWeeklyPlanController extends Controller
         $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->withoutGlobalScope('branch')->orderBy('plan_date')]);
 
         return response()->json([
-            'message' => 'Weekly plan updated successfully',
+            'message' => __('Weekly plan updated successfully'),
             'data' => $plan->fresh(),
         ]);
     }
@@ -401,17 +401,17 @@ class EmployeeWeeklyPlanController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
-            return response()->json(['message' => 'Weekly plan not found.'], 404);
+            return response()->json(['message' => __('Weekly plan not found.')], 404);
         }
 
         if (!in_array($plan->status, ['plan_approved', 'executing'])) {
             return response()->json([
-                'message' => 'Only approved or in-progress plans can have execution details saved.',
+                'message' => __('Only approved or in-progress plans can have execution details saved.'),
             ], 403);
         }
 
@@ -510,7 +510,7 @@ class EmployeeWeeklyPlanController extends Controller
         $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->withoutGlobalScope('branch')->orderBy('plan_date')]);
 
         return response()->json([
-            'message' => 'Execution details saved for selected day(s).',
+            'message' => __('Execution details saved for selected day(s).'),
             'data' => $plan->fresh(),
         ]);
     }
@@ -519,23 +519,23 @@ class EmployeeWeeklyPlanController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
-            return response()->json(['message' => 'Weekly plan not found.'], 404);
+            return response()->json(['message' => __('Weekly plan not found.')], 404);
         }
 
         if ($plan->created_by !== null && $plan->created_by !== Auth::id()) {
             return response()->json([
-                'message' => 'This weekly plan was assigned to you and cannot be edited.',
+                'message' => __('This weekly plan was assigned to you and cannot be edited.'),
             ], 403);
         }
 
         if (!in_array($plan->status, ['draft', 'rejected'])) {
             return response()->json([
-                'message' => 'Only draft or rejected plans can have day details saved.',
+                'message' => __('Only draft or rejected plans can have day details saved.'),
             ], 403);
         }
 
@@ -600,7 +600,7 @@ class EmployeeWeeklyPlanController extends Controller
         $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->withoutGlobalScope('branch')->orderBy('plan_date')]);
 
         return response()->json([
-            'message' => 'Day details saved successfully.',
+            'message' => __('Day details saved successfully.'),
             'data' => $plan->fresh(),
         ]);
     }
@@ -609,17 +609,17 @@ class EmployeeWeeklyPlanController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
-            return response()->json(['message' => 'Weekly plan not found.'], 404);
+            return response()->json(['message' => __('Weekly plan not found.')], 404);
         }
 
         if (!in_array($plan->status, ['draft', 'rejected'])) {
             return response()->json([
-                'message' => 'Only draft or rejected plans can be submitted for review.',
+                'message' => __('Only draft or rejected plans can be submitted for review.'),
             ], 403);
         }
 
@@ -656,7 +656,7 @@ class EmployeeWeeklyPlanController extends Controller
         $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days']);
 
         return response()->json([
-            'message' => 'Weekly plan submitted for review',
+            'message' => __('Weekly plan submitted for review'),
             'data' => $plan->fresh(),
         ]);
     }
@@ -665,17 +665,17 @@ class EmployeeWeeklyPlanController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
-            return response()->json(['message' => 'Weekly plan not found.'], 404);
+            return response()->json(['message' => __('Weekly plan not found.')], 404);
         }
 
         if ($plan->status !== 'plan_pending') {
             return response()->json([
-                'message' => 'Only plans pending review can be withdrawn.',
+                'message' => __('Only plans pending review can be withdrawn.'),
             ], 403);
         }
 
@@ -693,7 +693,7 @@ class EmployeeWeeklyPlanController extends Controller
         $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days']);
 
         return response()->json([
-            'message' => 'Plan submission withdrawn. You can edit and resubmit.',
+            'message' => __('Plan submission withdrawn. You can edit and resubmit.'),
             'data' => $plan->fresh(),
         ]);
     }
@@ -702,17 +702,17 @@ class EmployeeWeeklyPlanController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
-            return response()->json(['message' => 'Weekly plan not found.'], 404);
+            return response()->json(['message' => __('Weekly plan not found.')], 404);
         }
 
         if ($plan->status !== 'execution_pending') {
             return response()->json([
-                'message' => 'Only submitted executions can be withdrawn.',
+                'message' => __('Only submitted executions can be withdrawn.'),
             ], 403);
         }
 
@@ -738,7 +738,7 @@ class EmployeeWeeklyPlanController extends Controller
         $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days']);
 
         return response()->json([
-            'message' => 'Execution submission withdrawn. You can edit and resubmit.',
+            'message' => __('Execution submission withdrawn. You can edit and resubmit.'),
             'data' => $plan->fresh(),
         ]);
     }
@@ -747,17 +747,17 @@ class EmployeeWeeklyPlanController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
-            return response()->json(['message' => 'Weekly plan not found.'], 404);
+            return response()->json(['message' => __('Weekly plan not found.')], 404);
         }
 
         if (!in_array($plan->status, ['plan_approved', 'executing'])) {
             return response()->json([
-                'message' => 'Only approved or in-progress plans can be submitted for execution review.',
+                'message' => __('Only approved or in-progress plans can be submitted for execution review.'),
             ], 403);
         }
 
@@ -773,7 +773,7 @@ class EmployeeWeeklyPlanController extends Controller
 
         if ($missing->isNotEmpty()) {
             return response()->json([
-                'message' => 'Please complete the actual visit details for all days before submitting.',
+                'message' => __('Please complete the actual visit details for all days before submitting.'),
                 'missing_dates' => $missing->map(fn ($d) => $d->plan_date?->toDateString())->values(),
             ], 422);
         }
@@ -795,7 +795,7 @@ class EmployeeWeeklyPlanController extends Controller
         $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days']);
 
         return response()->json([
-            'message' => 'Execution submitted for final review',
+            'message' => __('Execution submitted for final review'),
             'data' => $plan->fresh(),
         ]);
     }
@@ -809,17 +809,17 @@ class EmployeeWeeklyPlanController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
-            return response()->json(['message' => 'Weekly plan not found.'], 404);
+            return response()->json(['message' => __('Weekly plan not found.')], 404);
         }
 
         if (!in_array($plan->status, ['plan_approved', 'executing', 'execution_pending'])) {
             return response()->json([
-                'message' => 'A weekly review can only be saved once the plan is approved or executing.',
+                'message' => __('A weekly review can only be saved once the plan is approved or executing.'),
             ], 403);
         }
 
@@ -851,7 +851,7 @@ class EmployeeWeeklyPlanController extends Controller
         }
 
         return response()->json([
-            'message' => 'Weekly review saved',
+            'message' => __('Weekly review saved'),
             'data' => $plan->fresh(),
         ]);
     }
@@ -866,12 +866,12 @@ class EmployeeWeeklyPlanController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
-            return response()->json(['message' => 'Weekly plan not found.'], 404);
+            return response()->json(['message' => __('Weekly plan not found.')], 404);
         }
 
         $policy = \App\Services\HRMbot\WeeklyPlanPolicy::for(
@@ -879,7 +879,7 @@ class EmployeeWeeklyPlanController extends Controller
         );
         if (($policy['carry_over'] ?? 'allowed') === 'disallowed') {
             return response()->json([
-                'message' => 'Carrying tasks over to another week is disabled by company policy.',
+                'message' => __('Carrying tasks over to another week is disabled by company policy.'),
             ], 403);
         }
 
@@ -894,7 +894,7 @@ class EmployeeWeeklyPlanController extends Controller
             ->whereIn('id', $validated['task_ids'])->get();
 
         if ($days->count() !== count(array_unique($validated['task_ids']))) {
-            return response()->json(['message' => 'One or more tasks do not belong to this plan.'], 422);
+            return response()->json(['message' => __('One or more tasks do not belong to this plan.')], 422);
         }
 
         $finished = $days->filter(function (WeeklyPlanDay $day) {
@@ -903,7 +903,7 @@ class EmployeeWeeklyPlanController extends Controller
         });
         if ($finished->isNotEmpty()) {
             return response()->json([
-                'message' => 'Only tasks with no recorded outcome and no previous carry decision can be carried, deferred or cancelled.',
+                'message' => __('Only tasks with no recorded outcome and no previous carry decision can be carried, deferred or cancelled.'),
             ], 422);
         }
 
@@ -958,14 +958,14 @@ class EmployeeWeeklyPlanController extends Controller
 
                 $this->logAudit('updated', $plan, null, null, null, "Carried {$days->count()} task(s) to the week of {$start->toDateString()}");
 
-                return ['message' => 'Tasks carried over', 'target_plan' => $target->id, 'week' => $start->toDateString()];
+                return ['message' => __('Tasks carried over'), 'target_plan' => $target->id, 'week' => $start->toDateString()];
             }
 
             $disposition = $validated['action'] === 'defer' ? 'deferred' : 'cancelled';
             $days->each->update(['disposition' => $disposition]);
             $this->logAudit('updated', $plan, null, null, null, "Marked {$days->count()} task(s) as {$disposition}");
 
-            return ['message' => "Tasks marked {$disposition}", 'disposition' => $disposition];
+            return ['message' => __('Tasks marked :p1', ['p1' => $disposition]), 'disposition' => $disposition];
         });
 
         return response()->json($result + ['data' => $plan->fresh('days')]);
@@ -975,23 +975,23 @@ class EmployeeWeeklyPlanController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
-            return response()->json(['message' => 'Weekly plan not found.'], 404);
+            return response()->json(['message' => __('Weekly plan not found.')], 404);
         }
 
         if ($plan->created_by !== null && $plan->created_by !== Auth::id()) {
             return response()->json([
-                'message' => 'This weekly plan was assigned to you and cannot be deleted.',
+                'message' => __('This weekly plan was assigned to you and cannot be deleted.'),
             ], 403);
         }
 
         if (!in_array($plan->status, ['draft', 'plan_pending', 'rejected', 'plan_approved', 'executing'])) {
             return response()->json([
-                'message' => 'Only plans that are not submitted for execution review or completed can be deleted.',
+                'message' => __('Only plans that are not submitted for execution review or completed can be deleted.'),
             ], 403);
         }
 
@@ -1004,7 +1004,7 @@ class EmployeeWeeklyPlanController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $planName);
         });
 
-        return response()->json(['message' => 'Weekly plan deleted successfully']);
+        return response()->json(['message' => __('Weekly plan deleted successfully')]);
     }
 
     /**
@@ -1015,17 +1015,17 @@ class EmployeeWeeklyPlanController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
-            return response()->json(['message' => 'Weekly plan not found.'], 404);
+            return response()->json(['message' => __('Weekly plan not found.')], 404);
         }
 
         if ($plan->created_by !== null && $plan->created_by !== Auth::id()) {
             return response()->json([
-                'message' => 'This weekly plan was assigned to you and cannot be edited.',
+                'message' => __('This weekly plan was assigned to you and cannot be edited.'),
             ], 403);
         }
 
@@ -1037,12 +1037,12 @@ class EmployeeWeeklyPlanController extends Controller
         // no row can be left draft while its siblings go pending.
         $days = $plan->days()->withoutGlobalScope('branch')->where('plan_date', $validated['plan_date'])->get();
         if ($days->isEmpty()) {
-            return response()->json(['message' => 'Day not found in this plan.'], 404);
+            return response()->json(['message' => __('Day not found in this plan.')], 404);
         }
 
         if ($days->contains(fn ($d) => !in_array($d->day_status, ['draft', 'rejected']))) {
             return response()->json([
-                'message' => 'Only draft or rejected days can be submitted for approval.',
+                'message' => __('Only draft or rejected days can be submitted for approval.'),
             ], 403);
         }
 
@@ -1055,7 +1055,7 @@ class EmployeeWeeklyPlanController extends Controller
 
         if (!$hasContent) {
             return response()->json([
-                'message' => 'Please fill in at least the customer name for this day before submitting.',
+                'message' => __('Please fill in at least the customer name for this day before submitting.'),
             ], 422);
         }
 
@@ -1075,7 +1075,7 @@ class EmployeeWeeklyPlanController extends Controller
         $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->withoutGlobalScope('branch')->orderBy('plan_date')]);
 
         return response()->json([
-            'message' => 'Day submitted for approval',
+            'message' => __('Day submitted for approval'),
             'data' => $plan->fresh(),
         ]);
     }
@@ -1087,12 +1087,12 @@ class EmployeeWeeklyPlanController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $plan = WeeklyPlan::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$plan) {
-            return response()->json(['message' => 'Weekly plan not found.'], 404);
+            return response()->json(['message' => __('Weekly plan not found.')], 404);
         }
 
         $validated = $request->validate([
@@ -1101,12 +1101,12 @@ class EmployeeWeeklyPlanController extends Controller
 
         $days = $plan->days()->withoutGlobalScope('branch')->where('plan_date', $validated['plan_date'])->get();
         if ($days->isEmpty()) {
-            return response()->json(['message' => 'Day not found in this plan.'], 404);
+            return response()->json(['message' => __('Day not found in this plan.')], 404);
         }
 
         if ($days->contains(fn ($d) => $d->day_status !== 'pending')) {
             return response()->json([
-                'message' => 'Only pending days can be withdrawn.',
+                'message' => __('Only pending days can be withdrawn.'),
             ], 403);
         }
 
@@ -1124,7 +1124,7 @@ class EmployeeWeeklyPlanController extends Controller
         $plan->load(['planApprover', 'executionApprover', 'days.plannedCustomer', 'days.actualCustomer', 'days' => fn ($q) => $q->withoutGlobalScope('branch')->orderBy('plan_date')]);
 
         return response()->json([
-            'message' => 'Day submission withdrawn. You can edit and resubmit.',
+            'message' => __('Day submission withdrawn. You can edit and resubmit.'),
             'data' => $plan->fresh(),
         ]);
     }

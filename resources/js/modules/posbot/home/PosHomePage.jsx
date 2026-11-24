@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
-    KpiCard, LineChart, PieChart, DataTable, useCurrencyFormatter, useCompanySettings, useDateFormatter, BRANCH_FILTER, ContextFilterStrip, useLiveRefresh,
+    KpiCard, LineChart, PieChart, DataTable, useCurrencyFormatter, useCompanySettings, useDateFormatter, BRANCH_FILTER, ContextFilterStrip, useLiveRefresh, useT, useLocale,
 } from '../../../components/shared';
 import {
     CreditCard,
@@ -48,7 +48,9 @@ export default function PosHomePage() {
     const [purchaseFilters, setPurchaseFilters] = useState({ branch_id: 'all' });
     const { formatCurrency, formatAmount } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
-    const { formatDate } = useDateFormatter();
+    const { formatDate, formatMonthYear } = useDateFormatter();
+    const t = useT();
+    const { locale } = useLocale();
     const currencyCode = settings?.default_currency_code || '';
 
     // Date + company/branch filtered sections: stats, recent sales, recent
@@ -150,7 +152,7 @@ export default function PosHomePage() {
 
     const renderCount = (count) => {
         if (count == null) return '—';
-        return count.toLocaleString();
+        return count.toLocaleString(locale === 'ar' ? 'ar-EG' : undefined);
     };
 
     // Filter configs for each table
@@ -163,10 +165,10 @@ export default function PosHomePage() {
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             options: [
-                { value: 'out_of_stock', label: 'Out of Stock' },
-                { value: 'low_stock', label: 'Low Stock' },
+                { value: 'out_of_stock', label: t('Out of Stock') },
+                { value: 'low_stock', label: t('Low Stock') },
             ],
         },
     ], []);
@@ -175,11 +177,11 @@ export default function PosHomePage() {
         BRANCH_FILTER,
         {
             key: 'status',
-            label: 'Urgency',
+            label: t('Urgency'),
             options: [
-                { value: 'critical', label: 'Critical (≤7d)' },
-                { value: 'warning', label: 'Warning (≤14d)' },
-                { value: 'notice', label: 'Notice (≤30d)' },
+                { value: 'critical', label: t('Critical (≤7d)') },
+                { value: 'warning', label: t('Warning (≤14d)') },
+                { value: 'notice', label: t('Notice (≤30d)') },
             ],
         },
     ], []);
@@ -188,12 +190,12 @@ export default function PosHomePage() {
         BRANCH_FILTER,
         {
             key: 'payment_status',
-            label: 'Payment Status',
+            label: t('Payment Status'),
             options: [
-                { value: 'paid', label: 'Paid' },
-                { value: 'partial', label: 'Partial' },
-                { value: 'unpaid', label: 'Unpaid' },
-                { value: 'credit', label: 'Credit' },
+                { value: 'paid', label: t('Paid') },
+                { value: 'partial', label: t('Partial') },
+                { value: 'unpaid', label: t('Unpaid') },
+                { value: 'credit', label: t('Credit') },
             ],
         },
     ], []);
@@ -202,20 +204,20 @@ export default function PosHomePage() {
         BRANCH_FILTER,
         {
             key: 'payment_status',
-            label: 'Payment Status',
+            label: t('Payment Status'),
             options: [
-                { value: 'paid', label: 'Paid' },
-                { value: 'partial', label: 'Partial' },
-                { value: 'unpaid', label: 'Unpaid' },
-                { value: 'credit', label: 'Credit' },
+                { value: 'paid', label: t('Paid') },
+                { value: 'partial', label: t('Partial') },
+                { value: 'unpaid', label: t('Unpaid') },
+                { value: 'credit', label: t('Credit') },
             ],
         },
     ], []);
 
     const hasRange = !!(dateRange.start && dateRange.end);
     const overviewLabel = hasRange
-        ? `Overview: ${formatDate(dateRange.start)} — ${formatDate(dateRange.end)}`
-        : "Today's Overview";
+        ? t('Overview: {start} — {end}', { start: formatDate(dateRange.start), end: formatDate(dateRange.end) })
+        : t("Today's Overview");
 
     return (
         <div className="space-y-6">
@@ -227,11 +229,11 @@ export default function PosHomePage() {
             <div className="-mx-4 -mt-4 space-y-4 rounded-b-3xl bg-gradient-to-br from-sky-400 via-sky-500 to-blue-600 px-4 pb-5 pt-5 shadow-lg shadow-sky-500/25 dark:from-sky-600 dark:via-blue-600 dark:to-blue-800 dark:shadow-sky-900/40 lg:mx-0 lg:mt-0 lg:space-y-6 lg:rounded-none lg:bg-none lg:p-0 lg:shadow-none">
                 <div className="flex items-start justify-between flex-wrap gap-4">
                     <div>
-                        <h2 className="text-xl font-bold text-white lg:text-gray-800 lg:dark:text-white">POS Dashboard</h2>
+                        <h2 className="text-xl font-bold text-white lg:text-gray-800 lg:dark:text-white">{t('POS Dashboard')}</h2>
                         <p className="text-sky-100 lg:text-gray-500 lg:dark:text-slate-400 text-sm mt-1">
-                            Sales, purchases, and expense overview
+                            {t('Sales, purchases, and expense overview')}
                             {stats?.today && !hasRange && (
-                                <span className="ml-2 text-sky-200 lg:text-gray-400 lg:dark:text-slate-500">· {formatDate(stats.today)}</span>
+                                <span className="ms-2 text-sky-200 lg:text-gray-400 lg:dark:text-slate-500">· {formatDate(stats.today)}</span>
                             )}
                         </p>
                     </div>
@@ -254,7 +256,7 @@ export default function PosHomePage() {
                 <div className="lg:hidden text-white">
                     <div className="flex items-baseline justify-between gap-3">
                         <h3 className="text-sm font-bold uppercase tracking-wider">
-                            {hasRange ? 'Summary' : "Today's Summary"}
+                            {hasRange ? t('Summary') : t("Today's Summary")}
                         </h3>
                         <span className="text-[11px] font-medium text-sky-100">
                             {hasRange
@@ -264,13 +266,13 @@ export default function PosHomePage() {
                     </div>
                     <div className="mt-4 grid grid-cols-2 gap-3">
                         {[
-                            { label: 'Sales', value: stats?.net_today_sales },
-                            { label: 'Paid Sales', value: stats?.today_paid_sales },
-                            { label: 'Credit Sales', value: stats?.today_credit_sales },
-                            { label: 'Sale Return', value: stats?.today_sale_return },
+                            { label: t('Sales'), value: stats?.net_today_sales },
+                            { label: t('Paid Sales'), value: stats?.today_paid_sales },
+                            { label: t('Credit Sales'), value: stats?.today_credit_sales },
+                            { label: t('Sale Return'), value: stats?.today_sale_return },
                         ].map((item) => (
                             <div key={item.label} className="rounded-xl bg-white/10 px-3.5 py-2.5">
-                                <p className="text-[11px] font-medium uppercase tracking-wider text-sky-100">{item.label}</p>
+                                <p className="text-[11px] font-medium uppercase tracking-wider text-sky-100">{t(item.label)}</p>
                                 {loading ? (
                                     <div className="mt-1.5 h-5 w-20 animate-pulse rounded bg-white/30" />
                                 ) : (
@@ -292,30 +294,30 @@ export default function PosHomePage() {
                 </h3>
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                     <KpiCard
-                        title={hasRange ? "Sales" : "Today's Sales"}
+                        title={hasRange ? t('Sales') : t("Today's Sales")}
                         value={renderMoney(stats?.net_today_sales)}
-                        subtitle={`${renderCount(stats?.today_sales_count)} transactions`}
-                        tooltip={`Net of returns — Gross ${renderMoney(stats?.today_sales)}, Returns ${renderMoney(stats?.today_sale_return)}`}
+                        subtitle={t('{count} transactions', { count: renderCount(stats?.today_sales_count) })}
+                        tooltip={t('Net of returns — Gross {gross}, Returns {returns}', { gross: renderMoney(stats?.today_sales), returns: renderMoney(stats?.today_sale_return) })}
                         icon={TrendingUp}
                         color="indigo"
                         loading={loading}
                     />
                     <KpiCard
-                        title={hasRange ? "Paid Sales" : "Today's Paid Sales"}
+                        title={hasRange ? t('Paid Sales') : t("Today's Paid Sales")}
                         value={renderMoney(stats?.today_paid_sales)}
                         icon={Banknote}
                         color="green"
                         loading={loading}
                     />
                     <KpiCard
-                        title={hasRange ? "Credit Sales" : "Today's Credit Sales"}
+                        title={hasRange ? t('Credit Sales') : t("Today's Credit Sales")}
                         value={renderMoney(stats?.today_credit_sales)}
                         icon={CreditCard}
                         color="blue"
                         loading={loading}
                     />
                     <KpiCard
-                        title={hasRange ? "Sale Return" : "Today's Sale Return"}
+                        title={hasRange ? t('Sale Return') : t("Today's Sale Return")}
                         value={renderMoney(stats?.today_sale_return)}
                         icon={Undo2}
                         color="red"
@@ -328,29 +330,29 @@ export default function PosHomePage() {
             <div>
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                     <KpiCard
-                        title={hasRange ? "Purchases" : "Today's Purchases"}
+                        title={hasRange ? t('Purchases') : t("Today's Purchases")}
                         value={renderMoney(stats?.today_purchases)}
-                        subtitle={`${renderCount(stats?.today_purchases_count)} orders`}
+                        subtitle={t('{count} orders', { count: renderCount(stats?.today_purchases_count) })}
                         icon={Package}
                         color="purple"
                         loading={loading}
                     />
                     <KpiCard
-                        title={hasRange ? "Paid Purchases" : "Today's Paid Purchases"}
+                        title={hasRange ? t('Paid Purchases') : t("Today's Paid Purchases")}
                         value={renderMoney(stats?.today_paid_purchases)}
                         icon={Banknote}
                         color="green"
                         loading={loading}
                     />
                     <KpiCard
-                        title={hasRange ? "Credit Purchases" : "Today's Credit Purchases"}
+                        title={hasRange ? t('Credit Purchases') : t("Today's Credit Purchases")}
                         value={renderMoney(stats?.today_credit_purchases)}
                         icon={CreditPurchase}
                         color="amber"
                         loading={loading}
                     />
                     <KpiCard
-                        title={hasRange ? "Purchase Return" : "Today's Purchase Return"}
+                        title={hasRange ? t('Purchase Return') : t("Today's Purchase Return")}
                         value={renderMoney(stats?.today_purchase_return)}
                         icon={PurchaseReturn}
                         color="red"
@@ -363,20 +365,20 @@ export default function PosHomePage() {
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6">
                 <div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-4 sm:-mt-6 -mx-4 sm:-mx-6 mb-4" />
                 <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-1">
-                    This Month's Sales
+                    {t("This Month's Sales")}
                 </h3>
                 {trend?.month && (
-                    <p className="text-xs text-gray-400 dark:text-slate-500 mb-4">{trend.month}</p>
+                    <p className="text-xs text-gray-400 dark:text-slate-500 mb-4">{formatMonthYear(trend.month)}</p>
                 )}
                 {loadingTrend ? (
                     <div className="flex items-center justify-center text-sm text-slate-400 h-[220px] sm:h-[350px]">
-                        Loading chart...
+                        {t('Loading chart...')}
                     </div>
                 ) : trend?.series?.length > 0 ? (
                     <LineChart data={trend.series} height={350} />
                 ) : (
                     <div className="flex items-center justify-center text-sm text-slate-400 h-[220px] sm:h-[350px]">
-                        No sales data for this month.
+                        {t('No sales data for this month.')}
                     </div>
                 )}
             </div>
@@ -390,24 +392,24 @@ export default function PosHomePage() {
                             <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
                                 <Users className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                             </div>
-                            <h3 className="text-sm font-semibold text-gray-800 dark:text-white">Top 5 Customers</h3>
+                            <h3 className="text-sm font-semibold text-gray-800 dark:text-white">{t('Top 5 Customers')}</h3>
                         </div>
                         {topCustomers.length > 0 && (
                             <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
-                                By Revenue
+                                {t('By Revenue')}
                             </span>
                         )}
                     </div>
                     <div className="p-4">
                         {loadingTopCustomers ? (
                             <div className="flex items-center justify-center text-sm text-slate-400 h-[220px] sm:h-[350px]">
-                                Loading...
+                                {t('Loading...')}
                             </div>
                         ) : topCustomers.length > 0 ? (
                             <PieChart data={topCustomers} height={350} />
                         ) : (
                             <div className="flex items-center justify-center text-sm text-slate-400 h-[220px] sm:h-[350px]">
-                                No customer sales data yet.
+                                {t('No customer sales data yet.')}
                             </div>
                         )}
                     </div>
@@ -420,24 +422,24 @@ export default function PosHomePage() {
                             <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
                                 <Truck className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                             </div>
-                            <h3 className="text-sm font-semibold text-gray-800 dark:text-white">Top 5 Suppliers</h3>
+                            <h3 className="text-sm font-semibold text-gray-800 dark:text-white">{t('Top 5 Suppliers')}</h3>
                         </div>
                         {topSuppliers.length > 0 && (
                             <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300">
-                                By Spend
+                                {t('By Spend')}
                             </span>
                         )}
                     </div>
                     <div className="p-4">
                         {loadingTopSuppliers ? (
                             <div className="flex items-center justify-center text-sm text-slate-400 h-[220px] sm:h-[350px]">
-                                Loading...
+                                {t('Loading...')}
                             </div>
                         ) : topSuppliers.length > 0 ? (
                             <PieChart data={topSuppliers} height={350} />
                         ) : (
                             <div className="flex items-center justify-center text-sm text-slate-400 h-[220px] sm:h-[350px]">
-                                No supplier purchase data yet.
+                                {t('No supplier purchase data yet.')}
                             </div>
                         )}
                     </div>
@@ -451,11 +453,11 @@ export default function PosHomePage() {
                         <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
                             <Receipt className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                         </div>
-                        <h3 className="text-sm font-semibold text-gray-800 dark:text-white">Recent Sales</h3>
+                        <h3 className="text-sm font-semibold text-gray-800 dark:text-white">{t('Recent Sales')}</h3>
                     </div>
                     {recentSales.length > 0 && (
                         <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
-                            Last {recentSales.length} sales
+                            {t('Last {count} sales', { count: recentSales.length })}
                         </span>
                     )}
                 </div>
@@ -470,17 +472,17 @@ export default function PosHomePage() {
                     filters={salesFilterConfig}
                     filterValues={salesFilters}
                     onFilterChange={setSalesFilters}
-                    emptyMessage="No sales recorded yet."
+                    emptyMessage={t('No sales recorded yet.')}
                     columns={[
                         {
                             key: 'invoice_no',
-                            label: 'Invoice',
+                            label: t('Invoice'),
                             sortable: true,
                             render: (row) => <span className="font-medium text-gray-800 dark:text-slate-200">{row.invoice_no}</span>,
                         },
                         {
                             key: 'date',
-                            label: 'Date',
+                            label: t('Date'),
                             sortable: true,
                             className: 'whitespace-nowrap',
                             render: (row) => <span className="text-slate-500 dark:text-slate-400">{formatDate(row.date)}</span>,
@@ -488,13 +490,13 @@ export default function PosHomePage() {
                         },
                         {
                             key: 'customer',
-                            label: 'Customer',
+                            label: t('Customer'),
                             sortable: true,
                             render: (row) => <span className="text-gray-700 dark:text-slate-300">{row.customer}</span>,
                         },
                         {
                             key: 'branch',
-                            label: 'Branch',
+                            label: t('Branch'),
                             sortable: true,
                             className: 'whitespace-nowrap',
                             render: (row) => <span className="text-slate-500 dark:text-slate-400">{row.branch || '—'}</span>,
@@ -502,7 +504,7 @@ export default function PosHomePage() {
                         },
                         {
                             key: 'grand_total',
-                            label: 'Total',
+                            label: t('Total'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => <span className="font-medium text-gray-800 dark:text-slate-200">{renderMoney(row.grand_total)}</span>,
@@ -510,7 +512,7 @@ export default function PosHomePage() {
                         },
                         {
                             key: 'amount_paid',
-                            label: 'Paid',
+                            label: t('Paid'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => <span className="text-green-600 dark:text-green-400">{renderMoney(row.amount_paid)}</span>,
@@ -518,7 +520,7 @@ export default function PosHomePage() {
                         },
                         {
                             key: 'balance_due',
-                            label: 'Balance',
+                            label: t('Balance'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => (
@@ -530,7 +532,7 @@ export default function PosHomePage() {
                         },
                         {
                             key: 'payment_status',
-                            label: 'Status',
+                            label: t('Status'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => {
@@ -542,7 +544,7 @@ export default function PosHomePage() {
                                     : status === 'unpaid' || status === 'credit'
                                     ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
                                     : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
-                                return <span className={`inline-block px-2 py-0.5 text-xs font-medium rounded capitalize ${cls}`}>{status}</span>;
+                                return <span className={`inline-block px-2 py-0.5 text-xs font-medium rounded capitalize ${cls}`}>{t(status)}</span>;
                             },
                             exportValue: (row) => row.payment_status,
                         },
@@ -557,11 +559,11 @@ export default function PosHomePage() {
                         <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
                             <ClipboardList className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                         </div>
-                        <h3 className="text-sm font-semibold text-gray-800 dark:text-white">Recent Purchases</h3>
+                        <h3 className="text-sm font-semibold text-gray-800 dark:text-white">{t('Recent Purchases')}</h3>
                     </div>
                     {recentPurchases.length > 0 && (
                         <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
-                            Last {recentPurchases.length} purchases
+                            {t('Last {count} purchases', { count: recentPurchases.length })}
                         </span>
                     )}
                 </div>
@@ -576,17 +578,17 @@ export default function PosHomePage() {
                     filters={purchaseFilterConfig}
                     filterValues={purchaseFilters}
                     onFilterChange={setPurchaseFilters}
-                    emptyMessage="No purchases recorded yet."
+                    emptyMessage={t('No purchases recorded yet.')}
                     columns={[
                         {
                             key: 'po_number',
-                            label: 'PO Number',
+                            label: t('PO Number'),
                             sortable: true,
                             render: (row) => <span className="font-medium text-gray-800 dark:text-slate-200">{row.po_number}</span>,
                         },
                         {
                             key: 'date',
-                            label: 'Date',
+                            label: t('Date'),
                             sortable: true,
                             className: 'whitespace-nowrap',
                             render: (row) => <span className="text-slate-500 dark:text-slate-400">{formatDate(row.date)}</span>,
@@ -594,13 +596,13 @@ export default function PosHomePage() {
                         },
                         {
                             key: 'supplier',
-                            label: 'Supplier',
+                            label: t('Supplier'),
                             sortable: true,
                             render: (row) => <span className="text-gray-700 dark:text-slate-300">{row.supplier}</span>,
                         },
                         {
                             key: 'branch',
-                            label: 'Branch',
+                            label: t('Branch'),
                             sortable: true,
                             className: 'whitespace-nowrap',
                             render: (row) => <span className="text-slate-500 dark:text-slate-400">{row.branch || '—'}</span>,
@@ -608,7 +610,7 @@ export default function PosHomePage() {
                         },
                         {
                             key: 'grand_total',
-                            label: 'Total',
+                            label: t('Total'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => <span className="font-medium text-gray-800 dark:text-slate-200">{renderMoney(row.grand_total)}</span>,
@@ -616,7 +618,7 @@ export default function PosHomePage() {
                         },
                         {
                             key: 'total_paid',
-                            label: 'Paid',
+                            label: t('Paid'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => <span className="text-green-600 dark:text-green-400">{renderMoney(row.total_paid)}</span>,
@@ -624,7 +626,7 @@ export default function PosHomePage() {
                         },
                         {
                             key: 'balance_due',
-                            label: 'Balance',
+                            label: t('Balance'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => (
@@ -636,7 +638,7 @@ export default function PosHomePage() {
                         },
                         {
                             key: 'payment_status',
-                            label: 'Status',
+                            label: t('Status'),
                             sortable: true,
                             className: 'text-right whitespace-nowrap',
                             render: (row) => {
@@ -648,7 +650,7 @@ export default function PosHomePage() {
                                     : status === 'unpaid' || status === 'credit'
                                     ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
                                     : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
-                                return <span className={`inline-block px-2 py-0.5 text-xs font-medium rounded capitalize ${cls}`}>{status}</span>;
+                                return <span className={`inline-block px-2 py-0.5 text-xs font-medium rounded capitalize ${cls}`}>{t(status)}</span>;
                             },
                             exportValue: (row) => row.payment_status,
                         },
@@ -665,11 +667,11 @@ export default function PosHomePage() {
                             <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
                                 <AlertTriangle className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                             </div>
-                            <h3 className="text-sm font-semibold text-gray-800 dark:text-white">Stock Reorder Alerts</h3>
+                            <h3 className="text-sm font-semibold text-gray-800 dark:text-white">{t('Stock Reorder Alerts')}</h3>
                         </div>
                         {reorderAlerts.length > 0 && (
                             <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
-                                {reorderAlerts.length} item{reorderAlerts.length !== 1 ? 's' : ''}
+                                {reorderAlerts.length === 1 ? t('1 item') : t('{count} items', { count: reorderAlerts.length })}
                             </span>
                         )}
                     </div>
@@ -684,29 +686,29 @@ export default function PosHomePage() {
                         filters={reorderFilterConfig}
                         filterValues={reorderFilters}
                         onFilterChange={setReorderFilters}
-                        emptyMessage="All stock levels are healthy."
+                        emptyMessage={t('All stock levels are healthy.')}
                         columns={[
                             {
                                 key: 'name',
-                                label: 'Product',
+                                label: t('Product'),
                                 sortable: true,
                                 render: (row) => (
                                     <div>
                                         <div className="font-medium text-gray-800 dark:text-slate-200">{row.name}</div>
-                                        <div className="text-xs text-slate-400 dark:text-slate-500">{row.sku} · {row.category || 'Uncategorized'}</div>
+                                        <div className="text-xs text-slate-400 dark:text-slate-500">{row.sku} · {row.category || t('Uncategorized')}</div>
                                     </div>
                                 ),
                             },
                             {
                                 key: 'branch',
-                                label: 'Branch',
+                                label: t('Branch'),
                                 sortable: true,
                                 render: (row) => <span className="text-slate-500 dark:text-slate-400">{row.branch || '—'}</span>,
                                 exportValue: (row) => row.branch || '',
                             },
                             {
                                 key: 'on_hand',
-                                label: 'On Hand',
+                                label: t('On Hand'),
                                 sortable: true,
                                 className: 'text-right whitespace-nowrap',
                                 render: (row) => (
@@ -718,7 +720,7 @@ export default function PosHomePage() {
                             },
                             {
                                 key: 'reorder_level',
-                                label: 'Reorder',
+                                label: t('Reorder'),
                                 sortable: true,
                                 className: 'text-right whitespace-nowrap',
                                 render: (row) => <span className="text-slate-500 dark:text-slate-400">{formatAmount(row.reorder_level)}</span>,
@@ -726,7 +728,7 @@ export default function PosHomePage() {
                             },
                             {
                                 key: 'suggested_order',
-                                label: 'Suggest',
+                                label: t('Suggest'),
                                 sortable: false,
                                 className: 'text-right whitespace-nowrap',
                                 render: (row) => (
@@ -747,11 +749,11 @@ export default function PosHomePage() {
                             <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
                                 <Clock className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                             </div>
-                            <h3 className="text-sm font-semibold text-gray-800 dark:text-white">Expiry Alerts</h3>
+                            <h3 className="text-sm font-semibold text-gray-800 dark:text-white">{t('Expiry Alerts')}</h3>
                         </div>
                         {expiryAlerts.length > 0 && (
                             <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">
-                                {expiryAlerts.length} batch{expiryAlerts.length !== 1 ? 'es' : ''}
+                                {expiryAlerts.length === 1 ? t('1 batch') : t('{count} batches', { count: expiryAlerts.length })}
                             </span>
                         )}
                     </div>
@@ -766,11 +768,11 @@ export default function PosHomePage() {
                         filters={expiryFilterConfig}
                         filterValues={expiryFilters}
                         onFilterChange={setExpiryFilters}
-                        emptyMessage="No batches expiring soon."
+                        emptyMessage={t('No batches expiring soon.')}
                         columns={[
                             {
                                 key: 'product_name',
-                                label: 'Product',
+                                label: t('Product'),
                                 sortable: true,
                                 render: (row) => (
                                     <div>
@@ -781,13 +783,13 @@ export default function PosHomePage() {
                             },
                             {
                                 key: 'batch_number',
-                                label: 'Batch',
+                                label: t('Batch'),
                                 sortable: true,
                                 render: (row) => <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{row.batch_number}</span>,
                             },
                             {
                                 key: 'branch',
-                                label: 'Branch',
+                                label: t('Branch'),
                                 sortable: true,
                                 className: 'whitespace-nowrap',
                                 render: (row) => <span className="text-slate-500 dark:text-slate-400">{row.branch || '—'}</span>,
@@ -795,7 +797,7 @@ export default function PosHomePage() {
                             },
                             {
                                 key: 'current_quantity',
-                                label: 'Qty',
+                                label: t('Qty'),
                                 sortable: true,
                                 className: 'text-right whitespace-nowrap',
                                 render: (row) => <span className="text-slate-500 dark:text-slate-400">{formatAmount(row.current_quantity)}</span>,
@@ -803,7 +805,7 @@ export default function PosHomePage() {
                             },
                             {
                                 key: 'expiry_date',
-                                label: 'Expires',
+                                label: t('Expires'),
                                 sortable: true,
                                 className: 'text-right whitespace-nowrap',
                                 render: (row) => <span className="text-slate-500 dark:text-slate-400">{formatDate(row.expiry_date)}</span>,
@@ -811,7 +813,7 @@ export default function PosHomePage() {
                             },
                             {
                                 key: 'days_left',
-                                label: 'Days',
+                                label: t('Days'),
                                 sortable: true,
                                 className: 'text-right whitespace-nowrap',
                                 render: (row) => (
@@ -820,7 +822,7 @@ export default function PosHomePage() {
                                         : row.status === 'warning' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
                                         : 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
                                     }`}>
-                                        {row.days_left}d
+                                        {t('{days}d', { days: row.days_left })}
                                     </span>
                                 ),
                                 exportValue: (row) => `${row.days_left}d`,

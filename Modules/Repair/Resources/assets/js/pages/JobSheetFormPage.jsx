@@ -2,13 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import {
-    Button, FormLabel, FormSection, AsyncSelect, Modal, useToast, fetchAllPages, useCurrencyFormatter, useIdempotentSubmit,
+    Button, FormLabel, FormSection, AsyncSelect, Modal, useToast, fetchAllPages, useCurrencyFormatter, useIdempotentSubmit, useT,
 } from '@shared';
 
 const inputCls = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-sm text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
 
 export default function JobSheetFormPage({ permissions = [], job = null, onBack, onSaved }) {
     const toast = useToast();
+    const t = useT();
     const { formatCurrency } = useCurrencyFormatter();
     const { requestId, rotateRequestId, guard } = useIdempotentSubmit();
     const editing = !!job?.id;
@@ -91,14 +92,14 @@ export default function JobSheetFormPage({ permissions = [], job = null, onBack,
             const res = editing
                 ? await axios.put(`repair/api/job-sheets/${job.id}`, payload)
                 : await axios.post('repair/api/job-sheets', payload);
-            toast.success(res.data.message || 'Job sheet saved');
+            toast.success(res.data.message || t('Job sheet saved'));
             if (res.data.imei_warning) {
-                toast.warning(`Heads-up: ${res.data.imei_warning}`);
+                toast.warning(t('Heads-up: {warning}', { warning: res.data.imei_warning }));
             }
             rotateRequestId();
             onSaved?.();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Save failed');
+            toast.error(e.response?.data?.message || t('Save failed'));
         } finally {
             setSaving(false);
         }
@@ -107,12 +108,12 @@ export default function JobSheetFormPage({ permissions = [], job = null, onBack,
     const createCustomer = async () => {
         try {
             const res = await axios.post('repair/api/lookup/customers', newCustomer);
-            toast.success('Customer created');
+            toast.success(t('Customer created'));
             setForm((f) => ({ ...f, customer_id: res.data.data.id }));
             setCustomerModal(false);
             setNewCustomer({ name: '', phone: '', email: '' });
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Could not create customer');
+            toast.error(e.response?.data?.message || t('Could not create customer'));
         }
     };
 
@@ -127,16 +128,16 @@ export default function JobSheetFormPage({ permissions = [], job = null, onBack,
     return (
         <div className="space-y-6">
             <div className="flex items-center gap-3">
-                <Button variant="secondary" size="sm" icon={ArrowLeft} onClick={onBack}>Back</Button>
+                <Button variant="secondary" size="sm" icon={ArrowLeft} onClick={onBack}>{t('Back')}</Button>
                 <h3 className="text-lg font-semibold text-gray-800 dark:text-white">
-                    {editing ? `Edit ${job.job_sheet_no}` : 'New Job Sheet'}
+                    {editing ? t('Edit {no}', { no: job.job_sheet_no }) : t('New Job Sheet')}
                 </h3>
             </div>
 
-            <FormSection title="Customer &amp; Device">
+            <FormSection title={t('Customer & Device')}>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
-                        <FormLabel required>Customer</FormLabel>
+                        <FormLabel required>{t('Customer')}</FormLabel>
                         <div className="flex gap-2 mt-1.5">
                             <AsyncSelect
                                 className="flex-1"
@@ -145,57 +146,57 @@ export default function JobSheetFormPage({ permissions = [], job = null, onBack,
                                 endpoint="repair/api/lookup/customers"
                                 itemLabel={(c) => c.name}
                                 itemSublabel={(c) => c.phone || c.code}
-                                placeholder="Search customer…"
+                                placeholder={t('Search customer…')}
                             />
-                            <Button variant="secondary" size="sm" onClick={() => setCustomerModal(true)}>New</Button>
+                            <Button variant="secondary" size="sm" onClick={() => setCustomerModal(true)}>{t('New')}</Button>
                         </div>
                     </div>
                     <div>
-                        <FormLabel>Brand</FormLabel>
+                        <FormLabel>{t('Brand')}</FormLabel>
                         <select className={`${inputCls} mt-1.5`} value={form.brand_id} onChange={(e) => setForm({ ...form, brand_id: e.target.value, model_id: '' })}>
-                            <option value="">Select brand…</option>
+                            <option value="">{t('Select brand…')}</option>
                             {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                         </select>
                     </div>
                     <div>
-                        <FormLabel>Model</FormLabel>
+                        <FormLabel>{t('Model')}</FormLabel>
                         <select className={`${inputCls} mt-1.5`} value={form.model_id} onChange={(e) => setForm({ ...form, model_id: e.target.value })} disabled={!form.brand_id}>
-                            <option value="">Select model…</option>
+                            <option value="">{t('Select model…')}</option>
                             {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                         </select>
                     </div>
                     <div>
-                        <FormLabel>Serial / IMEI</FormLabel>
+                        <FormLabel>{t('Serial / IMEI')}</FormLabel>
                         <input className={`${inputCls} mt-1.5`} value={form.serial_imei} onChange={(e) => setForm({ ...form, serial_imei: e.target.value })} />
                     </div>
                     <div>
-                        <FormLabel>Device Password / Pattern</FormLabel>
+                        <FormLabel>{t('Device Password / Pattern')}</FormLabel>
                         <input
                             type="password"
                             className={`${inputCls} mt-1.5`}
                             value={form.device_password}
                             onChange={(e) => setForm({ ...form, device_password: e.target.value })}
-                            placeholder={editing && job?.has_password ? '•••••• (stored — leave blank to keep)' : 'Optional'}
+                            placeholder={editing && job?.has_password ? t('•••••• (stored — leave blank to keep)') : t('Optional')}
                             autoComplete="off"
                         />
                     </div>
                     <div>
-                        <FormLabel>Expected Delivery</FormLabel>
+                        <FormLabel>{t('Expected Delivery')}</FormLabel>
                         <input type="date" className={`${inputCls} mt-1.5`} value={form.expected_delivery_at} onChange={(e) => setForm({ ...form, expected_delivery_at: e.target.value })} />
                     </div>
                     <div className="md:col-span-3">
-                        <FormLabel>Physical Condition</FormLabel>
-                        <textarea className={`${inputCls} mt-1.5`} rows={2} value={form.condition_notes} onChange={(e) => setForm({ ...form, condition_notes: e.target.value })} placeholder="Scratches, dents, accessories received…" />
+                        <FormLabel>{t('Physical Condition')}</FormLabel>
+                        <textarea className={`${inputCls} mt-1.5`} rows={2} value={form.condition_notes} onChange={(e) => setForm({ ...form, condition_notes: e.target.value })} placeholder={t('Scratches, dents, accessories received…')} />
                     </div>
                 </div>
             </FormSection>
 
-            <FormSection title="Intake Checklist">
+            <FormSection title={t('Intake Checklist')}>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <FormLabel>Checklist Template</FormLabel>
+                        <FormLabel>{t('Checklist Template')}</FormLabel>
                         <select className={`${inputCls} mt-1.5`} value={form.checklist_id} onChange={(e) => setForm({ ...form, checklist_id: e.target.value })}>
-                            <option value="">None</option>
+                            <option value="">{t('None')}</option>
                             {checklists.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                         </select>
                     </div>
@@ -208,64 +209,64 @@ export default function JobSheetFormPage({ permissions = [], job = null, onBack,
                                     <input type="checkbox" checked={!!item.checked} onChange={(e) => setChecklistItem(i, { checked: e.target.checked })} className="rounded border-gray-300 text-indigo-600" />
                                     <span className="text-sm text-gray-700 dark:text-slate-300">{item.label}</span>
                                 </label>
-                                <input className={`${inputCls} flex-1`} placeholder="Note…" value={item.note || ''} onChange={(e) => setChecklistItem(i, { note: e.target.value })} />
+                                <input className={`${inputCls} flex-1`} placeholder={t('Note…')} value={item.note || ''} onChange={(e) => setChecklistItem(i, { note: e.target.value })} />
                             </div>
                         ))}
                     </div>
                 )}
             </FormSection>
 
-            <FormSection title="Issue &amp; Assignment">
+            <FormSection title={t('Issue & Assignment')}>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <FormLabel>Customer Issue Description</FormLabel>
+                        <FormLabel>{t('Customer Issue Description')}</FormLabel>
                         <textarea className={`${inputCls} mt-1.5`} rows={3} value={form.issue_description} onChange={(e) => setForm({ ...form, issue_description: e.target.value })} />
                     </div>
                     <div>
-                        <FormLabel>Internal Technician Notes</FormLabel>
+                        <FormLabel>{t('Internal Technician Notes')}</FormLabel>
                         <textarea className={`${inputCls} mt-1.5`} rows={3} value={form.technician_notes} onChange={(e) => setForm({ ...form, technician_notes: e.target.value })} />
                     </div>
                     <div>
-                        <FormLabel>Technician</FormLabel>
+                        <FormLabel>{t('Technician')}</FormLabel>
                         <select className={`${inputCls} mt-1.5`} value={form.technician_id} onChange={(e) => setForm({ ...form, technician_id: e.target.value })}>
-                            <option value="">Unassigned</option>
-                            {technicians.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                            <option value="">{t('Unassigned')}</option>
+                            {technicians.map((tech) => <option key={tech.id} value={tech.id}>{tech.name}</option>)}
                         </select>
                     </div>
                     <div>
-                        <FormLabel>Status</FormLabel>
+                        <FormLabel>{t('Status')}</FormLabel>
                         <select className={`${inputCls} mt-1.5`} value={form.status_id} onChange={(e) => setForm({ ...form, status_id: e.target.value })}>
-                            <option value="">Default (Pending)</option>
+                            <option value="">{t('Default (Pending)')}</option>
                             {statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                         </select>
                     </div>
                     <div>
-                        <FormLabel>Estimated Charge</FormLabel>
+                        <FormLabel>{t('Estimated Charge')}</FormLabel>
                         <input type="number" min="0" step="0.01" className={`${inputCls} mt-1.5`} value={form.estimated_charge} onChange={(e) => setForm({ ...form, estimated_charge: e.target.value })} />
                     </div>
                     <div>
-                        <FormLabel>Warranty (days)</FormLabel>
-                        <input type="number" min="0" max="3650" className={`${inputCls} mt-1.5`} value={form.warranty_days} onChange={(e) => setForm({ ...form, warranty_days: e.target.value })} placeholder="0 = none" />
+                        <FormLabel>{t('Warranty (days)')}</FormLabel>
+                        <input type="number" min="0" max="3650" className={`${inputCls} mt-1.5`} value={form.warranty_days} onChange={(e) => setForm({ ...form, warranty_days: e.target.value })} placeholder={t('0 = none')} />
                     </div>
                 </div>
             </FormSection>
 
-            <FormSection title="Parts Allocation (no stock deducted until invoiced)">
+            <FormSection title={t('Parts Allocation (no stock deducted until invoiced)')}>
                 <div className="max-w-md">
                     <AsyncSelect
                         value=""
                         onChange={(v, item) => addPart(item)}
                         endpoint="repair/api/lookup/products"
                         itemLabel={(p) => `${p.name} (${p.sku})`}
-                        itemSublabel={(p) => p.track_stock ? `In stock: ${p.available_qty}` : 'Service'}
-                        placeholder="Search parts to allocate…"
+                        itemSublabel={(p) => p.track_stock ? `${t('In stock:')} ${p.available_qty}` : t('Service')}
+                        placeholder={t('Search parts to allocate…')}
                     />
                 </div>
                 {!!parts.length && (
                     <table className="w-full mt-4 text-sm">
                         <thead>
                             <tr className="text-left text-gray-500 dark:text-slate-400">
-                                <th className="py-1">Part</th><th className="py-1 w-28 text-right">Qty</th><th className="py-1 w-32 text-right">Unit Price</th><th className="w-10"></th>
+                                <th className="py-1">{t('Part')}</th><th className="py-1 w-28 text-right">{t('Qty')}</th><th className="py-1 w-32 text-right">{t('Unit Price')}</th><th className="w-10"></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -283,19 +284,19 @@ export default function JobSheetFormPage({ permissions = [], job = null, onBack,
             </FormSection>
 
             <div className="flex justify-end gap-2">
-                <Button variant="secondary" onClick={onBack}>Cancel</Button>
-                <Button onClick={save} disabled={saving || !form.customer_id}>{saving ? 'Saving…' : editing ? 'Save Changes' : 'Create Job Sheet'}</Button>
+                <Button variant="secondary" onClick={onBack}>{t('Cancel')}</Button>
+                <Button onClick={save} disabled={saving || !form.customer_id}>{saving ? t('Saving…') : editing ? t('Save Changes') : t('Create Job Sheet')}</Button>
             </div>
 
-            <Modal isOpen={customerModal} onClose={() => setCustomerModal(false)} title="New Customer" size="sm">
+            <Modal isOpen={customerModal} onClose={() => setCustomerModal(false)} title={t('New Customer')} size="sm">
                 <div className="space-y-4">
-                    <div><FormLabel required>Name</FormLabel><input className={`${inputCls} mt-1.5`} value={newCustomer.name} onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })} /></div>
-                    <div><FormLabel>Phone</FormLabel><input className={`${inputCls} mt-1.5`} value={newCustomer.phone} onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })} /></div>
-                    <div><FormLabel>Email</FormLabel><input className={`${inputCls} mt-1.5`} value={newCustomer.email} onChange={(e) => setNewCustomer({ ...newCustomer, email: e.target.value })} /></div>
+                    <div><FormLabel required>{t('Name')}</FormLabel><input className={`${inputCls} mt-1.5`} value={newCustomer.name} onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })} /></div>
+                    <div><FormLabel>{t('Phone')}</FormLabel><input className={`${inputCls} mt-1.5`} value={newCustomer.phone} onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })} /></div>
+                    <div><FormLabel>{t('Email')}</FormLabel><input className={`${inputCls} mt-1.5`} value={newCustomer.email} onChange={(e) => setNewCustomer({ ...newCustomer, email: e.target.value })} /></div>
                 </div>
                 <div className="flex justify-end gap-2 mt-6">
-                    <Button variant="secondary" onClick={() => setCustomerModal(false)}>Cancel</Button>
-                    <Button onClick={createCustomer} disabled={!newCustomer.name}>Create</Button>
+                    <Button variant="secondary" onClick={() => setCustomerModal(false)}>{t('Cancel')}</Button>
+                    <Button onClick={createCustomer} disabled={!newCustomer.name}>{t('Create')}</Button>
                 </div>
             </Modal>
         </div>

@@ -438,8 +438,17 @@ class CrmBoundaryTest extends TestCase
             ->assertNotFound();
 
         // Referenced by ANOTHER company's proposal → still 404.
-        $foreignContact = $this->makeContact($other);
-        CrmProposal::withoutGlobalScopes()->create([
+        // saveQuietly bypasses the tenant-drift normalizer so the row
+        // stays foreign — a create() would be re-pinned to this company.
+        $foreignContact = new CrmContact([
+            'company_id' => $other->id,
+            'type' => 'lead',
+            'contact_status' => 'active',
+            'first_name' => 'Jane',
+            'last_name' => 'Doe',
+        ]);
+        $foreignContact->saveQuietly();
+        $foreignProposal = new CrmProposal([
             'company_id' => $other->id,
             'contact_id' => $foreignContact->id,
             'subject' => 'Other offer',
@@ -448,6 +457,7 @@ class CrmBoundaryTest extends TestCase
             'attachments' => [$path],
             'created_by' => $user->id,
         ]);
+        $foreignProposal->saveQuietly();
         $this->asCompany($user, $company)
             ->get('crm/api/proposal-attachments/download?path='.urlencode($path))
             ->assertNotFound();

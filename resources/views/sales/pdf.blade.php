@@ -361,7 +361,7 @@
             <td class="party-right">
                 <table class="amount-due-box">
                     <tr>
-                        <td class="amount-due-title">Amount Due</td>
+                        <td class="amount-due-title">{{ __('Amount Due') }}</td>
                     </tr>
                     <tr>
                         <td class="amount-due-value">{{ $fmt($amountDue) }}</td>
@@ -376,11 +376,11 @@
     <table class="line-items">
         <thead>
             <tr>
-                <th style="width: 46%;">Product</th>
-                <th style="width: 16%;" class="right">Unit Price</th>
-                <th style="width: 12%;" class="right">Quantity</th>
-                <th style="width: 12%;" class="right">Discount</th>
-                <th style="width: 14%;" class="right">Total</th>
+                <th style="width: 46%;">{{ __('Product') }}</th>
+                <th style="width: 16%;" class="right">{{ __('Unit Price') }}</th>
+                <th style="width: 12%;" class="right">{{ __('Quantity') }}</th>
+                <th style="width: 12%;" class="right">{{ __('Discount') }}</th>
+                <th style="width: 14%;" class="right">{{ __('Total') }}</th>
             </tr>
         </thead>
         <tbody>
@@ -432,16 +432,16 @@
                         @endif
                     @endforeach
                     <tr class="total-paid-row">
-                        <td>Total Paid</td>
+                        <td>{{ __('Total Paid') }}</td>
                         <td class="payment-amount">{{ $fmt($amountPaid) }}</td>
                     </tr>
                     @if($totalChange > 0)
                         <tr>
-                            <td class="payment-muted">Tendered</td>
+                            <td class="payment-muted">{{ __('Tendered') }}</td>
                             <td class="payment-amount">{{ $fmt($totalTendered > 0 ? $totalTendered : $amountPaid + $totalChange) }}</td>
                         </tr>
                         <tr>
-                            <td class="payment-muted">Change Given</td>
+                            <td class="payment-muted">{{ __('Change Given') }}</td>
                             <td class="payment-amount">{{ $fmt($totalChange) }}</td>
                         </tr>
                     @endif
@@ -451,7 +451,7 @@
                 <div class="totals-wrap">
                     <table class="totals-table">
                         <tr>
-                            <td class="label">Sub Total</td>
+                            <td class="label">{{ __('Sub Total') }}</td>
                             <td class="value">{{ $fmt($sale->gross_subtotal) }}</td>
                         </tr>
                         <tr>
@@ -459,15 +459,15 @@
                             <td class="value">{{ $fmt($taxAmount) }}</td>
                         </tr>
                         <tr>
-                            <td class="label">Discount</td>
+                            <td class="label">{{ __('Discount') }}</td>
                             <td class="value">{{ $fmt($discountAmount) }}</td>
                         </tr>
                         <tr>
-                            <td class="label">Shipping</td>
+                            <td class="label">{{ __('Shipping') }}</td>
                             <td class="value">{{ $fmt($shippingAmount) }}</td>
                         </tr>
                         <tr class="grand-total">
-                            <td class="label">Grand Total</td>
+                            <td class="label">{{ __('Grand Total') }}</td>
                             <td class="value">{{ $fmt($sale->grand_total) }}</td>
                         </tr>
                     </table>
@@ -479,7 +479,7 @@
     <div class="terms">
         <div class="terms-title">Terms &amp; Conditions</div>
         <div>{{ $termsText }}</div>
-        <div>Thank you for your business.</div>
+        <div>{{ __('Thank you for your business.') }}</div>
     </div>
         </div>
     </div>

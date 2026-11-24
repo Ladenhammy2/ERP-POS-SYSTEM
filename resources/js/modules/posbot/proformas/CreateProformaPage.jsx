@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import { printUrl } from '../../../lib/printDoc';
 import {
-    useToast, Button, FormContainer, FormSection, CartTable, Modal, useCurrencyFormatter, useCompanySettings, useDateFormatter, DateChooser, CustomerSelect, AsyncSelect, sanitizeInteger, blockNonIntegerKeys,
+    useToast, useT, Button, FormContainer, FormSection, CartTable, Modal, useCurrencyFormatter, useCompanySettings, useDateFormatter, DateChooser, CustomerSelect, AsyncSelect, sanitizeInteger, blockNonIntegerKeys,
 } from '../../../components/shared';
 import { useIdempotentSubmit } from '../../../components/shared/useIdempotentSubmit';
 import { toastLoadError } from '../../../lib/loadError';
@@ -15,9 +15,9 @@ const inputCls = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:borde
 const inputClsRo = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed';
 
 const DISCOUNT_TYPE_OPTIONS = [
-    { value: 'NONE', label: 'None' },
-    { value: 'FIXED', label: 'Fixed' },
-    { value: 'PERCENTAGE', label: 'Percentage (%)' },
+    { value: 'NONE', label: t('None') },
+    { value: 'FIXED', label: t('Fixed') },
+    { value: 'PERCENTAGE', label: t('Percentage (%)') },
 ];
 
 function emptyRow() {
@@ -64,6 +64,7 @@ function calcLine(row) {
 }
 
 function ItemEditModal({ item, formatCurrency, currencyCode, onClose, onSave }) {
+    const t = useT();
     const [unitPrice, setUnitPrice] = useState(item.unit_price || '');
     const [discountType, setDiscountType] = useState(item.discount_type || 'NONE');
     const [discountValue, setDiscountValue] = useState(item.discount_value || '');
@@ -86,19 +87,19 @@ function ItemEditModal({ item, formatCurrency, currencyCode, onClose, onSave }) 
     const lineTotal = item.tax_type === 'inclusive' ? netBase : netBase + taxAmount;
 
     return (
-        <Modal isOpen={true} onClose={onClose} title="Edit Item" size="md">
+        <Modal isOpen={true} onClose={onClose} title={t('Edit Item')} size="md">
             <div className="space-y-4">
                 <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
                     <p className="font-medium text-slate-700 dark:text-slate-200">{item.product_name}</p>
                     {item.product_sku && (
-                        <p className="text-xs text-slate-400 mt-0.5">SKU: {item.product_sku}</p>
+                        <p className="text-xs text-slate-400 mt-0.5">{t('SKU: {sku}', { sku: item.product_sku })}</p>
                     )}
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        Qty: <span className="font-medium">{qty}</span>
+                        {t('Qty:')} <span className="font-medium">{qty}</span>
                     </p>
                 </div>
                 <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Unit Price</label>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{t('Unit Price')}</label>
                     <input
                         type="number"
                         step="0.01"
@@ -110,7 +111,7 @@ function ItemEditModal({ item, formatCurrency, currencyCode, onClose, onSave }) 
                     />
                 </div>
                 <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Discount Type</label>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{t('Discount Type')}</label>
                     <div className="grid grid-cols-3 gap-2">
                         {DISCOUNT_TYPE_OPTIONS.map((option) => (
                             <button
@@ -119,7 +120,7 @@ function ItemEditModal({ item, formatCurrency, currencyCode, onClose, onSave }) 
                                 onClick={() => setDiscountType(option.value)}
                                 className={`px-3 py-2 text-sm font-medium rounded-lg border transition ${discountType === option.value ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
                             >
-                                {option.label}
+                                {t(option.label)}
                             </button>
                         ))}
                     </div>
@@ -127,7 +128,7 @@ function ItemEditModal({ item, formatCurrency, currencyCode, onClose, onSave }) 
                 {discountType !== 'NONE' && (
                     <div>
                         <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                            Discount Value {discountType === 'PERCENTAGE' ? '(%)' : `(${currencyCode || ''})`}
+                            {t('Discount Value')} {discountType === 'PERCENTAGE' ? '(%)' : `(${currencyCode || ''})`}
                         </label>
                         <input
                             type="number"
@@ -141,34 +142,34 @@ function ItemEditModal({ item, formatCurrency, currencyCode, onClose, onSave }) 
                     </div>
                 )}
                 <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Note</label>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{t('Note')}</label>
                     <textarea
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         rows={2}
                         className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
-                        placeholder="Add a note for this item..."
+                        placeholder={t('Add a note for this item...')}
                     />
                 </div>
                 <div className="p-3 rounded-lg bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 space-y-1">
                     <div className="flex justify-between text-xs">
-                        <span className="text-slate-500 dark:text-slate-400">Gross</span>
+                        <span className="text-slate-500 dark:text-slate-400">{t('Gross')}</span>
                         <span className="font-medium text-slate-700 dark:text-slate-200">{formatCurrency(gross, currencyCode)}</span>
                     </div>
                     {discountAmount > 0 && (
                         <div className="flex justify-between text-xs">
-                            <span className="text-slate-500 dark:text-slate-400">Discount</span>
+                            <span className="text-slate-500 dark:text-slate-400">{t('Discount')}</span>
                             <span className="font-medium text-red-600 dark:text-red-400">-{formatCurrency(discountAmount, currencyCode)}</span>
                         </div>
                     )}
                     {taxAmount > 0 && (
                         <div className="flex justify-between text-xs">
-                            <span className="text-slate-500 dark:text-slate-400">Tax ({taxRate}%)</span>
+                            <span className="text-slate-500 dark:text-slate-400">{t('Tax ({rate}%)', { rate: taxRate })}</span>
                             <span className="font-medium text-slate-700 dark:text-slate-200">{formatCurrency(taxAmount, currencyCode)}</span>
                         </div>
                     )}
                     <div className="flex justify-between text-sm pt-1 border-t border-indigo-200 dark:border-indigo-800">
-                        <span className="font-medium text-slate-700 dark:text-slate-200">Line Total</span>
+                        <span className="font-medium text-slate-700 dark:text-slate-200">{t('Line Total')}</span>
                         <span className="font-bold text-indigo-600 dark:text-indigo-400">{formatCurrency(lineTotal, currencyCode)}</span>
                     </div>
                 </div>
@@ -178,14 +179,14 @@ function ItemEditModal({ item, formatCurrency, currencyCode, onClose, onSave }) 
                         onClick={onClose}
                         className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition"
                     >
-                        Cancel
+                        {t('Cancel')}
                     </button>
                     <button
                         type="button"
                         onClick={() => onSave({ unit_price: unitPrice, discount_type: discountType, discount_value: discountValue, notes })}
                         className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition"
                     >
-                        Apply
+                        {t('Apply')}
                     </button>
                 </div>
             </div>
@@ -223,6 +224,7 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
     const [taxRates, setTaxRates] = useState([]);
 
     const toast = useToast();
+    const t = useT();
 
     useEffect(() => {
         axios.get('api/tax-rates/search')
@@ -364,7 +366,7 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
     const cartColumns = useMemo(() => [
         {
             key: 'product',
-            label: 'Product',
+            label: t('Product'),
             className: 'text-left',
             cellClassName: 'text-left',
             width: '260px',
@@ -374,12 +376,12 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
                         type="button"
                         onClick={() => setEditingItemIndex(idx)}
                         className="font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 hover:underline text-left"
-                        title="Click to edit price and discount"
+                        title={t('Click to edit price and discount')}
                     >
                         {row.product_name || '—'}
                     </button>
                     {row.product_sku && (
-                        <span className="text-xs text-slate-400">SKU: {row.product_sku}</span>
+                        <span className="text-xs text-slate-400">{t('SKU: {sku}', { sku: row.product_sku })}</span>
                     )}
                     {row.notes && (
                         <span className="text-[10px] text-amber-600 dark:text-amber-400 mt-0.5 italic" title={row.notes}>
@@ -391,7 +393,7 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
         },
         {
             key: 'stock_status',
-            label: 'Stock',
+            label: t('Stock'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '120px',
@@ -412,7 +414,7 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
         },
         {
             key: 'quantity',
-            label: 'Qty',
+            label: t('Qty'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '80px',
@@ -431,7 +433,7 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
         },
         {
             key: 'unit_price',
-            label: 'Unit Price',
+            label: t('Unit Price'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '110px',
@@ -443,7 +445,7 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
         },
         {
             key: 'discount',
-            label: 'Discount',
+            label: t('Discount'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '160px',
@@ -456,7 +458,7 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
                         style={{ width: '5rem' }}
                     >
                         {DISCOUNT_TYPE_OPTIONS.map((o) => (
-                            <option key={o.value} value={o.value}>{o.label}</option>
+                            <option key={o.value} value={o.value}>{t(o.label)}</option>
                         ))}
                     </select>
                     <input
@@ -475,7 +477,7 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
         },
         {
             key: 'tax_rate',
-            label: 'Tax',
+            label: t('Tax'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '120px',
@@ -485,24 +487,24 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
                         value={row.tax_rate_id}
                         onChange={(e) => {
                             const id = e.target.value;
-                            const selected = taxRates.find((t) => String(t.id) === id);
+                            const selected = taxRates.find((rate) => String(rate.id) === id);
                             updateRow('tax_rate_id', id);
                             updateRow('tax_rate', selected ? String(selected.rate) : '0');
                         }}
                         className={inputCls + ' text-center'}
                     >
-                        <option value="">None (0%)</option>
-                        {taxRates.map((t) => (
-                            <option key={t.id} value={String(t.id)}>{t.name} ({t.rate}%)</option>
+                        <option value="">{t('None (0%)')}</option>
+                        {taxRates.map((rate) => (
+                            <option key={rate.id} value={String(rate.id)}>{rate.name} ({rate.rate}%)</option>
                         ))}
-                        {row.tax_rate_id && !taxRates.some((t) => String(t.id) === row.tax_rate_id) && (
-                            <option value={row.tax_rate_id} disabled>Stored ({row.tax_rate}%)</option>
+                        {row.tax_rate_id && !taxRates.some((rate) => String(rate.id) === row.tax_rate_id) && (
+                            <option value={row.tax_rate_id} disabled>{t('Stored ({rate}%)', { rate: row.tax_rate })}</option>
                         )}
                     </select>
                 ) : (
                     <span className="text-xs text-slate-500 dark:text-slate-400">
                         {row.tax_rate_id
-                            ? (taxRates.find((t) => String(t.id) === row.tax_rate_id)?.name || `${row.tax_rate}%`)
+                            ? (taxRates.find((rate) => String(rate.id) === row.tax_rate_id)?.name || `${row.tax_rate}%`)
                             : '—'}
                     </span>
                 )
@@ -510,7 +512,7 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
         },
         {
             key: 'line_total',
-            label: 'Line Total',
+            label: t('Line Total'),
             className: 'text-right',
             cellClassName: 'text-right',
             width: '110px',
@@ -574,23 +576,23 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
     const validate = () => {
         const validRows = rows.filter((r) => r.product_id);
         if (validRows.length === 0) {
-            toast.error('Add at least one product to the proforma');
+            toast.error(t('Add at least one product to the proforma'));
             return false;
         }
         for (let i = 0; i < validRows.length; i++) {
             const r = validRows[i];
             const qty = parseFloat(r.quantity) || 0;
             if (qty <= 0) {
-                toast.error(`Quantity must be greater than 0 for ${r.product_name}`);
+                toast.error(t('Quantity must be greater than 0 for {name}', { name: r.product_name }));
                 return false;
             }
         }
         if (!proformaDate) {
-            toast.error('Proforma date is required');
+            toast.error(t('Proforma date is required'));
             return false;
         }
         if (validUntil && new Date(validUntil) < new Date(proformaDate)) {
-            toast.error('Valid until date must be on or after the proforma date');
+            toast.error(t('Valid until date must be on or after the proforma date'));
             return false;
         }
         return true;
@@ -632,8 +634,8 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
                 : await axios.post('api/proformas', payload);
             const savedProformaId = res.data.data.id;
             toast.success(isEditMode
-                ? (status === 'SENT' ? 'Proforma updated and sent to customer' : 'Proforma updated successfully')
-                : (status === 'SENT' ? 'Proforma saved and sent to customer' : 'Proforma saved as draft'));
+                ? (status === 'SENT' ? t('Proforma updated and sent to customer') : t('Proforma updated successfully'))
+                : (status === 'SENT' ? t('Proforma saved and sent to customer') : t('Proforma saved as draft')));
 
             if (status === 'SENT') {
                 printPdf(`api/proformas/${savedProformaId}/pdf`);
@@ -642,7 +644,7 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
             rotateRequestId();
             onCancel?.();
         } catch (err) {
-            toast.error(err.response?.data?.message || (isEditMode ? 'Failed to update proforma' : 'Failed to save proforma'));
+            toast.error(err.response?.data?.message || (isEditMode ? t('Failed to update proforma') : t('Failed to save proforma')));
         } finally {
             setSaving(false);
         }
@@ -651,26 +653,26 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
     if (loading) {
         return (
             <div className="flex items-center justify-center py-20">
-                <div className="text-slate-400 text-sm">Loading proforma form...</div>
+                <div className="text-slate-400 text-sm">{t('Loading proforma form...')}</div>
             </div>
         );
     }
 
     return (
         <FormContainer
-            title={isEditMode ? `Edit Proforma — ${proformaNumber}` : 'New Proforma Invoice'}
+            title={isEditMode ? t('Edit Proforma — {no}', { no: proformaNumber }) : t('New Proforma Invoice')}
             description={isEditMode
-                ? `Update this ${(existingStatus || 'DRAFT').toLowerCase()} proforma invoice, adjust line items, and send when ready`
-                : 'Create a proforma invoice for a customer. Does NOT deduct inventory or record payments. Convert to a sale when the customer confirms.'}
+                ? t('Update this {status} proforma invoice, adjust line items, and send when ready', { status: (existingStatus || 'DRAFT').toLowerCase() })
+                : t('Create a proforma invoice for a customer. Does NOT deduct inventory or record payments. Convert to a sale when the customer confirms.')}
             onBack={onCancel}
-            backLabel="Back to Proformas"
+            backLabel={t('Back to Proformas')}
         >
             {/* Header Meta */}
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 mb-6">
                 <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Hash className="w-3 h-3" /> Proforma Number
+                            <Hash className="w-3 h-3" /> {t('Proforma Number')}
                         </label>
                         <input
                             value={proformaNumber}
@@ -680,7 +682,7 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <GitBranch className="w-3 h-3" /> Branch / Location
+                            <GitBranch className="w-3 h-3" /> {t('Branch / Location')}
                         </label>
                         <div className="mt-1.5">
                             <AsyncSelect
@@ -698,35 +700,35 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Users className="w-3 h-3" /> Customer
+                            <Users className="w-3 h-3" /> {t('Customer')}
                         </label>
                         <div className="mt-1.5">
                             <CustomerSelect
                                 value={customerId}
                                 onChange={(val) => setCustomerId(val)}
                                 valueKey="id"
-                                placeholder="— Walk-in Customer —"
+                                placeholder={t('— Walk-in Customer —')}
                             />
                         </div>
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Calendar className="w-3 h-3" /> Proforma Date
+                            <Calendar className="w-3 h-3" /> {t('Proforma Date')}
                         </label>
                         <DateChooser
                             value={proformaDate}
                             onChange={(val) => setProformaDate(val)}
                             name="proforma_date"
-                            placeholder="Select date"
+                            placeholder={t('Select date')}
                             buttonClassName={inputCls + ' mt-1.5'}
                         />
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                            Items
+                            {t('Items')}
                         </label>
                         <input
-                            value={`${totals.lineCount} item(s)`}
+                            value={t('{n} item(s)', { n: totals.lineCount })}
                             readOnly
                             className={inputClsRo + ' mt-1.5'}
                         />
@@ -735,33 +737,33 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Calendar className="w-3 h-3" /> Valid Until (Optional)
+                            <Calendar className="w-3 h-3" /> {t('Valid Until (Optional)')}
                         </label>
                         <DateChooser
                             value={validUntil}
                             onChange={(val) => setValidUntil(val)}
                             name="valid_until"
                             minDate={proformaDate || ''}
-                            placeholder="— No expiry —"
+                            placeholder={t('— No expiry —')}
                             buttonClassName={inputCls + ' mt-1.5'}
                         />
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Truck className="w-3 h-3" /> Expected Ship Date (Optional)
+                            <Truck className="w-3 h-3" /> {t('Expected Ship Date (Optional)')}
                         </label>
                         <DateChooser
                             value={expectedShipDate}
                             onChange={(val) => setExpectedShipDate(val)}
                             name="expected_ship_date"
                             minDate={proformaDate || ''}
-                            placeholder="— Not set —"
+                            placeholder={t('— Not set —')}
                             buttonClassName={inputCls + ' mt-1.5'}
                         />
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                            Prepared By (Sales Person)
+                            {t('Prepared By (Sales Person)')}
                         </label>
                         <div className="mt-1.5">
                             <AsyncSelect
@@ -773,7 +775,7 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
                                 itemLabel={(u) => u.name || `#${u.id}`}
                                 itemSublabel={(u) => u.email || null}
                                 icon={UserCog}
-                                placeholder="— Select sales person —"
+                                placeholder={t('— Select sales person —')}
                             />
                         </div>
                     </div>
@@ -781,14 +783,14 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
                 <div className="grid grid-cols-1 mt-4">
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                            Payment Terms (Optional)
+                            {t('Payment Terms (Optional)')}
                         </label>
                         <input
                             type="text"
                             value={paymentTerms}
                             onChange={(e) => setPaymentTerms(e.target.value)}
                             className={inputCls + ' mt-1.5'}
-                            placeholder="e.g. 50% advance, 50% on delivery"
+                            placeholder={t('e.g. 50% advance, 50% on delivery')}
                             maxLength={255}
                         />
                     </div>
@@ -798,24 +800,24 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
             {/* Line Items */}
             <div className="mb-6">
                 <CartTable
-                    title="Line Items"
+                    title={t('Line Items')}
                     titleIcon={Package}
                     columns={cartColumns}
                     rows={rows}
                     onRowsChange={setRows}
                     searchEndpoint="api/proformas/search-products"
                     searchParams={{ branch_id: branchId === '' ? undefined : branchId }}
-                    searchPlaceholder="Search product by name, SKU, or barcode to add to proforma..."
+                    searchPlaceholder={t('Search product by name, SKU, or barcode to add to proforma...')}
                     resultLabel={(p) => p.name}
                     resultSublabel={(p) => [
                         p.sku ? `SKU: ${p.sku}` : '',
                         p.barcode ? `Barcode: ${p.barcode}` : '',
-                        p.track_stock ? `Stock: ${p.available_qty}` : 'Stock: N/A',
-                        `Price: ${formatCurrency(p.selling_price, currencyCode)}`,
+                        p.track_stock ? t('Stock: {v}', { v: p.available_qty }) : t('Stock: N/A'),
+                        t('Price: {v}', { v: formatCurrency(p.selling_price, currencyCode) }),
                     ].filter(Boolean).join(' • ')}
                     onProductSelect={handleProductSelect}
                     emptyRow={emptyRow}
-                    addRowLabel="Add Blank Row"
+                    addRowLabel={t('Add Blank Row')}
                     minRows={0}
                 />
                 {editingItem && (
@@ -836,22 +838,22 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
                 {/* Left: Invoice Discount + Order Tax */}
                 <div className="space-y-6">
-                    <FormSection title="Proforma Discount" icon={Percent} columns={1}>
+                    <FormSection title={t('Proforma Discount')} icon={Percent} columns={1}>
                         <div className="grid grid-cols-2 gap-3 mt-2">
                             <div>
-                                <label className="text-xs text-slate-500">Discount Type</label>
+                                <label className="text-xs text-slate-500">{t('Discount Type')}</label>
                                 <select
                                     value={invoiceDiscountType}
                                     onChange={(e) => setInvoiceDiscountType(e.target.value)}
                                     className={inputCls + ' mt-1'}
                                 >
                                     {DISCOUNT_TYPE_OPTIONS.map((o) => (
-                                        <option key={o.value} value={o.value}>{o.label}</option>
+                                        <option key={o.value} value={o.value}>{t(o.label)}</option>
                                     ))}
                                 </select>
                             </div>
                             <div>
-                                <label className="text-xs text-slate-500">Discount Value</label>
+                                <label className="text-xs text-slate-500">{t('Discount Value')}</label>
                                 <input
                                     type="number"
                                     step="0.01"
@@ -866,16 +868,16 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
                         </div>
                         {totals.invoiceDiscountAmount > 0 && (
                             <div className="mt-3 flex items-center justify-between p-3 bg-red-50 dark:bg-red-900/20 rounded-lg">
-                                <span className="text-sm text-red-700 dark:text-red-400">Discount Amount</span>
+                                <span className="text-sm text-red-700 dark:text-red-400">{t('Discount Amount')}</span>
                                 <span className="text-sm font-bold text-red-700 dark:text-red-400">-{formatCurrency(totals.invoiceDiscountAmount, currencyCode)}</span>
                             </div>
                         )}
                     </FormSection>
 
-                    <FormSection title="Order Tax" icon={Calculator}>
+                    <FormSection title={t('Order Tax')} icon={Calculator}>
                         <div className="space-y-3 mt-2">
                             <div>
-                                <label className="text-xs text-slate-500">Order Tax Rate (%)</label>
+                                <label className="text-xs text-slate-500">{t('Order Tax Rate (%)')}</label>
                                 <input
                                     type="number"
                                     step="0.01"
@@ -889,7 +891,7 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
                             </div>
                             {totals.orderTaxAmount > 0 && (
                                 <div className="flex items-center justify-between p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                                    <span className="text-sm text-blue-700 dark:text-blue-400">Order Tax Amount</span>
+                                    <span className="text-sm text-blue-700 dark:text-blue-400">{t('Order Tax Amount')}</span>
                                     <span className="text-sm font-bold text-blue-700 dark:text-blue-400">+{formatCurrency(totals.orderTaxAmount, currencyCode)}</span>
                                 </div>
                             )}
@@ -899,7 +901,7 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
 
                 {/* Right: Notes */}
                 <FormSection
-                    title="Terms & Notes"
+                    title={t('Terms & Notes')}
                     icon={FileText}
                     columns={1}
                     className="flex-1 flex flex-col min-h-0"
@@ -909,7 +911,7 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         rows={3}
-                        placeholder="This is a proforma invoice. No goods have been shipped and no payment is due until a formal invoice is issued upon order confirmation..."
+                        placeholder={t('This is a proforma invoice. No goods have been shipped and no payment is due until a formal invoice is issued upon order confirmation...')}
                         className={inputCls + ' mt-2 resize-none h-full min-h-24'}
                     />
                 </FormSection>
@@ -919,70 +921,70 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
                 {/* Left: Proforma Info */}
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
-                    <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-4">Proforma Information</h3>
+                    <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-4">{t('Proforma Information')}</h3>
                     <div className="space-y-2.5">
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Proforma Date</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Proforma Date')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatDate(proformaDate)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Valid Until</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Valid Until')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{validUntil ? formatDate(validUntil) : '—'}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Expected Ship Date</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Expected Ship Date')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{expectedShipDate ? formatDate(expectedShipDate) : '—'}</span>
                         </div>
                         {paymentTerms && (
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Payment Terms</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('Payment Terms')}</span>
                                 <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{paymentTerms}</span>
                             </div>
                         )}
                         <div className="flex items-center gap-2 pt-2 text-xs text-slate-400">
                             <AlertCircle className="w-3.5 h-3.5" />
-                            <span>{totals.lineCount} line item(s) • No stock will be deducted. Conversion happens later.</span>
+                            <span>{t('{n} line item(s) • No stock will be deducted. Conversion happens later.', { n: totals.lineCount })}</span>
                         </div>
                     </div>
                 </div>
 
                 {/* Right: Financial Summary */}
-                <FormSection title="Financial Summary" icon={Calculator}>
+                <FormSection title={t('Financial Summary')} icon={Calculator}>
                     <div className="space-y-3 mt-2">
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Gross Subtotal</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Gross Subtotal')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(totals.grossSubtotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Line Discount</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Line Discount')}</span>
                             <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatCurrency(totals.discountTotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Net Subtotal</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Net Subtotal')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(totals.netSubtotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Line Tax</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Line Tax')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">+{formatCurrency(totals.taxTotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Subtotal</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Subtotal')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(totals.lineGrandTotal, currencyCode)}</span>
                         </div>
                         {totals.invoiceDiscountAmount > 0 && (
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Proforma Discount</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('Proforma Discount')}</span>
                                 <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatCurrency(totals.invoiceDiscountAmount, currencyCode)}</span>
                             </div>
                         )}
                         {totals.orderTaxAmount > 0 && (
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Order Tax</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('Order Tax')}</span>
                                 <span className="text-sm font-medium text-blue-600 dark:text-blue-400">+{formatCurrency(totals.orderTaxAmount, currencyCode)}</span>
                             </div>
                         )}
                         <div className="flex items-center justify-between py-2">
-                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Grand Total</span>
+                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{t('Grand Total')}</span>
                             <span className="text-xl font-bold text-indigo-600 dark:text-indigo-400">{formatCurrency(totals.grandTotal, currencyCode)}</span>
                         </div>
                     </div>
@@ -997,7 +999,7 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
                     onClick={onCancel}
                     disabled={saving}
                 >
-                    Cancel
+                    {t('Cancel')}
                 </Button>
                 <Button
                     onClick={() => handleSave('DRAFT')}
@@ -1005,7 +1007,7 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
                     disabled={saving}
                 >
                     <Save className="w-4 h-4 mr-1" />
-                    {isEditMode ? 'Update Draft Proforma' : 'Create Draft Proforma'}
+                    {isEditMode ? t('Update Draft Proforma') : t('Create Draft Proforma')}
                 </Button>
                 <Button
                     onClick={() => handleSave('SENT')}
@@ -1013,7 +1015,7 @@ export default function CreateProformaPage({ proformaId, onCancel, permissions =
                     disabled={saving}
                 >
                     <Send className="w-4 h-4 mr-1" />
-                    {isEditMode ? 'Update Proforma' : 'Create Proforma'}
+                    {isEditMode ? t('Update Proforma') : t('Create Proforma')}
                 </Button>
             </div>
 

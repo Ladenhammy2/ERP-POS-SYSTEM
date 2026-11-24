@@ -168,6 +168,68 @@ class AssistantAuditTrailToolsTest extends TestCase
         $this->assertStringContainsString('BROKEN', $broken['summary']);
     }
 
+    public function test_audit_diffs_never_carry_credentials(): void
+    {
+        [$actor, $company] = $this->context();
+
+        // A pre-chain legacy row sits at the table's head — a null-hash row
+        // inserted mid-chain is exactly the anomaly verifyChain flags.
+        $legacyId = DB::table('audit_logs')->insertGetId([
+            'company_id' => $company->id, 'module' => 'user', 'action' => 'updated',
+            'subject_type' => 'User', 'description' => 'legacy',
+            'new_values' => json_encode(['password' => 'legacyhash', 'email' => 'x@y.z']),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $log = $this->auditRow([
+            'new_values' => [
+                'name' => 'Jane',
+                'password' => '$2y$10$secrethash',
+                'remember_token' => 'live-token-123',
+                'email_gateway_config' => ['host' => 'smtp.example', 'password' => 'smtp-pw', 'api_key' => 'AK-9'],
+                'nested' => [['unsubscribe_token' => 'abc'], ['label' => 'kept']],
+                'dedupe_key' => 'business-key-stays',
+            ],
+        ]);
+
+        // Write-side: the sealed, stored payload never held the secrets.
+        $stored = json_decode(DB::table('audit_logs')->where('id', $log->id)->value('new_values'), true);
+        $this->assertSame('[redacted]', $stored['password']);
+        $this->assertSame('[redacted]', $stored['remember_token']);
+        $this->assertSame('[redacted]', $stored['email_gateway_config']['password']);
+        $this->assertSame('[redacted]', $stored['email_gateway_config']['api_key']);
+        $this->assertSame('smtp.example', $stored['email_gateway_config']['host']);
+        $this->assertSame('[redacted]', $stored['nested'][0]['unsubscribe_token']); // *_token suffix
+        $this->assertSame('kept', $stored['nested'][1]['label']);
+        $this->assertSame('business-key-stays', $stored['dedupe_key']); // *_key deliberately not scrubbed
+
+        // Read-side: the legacy row still holds the raw secret on disk, but
+        // every display surface redacts it.
+        $res = ToolCatalog::execute('get_audit_entry', ['audit_id' => $legacyId], $actor);
+        $this->assertSame('[redacted]', $res['data']['new_values']['password']);
+        $this->assertSame('x@y.z', $res['data']['new_values']['email']);
+        $this->assertStringNotContainsString('legacyhash', json_encode($res));
+
+        // Scrubbed writes and verification still agree — chain seals.
+        $this->assertTrue(AuditLog::verifyChain()['ok']);
+    }
+
+    public function test_verify_chain_tenant_sees_company_counts_only(): void
+    {
+        [$actor, $company] = $this->context();
+        $this->auditRow(['subject_name' => 'Mine']);
+
+        $foreign = Company::create(['name' => 'Foreign', 'is_active' => true]);
+        Session::put('current_company_id', $foreign->id);
+        $this->auditRow(['subject_name' => 'Theirs']);
+        Session::put('current_company_id', $company->id);
+
+        $res = ToolCatalog::execute('verify_audit_chain', [], $actor);
+        $this->assertTrue($res['data']['ok']);
+        $this->assertSame(1, $res['data']['checked']); // own rows only — global volume withheld
+        $this->assertStringContainsString('in your company', $res['summary']);
+    }
+
     public function test_permission_gate_and_guide(): void
     {
         [$actor, $company] = $this->context();

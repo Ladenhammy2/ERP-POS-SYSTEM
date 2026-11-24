@@ -4,6 +4,7 @@ import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
 import { Activity as ActivityIcon } from 'lucide-react';
 import ActivityTable from '../components/ActivityTable';
+import { useT } from '../../../../components/shared';
 
 export default function ActivityPage({ onAdd, onEdit, onView }) {
     const [activeTab, setActiveTab] = useState('all');
@@ -14,24 +15,25 @@ export default function ActivityPage({ onAdd, onEdit, onView }) {
     });
     const counts = table.extra.counts || {};
     const toast = useToast();
+    const t = useT();
 
     const handleDelete = async (item) => {
         try {
             await axios.delete(`api/activities/${item.id}`);
-            toast.success('Activity deleted successfully');
+            toast.success(t('Activity deleted successfully'));
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete activity');
+            toast.error(err.response?.data?.message || t('Failed to delete activity'));
         }
     };
 
     const tabs = [
-        { key: 'all', label: 'All', count: counts.all },
-        { key: 'draft', label: 'Drafts', count: counts.draft },
-        { key: 'upcoming', label: 'Upcoming', count: counts.upcoming },
-        { key: 'ongoing', label: 'Ongoing', count: counts.ongoing },
-        { key: 'completed', label: 'Completed', count: counts.completed },
-        { key: 'cancelled', label: 'Cancelled', count: counts.cancelled },
+        { key: 'all', label: t('All'), count: counts.all },
+        { key: 'draft', label: t('Drafts'), count: counts.draft },
+        { key: 'upcoming', label: t('Upcoming'), count: counts.upcoming },
+        { key: 'ongoing', label: t('Ongoing'), count: counts.ongoing },
+        { key: 'completed', label: t('Completed'), count: counts.completed },
+        { key: 'cancelled', label: t('Cancelled'), count: counts.cancelled },
     ];
 
     return (
@@ -41,8 +43,8 @@ export default function ActivityPage({ onAdd, onEdit, onView }) {
                     <ActivityIcon className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Activities & Events</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Manage company activities, track participation, and engagement.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Activities & Events')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Manage company activities, track participation, and engagement.')}</p>
                 </div>
             </div>
 

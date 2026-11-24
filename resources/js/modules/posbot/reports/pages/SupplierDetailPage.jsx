@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
     DataTable, useCurrencyFormatter, useCompanySettings, useDateFormatter,
-    useColumnPresets, useToast, KpiCard, useLiveRefresh,
+    useColumnPresets, useToast, KpiCard, useLiveRefresh, useT,
 } from '../../../../components/shared';
 import {
     ArrowLeft, ShoppingCart, CreditCard, RotateCcw, Truck, DollarSign,
@@ -33,14 +33,15 @@ const PAYMENT_METHOD_LABELS = {
 };
 
 const TABS = [
-    { key: 'purchase_orders', label: 'Purchase Orders', icon: ShoppingCart },
-    { key: 'payments', label: 'Purchase Payments', icon: CreditCard },
-    { key: 'returns', label: 'Purchase Returns', icon: RotateCcw },
-    { key: 'ledger', label: 'Ledger', icon: BookOpen },
+    { key: 'purchase_orders', label: t('Purchase Orders'), icon: ShoppingCart },
+    { key: 'payments', label: t('Purchase Payments'), icon: CreditCard },
+    { key: 'returns', label: t('Purchase Returns'), icon: RotateCcw },
+    { key: 'ledger', label: t('Ledger'), icon: BookOpen },
 ];
 
 export default function SupplierDetailPage({ supplierId, onCancel, permissions = [] }) {
     const toast = useToast();
+    const t = useT();
     const { formatCurrency } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
     const { formatDate } = useDateFormatter();
@@ -55,7 +56,7 @@ export default function SupplierDetailPage({ supplierId, onCancel, permissions =
         if (!silent) setLoading(true);
         axios.get(`api/supplier-reports/${supplierId}/transactions`)
             .then((res) => setData(res.data.data))
-            .catch(() => { if (!silent) toast.error('Failed to load supplier transactions'); })
+            .catch(() => { if (!silent) toast.error(t('Failed to load supplier transactions')); })
             .finally(() => { if (!silent) setLoading(false); });
     }, [supplierId, toast]);
 
@@ -70,50 +71,50 @@ export default function SupplierDetailPage({ supplierId, onCancel, permissions =
 
     // --- Columns ---
     const purchaseOrderColumns = useMemo(() => [
-        { key: 'po_number', label: 'PO #', sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.po_number}</span> },
-        { key: 'order_date', label: 'Order Date', sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.order_date)}</span>, exportValue: (row) => formatDate(row.order_date) },
-        { key: 'branch', label: 'Branch', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.branch || '—'}</span> },
-        { key: 'items_count', label: 'Items', sortable: true, className: 'text-center' },
+        { key: 'po_number', label: t('PO #'), sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.po_number}</span> },
+        { key: 'order_date', label: t('Order Date'), sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.order_date)}</span>, exportValue: (row) => formatDate(row.order_date) },
+        { key: 'branch', label: t('Branch'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.branch || '—'}</span> },
+        { key: 'items_count', label: t('Items'), sortable: true, className: 'text-center' },
         grandTotalColumn(),
         cashPaidColumn({ key: 'total_paid' }),
         balanceDueColumn(),
         {
-            key: 'payment_status', label: 'Payment', sortable: true,
-            render: (row) => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${PAYMENT_STATUS_BADGE[row.payment_status] || PAYMENT_STATUS_BADGE.UNPAID}`}>{(row.payment_status || '').replace(/_/g, ' ')}</span>,
+            key: 'payment_status', label: t('Payment'), sortable: true,
+            render: (row) => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${PAYMENT_STATUS_BADGE[row.payment_status] || PAYMENT_STATUS_BADGE.UNPAID}`}>{t((row.payment_status || '').replace(/_/g, ' '))}</span>,
         },
         {
-            key: 'status', label: 'Status', sortable: true,
+            key: 'status', label: t('Status'), sortable: true,
             render: (row) => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_BADGE[row.status] || STATUS_BADGE.PENDING}`}>{(row.status || '').replace(/_/g, ' ')}</span>,
         },
     ], [formatDate, grandTotalColumn, cashPaidColumn, balanceDueColumn]);
 
     const paymentColumns = useMemo(() => [
-        { key: 'payment_no', label: 'Payment #', sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.payment_no}</span> },
-        { key: 'po_number', label: 'PO #', sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.po_number || '—'}</span> },
-        { key: 'payment_date', label: 'Date', sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.payment_date)}</span>, exportValue: (row) => formatDate(row.payment_date) },
-        { key: 'payment_method', label: 'Method', sortable: true, render: (row) => <span className="whitespace-nowrap">{PAYMENT_METHOD_LABELS[row.payment_method] || row.payment_method}</span> },
-        { key: 'reference_no', label: 'Reference', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.reference_no || '—'}</span> },
-        { key: 'branch', label: 'Branch', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.branch || '—'}</span> },
-        { key: 'created_by', label: 'Paid By', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.created_by || '—'}</span> },
+        { key: 'payment_no', label: t('Payment #'), sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.payment_no}</span> },
+        { key: 'po_number', label: t('PO #'), sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.po_number || '—'}</span> },
+        { key: 'payment_date', label: t('Date'), sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.payment_date)}</span>, exportValue: (row) => formatDate(row.payment_date) },
+        { key: 'payment_method', label: t('Method'), sortable: true, render: (row) => <span className="whitespace-nowrap">{t(PAYMENT_METHOD_LABELS[row.payment_method] || row.payment_method)}</span> },
+        { key: 'reference_no', label: t('Reference'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.reference_no || '—'}</span> },
+        { key: 'branch', label: t('Branch'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.branch || '—'}</span> },
+        { key: 'created_by', label: t('Paid By'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.created_by || '—'}</span> },
         {
-            key: 'amount', label: 'Amount', sortable: true, className: 'text-right',
+            key: 'amount', label: t('Amount'), sortable: true, className: 'text-right',
             render: (row) => <span className="font-medium text-green-600 dark:text-green-400 whitespace-nowrap">{formatCurrency(row.amount, currencyCode)}</span>,
             exportValue: (row) => row.amount,
         },
     ], [formatCurrency, formatDate, currencyCode]);
 
     const returnColumns = useMemo(() => [
-        { key: 'return_no', label: 'Return #', sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.return_no || row.po_number || '—'}</span> },
-        { key: 'return_date', label: 'Return Date', sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.return_date || row.order_date)}</span> },
-        { key: 'reason', label: 'Reason', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.reason || '—'}</span> },
-        { key: 'branch', label: 'Branch', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.branch?.name || row.branch_name || '—'}</span> },
+        { key: 'return_no', label: t('Return #'), sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.return_no || row.po_number || '—'}</span> },
+        { key: 'return_date', label: t('Return Date'), sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.return_date || row.order_date)}</span> },
+        { key: 'reason', label: t('Reason'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.reason || '—'}</span> },
+        { key: 'branch', label: t('Branch'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.branch?.name || row.branch_name || '—'}</span> },
         {
-            key: 'grand_total', label: 'Return Amount', sortable: true, className: 'text-right',
+            key: 'grand_total', label: t('Return Amount'), sortable: true, className: 'text-right',
             render: (row) => <span className="font-medium text-red-600 dark:text-red-400 whitespace-nowrap">{formatCurrency(row.grand_total || row.total || 0, currencyCode)}</span>,
             exportValue: (row) => row.grand_total || row.total || 0,
         },
         {
-            key: 'status', label: 'Status', sortable: true,
+            key: 'status', label: t('Status'), sortable: true,
             render: (row) => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_BADGE[row.status] || 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'}`}>{row.status || 'COMPLETED'}</span>,
         },
     ], [formatCurrency, formatDate, currencyCode]);
@@ -137,7 +138,7 @@ export default function SupplierDetailPage({ supplierId, onCancel, permissions =
     if (loading) {
         return (
             <div className="flex items-center justify-center py-20">
-                <div className="text-slate-400 text-sm">Loading supplier details...</div>
+                <div className="text-slate-400 text-sm">{t('Loading supplier details...')}</div>
             </div>
         );
     }
@@ -151,7 +152,7 @@ export default function SupplierDetailPage({ supplierId, onCancel, permissions =
                     className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
                 >
                     <ArrowLeft className="w-4 h-4" />
-                    Back to Reports
+                    {t('Back to Reports')}
                 </button>
                 <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
@@ -159,10 +160,10 @@ export default function SupplierDetailPage({ supplierId, onCancel, permissions =
                     </div>
                     <div>
                         <h2 className="text-xl font-bold text-gray-800 dark:text-white">
-                            {supplier?.name || 'Supplier'}
+                            {supplier?.name || t('Supplier')}
                         </h2>
                         <p className="text-sm text-slate-500 dark:text-slate-400">
-                            {supplier?.code ? `Code: ${supplier.code}` : ''}
+                            {supplier?.code ? `${t('Code')}: ${supplier.code}` : ''}
                             {supplier?.phone ? ` • ${supplier.phone}` : ''}
                             {supplier?.type ? ` • ${supplier.type}` : ''}
                         </p>
@@ -172,17 +173,17 @@ export default function SupplierDetailPage({ supplierId, onCancel, permissions =
 
             {/* KPI Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <KpiCard title="Total POs" value={totals?.total_pos?.toLocaleString() ?? '0'} icon={ShoppingCart} color="blue" />
-                <KpiCard title="Total Spend" value={totals ? formatCurrency(totals.total_spend, currencyCode) : '—'} icon={DollarSign} color="indigo" />
-                <KpiCard title="Total Paid" value={totals ? formatCurrency(totals.total_paid, currencyCode) : '—'} icon={Wallet} color="green" />
-                <KpiCard title="Outstanding" value={totals ? formatCurrency(totals.total_outstanding, currencyCode) : '—'} icon={AlertCircle} color={totals?.total_outstanding > 0 ? 'red' : 'slate'} />
+                <KpiCard title={t('Total POs')} value={totals?.total_pos?.toLocaleString() ?? '0'} icon={ShoppingCart} color="blue" />
+                <KpiCard title={t('Total Spend')} value={totals ? formatCurrency(totals.total_spend, currencyCode) : '—'} icon={DollarSign} color="indigo" />
+                <KpiCard title={t('Total Paid')} value={totals ? formatCurrency(totals.total_paid, currencyCode) : '—'} icon={Wallet} color="green" />
+                <KpiCard title={t('Outstanding')} value={totals ? formatCurrency(totals.total_outstanding, currencyCode) : '—'} icon={AlertCircle} color={totals?.total_outstanding > 0 ? 'red' : 'slate'} />
             </div>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <KpiCard title="Payments Count" value={totals?.total_payments?.toLocaleString() ?? '0'} icon={CreditCard} color="purple" />
-                <KpiCard title="Payments Amount" value={totals ? formatCurrency(totals.total_payment_amount, currencyCode) : '—'} icon={Receipt} color="green" />
-                <KpiCard title="Returns Count" value={totals?.total_returns?.toLocaleString() ?? '0'} icon={RotateCcw} color="amber" />
-                <KpiCard title="Returns Amount" value={totals ? formatCurrency(totals.total_return_amount, currencyCode) : '—'} icon={RotateCcw} color="red" />
+                <KpiCard title={t('Payments Count')} value={totals?.total_payments?.toLocaleString() ?? '0'} icon={CreditCard} color="purple" />
+                <KpiCard title={t('Payments Amount')} value={totals ? formatCurrency(totals.total_payment_amount, currencyCode) : '—'} icon={Receipt} color="green" />
+                <KpiCard title={t('Returns Count')} value={totals?.total_returns?.toLocaleString() ?? '0'} icon={RotateCcw} color="amber" />
+                <KpiCard title={t('Returns Amount')} value={totals ? formatCurrency(totals.total_return_amount, currencyCode) : '—'} icon={RotateCcw} color="red" />
             </div>
 
             {/* Tabbed Tables */}
@@ -200,7 +201,7 @@ export default function SupplierDetailPage({ supplierId, onCancel, permissions =
                                     className={`inline-flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${isActiveTab ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}
                                 >
                                     <Icon className="w-4 h-4" />
-                                    {tab.label}
+                                    {t(tab.label)}
                                     {count !== null && (
                                         <span className={`ml-1 px-1.5 py-0.5 rounded-full text-xs ${isActiveTab ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>{count}</span>
                                     )}
@@ -213,13 +214,13 @@ export default function SupplierDetailPage({ supplierId, onCancel, permissions =
                     {activeTab === 'purchase_orders' && (
                         <DataTable
                             card={false}
-                            title="Purchase Orders"
+                            title={t('Purchase Orders')}
                             columns={purchaseOrderColumns}
                             data={purchaseOrders}
                             searchable
                             exportable
                             exportFilename={`supplier-${supplier?.code || supplierId}-purchase-orders`}
-                            emptyMessage="No purchase orders found for this supplier."
+                            emptyMessage={t('No purchase orders found for this supplier.')}
                             totals={purchaseOrderTotals}
                             permissions={permissions}
                             showAddedOn={false}
@@ -228,13 +229,13 @@ export default function SupplierDetailPage({ supplierId, onCancel, permissions =
                     {activeTab === 'payments' && (
                         <DataTable
                             card={false}
-                            title="Purchase Payments"
+                            title={t('Purchase Payments')}
                             columns={paymentColumns}
                             data={payments}
                             searchable
                             exportable
                             exportFilename={`supplier-${supplier?.code || supplierId}-payments`}
-                            emptyMessage="No payments found for this supplier."
+                            emptyMessage={t('No payments found for this supplier.')}
                             totals={paymentTotals}
                             permissions={permissions}
                             showAddedOn={false}
@@ -243,13 +244,13 @@ export default function SupplierDetailPage({ supplierId, onCancel, permissions =
                     {activeTab === 'returns' && (
                         <DataTable
                             card={false}
-                            title="Purchase Returns"
+                            title={t('Purchase Returns')}
                             columns={returnColumns}
                             data={returns}
                             searchable
                             exportable
                             exportFilename={`supplier-${supplier?.code || supplierId}-returns`}
-                            emptyMessage="No purchase returns found for this supplier. Purchase returns will appear here once the returns module is configured."
+                            emptyMessage={t('No purchase returns found for this supplier. Purchase returns will appear here once the returns module is configured.')}
                             totals={returnTotals}
                             permissions={permissions}
                             showAddedOn={false}

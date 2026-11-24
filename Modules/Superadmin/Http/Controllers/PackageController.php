@@ -64,7 +64,7 @@ class PackageController extends Controller
             "Package \"{$package->name}\" created ({$package->price} ".SaSetting::billingCurrency()."/{$package->interval})",
             null, $package->only(self::AUDITED));
 
-        return response()->json(['message' => 'Package created', 'data' => $package], 201);
+        return response()->json(['message' => __('Package created'), 'data' => $package], 201);
     }
 
     public function update(Request $request, SaPackage $package): JsonResponse
@@ -75,13 +75,13 @@ class PackageController extends Controller
         SaAudit::write('package_updated', 'SaPackage', $package->id, $package->name,
             "Package \"{$package->name}\" updated", $before, $package->fresh()->only(self::AUDITED));
 
-        return response()->json(['message' => 'Package updated', 'data' => $package]);
+        return response()->json(['message' => __('Package updated'), 'data' => $package]);
     }
 
     public function destroy(SaPackage $package): JsonResponse
     {
         if ($package->subscriptions()->exists()) {
-            return response()->json(['message' => 'Package has subscriptions — deactivate it instead.'], 422);
+            return response()->json(['message' => __('Package has subscriptions — deactivate it instead.')], 422);
         }
 
         SaAudit::write('package_deleted', 'SaPackage', $package->id, $package->name,
@@ -89,7 +89,7 @@ class PackageController extends Controller
 
         $package->delete();
 
-        return response()->json(['message' => 'Package deleted']);
+        return response()->json(['message' => __('Package deleted')]);
     }
 
     private function rules(): array

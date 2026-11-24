@@ -154,20 +154,20 @@
                     @endif
                 </div>
 
-                <div class="title-bar"><span class="title-badge">Payment Receipt</span></div>
+                <div class="title-bar"><span class="title-badge">{{ __('Payment Receipt') }}</span></div>
 
                 <table class="meta-grid">
                     <tr>
                         <td style="width: 36%;">
-                            <span class="meta-label">Receipt No</span>
+                            <span class="meta-label">{{ __('Receipt No') }}</span>
                             <span class="meta-value">{{ $payment->payment_no }}</span>
                         </td>
                         <td style="width: 32%;">
-                            <span class="meta-label">Payment Date</span>
+                            <span class="meta-label">{{ __('Payment Date') }}</span>
                             <span class="meta-value">{{ $paymentDate ? $paymentDate->format($dateFormat) : '—' }}</span>
                         </td>
                         <td style="width: 32%;">
-                            <span class="meta-label">Issue Date</span>
+                            <span class="meta-label">{{ __('Issue Date') }}</span>
                             <span class="meta-value">{{ $issueDate ? $issueDate->format($dateFormat . ' H:i') : '—' }}</span>
                         </td>
                     </tr>
@@ -178,37 +178,37 @@
                         <td style="vertical-align: top;">
                             <table class="recv-table">
                                 <tr>
-                                    <td class="recv-label">Received with thanks from</td>
+                                    <td class="recv-label">{{ __('Received with thanks from') }}</td>
                                     <td class="recv-fill">{{ $receivedFrom }}</td>
                                 </tr>
                                 <tr>
-                                    <td class="recv-label">The sum of</td>
+                                    <td class="recv-label">{{ __('The sum of') }}</td>
                                     <td class="recv-fill italic">{{ $amountWords($payment->amount) }}</td>
                                 </tr>
                                 <tr>
-                                    <td class="recv-label">Being payment towards</td>
+                                    <td class="recv-label">{{ __('Being payment towards') }}</td>
                                     <td class="recv-fill">Invoice {{ $sale?->invoice_no ?: '—' }}{{ $sale?->sale_date ? ' dated ' . $sale->sale_date->format($dateFormat) : '' }}</td>
                                 </tr>
                             </table>
                         </td>
                         <td class="amount-cell">
                             <div class="amount-frame">
-                                <div class="amount-head">Amount Received</div>
+                                <div class="amount-head">{{ __('Amount Received') }}</div>
                                 <div class="amount-num">{{ $fmt($payment->amount) }}</div>
                             </div>
                         </td>
                     </tr>
                 </table>
 
-                <div class="part-label">Payment Particulars</div>
+                <div class="part-label">{{ __('Payment Particulars') }}</div>
                 <table class="part-table">
                     <thead>
                         <tr>
-                            <th style="width: 24%;">Mode of Payment</th>
-                            <th style="width: 26%;">Reference</th>
-                            <th style="width: 28%;">Paid Into</th>
-                            <th style="width: 11%;" class="right">Tendered</th>
-                            <th style="width: 11%;" class="right">Change</th>
+                            <th style="width: 24%;">{{ __('Mode of Payment') }}</th>
+                            <th style="width: 26%;">{{ __('Reference') }}</th>
+                            <th style="width: 28%;">{{ __('Paid Into') }}</th>
+                            <th style="width: 11%;" class="right">{{ __('Tendered') }}</th>
+                            <th style="width: 11%;" class="right">{{ __('Change') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -242,9 +242,9 @@
 
                 <table class="sign-table">
                     <tr>
-                        <td><div class="sign-line">Prepared By</div></td>
+                        <td><div class="sign-line">{{ __('Prepared By') }}</div></td>
                         <td class="sign-mid"><div class="sign-line">{{ $payment->collector?->name ?: ($payment->creator?->name ?: 'Cashier') }}</div></td>
-                        <td class="sign-right"><div class="sign-line">Customer Signature</div></td>
+                        <td class="sign-right"><div class="sign-line">{{ __('Customer Signature') }}</div></td>
                     </tr>
                 </table>
 

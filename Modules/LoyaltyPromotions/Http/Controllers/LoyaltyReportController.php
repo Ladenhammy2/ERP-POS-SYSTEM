@@ -25,15 +25,24 @@ class LoyaltyReportController extends Controller
 
         $totalLiability = round($totalOutstandingPoints * $pointValue, 2);
 
-        $totalPointsEarned = (int) LpLoyaltyLedger::withoutGlobalScopes()
+        // Net of clawbacks/restorals: a voided or returned sale must not
+        // leave its earn/redeem on the totals. Mirrors lifetime_points —
+        // positive manual adjustments count as issued, expiries don't
+        // reduce "earned" (they have their own figure below).
+        $earnRedeem = LpLoyaltyLedger::withoutGlobalScopes()
             ->where('company_id', $companyId)
-            ->where('delta', '>', 0)
-            ->sum('delta');
+            ->selectRaw("
+                SUM(CASE
+                    WHEN reason IN ('EARN','VOID_EARN','REFUND_EARN_REVERSAL') THEN delta
+                    WHEN reason = 'MANUAL_ADJUSTMENT' AND delta > 0 THEN delta
+                    ELSE 0 END) as net_earned,
+                SUM(CASE
+                    WHEN reason IN ('REDEEM','VOID_REDEEM','REFUND_REDEEM_RESTORAL') THEN delta
+                    ELSE 0 END) as net_redeemed
+            ")->first();
 
-        $totalPointsRedeemed = abs((int) LpLoyaltyLedger::withoutGlobalScopes()
-            ->where('company_id', $companyId)
-            ->where('reason', 'REDEEM')
-            ->sum('delta'));
+        $totalPointsEarned = max(0, (int) $earnRedeem->net_earned);
+        $totalPointsRedeemed = abs((int) $earnRedeem->net_redeemed);
 
         $totalPointsExpired = abs((int) LpLoyaltyLedger::withoutGlobalScopes()
             ->where('company_id', $companyId)
@@ -94,6 +103,6 @@ class LoyaltyReportController extends Controller
             'details_json' => $details,
         ]);
 
-        return response()->json(['message' => 'Audit status updated successfully', 'data' => $audit]);
+        return response()->json(['message' => __('Audit status updated successfully'), 'data' => $audit]);
     }
 }

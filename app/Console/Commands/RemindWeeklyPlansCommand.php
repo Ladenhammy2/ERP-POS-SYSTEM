@@ -119,7 +119,7 @@ class RemindWeeklyPlansCommand extends Command
             }
         }
 
-        $this->info("weekly-plans:remind — {$reminded} missing-plan reminder(s), {$stale} stale flag(s).");
+        $this->info(__('weekly-plans:remind — :p1 missing-plan reminder(s), :p2 stale flag(s).', ['p1' => $reminded, 'p2' => $stale]));
         return self::SUCCESS;
     }
 }

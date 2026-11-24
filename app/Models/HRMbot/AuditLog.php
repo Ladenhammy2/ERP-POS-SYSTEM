@@ -12,6 +12,122 @@ class AuditLog extends Model
 {
     use HasFactory, BelongsToCompany;
 
+    /**
+     * Credential material that must never sit in a viewable audit diff.
+     * Call sites routinely dump full getAttributes() payloads — the User
+     * audits alone were landing bcrypt hashes and live remember_tokens in
+     * new_values, readable by every reports.audit_trail holder. Scrubbed
+     * at write (the sealed chain only ever covers shareable data) and on
+     * read (legacy rows stop leaking through the detail modal and
+     * get_audit_entry). Exact keys are case-insensitive; suffixes catch
+     * namespaced fields (smtp_password, unsubscribe_token) — deliberately
+     * NO *_key suffix since dedupe_key/idempotency_key/storage_key are
+     * business columns, not secrets.
+     */
+    private const SENSITIVE_KEYS = [
+        'password', 'password_confirmation', 'current_password', 'new_password', 'old_password',
+        'remember_token', 'token', 'api_token', 'access_token', 'refresh_token', 'id_token',
+        'auth_token', 'session_token', 'csrf_token', 'bearer_token',
+        'api_key', 'api_secret', 'client_secret', 'secret', 'private_key', 'shared_secret',
+        'recovery_codes', 'otp', 'security_stamp',
+        'pin', 'pin_hash', 'passcode', 'device_password',
+        'credentials', 'authorization', 'session_id',
+    ];
+
+    private const SENSITIVE_SUFFIXES = [
+        '_token', '_secret', '_password', '_passcode', '_pin', '_private_key',
+        '_recovery_codes', '_otp',
+    ];
+
+    /**
+     * Recursively replace credential-material values with a placeholder,
+     * preserving keys and structure so the diff still reads as a diff.
+     */
+    public static function scrubSensitive(mixed $values): mixed
+    {
+        if (! is_array($values)) {
+            return $values;
+        }
+
+        foreach ($values as $key => $value) {
+            if ($value instanceof \Illuminate\Support\Collection) {
+                $value = $value->all();
+            }
+
+            if (is_array($value)) {
+                $values[$key] = self::scrubSensitive($value);
+                continue;
+            }
+
+            if (! is_string($key)) {
+                continue;
+            }
+
+            // Call sites that already mask ("[changed]") keep their marker.
+            if (is_string($value) && preg_match('/^\[[a-z][a-z _-]*\]$/i', $value)) {
+                continue;
+            }
+
+            $lower = strtolower($key);
+            if (in_array($lower, self::SENSITIVE_KEYS, true)) {
+                $values[$key] = '[redacted]';
+                continue;
+            }
+
+            foreach (self::SENSITIVE_SUFFIXES as $suffix) {
+                if (str_ends_with($lower, $suffix)) {
+                    $values[$key] = '[redacted]';
+                    break;
+                }
+            }
+        }
+
+        return $values;
+    }
+
+    /** Accept an array, Collection, or JSON string and return a scrubbed array/scalar. */
+    private static function scrubInput(mixed $value): mixed
+    {
+        if ($value instanceof \Illuminate\Support\Collection) {
+            $value = $value->all();
+        }
+
+        if (is_string($value) && $value !== '' && ($value[0] === '{' || $value[0] === '[')) {
+            $decoded = json_decode($value, true);
+            if (json_last_error() === JSON_ERROR_NONE) {
+                $value = $decoded;
+            }
+        }
+
+        return is_array($value) ? self::scrubSensitive($value) : $value;
+    }
+
+    public function setOldValuesAttribute(mixed $value): void
+    {
+        $this->attributes['old_values'] = $value === null ? null : $this->asJson(self::scrubInput($value));
+    }
+
+    public function setNewValuesAttribute(mixed $value): void
+    {
+        $this->attributes['new_values'] = $value === null ? null : $this->asJson(self::scrubInput($value));
+    }
+
+    // Read-side scrub: legacy rows written before the write-side mutator
+    // still carry secrets on disk — never hand them to a serializer.
+    public function getOldValuesAttribute(mixed $value): mixed
+    {
+        $decoded = is_string($value) ? json_decode($value, true) : $value;
+
+        return is_array($decoded) ? self::scrubSensitive($decoded) : $decoded;
+    }
+
+    public function getNewValuesAttribute(mixed $value): mixed
+    {
+        $decoded = is_string($value) ? json_decode($value, true) : $value;
+
+        return is_array($decoded) ? self::scrubSensitive($decoded) : $decoded;
+    }
+
     protected static function branchScopeIncludesSharedRows(): bool
     {
         // NULL-branch rows are company-level events (logins, console,
@@ -133,8 +249,14 @@ class AuditLog extends Model
             'ip_address', 'user_agent', 'created_at', 'updated_at',
         ];
 
-        return implode('|', array_map(function ($f) use ($log) {
-            $v = $log->getAttribute($f);
+        // Raw attributes, not getAttribute(): the read-side accessors scrub
+        // secrets for display, but the sealed hash must cover the exact
+        // stored bytes — legacy rows were hashed over their unscrubbed
+        // payloads and new rows over their scrubbed ones.
+        $raw = $log->getAttributes();
+
+        return implode('|', array_map(function ($f) use ($raw) {
+            $v = $raw[$f] ?? null;
 
             if ($v instanceof \DateTimeInterface) {
                 return $v->format('Y-m-d H:i:s');
@@ -187,23 +309,42 @@ class AuditLog extends Model
         $expectedPrev = str_repeat('0', 64);
         $checked = 0;
         $legacy = 0;
+        // The chain is platform-wide, but a tenant viewer should not learn
+        // other tenants' volumes or a foreign row's id — count the session
+        // company's own rows alongside the global totals.
+        $sessionCompany = \Session::get('current_company_id');
+        $checkedInCompany = $sessionCompany ? 0 : null;
+        $legacyInCompany = $sessionCompany ? 0 : null;
 
         foreach (static::withoutGlobalScopes()->orderBy('id')->cursor() as $row) {
+            $mine = $checkedInCompany !== null && (int) $row->company_id === (int) $sessionCompany;
+
             if ($row->row_hash === null) {
                 $legacy++;
+                if ($mine) $legacyInCompany++;
                 continue;
             }
 
             if ($row->prev_hash !== $expectedPrev
                 || $row->row_hash !== hash('sha256', $row->prev_hash . '|' . self::canonicalPayload($row))) {
-                return ['checked' => $checked, 'legacy' => $legacy, 'ok' => false, 'first_bad_id' => $row->id];
+                return [
+                    'checked' => $checked, 'legacy' => $legacy,
+                    'checked_in_company' => $checkedInCompany, 'legacy_in_company' => $legacyInCompany,
+                    'ok' => false, 'first_bad_id' => $row->id,
+                    'first_bad_company_id' => $row->company_id,
+                ];
             }
 
             $expectedPrev = $row->row_hash;
             $checked++;
+            if ($mine) $checkedInCompany++;
         }
 
-        return ['checked' => $checked, 'legacy' => $legacy, 'ok' => true, 'first_bad_id' => null];
+        return [
+            'checked' => $checked, 'legacy' => $legacy,
+            'checked_in_company' => $checkedInCompany, 'legacy_in_company' => $legacyInCompany,
+            'ok' => true, 'first_bad_id' => null, 'first_bad_company_id' => null,
+        ];
     }
 
     protected $fillable = [

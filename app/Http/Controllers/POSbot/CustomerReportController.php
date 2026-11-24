@@ -22,17 +22,17 @@ class CustomerReportController extends Controller
     protected function detailExportColumns(): array
     {
         return [
-            ['key' => 'name', 'label' => 'Customer'],
-            ['key' => 'code', 'label' => 'Code'],
-            ['key' => 'type', 'label' => 'Type'],
-            ['key' => 'phone', 'label' => 'Phone'],
-            ['key' => 'city', 'label' => 'City'],
-            ['key' => 'branch.name', 'label' => 'Branch'],
-            ['label' => 'Status', 'value' => fn ($row) => ! empty($row['is_active']) ? 'Active' : 'Inactive'],
-            ['key' => 'total_orders', 'label' => 'Orders'],
-            ['key' => 'total_revenue', 'label' => 'Revenue', 'format' => 'money'],
-            ['key' => 'total_outstanding', 'label' => 'Outstanding', 'format' => 'money'],
-            ['key' => 'last_order_date', 'label' => 'Last Order', 'format' => 'date'],
+            ['key' => 'name', 'label' => __('Customer')],
+            ['key' => 'code', 'label' => __('Code')],
+            ['key' => 'type', 'label' => __('Type')],
+            ['key' => 'phone', 'label' => __('Phone')],
+            ['key' => 'city', 'label' => __('City')],
+            ['key' => 'branch.name', 'label' => __('Branch')],
+            ['label' => __('Status'), 'value' => fn ($row) => ! empty($row['is_active']) ? 'Active' : 'Inactive'],
+            ['key' => 'total_orders', 'label' => __('Orders')],
+            ['key' => 'total_revenue', 'label' => __('Revenue'), 'format' => 'money'],
+            ['key' => 'total_outstanding', 'label' => __('Outstanding'), 'format' => 'money'],
+            ['key' => 'last_order_date', 'label' => __('Last Order'), 'format' => 'date'],
         ];
     }
     /**
@@ -209,8 +209,8 @@ class CustomerReportController extends Controller
 
         // Active vs inactive (pie)
         $statusDist = collect([
-            ['label' => 'Active', 'value' => (clone $query)->where('is_active', true)->count()],
-            ['label' => 'Inactive', 'value' => (clone $query)->where('is_active', false)->count()],
+            ['label' => __('Active'), 'value' => (clone $query)->where('is_active', true)->count()],
+            ['label' => __('Inactive'), 'value' => (clone $query)->where('is_active', false)->count()],
         ])->filter(fn ($r) => $r['value'] > 0)->values();
 
         // Top 5 customers by revenue (bar)
@@ -267,19 +267,21 @@ class CustomerReportController extends Controller
         if (!$dateFrom) $dateFrom = now()->startOfYear()->toDateString();
         if (!$dateTo) $dateTo = now()->endOfYear()->toDateString();
 
+        $sqlite = DB::connection()->getDriverName() === 'sqlite';
         switch ($groupBy) {
             case 'daily': $dateFormat = '%Y-%m-%d'; break;
-            case 'weekly': $dateFormat = '%x-W%v'; break;
+            case 'weekly': $dateFormat = $sqlite ? '%Y-W%W' : '%x-W%v'; break;
             case 'yearly': $dateFormat = '%Y'; break;
             default: $dateFormat = '%Y-%m'; break;
         }
+        $periodSql = $sqlite ? "strftime('{$dateFormat}', sale_date)" : "DATE_FORMAT(sale_date, '{$dateFormat}')";
 
         $allPeriods = $this->generatePeriodRange($dateFrom, $dateTo, $groupBy);
 
         $trendData = $customerIds
             ? $this->salesForCustomers($customerIds)
                 ->whereBetween('sale_date', [$dateFrom, $dateTo])
-                ->selectRaw("DATE_FORMAT(sale_date, '{$dateFormat}') as period")
+                ->selectRaw("{$periodSql} as period")
                 ->selectRaw('SUM(grand_total) as total')
                 ->groupBy('period')
                 ->orderBy('period')
@@ -315,7 +317,8 @@ class CustomerReportController extends Controller
                 break;
             case 'weekly':
                 $cursor = $start->copy()->startOfWeek();
-                while ($cursor->lte($end)) { $periods[] = $cursor->format('o-\WW'); $cursor->addWeek(); }
+                $weekFormat = DB::connection()->getDriverName() === 'sqlite' ? 'Y-\WW' : 'o-\WW';
+                while ($cursor->lte($end)) { $periods[] = $cursor->format($weekFormat); $cursor->addWeek(); }
                 break;
             case 'yearly':
                 $cursor = $start->copy()->startOfYear();

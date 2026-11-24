@@ -8,18 +8,19 @@ import TiersTab from './tabs/TiersTab';
 import AccountsTab from './tabs/AccountsTab';
 import AuditsTab from './tabs/AuditsTab';
 import { canImplied } from '../permissions';
-
-const TABS = [
-    { key: 'overview', label: 'Overview', icon: LayoutDashboard, permission: 'loyalty.view' },
-    { key: 'promotions', label: 'Promotions', icon: Tag, permission: 'loyalty.view' },
-    { key: 'codes', label: 'Promo Codes', icon: Ticket, permission: 'loyalty.view' },
-    { key: 'program', label: 'Program', icon: Settings, permission: 'loyalty.view' },
-    { key: 'tiers', label: 'Tiers', icon: Layers, permission: 'loyalty.view' },
-    { key: 'accounts', label: 'Accounts', icon: Users, permission: 'loyalty.view' },
-    { key: 'audits', label: 'Sync Audits', icon: AlertTriangle, permission: 'loyalty.view' },
-];
+import { useT } from '@shared';
 
 export default function LoyaltyPromotionsTabbedPage({ permissions = [] }) {
+    const t = useT();
+    const TABS = [
+        { key: 'overview', label: t('Overview'), icon: LayoutDashboard, permission: 'loyalty.view' },
+        { key: 'promotions', label: t('Promotions'), icon: Tag, permission: 'loyalty.view' },
+        { key: 'codes', label: t('Promo Codes'), icon: Ticket, permission: 'loyalty.view' },
+        { key: 'program', label: t('Program'), icon: Settings, permission: 'loyalty.view' },
+        { key: 'tiers', label: t('Tiers'), icon: Layers, permission: 'loyalty.view' },
+        { key: 'accounts', label: t('Accounts'), icon: Users, permission: 'loyalty.view' },
+        { key: 'audits', label: t('Sync Audits'), icon: AlertTriangle, permission: 'loyalty.view' },
+    ];
     const visibleTabs = useMemo(() => {
         return TABS.filter((tab) => !tab.permission || canImplied(permissions, tab.permission));
     }, [permissions]);
@@ -52,8 +53,8 @@ export default function LoyaltyPromotionsTabbedPage({ permissions = [] }) {
                     <Gift className="w-5 h-5 text-fuchsia-600 dark:text-fuchsia-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Loyalty &amp; Promotions</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Customer loyalty points, tiers, promotions, promo codes and offline sync audits.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Loyalty & Promotions')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Customer loyalty points, tiers, promotions, promo codes and offline sync audits.')}</p>
                 </div>
             </div>
 

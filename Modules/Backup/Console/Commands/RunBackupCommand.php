@@ -18,14 +18,14 @@ class RunBackupCommand extends Command
         try {
             $run = $service->run('cli');
         } catch (\Throwable $e) {
-            $this->error("Backup failed: {$e->getMessage()}");
+            $this->error(__('Backup failed: :error', ['error' => $e->getMessage()]));
 
             return self::FAILURE;
         }
 
         $size = number_format($run->size_bytes / 1024, 1);
 
-        $this->info("Backup complete: {$run->filename} ({$size} KB in {$run->duration_ms}ms)");
+        $this->info(__('Backup complete: :file (:size KB in :ms ms)', ['file' => $run->filename, 'size' => $size, 'ms' => $run->duration_ms]));
 
         return self::SUCCESS;
     }

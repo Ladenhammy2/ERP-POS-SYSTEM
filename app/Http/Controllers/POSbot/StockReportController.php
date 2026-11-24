@@ -24,98 +24,98 @@ class StockReportController extends Controller
     protected function stockLevelExportColumns(): array
     {
         return [
-            ['key' => 'product_name', 'label' => 'Product'],
+            ['key' => 'product_name', 'label' => __('Product')],
             ['key' => 'sku', 'label' => 'SKU'],
-            ['key' => 'category_name', 'label' => 'Category'],
-            ['key' => 'brand_name', 'label' => 'Brand'],
-            ['key' => 'on_hand', 'label' => 'On Hand'],
-            ['key' => 'reserved', 'label' => 'Reserved'],
-            ['key' => 'available', 'label' => 'Available'],
-            ['key' => 'reorder_level', 'label' => 'Reorder Level'],
-            ['key' => 'stock_status', 'label' => 'Status', 'value' => fn ($row) => $this->classifyStockStatus((float) $row->on_hand, (float) $row->reorder_level)],
-            ['key' => 'cost_price', 'label' => 'Cost Price', 'format' => 'money'],
-            ['key' => 'selling_price', 'label' => 'Retail Price', 'format' => 'money'],
-            ['key' => 'wholesale_price', 'label' => 'Wholesale Price', 'format' => 'money'],
-            ['key' => 'stock_value_cost', 'label' => 'Value (Cost)', 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * (float) $row->cost_price],
-            ['key' => 'stock_value_retail', 'label' => 'Value (Retail)', 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * (float) $row->selling_price],
-            ['key' => 'stock_value_wholesale', 'label' => 'Value (Wholesale)', 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * (float) $row->wholesale_price],
-            ['key' => 'potential_profit_retail', 'label' => 'Profit (Retail)', 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * ((float) $row->selling_price - (float) $row->cost_price)],
-            ['key' => 'potential_profit_wholesale', 'label' => 'Profit (Wholesale)', 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * ((float) $row->wholesale_price - (float) $row->cost_price)],
-            ['key' => 'batch_count', 'label' => 'Batches'],
+            ['key' => 'category_name', 'label' => __('Category')],
+            ['key' => 'brand_name', 'label' => __('Brand')],
+            ['key' => 'on_hand', 'label' => __('On Hand')],
+            ['key' => 'reserved', 'label' => __('Reserved')],
+            ['key' => 'available', 'label' => __('Available')],
+            ['key' => 'reorder_level', 'label' => __('Reorder Level')],
+            ['key' => 'stock_status', 'label' => __('Status'), 'value' => fn ($row) => $this->classifyStockStatus((float) $row->on_hand, (float) $row->reorder_level)],
+            ['key' => 'cost_price', 'label' => __('Cost Price'), 'format' => 'money'],
+            ['key' => 'selling_price', 'label' => __('Retail Price'), 'format' => 'money'],
+            ['key' => 'wholesale_price', 'label' => __('Wholesale Price'), 'format' => 'money'],
+            ['key' => 'stock_value_cost', 'label' => __('Value (Cost)'), 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * (float) $row->cost_price],
+            ['key' => 'stock_value_retail', 'label' => __('Value (Retail)'), 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * (float) $row->selling_price],
+            ['key' => 'stock_value_wholesale', 'label' => __('Value (Wholesale)'), 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * (float) $row->wholesale_price],
+            ['key' => 'potential_profit_retail', 'label' => __('Profit (Retail)'), 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * ((float) $row->selling_price - (float) $row->cost_price)],
+            ['key' => 'potential_profit_wholesale', 'label' => __('Profit (Wholesale)'), 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * ((float) $row->wholesale_price - (float) $row->cost_price)],
+            ['key' => 'batch_count', 'label' => __('Batches')],
         ];
     }
 
     protected function movementExportColumns(): array
     {
         return [
-            ['key' => 'created_at', 'label' => 'Date', 'format' => 'datetime'],
-            ['key' => 'movement_type', 'label' => 'Type'],
-            ['key' => 'product_name', 'label' => 'Product'],
+            ['key' => 'created_at', 'label' => __('Date'), 'format' => 'datetime'],
+            ['key' => 'movement_type', 'label' => __('Type')],
+            ['key' => 'product_name', 'label' => __('Product')],
             ['key' => 'product_sku', 'label' => 'SKU'],
-            ['key' => 'reference_no', 'label' => 'Reference'],
-            ['key' => 'party_name', 'label' => 'Party'],
-            ['key' => 'batch_number', 'label' => 'Batch'],
-            ['key' => 'quantity_delta', 'label' => 'Qty Delta'],
-            ['key' => 'new_qty', 'label' => 'New Qty'],
-            ['key' => 'unit_cost', 'label' => 'Unit Cost', 'format' => 'money'],
-            ['key' => 'branch_name', 'label' => 'Branch'],
-            ['key' => 'user_name', 'label' => 'User'],
+            ['key' => 'reference_no', 'label' => __('Reference')],
+            ['key' => 'party_name', 'label' => __('Party')],
+            ['key' => 'batch_number', 'label' => __('Batch')],
+            ['key' => 'quantity_delta', 'label' => __('Qty Delta')],
+            ['key' => 'new_qty', 'label' => __('New Qty')],
+            ['key' => 'unit_cost', 'label' => __('Unit Cost'), 'format' => 'money'],
+            ['key' => 'branch_name', 'label' => __('Branch')],
+            ['key' => 'user_name', 'label' => __('User')],
         ];
     }
 
     protected function transferExportColumns(): array
     {
         return [
-            ['key' => 'transfer_number', 'label' => 'Transfer #'],
-            ['key' => 'dispatch_date', 'label' => 'Dispatch Date', 'format' => 'date'],
-            ['key' => 'received_date', 'label' => 'Received Date', 'format' => 'date'],
-            ['key' => 'status', 'label' => 'Status'],
-            ['key' => 'source_branch_name', 'label' => 'From', 'value' => fn ($row) => $row->source_branch_name ?: 'Head Office'],
+            ['key' => 'transfer_number', 'label' => __('Transfer #')],
+            ['key' => 'dispatch_date', 'label' => __('Dispatch Date'), 'format' => 'date'],
+            ['key' => 'received_date', 'label' => __('Received Date'), 'format' => 'date'],
+            ['key' => 'status', 'label' => __('Status')],
+            ['key' => 'source_branch_name', 'label' => __('From'), 'value' => fn ($row) => $row->source_branch_name ?: 'Head Office'],
             ['key' => 'destination_branch_name', 'label' => 'To', 'value' => fn ($row) => $row->destination_branch_name ?: 'Head Office'],
-            ['key' => 'total_items', 'label' => 'Items'],
-            ['key' => 'total_quantity', 'label' => 'Total Qty'],
-            ['key' => 'total_value', 'label' => 'Total Value', 'format' => 'money'],
-            ['key' => 'carrier_name', 'label' => 'Carrier'],
-            ['key' => 'created_by_name', 'label' => 'Created By'],
+            ['key' => 'total_items', 'label' => __('Items')],
+            ['key' => 'total_quantity', 'label' => __('Total Qty')],
+            ['key' => 'total_value', 'label' => __('Total Value'), 'format' => 'money'],
+            ['key' => 'carrier_name', 'label' => __('Carrier')],
+            ['key' => 'created_by_name', 'label' => __('Created By')],
         ];
     }
 
     protected function lowStockExportColumns(): array
     {
         return [
-            ['key' => 'product_name', 'label' => 'Product'],
+            ['key' => 'product_name', 'label' => __('Product')],
             ['key' => 'sku', 'label' => 'SKU'],
-            ['key' => 'category_name', 'label' => 'Category'],
-            ['key' => 'brand_name', 'label' => 'Brand'],
-            ['key' => 'on_hand', 'label' => 'On Hand'],
-            ['key' => 'reorder_level', 'label' => 'Reorder Level'],
-            ['key' => 'stock_status', 'label' => 'Status', 'value' => fn ($row) => $this->classifyStockStatus((float) $row->on_hand, (float) $row->reorder_level)],
-            ['key' => 'shortfall', 'label' => 'Shortfall', 'value' => fn ($row) => (float) $row->on_hand <= 0 ? (float) $row->reorder_quantity : max(0, (float) $row->reorder_level - (float) $row->on_hand)],
-            ['key' => 'suggested_order', 'label' => 'Suggested Order', 'value' => fn ($row) => max((float) $row->reorder_quantity, (float) $row->on_hand <= 0 ? (float) $row->reorder_quantity : max(0, (float) $row->reorder_level - (float) $row->on_hand))],
-            ['key' => 'supplier_name', 'label' => 'Supplier'],
-            ['key' => 'stock_value_cost', 'label' => 'Value (Cost)', 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * (float) $row->cost_price],
-            ['key' => 'stock_value_retail', 'label' => 'Value (Retail)', 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * (float) $row->selling_price],
-            ['key' => 'stock_value_wholesale', 'label' => 'Value (Wholesale)', 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * (float) $row->wholesale_price],
+            ['key' => 'category_name', 'label' => __('Category')],
+            ['key' => 'brand_name', 'label' => __('Brand')],
+            ['key' => 'on_hand', 'label' => __('On Hand')],
+            ['key' => 'reorder_level', 'label' => __('Reorder Level')],
+            ['key' => 'stock_status', 'label' => __('Status'), 'value' => fn ($row) => $this->classifyStockStatus((float) $row->on_hand, (float) $row->reorder_level)],
+            ['key' => 'shortfall', 'label' => __('Shortfall'), 'value' => fn ($row) => (float) $row->on_hand <= 0 ? (float) $row->reorder_quantity : max(0, (float) $row->reorder_level - (float) $row->on_hand)],
+            ['key' => 'suggested_order', 'label' => __('Suggested Order'), 'value' => fn ($row) => max((float) $row->reorder_quantity, (float) $row->on_hand <= 0 ? (float) $row->reorder_quantity : max(0, (float) $row->reorder_level - (float) $row->on_hand))],
+            ['key' => 'supplier_name', 'label' => __('Supplier')],
+            ['key' => 'stock_value_cost', 'label' => __('Value (Cost)'), 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * (float) $row->cost_price],
+            ['key' => 'stock_value_retail', 'label' => __('Value (Retail)'), 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * (float) $row->selling_price],
+            ['key' => 'stock_value_wholesale', 'label' => __('Value (Wholesale)'), 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * (float) $row->wholesale_price],
         ];
     }
 
     protected function valuationExportColumns(): array
     {
         return [
-            ['key' => 'product_name', 'label' => 'Product'],
+            ['key' => 'product_name', 'label' => __('Product')],
             ['key' => 'sku', 'label' => 'SKU'],
-            ['key' => 'category_name', 'label' => 'Category'],
-            ['key' => 'brand_name', 'label' => 'Brand'],
-            ['key' => 'branch_name', 'label' => 'Branch', 'value' => fn ($row) => $row->branch_name ?: 'Head Office'],
-            ['key' => 'on_hand', 'label' => 'On Hand'],
-            ['key' => 'cost_price', 'label' => 'Cost Price', 'format' => 'money'],
-            ['key' => 'selling_price', 'label' => 'Retail Price', 'format' => 'money'],
-            ['key' => 'wholesale_price', 'label' => 'Wholesale Price', 'format' => 'money'],
-            ['key' => 'stock_value_cost', 'label' => 'Value (Cost)', 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * (float) $row->cost_price],
-            ['key' => 'stock_value_retail', 'label' => 'Value (Retail)', 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * (float) $row->selling_price],
-            ['key' => 'stock_value_wholesale', 'label' => 'Value (Wholesale)', 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * (float) $row->wholesale_price],
-            ['key' => 'potential_profit_retail', 'label' => 'Profit (Retail)', 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * ((float) $row->selling_price - (float) $row->cost_price)],
-            ['key' => 'potential_profit_wholesale', 'label' => 'Profit (Wholesale)', 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * ((float) $row->wholesale_price - (float) $row->cost_price)],
+            ['key' => 'category_name', 'label' => __('Category')],
+            ['key' => 'brand_name', 'label' => __('Brand')],
+            ['key' => 'branch_name', 'label' => __('Branch'), 'value' => fn ($row) => $row->branch_name ?: 'Head Office'],
+            ['key' => 'on_hand', 'label' => __('On Hand')],
+            ['key' => 'cost_price', 'label' => __('Cost Price'), 'format' => 'money'],
+            ['key' => 'selling_price', 'label' => __('Retail Price'), 'format' => 'money'],
+            ['key' => 'wholesale_price', 'label' => __('Wholesale Price'), 'format' => 'money'],
+            ['key' => 'stock_value_cost', 'label' => __('Value (Cost)'), 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * (float) $row->cost_price],
+            ['key' => 'stock_value_retail', 'label' => __('Value (Retail)'), 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * (float) $row->selling_price],
+            ['key' => 'stock_value_wholesale', 'label' => __('Value (Wholesale)'), 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * (float) $row->wholesale_price],
+            ['key' => 'potential_profit_retail', 'label' => __('Profit (Retail)'), 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * ((float) $row->selling_price - (float) $row->cost_price)],
+            ['key' => 'potential_profit_wholesale', 'label' => __('Profit (Wholesale)'), 'format' => 'money', 'value' => fn ($row) => (float) $row->on_hand * ((float) $row->wholesale_price - (float) $row->cost_price)],
         ];
     }
 
@@ -308,10 +308,10 @@ class StockReportController extends Controller
         }
 
         $stockStatusDist = collect([
-            ['label' => 'In Stock', 'value' => $inStock],
-            ['label' => 'Low Stock', 'value' => $lowStock],
-            ['label' => 'Out of Stock', 'value' => $outOfStock],
-            ['label' => 'Overstock', 'value' => $overstock],
+            ['label' => __('In Stock'), 'value' => $inStock],
+            ['label' => __('Low Stock'), 'value' => $lowStock],
+            ['label' => __('Out of Stock'), 'value' => $outOfStock],
+            ['label' => __('Overstock'), 'value' => $overstock],
         ])->filter(fn ($r) => $r['value'] > 0)->values()->toArray();
 
         // --- Stock value by category (retail) ---
@@ -441,12 +441,17 @@ class StockReportController extends Controller
         $dateFrom = $request->get('date_from') ?: now()->startOfYear()->toDateString();
         $dateTo = $request->get('date_to') ?: now()->endOfYear()->toDateString();
 
+        // MySQL-only DATE_FORMAT — SQLite (tests) gets the strftime equivalent.
+        $sqlite = DB::connection()->getDriverName() === 'sqlite';
         switch ($groupBy) {
             case 'daily': $dateFormat = '%Y-%m-%d'; break;
-            case 'weekly': $dateFormat = '%x-W%v'; break;
+            case 'weekly': $dateFormat = $sqlite ? '%Y-W%W' : '%x-W%v'; break;
             case 'yearly': $dateFormat = '%Y'; break;
             default: $dateFormat = '%Y-%m'; break;
         }
+        $periodSql = $sqlite
+            ? "strftime('{$dateFormat}', created_at)"
+            : "DATE_FORMAT(created_at, '{$dateFormat}')";
 
         $allPeriods = $this->generatePeriodRange($dateFrom, $dateTo, $groupBy);
 
@@ -459,7 +464,7 @@ class StockReportController extends Controller
         if ($request->filled('movement_type')) $movementQuery->where('movement_type', $request->movement_type);
 
         $trendData = $movementQuery
-            ->selectRaw("DATE_FORMAT(created_at, '{$dateFormat}') as period")
+            ->selectRaw("{$periodSql} as period")
             ->selectRaw("SUM(CASE WHEN quantity_delta > 0 THEN quantity_delta ELSE 0 END) as inflow")
             ->selectRaw("SUM(CASE WHEN quantity_delta < 0 THEN ABS(quantity_delta) ELSE 0 END) as outflow")
             ->groupBy('period')
@@ -500,7 +505,8 @@ class StockReportController extends Controller
                 break;
             case 'weekly':
                 $cursor = $start->copy()->startOfWeek();
-                while ($cursor->lte($end)) { $periods[] = $cursor->format('o-\WW'); $cursor->addWeek(); }
+                $weekFormat = DB::connection()->getDriverName() === 'sqlite' ? 'Y-\WW' : 'o-\WW';
+                while ($cursor->lte($end)) { $periods[] = $cursor->format($weekFormat); $cursor->addWeek(); }
                 break;
             case 'yearly':
                 $cursor = $start->copy()->startOfYear();

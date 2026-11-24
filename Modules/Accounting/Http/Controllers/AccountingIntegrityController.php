@@ -202,12 +202,12 @@ class AccountingIntegrityController extends Controller
 
         if (!$journal) {
             return response()->json([
-                'message' => 'Posting failed — check the log for details (closed period, missing suspense account, or zero amount).',
+                'message' => __('Posting failed — check the log for details (closed period, missing suspense account, or zero amount).'),
             ], 422);
         }
 
         return response()->json([
-            'message' => 'Journal posted.',
+            'message' => __('Journal posted.'),
             'data' => $journal->load('lines'),
         ]);
     }
@@ -221,13 +221,13 @@ class AccountingIntegrityController extends Controller
     {
         return [
             'pos_sale' => [
-                'label' => 'POS Sale',
+                'label' => __('POS Sale'),
                 'query' => Sale::withoutGlobalScopes()->where('company_id', $companyId)
                     ->whereIn('status', \App\Models\POSbot\Sale::LIVE_STATUSES)
                     ->select(['id', 'company_id', 'branch_id', 'invoice_no as ref', 'grand_total as amount', 'sale_date as doc_date']),
             ],
             'pos_sale_payment' => [
-                'label' => 'Sale Payment',
+                'label' => __('Sale Payment'),
                 'branch_col' => 'sale_payments.branch_id',
                 'query' => SalePayment::withoutGlobalScopes()->where('sale_payments.company_id', $companyId)
                     ->join('sales', 'sales.id', '=', 'sale_payments.sale_id')
@@ -235,29 +235,29 @@ class AccountingIntegrityController extends Controller
                     ->select(['sale_payments.id', 'sale_payments.company_id', 'sale_payments.branch_id', 'sale_payments.payment_no as ref', 'sale_payments.amount', 'sale_payments.payment_date as doc_date', 'sale_payments.created_at as pay_created_at', 'sales.created_at as sale_created_at']),
             ],
             'sales_return' => [
-                'label' => 'Sales Return',
+                'label' => __('Sales Return'),
                 'query' => SalesReturn::withoutGlobalScopes()->where('company_id', $companyId)
                     ->where('status', 'COMPLETED')
                     ->select(['id', 'company_id', 'branch_id', 'return_number as ref', 'return_total as amount', 'return_date as doc_date']),
             ],
             'goods_received' => [
-                'label' => 'Goods Received',
+                'label' => __('Goods Received'),
                 'query' => GoodsReceivedNote::withoutGlobalScopes()->where('company_id', $companyId)
                     ->select(['id', 'company_id', 'branch_id', 'grn_number as ref', 'total_net_amount as amount', 'received_date as doc_date']),
             ],
             'purchase_payment' => [
-                'label' => 'Purchase Payment',
+                'label' => __('Purchase Payment'),
                 'query' => PurchasePayment::withoutGlobalScopes()->where('company_id', $companyId)
                     ->select(['id', 'company_id', 'branch_id', 'payment_no as ref', 'amount', 'payment_date as doc_date']),
             ],
             'expense' => [
-                'label' => 'Expense Accrual',
+                'label' => __('Expense Accrual'),
                 'query' => Expense::withoutGlobalScopes()->where('company_id', $companyId)
                     ->where('status', 'APPROVED')
                     ->select(['id', 'company_id', 'branch_id', 'expense_number as ref', 'amount', 'expense_date as doc_date']),
             ],
             'expense_payment' => [
-                'label' => 'Expense Payment',
+                'label' => __('Expense Payment'),
                 'branch_col' => 'expense_payments.branch_id',
                 'query' => ExpensePayment::withoutGlobalScopes()->where('expense_payments.company_id', $companyId)
                     ->join('expenses', 'expenses.id', '=', 'expense_payments.expense_id')
@@ -265,39 +265,39 @@ class AccountingIntegrityController extends Controller
                     ->select(['expense_payments.id', 'expense_payments.company_id', 'expense_payments.branch_id', 'expense_payments.payment_no as ref', 'expense_payments.amount', 'expense_payments.payment_date as doc_date']),
             ],
             'stock_adjustment' => [
-                'label' => 'Stock Adjustment',
+                'label' => __('Stock Adjustment'),
                 'query' => StockAdjustmentHeader::withoutGlobalScopes()->where('company_id', $companyId)
                     ->where('status', 'posted')
                     ->select(['id', 'company_id', 'branch_id', 'reference_no as ref', DB::raw('NULL as amount'), 'adjustment_date as doc_date']),
             ],
             'payslip_accrual' => [
-                'label' => 'Payslip Accrual',
+                'label' => __('Payslip Accrual'),
                 'query' => Payslip::withoutGlobalScopes()->where('company_id', $companyId)
                     ->whereIn('status', ['approved', 'paid'])
                     ->select(['id', 'company_id', 'branch_id', 'payslip_number as ref', 'gross_pay as amount', 'pay_date as doc_date']),
             ],
             'payslip_payment' => [
-                'label' => 'Payslip Payment',
+                'label' => __('Payslip Payment'),
                 'query' => Payslip::withoutGlobalScopes()->where('company_id', $companyId)
                     ->where('status', 'paid')
                     ->select(['id', 'company_id', 'branch_id', 'payslip_number as ref', 'net_pay as amount', 'pay_date as doc_date']),
             ],
             'pos_register_movement' => [
-                'label' => 'Register Movement',
+                'label' => __('Register Movement'),
                 'branch_col' => 'pos_register_movements.branch_id',
                 'query' => PosRegisterMovement::withoutGlobalScopes()->where('pos_register_movements.company_id', $companyId)
                     ->join('pos_registers', 'pos_registers.id', '=', 'pos_register_movements.register_id')
                     ->select(['pos_register_movements.id', 'pos_register_movements.company_id', 'pos_register_movements.branch_id', 'pos_registers.register_no', 'pos_register_movements.type as movement_type', 'pos_register_movements.amount', 'pos_register_movements.created_at as doc_date']),
             ],
             'pos_register_variance' => [
-                'label' => 'Register Variance',
+                'label' => __('Register Variance'),
                 'query' => PosRegister::withoutGlobalScopes()->where('company_id', $companyId)
                     ->where('status', 'CLOSED')
                     ->whereRaw('ABS(variance) > 0.0001')
                     ->select(['id', 'company_id', 'branch_id', 'register_no as ref', DB::raw('ABS(variance) as amount'), 'closed_at as doc_date']),
             ],
             'advance_salary' => [
-                'label' => 'Advance Salary',
+                'label' => __('Advance Salary'),
                 'query' => AdvanceSalaryRequest::withoutGlobalScopes()->where('company_id', $companyId)
                     ->where('status', 'approved')
                     ->select(['id', 'company_id', 'branch_id', 'amount', 'processed_at as doc_date']),

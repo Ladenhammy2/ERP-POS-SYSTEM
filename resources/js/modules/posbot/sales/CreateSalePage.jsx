@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import { printUrl } from '../../../lib/printDoc';
 import {
-    useToast, Button, FormContainer, FormSection, CartTable, Modal, ReceiptPrintModal, useCurrencyFormatter, useCompanySettings, useDateFormatter, DateChooser, CustomerSelect, AsyncSelect,
+    useToast, useT, Button, FormContainer, FormSection, CartTable, Modal, ReceiptPrintModal, useCurrencyFormatter, useCompanySettings, useDateFormatter, DateChooser, CustomerSelect, AsyncSelect,
     sanitizeInteger, blockNonIntegerKeys,
 } from '../../../components/shared';
 import { useIdempotentSubmit } from '../../../components/shared/useIdempotentSubmit';
@@ -18,24 +18,24 @@ const inputCls = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:borde
 const inputClsRo = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed';
 
 const DISCOUNT_TYPE_OPTIONS = [
-    { value: 'NONE', label: 'None' },
-    { value: 'FIXED', label: 'Fixed' },
-    { value: 'PERCENTAGE', label: 'Percentage (%)' },
+    { value: 'NONE', label: t('None') },
+    { value: 'FIXED', label: t('Fixed') },
+    { value: 'PERCENTAGE', label: t('Percentage (%)') },
 ];
 
 const PAYMENT_METHODS = [
-    { value: 'CASH', label: 'Cash' },
-    { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
-    { value: 'CHEQUE', label: 'Cheque' },
-    { value: 'MOBILE_MONEY', label: 'Mobile Money' },
-    { value: 'CASH_UNLINKED', label: 'Cash (Unlinked)' },
+    { value: 'CASH', label: t('Cash') },
+    { value: 'BANK_TRANSFER', label: t('Bank Transfer') },
+    { value: 'CHEQUE', label: t('Cheque') },
+    { value: 'MOBILE_MONEY', label: t('Mobile Money') },
+    { value: 'CASH_UNLINKED', label: t('Cash (Unlinked)') },
 ];
 
 const SHIPPING_STATUS_OPTIONS = [
-    { value: 'PENDING', label: 'Pending' },
-    { value: 'IN_TRANSIT', label: 'In Transit' },
-    { value: 'DELIVERED', label: 'Delivered' },
-    { value: 'CANCELLED', label: 'Cancelled' },
+    { value: 'PENDING', label: t('Pending') },
+    { value: 'IN_TRANSIT', label: t('In Transit') },
+    { value: 'DELIVERED', label: t('Delivered') },
+    { value: 'CANCELLED', label: t('Cancelled') },
 ];
 
 function emptyRow() {
@@ -93,6 +93,7 @@ function calcLine(row) {
 }
 
 function ItemEditModal({ item, formatCurrency, currencyCode, onClose, onSave }) {
+    const t = useT();
     const [unitPrice, setUnitPrice] = useState(item.unit_price || '');
     const [discountType, setDiscountType] = useState(item.discount_type || 'NONE');
     const [discountValue, setDiscountValue] = useState(item.discount_value || '');
@@ -121,19 +122,19 @@ function ItemEditModal({ item, formatCurrency, currencyCode, onClose, onSave }) 
     }
 
     return (
-        <Modal isOpen={true} onClose={onClose} title="Edit Item" size="md">
+        <Modal isOpen={true} onClose={onClose} title={t('Edit Item')} size="md">
             <div className="space-y-4">
                 <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
                     <p className="font-medium text-slate-700 dark:text-slate-200">{item.product_name}</p>
                     {item.product_sku && (
-                        <p className="text-xs text-slate-400 mt-0.5">SKU: {item.product_sku}</p>
+                        <p className="text-xs text-slate-400 mt-0.5">{t('SKU: {sku}', { sku: item.product_sku })}</p>
                     )}
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        Qty: <span className="font-medium">{qty}</span>
+                        {t('Qty:')} <span className="font-medium">{qty}</span>
                     </p>
                 </div>
                 <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Unit Price</label>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{t('Unit Price')}</label>
                     <input
                         type="number"
                         step="0.01"
@@ -145,7 +146,7 @@ function ItemEditModal({ item, formatCurrency, currencyCode, onClose, onSave }) 
                     />
                 </div>
                 <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Discount Type</label>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{t('Discount Type')}</label>
                     <div className="grid grid-cols-3 gap-2">
                         {DISCOUNT_TYPE_OPTIONS.map((option) => (
                             <button
@@ -154,7 +155,7 @@ function ItemEditModal({ item, formatCurrency, currencyCode, onClose, onSave }) 
                                 onClick={() => setDiscountType(option.value)}
                                 className={`px-3 py-2 text-sm font-medium rounded-lg border transition ${discountType === option.value ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
                             >
-                                {option.label}
+                                {t(option.label)}
                             </button>
                         ))}
                     </div>
@@ -162,7 +163,7 @@ function ItemEditModal({ item, formatCurrency, currencyCode, onClose, onSave }) 
                 {discountType !== 'NONE' && (
                     <div>
                         <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                            Discount Value {discountType === 'PERCENTAGE' ? '(%)' : `(${currencyCode || ''})`}
+                            {t('Discount Value ({unit})', { unit: discountType === 'PERCENTAGE' ? '%' : (currencyCode || '') })}
                         </label>
                         <input
                             type="number"
@@ -176,34 +177,34 @@ function ItemEditModal({ item, formatCurrency, currencyCode, onClose, onSave }) 
                     </div>
                 )}
                 <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Note</label>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{t('Note')}</label>
                     <textarea
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         rows={2}
                         className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
-                        placeholder="Add a note for this item..."
+                        placeholder={t('Add a note for this item...')}
                     />
                 </div>
                 <div className="p-3 rounded-lg bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 space-y-1">
                     <div className="flex justify-between text-xs">
-                        <span className="text-slate-500 dark:text-slate-400">Gross</span>
+                        <span className="text-slate-500 dark:text-slate-400">{t('Gross')}</span>
                         <span className="font-medium text-slate-700 dark:text-slate-200">{formatCurrency(gross, currencyCode)}</span>
                     </div>
                     {discountAmount > 0 && (
                         <div className="flex justify-between text-xs">
-                            <span className="text-slate-500 dark:text-slate-400">Discount</span>
+                            <span className="text-slate-500 dark:text-slate-400">{t('Discount')}</span>
                             <span className="font-medium text-red-600 dark:text-red-400">-{formatCurrency(discountAmount, currencyCode)}</span>
                         </div>
                     )}
                     {taxAmount > 0 && (
                         <div className="flex justify-between text-xs">
-                            <span className="text-slate-500 dark:text-slate-400">Tax ({taxRate}%)</span>
+                            <span className="text-slate-500 dark:text-slate-400">{t('Tax ({rate}%)', { rate: taxRate })}</span>
                             <span className="font-medium text-slate-700 dark:text-slate-200">{formatCurrency(taxAmount, currencyCode)}</span>
                         </div>
                     )}
                     <div className="flex justify-between text-sm pt-1 border-t border-indigo-200 dark:border-indigo-800">
-                        <span className="font-medium text-slate-700 dark:text-slate-200">Line Total</span>
+                        <span className="font-medium text-slate-700 dark:text-slate-200">{t('Line Total')}</span>
                         <span className="font-bold text-indigo-600 dark:text-indigo-400">{formatCurrency(lineTotal, currencyCode)}</span>
                     </div>
                 </div>
@@ -213,14 +214,14 @@ function ItemEditModal({ item, formatCurrency, currencyCode, onClose, onSave }) 
                         onClick={onClose}
                         className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition"
                     >
-                        Cancel
+                        {t('Cancel')}
                     </button>
                     <button
                         type="button"
                         onClick={() => onSave({ unit_price: unitPrice, discount_type: discountType, discount_value: discountValue, notes })}
                         className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition"
                     >
-                        Apply
+                        {t('Apply')}
                     </button>
                 </div>
             </div>
@@ -230,6 +231,7 @@ function ItemEditModal({ item, formatCurrency, currencyCode, onClose, onSave }) 
 
 export default function CreateSalePage({ saleId, onCancel, draftOnly = false, permissions = [] }) {
     const toast = useToast();
+    const t = useT();
     const { formatCurrency, toFixed } = useCurrencyFormatter();
     const { settings, timezone, company } = useCompanySettings();
     const thermalReceipt = settings?.receipt_settings?.mode === 'thermal';
@@ -560,7 +562,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                     product_name: row.product_name,
                     qty,
                     availableQty,
-                    message: `${row.product_name}: requested ${qty} but only ${availableQty} in stock`,
+                    message: t('{name}: requested {qty} but only {available} in stock', { name: row.product_name, qty, available: availableQty }),
                 });
             }
         });
@@ -572,7 +574,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
     const cartColumns = useMemo(() => [
         {
             key: 'product',
-            label: 'Product',
+            label: t('Product'),
             className: 'text-left',
             cellClassName: 'text-left',
             width: '260px',
@@ -582,12 +584,12 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                         type="button"
                         onClick={() => setEditingItemIndex(idx)}
                         className="font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 hover:underline text-left"
-                        title="Click to edit price, discount, and notes"
+                        title={t('Click to edit price, discount, and notes')}
                     >
                         {row.product_name || '—'}
                     </button>
                     {row.product_sku && (
-                        <span className="text-xs text-slate-400">SKU: {row.product_sku}</span>
+                        <span className="text-xs text-slate-400">{t('SKU: {sku}', { sku: row.product_sku })}</span>
                     )}
                     {row.notes && (
                         <span className="text-[10px] text-amber-600 dark:text-amber-400 mt-0.5 italic" title={row.notes}>
@@ -599,7 +601,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
         },
         {
             key: 'batch',
-            label: 'Batch',
+            label: t('Batch'),
             className: 'text-left',
             cellClassName: 'text-left',
             width: '100px',
@@ -628,13 +630,13 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                             }}
                             className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                         >
-                            <option value="">Auto (FEFO)</option>
+                            <option value="">{t('Auto (FEFO)')}</option>
                             {row.batches.map((b) => {
                                 const isShortExpiry = b.expiry_date
                                     && new Date(b.expiry_date + 'T00:00:00') < new Date(today.getTime() + 30 * 86400000);
                                 return (
                                     <option key={b.id} value={b.id} className={isShortExpiry ? 'text-amber-600' : ''}>
-                                        {b.batch_number} ({b.current_quantity}){b.expiry_date ? ` — exp ${b.expiry_date}` : ''}{isShortExpiry ? ' ⚠ short expiry' : ''}
+                                        {b.batch_number} ({b.current_quantity}){b.expiry_date ? ` — exp ${b.expiry_date}` : ''}{isShortExpiry ? ' ' + t('⚠ short expiry') : ''}
                                     </option>
                                 );
                             })}
@@ -646,7 +648,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
         },
         {
             key: 'available_qty',
-            label: 'Stock',
+            label: t('Stock'),
             className: 'text-right',
             cellClassName: 'text-right',
             width: '70px',
@@ -663,7 +665,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
         },
         {
             key: 'quantity',
-            label: 'Qty',
+            label: t('Qty'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '80px',
@@ -685,7 +687,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                         />
                         {overStock && (
                             <span className="mt-1 text-[10px] text-red-500 dark:text-red-400 leading-tight whitespace-nowrap">
-                                Max: {availableQty}
+                                {t('Max: {qty}', { qty: availableQty })}
                             </span>
                         )}
                     </div>
@@ -694,7 +696,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
         },
         {
             key: 'unit_price',
-            label: 'Unit Price',
+            label: t('Unit Price'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '110px',
@@ -706,7 +708,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                             {formatCurrency(parseFloat(row.unit_price) || 0, currencyCode)}
                         </span>
                         {prev && (
-                            <span className="mt-1 text-[10px] text-indigo-500 dark:text-indigo-400 leading-tight whitespace-nowrap" title={`Last sold on ${prev.sale_date || '—'} in ${prev.invoice_no || '—'}`}>
+                            <span className="mt-1 text-[10px] text-indigo-500 dark:text-indigo-400 leading-tight whitespace-nowrap" title={t('Last sold on {date} in {no}', { date: prev.sale_date || '—', no: prev.invoice_no || '—' })}>
                                 Prev: {formatCurrency(prev.unit_price, currencyCode)}
                             </span>
                         )}
@@ -716,7 +718,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
         },
         {
             key: 'discount',
-            label: 'Discount',
+            label: t('Discount'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '160px',
@@ -729,7 +731,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                         style={{ width: '5rem' }}
                     >
                         {DISCOUNT_TYPE_OPTIONS.map((o) => (
-                            <option key={o.value} value={o.value}>{o.label}</option>
+                            <option key={o.value} value={o.value}>{t(o.label)}</option>
                         ))}
                     </select>
                     <input
@@ -748,7 +750,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
         },
         {
             key: 'tax_rate',
-            label: 'Tax',
+            label: t('Tax'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '130px',
@@ -757,27 +759,27 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                     value={row.tax_rate_id ?? ''}
                     onChange={(e) => {
                         const id = e.target.value;
-                        const selected = taxRates.find((t) => String(t.id) === id);
+                        const selected = taxRates.find((rate) => String(rate.id) === id);
                         updateRow('tax_rate_id', id === '' ? null : parseInt(id));
                         updateRow('tax_rate', selected ? String(selected.rate) : '0');
                     }}
                     disabled={!canOverrideTax}
-                    title={canOverrideTax ? 'Tax rate' : 'Changing the tax rate requires the Override Sale Tax permission'}
+                    title={canOverrideTax ? t('Tax rate') : t('Changing the tax rate requires the Override Sale Tax permission')}
                     className={inputCls + ' text-center' + (!canOverrideTax ? ' opacity-60 cursor-not-allowed' : '')}
                 >
-                    <option value="">None (0%)</option>
-                    {taxRates.map((t) => (
-                        <option key={t.id} value={String(t.id)}>{t.name} ({t.rate}%)</option>
+                    <option value="">{t('None (0%)')}</option>
+                    {taxRates.map((rate) => (
+                        <option key={rate.id} value={String(rate.id)}>{rate.name} ({rate.rate}%)</option>
                     ))}
-                    {row.tax_rate_id && !taxRates.some((t) => String(t.id) === String(row.tax_rate_id)) && (
-                        <option value={String(row.tax_rate_id)} disabled>Stored rate ({row.tax_rate}%)</option>
+                    {row.tax_rate_id && !taxRates.some((rate) => String(rate.id) === String(row.tax_rate_id)) && (
+                        <option value={String(row.tax_rate_id)} disabled>{t('Stored rate ({rate}%)', { rate: row.tax_rate })}</option>
                     )}
                 </select>
             ),
         },
         {
             key: 'line_total',
-            label: 'Line Total',
+            label: t('Line Total'),
             className: 'text-right',
             cellClassName: 'text-right',
             width: '110px',
@@ -854,7 +856,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
     const validate = () => {
         const validRows = rows.filter((r) => r.product_id);
         if (validRows.length === 0) {
-            toast.error('Add at least one product to the sale');
+            toast.error(t('Add at least one product to the sale'));
             return false;
         }
         for (let i = 0; i < validRows.length; i++) {
@@ -862,21 +864,21 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
             const qty = parseFloat(r.quantity) || 0;
             const availableQty = parseFloat(r.available_qty) || 0;
             if (qty <= 0) {
-                toast.error(`Quantity must be greater than 0 for ${r.product_name}`);
+                toast.error(t('Quantity must be greater than 0 for {name}', { name: r.product_name }));
                 return false;
             }
             // Drafts don't deduct stock, so skip stock validation in draftOnly mode
             if (!draftOnly && r.track_stock && qty > availableQty) {
-                toast.error(`Insufficient stock for ${r.product_name}. Available: ${availableQty}`);
+                toast.error(t('Insufficient stock for {name}. Available: {qty}', { name: r.product_name, qty: availableQty }));
                 return false;
             }
         }
         if (overpaymentNotAllowed) {
-            toast.error('Overpayment is only allowed for cash payments');
+            toast.error(t('Overpayment is only allowed for cash payments'));
             return false;
         }
         if (isCompletedEdit && editReason.trim().length < 3) {
-            toast.error('A reason is required to edit a completed sale');
+            toast.error(t('A reason is required to edit a completed sale'));
             return false;
         }
         return true;
@@ -1022,8 +1024,8 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                 : await axios.post('api/sales', payload);
             const savedSaleId = res.data.data.id;
             toast.success(isEditMode
-                ? (status === 'COMPLETED' ? 'Sale updated, completed, and invoice generated' : 'Sale updated successfully')
-                : (status === 'COMPLETED' ? 'Sale completed and invoice generated' : 'Sale saved as draft'));
+                ? (status === 'COMPLETED' ? t('Sale updated, completed, and invoice generated') : t('Sale updated successfully'))
+                : (status === 'COMPLETED' ? t('Sale completed and invoice generated') : t('Sale saved as draft')));
 
             if (status === 'COMPLETED' && autoPrintReceipt) {
                 if (thermalReceipt) setReceiptPreviewId(savedSaleId);
@@ -1039,7 +1041,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                 onCancel?.();
             }
         } catch (err) {
-            toast.error(err.response?.data?.message || (isEditMode ? 'Failed to update sale' : 'Failed to save sale'));
+            toast.error(err.response?.data?.message || (isEditMode ? t('Failed to update sale') : t('Failed to save sale')));
         } finally {
             setSaving(false);
         }
@@ -1048,14 +1050,14 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
     const getRowsForDocument = (documentName) => {
         const validRows = rows.filter((r) => r.product_id);
         if (validRows.length === 0) {
-            toast.error(`Add at least one product to create a ${documentName}`);
+            toast.error(t('Add at least one product to create a {document}', { document: t(documentName) }));
             return null;
         }
         for (let i = 0; i < validRows.length; i++) {
             const r = validRows[i];
             const qty = parseFloat(r.quantity) || 0;
             if (qty <= 0) {
-                toast.error(`Quantity must be greater than 0 for ${r.product_name}`);
+                toast.error(t('Quantity must be greater than 0 for {name}', { name: r.product_name }));
                 return null;
             }
         }
@@ -1087,12 +1089,12 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
             };
             const res = await axios.post('api/quotations', payload);
             const savedQuotationId = res.data.data.id;
-            toast.success('Quotation created successfully. No stock was deducted.');
+            toast.success(t('Quotation created successfully. No stock was deducted.'));
             rotateRequestId();
             printPdf(`api/quotations/${savedQuotationId}/pdf`);
             onCancel?.();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save quotation');
+            toast.error(err.response?.data?.message || t('Failed to save quotation'));
         } finally {
             setSaving(false);
         }
@@ -1125,12 +1127,12 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
             };
             const res = await axios.post('api/proformas', payload);
             const savedProformaId = res.data.data.id;
-            toast.success('Proforma invoice created successfully. No stock was deducted.');
+            toast.success(t('Proforma invoice created successfully. No stock was deducted.'));
             rotateRequestId();
             printPdf(`api/proformas/${savedProformaId}/pdf`);
             onCancel?.();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save proforma');
+            toast.error(err.response?.data?.message || t('Failed to save proforma'));
         } finally {
             setSaving(false);
         }
@@ -1139,21 +1141,21 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
     if (loading) {
         return (
             <div className="flex items-center justify-center py-20">
-                <div className="text-slate-400 text-sm">Loading sale form...</div>
+                <div className="text-slate-400 text-sm">{t('Loading sale form...')}</div>
             </div>
         );
     }
 
     return (
         <FormContainer
-            title={isEditMode ? `Edit Sale — ${invoiceNo}` : draftOnly ? 'New Draft Sale' : 'New Sale'}
+            title={isEditMode ? t('Edit Sale — {no}', { no: invoiceNo }) : draftOnly ? t('New Draft Sale') : t('New Sale')}
             description={isEditMode
-                ? `Update this ${(existingStatus || 'DRAFT').toLowerCase()} sale, adjust line items, and complete it when ready`
+                ? t('Update this {status} sale, adjust line items, and complete it when ready', { status: (existingStatus || 'DRAFT').toLowerCase() })
                 : draftOnly
-                ? 'Create a draft sale with line items, discounts, and tax. No stock is deducted and no payment is collected until the sale is completed.'
-                : 'Create a sales transaction with line-item discounts, tax, and payment collection'}
+                ? t('Create a draft sale with line items, discounts, and tax. No stock is deducted and no payment is collected until the sale is completed.')
+                : t('Create a sales transaction with line-item discounts, tax, and payment collection')}
             onBack={onCancel}
-            backLabel={draftOnly ? 'Back to Drafts' : 'Back to Sales'}
+            backLabel={draftOnly ? t('Back to Drafts') : t('Back to Sales')}
         >
             {/* Completed-sale edits are audited — the reason is mandatory. */}
             {isCompletedEdit && (
@@ -1162,17 +1164,17 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                         <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
                         <div className="flex-1">
                             <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
-                                Editing a completed sale
+                                {t('Editing a completed sale')}
                             </p>
                             <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5 mb-2">
-                                This sale is finalized and may have payments recorded. Changes are logged with your reason and reported to managers.
+                                {t('This sale is finalized and may have payments recorded. Changes are logged with your reason and reported to managers.')}
                             </p>
                             <textarea
                                 value={editReason}
                                 onChange={(e) => setEditReason(e.target.value)}
                                 required
                                 rows={2}
-                                placeholder="Reason for editing this completed sale (required) — e.g. customer requested item swap"
+                                placeholder={t('Reason for editing this completed sale (required) — e.g. customer requested item swap')}
                                 className={inputCls}
                             />
                         </div>
@@ -1184,7 +1186,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                 <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Hash className="w-3 h-3" /> Invoice Number
+                            <Hash className="w-3 h-3" /> {t('Invoice Number')}
                         </label>
                         <input
                             value={invoiceNo}
@@ -1194,7 +1196,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <GitBranch className="w-3 h-3" /> Branch / Location
+                            <GitBranch className="w-3 h-3" /> {t('Branch / Location')}
                         </label>
                         <div className="mt-1.5">
                             <AsyncSelect
@@ -1213,27 +1215,27 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Users className="w-3 h-3" /> Customer
+                            <Users className="w-3 h-3" /> {t('Customer')}
                         </label>
                         <div className="mt-1.5">
                             <CustomerSelect
                                 value={customerId}
                                 onChange={(val) => setCustomerId(val)}
                                 valueKey="id"
-                                placeholder="— Walk-in Customer —"
+                                placeholder={t('— Walk-in Customer —')}
                             />
                         </div>
                         {customerId && customerBalance && (
                             <div className="mt-1.5 text-xs">
                                 {loadingCustomerBalance ? (
-                                    <span className="text-slate-400">Loading balance...</span>
+                                    <span className="text-slate-400">{t('Loading balance...')}</span>
                                 ) : Number(customerBalance.total_outstanding) > 0 ? (
                                     <span className="text-red-600 dark:text-red-400 font-medium">
-                                        Previous Credit: {formatCurrency(customerBalance.total_outstanding, currencyCode)}
+                                        {t('Previous Credit: {amount}', { amount: formatCurrency(customerBalance.total_outstanding, currencyCode) })}
                                     </span>
                                 ) : (
                                     <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                                        No outstanding balance
+                                        {t('No outstanding balance')}
                                     </span>
                                 )}
                             </div>
@@ -1241,19 +1243,19 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Calendar className="w-3 h-3" /> Sale Date
+                            <Calendar className="w-3 h-3" /> {t('Sale Date')}
                         </label>
                         <DateChooser
                             value={saleDate}
                             onChange={(val) => setSaleDate(val)}
                             name="sale_date"
-                            placeholder="Select date"
+                            placeholder={t('Select date')}
                             buttonClassName={inputCls + ' mt-1.5'}
                         />
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Percent className="w-3 h-3" /> Price Type
+                            <Percent className="w-3 h-3" /> {t('Price Type')}
                         </label>
                         <div className="flex gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-1 mt-1.5">
                             <button
@@ -1261,23 +1263,23 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                                 onClick={() => setPriceType('retail')}
                                 className={`flex-1 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${priceType === 'retail' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}
                             >
-                                Retail
+                                {t('Retail')}
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setPriceType('wholesale')}
                                 className={`flex-1 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${priceType === 'wholesale' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}
                             >
-                                Wholesale
+                                {t('Wholesale')}
                             </button>
                         </div>
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                            Items
+                            {t('Items')}
                         </label>
                         <input
-                            value={`${totals.lineCount} item(s)`}
+                            value={t('{n} item(s)', { n: totals.lineCount })}
                             readOnly
                             className={inputClsRo + ' mt-1.5'}
                         />
@@ -1288,33 +1290,33 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
             {/* Line Items */}
             <div className="mb-6">
                 <CartTable
-                    title="Line Items"
+                    title={t('Line Items')}
                     titleIcon={Package}
                     columns={cartColumns}
                     rows={rows}
                     onRowsChange={setRows}
                     searchEndpoint="api/sales/search-products"
                     searchParams={{ branch_id: branchId === '' ? undefined : branchId }}
-                    searchPlaceholder="Search product by name, SKU, or barcode to add to sale..."
+                    searchPlaceholder={t('Search product by name, SKU, or barcode to add to sale...')}
                     resultLabel={(p) => p.name}
                     resultSublabel={(p) => [
                         p.sku ? `SKU: ${p.sku}` : '',
                         p.barcode ? `Barcode: ${p.barcode}` : '',
-                        p.track_stock ? `Stock: ${p.available_qty}` : 'Stock: N/A',
+                        p.track_stock ? t('Stock: {v}', { v: p.available_qty }) : t('Stock: N/A'),
                         priceType === 'wholesale'
-                            ? `Wholesale: ${formatCurrency(p.wholesale_price, currencyCode)}`
-                            : `Retail: ${formatCurrency(p.selling_price, currencyCode)}`,
+                            ? t('Wholesale: {v}', { v: formatCurrency(p.wholesale_price, currencyCode) })
+                            : t('Retail: {v}', { v: formatCurrency(p.selling_price, currencyCode) }),
                         (() => {
                             const flag = shortExpiryFlag(p);
                             return flag
-                                ? `⚠ Exp ${flag.days_left <= 0 ? 'today' : `${flag.days_left}d`} (${flag.expiry_date})`
+                                ? (flag.days_left <= 0 ? t('⚠ Exp today ({date})', { date: flag.expiry_date }) : t('⚠ Exp {days}d ({date})', { days: flag.days_left, date: flag.expiry_date }))
                                 : '';
                         })(),
                     ].filter(Boolean).join(' • ')}
                     onProductSelect={handleProductSelect}
                     isItemDisabled={(p) => p.track_stock && p.available_qty <= 0}
                     emptyRow={emptyRow}
-                    addRowLabel="Add Blank Row"
+                    addRowLabel={t('Add Blank Row')}
                     minRows={0}
                 />
                 {editingItem && (
@@ -1335,22 +1337,22 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
                 {/* Left: Invoice Discount + Order Tax */}
                 <div className="space-y-6">
-                    <FormSection title="Invoice Discount" icon={Percent} columns={1}>
+                    <FormSection title={t('Invoice Discount')} icon={Percent} columns={1}>
                         <div className="grid grid-cols-2 gap-3 mt-2">
                             <div>
-                                <label className="text-xs text-slate-500">Discount Type</label>
+                                <label className="text-xs text-slate-500">{t('Discount Type')}</label>
                                 <select
                                     value={invoiceDiscountType}
                                     onChange={(e) => setInvoiceDiscountType(e.target.value)}
                                     className={inputCls + ' mt-1'}
                                 >
                                     {DISCOUNT_TYPE_OPTIONS.map((o) => (
-                                        <option key={o.value} value={o.value}>{o.label}</option>
+                                        <option key={o.value} value={o.value}>{t(o.label)}</option>
                                     ))}
                                 </select>
                             </div>
                             <div>
-                                <label className="text-xs text-slate-500">Discount Value</label>
+                                <label className="text-xs text-slate-500">{t('Discount Value')}</label>
                                 <input
                                     type="number"
                                     step="0.01"
@@ -1365,38 +1367,38 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                         </div>
                         {totals.invoiceDiscountAmount > 0 && (
                             <div className="mt-3 flex items-center justify-between p-3 bg-red-50 dark:bg-red-900/20 rounded-lg">
-                                <span className="text-sm text-red-700 dark:text-red-400">Invoice Discount Amount</span>
+                                <span className="text-sm text-red-700 dark:text-red-400">{t('Invoice Discount Amount')}</span>
                                 <span className="text-sm font-bold text-red-700 dark:text-red-400">-{formatCurrency(totals.invoiceDiscountAmount, currencyCode)}</span>
                             </div>
                         )}
                     </FormSection>
 
-                    <FormSection title="Order Tax" icon={Calculator} columns={1}>
+                    <FormSection title={t('Order Tax')} icon={Calculator} columns={1}>
                         <div className="space-y-3 mt-2">
                             <div>
-                                <label className="text-xs text-slate-500">Order Tax Rate</label>
+                                <label className="text-xs text-slate-500">{t('Order Tax Rate')}</label>
                                 <select
                                     value={orderTaxRateId}
                                     onChange={(e) => {
                                         const id = e.target.value;
                                         setOrderTaxRateId(id);
-                                        const selected = taxRates.find((t) => String(t.id) === id);
+                                        const selected = taxRates.find((rate) => String(rate.id) === id);
                                         setOrderTaxRate(selected ? String(selected.rate) : '');
                                     }}
                                     className={inputCls + ' mt-1'}
                                 >
-                                    <option value="">None</option>
-                                    {taxRates.map((t) => (
-                                        <option key={t.id} value={String(t.id)}>{t.name} ({t.rate}%)</option>
+                                    <option value="">{t('None')}</option>
+                                    {taxRates.map((rate) => (
+                                        <option key={rate.id} value={String(rate.id)}>{rate.name} ({rate.rate}%)</option>
                                     ))}
-                                    {orderTaxRateId && !taxRates.some((t) => String(t.id) === orderTaxRateId) && (
-                                        <option value={orderTaxRateId} disabled>Stored rate ({orderTaxRate}%)</option>
+                                    {orderTaxRateId && !taxRates.some((rate) => String(rate.id) === orderTaxRateId) && (
+                                        <option value={orderTaxRateId} disabled>{t('Stored rate ({rate}%)', { rate: orderTaxRate })}</option>
                                     )}
                                 </select>
                             </div>
                             {totals.orderTaxAmount > 0 && (
                                 <div className="flex items-center justify-between p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                                    <span className="text-sm text-blue-700 dark:text-blue-400">Order Tax Amount</span>
+                                    <span className="text-sm text-blue-700 dark:text-blue-400">{t('Order Tax Amount')}</span>
                                     <span className="text-sm font-bold text-blue-700 dark:text-blue-400">+{formatCurrency(totals.orderTaxAmount, currencyCode)}</span>
                                 </div>
                             )}
@@ -1405,9 +1407,9 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                 </div>
 
                 {/* Right: Shipping Details */}
-                <FormSection title="Shipping Details" icon={Truck} columns={2}>
+                <FormSection title={t('Shipping Details')} icon={Truck} columns={2}>
                     <div className="sm:col-span-2">
-                        <label className="text-xs text-slate-500">Sale Person</label>
+                        <label className="text-xs text-slate-500">{t('Sale Person')}</label>
                         <div className="mt-1">
                             <AsyncSelect
                                 value={salesPersonId}
@@ -1418,22 +1420,22 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                                 itemLabel={(u) => u.name || `#${u.id}`}
                                 itemSublabel={(u) => u.email || null}
                                 icon={UserCog}
-                                placeholder="— Select sale person —"
+                                placeholder={t('— Select sale person —')}
                             />
                         </div>
                     </div>
                     <div className="sm:col-span-2">
-                        <label className="text-xs text-slate-500">Shipping Address</label>
+                        <label className="text-xs text-slate-500">{t('Shipping Address')}</label>
                         <textarea
                             value={shippingAddress}
                             onChange={(e) => setShippingAddress(e.target.value)}
                             rows={2}
                             className={inputCls + ' mt-1 resize-none'}
-                            placeholder="Delivery destination address..."
+                            placeholder={t('Delivery destination address...')}
                         />
                     </div>
                     <div>
-                        <label className="text-xs text-slate-500">Shipping Charges</label>
+                        <label className="text-xs text-slate-500">{t('Shipping Charges')}</label>
                         <input
                             type="number"
                             step="0.01"
@@ -1445,45 +1447,45 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                         />
                     </div>
                     <div>
-                        <label className="text-xs text-slate-500">Shipping Status</label>
+                        <label className="text-xs text-slate-500">{t('Shipping Status')}</label>
                         <select
                             value={shippingStatus}
                             onChange={(e) => setShippingStatus(e.target.value)}
                             className={inputCls + ' mt-1'}
                         >
                             {SHIPPING_STATUS_OPTIONS.map((o) => (
-                                <option key={o.value} value={o.value}>{o.label}</option>
+                                <option key={o.value} value={o.value}>{t(o.label)}</option>
                             ))}
                         </select>
                     </div>
                     <div>
-                        <label className="text-xs text-slate-500">Delivered To</label>
+                        <label className="text-xs text-slate-500">{t('Delivered To')}</label>
                         <input
                             type="text"
                             value={deliveredTo}
                             onChange={(e) => setDeliveredTo(e.target.value)}
                             className={inputCls + ' mt-1'}
-                            placeholder="Recipient name"
+                            placeholder={t('Recipient name')}
                         />
                     </div>
                     <div>
-                        <label className="text-xs text-slate-500">Delivery Person</label>
+                        <label className="text-xs text-slate-500">{t('Delivery Person')}</label>
                         <input
                             type="text"
                             value={deliveryPerson}
                             onChange={(e) => setDeliveryPerson(e.target.value)}
                             className={inputCls + ' mt-1'}
-                            placeholder="Driver / courier name"
+                            placeholder={t('Driver / courier name')}
                         />
                     </div>
                     <div className="sm:col-span-2">
-                        <label className="text-xs text-slate-500">Shipping Document</label>
+                        <label className="text-xs text-slate-500">{t('Shipping Document')}</label>
                         <input
                             type="text"
                             value={shippingDocument}
                             onChange={(e) => setShippingDocument(e.target.value)}
                             className={inputCls + ' mt-1'}
-                            placeholder="Tracking number / delivery note reference"
+                            placeholder={t('Tracking number / delivery note reference')}
                         />
                     </div>
                 </FormSection>
@@ -1494,7 +1496,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                 {/* Left: Notes + Payment */}
                 <div className="flex flex-col gap-6">
                     <FormSection
-                        title="Notes"
+                        title={t('Notes')}
                         icon={FileText}
                         columns={1}
                         className="flex-1 flex flex-col min-h-0"
@@ -1504,12 +1506,12 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                             value={notes}
                             onChange={(e) => setNotes(e.target.value)}
                             rows={3}
-                            placeholder="Any special instructions or notes for this sale..."
+                            placeholder={t('Any special instructions or notes for this sale...')}
                             className={inputCls + ' mt-2 resize-none h-full min-h-24'}
                         />
                     </FormSection>
 
-                    <FormSection title="Payment Collection" icon={CreditCard}>
+                    <FormSection title={t('Payment Collection')} icon={CreditCard}>
                         {showPaymentCollection ? (
                             <div className="space-y-3 mt-2">
                                 <label className="flex items-center gap-2 cursor-pointer">
@@ -1519,26 +1521,26 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                                         onChange={(e) => setPaymentEnabled(e.target.checked)}
                                         className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                                     />
-                                    <span className="text-sm text-slate-600 dark:text-slate-300">Collect payment now</span>
+                                    <span className="text-sm text-slate-600 dark:text-slate-300">{t('Collect payment now')}</span>
                                 </label>
 
                                 {paymentEnabled && (
                                     <>
                                         <div className="grid grid-cols-2 gap-3">
                                             <div>
-                                                <label className="text-xs text-slate-500">Method</label>
+                                                <label className="text-xs text-slate-500">{t('Method')}</label>
                                                 <select
                                                     value={paymentMethod}
                                                     onChange={(e) => { setPaymentMethod(e.target.value); setPaymentAccountId(paymentMethodDefaults[e.target.value] ?? ''); }}
                                                     className={inputCls + ' mt-1'}
                                                 >
                                                     {PAYMENT_METHODS.map((m) => (
-                                                        <option key={m.value} value={m.value}>{m.label}</option>
+                                                        <option key={m.value} value={m.value}>{t(m.label)}</option>
                                                     ))}
                                                 </select>
                                             </div>
                                             <div>
-                                                <label className="text-xs text-slate-500">Amount</label>
+                                                <label className="text-xs text-slate-500">{t('Amount')}</label>
                                                 <input
                                                     type="number"
                                                     step="0.01"
@@ -1552,13 +1554,13 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                                         </div>
                                         {paymentAccounts.length > 0 && (
                                             <div>
-                                                <label className="text-xs text-slate-500">Deposit Into</label>
+                                                <label className="text-xs text-slate-500">{t('Deposit Into')}</label>
                                                 <select
                                                     value={paymentAccountId}
                                                     onChange={(e) => setPaymentAccountId(e.target.value)}
                                                     className={inputCls + ' mt-1'}
                                                 >
-                                                    <option value="">Auto — from payment method</option>
+                                                    <option value="">{t('Auto — from payment method')}</option>
                                                     {paymentAccounts.map((a) => (
                                                         <option key={a.id} value={a.id}>{a.account_number} — {a.name}</option>
                                                     ))}
@@ -1567,40 +1569,40 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                                         )}
                                         <div className="grid grid-cols-2 gap-3">
                                             <div>
-                                                <label className="text-xs text-slate-500">Reference No</label>
+                                                <label className="text-xs text-slate-500">{t('Reference No')}</label>
                                                 <input
                                                     type="text"
                                                     value={paymentReference}
                                                     onChange={(e) => setPaymentReference(e.target.value)}
                                                     className={inputCls + ' mt-1'}
-                                                    placeholder="Optional"
+                                                    placeholder={t('Optional')}
                                                 />
                                             </div>
                                             <div>
-                                                <label className="text-xs text-slate-500">Payment Date</label>
+                                                <label className="text-xs text-slate-500">{t('Payment Date')}</label>
                                                 <DateChooser
                                                     value={paymentDate}
                                                     onChange={(val) => setPaymentDate(val)}
                                                     name="payment_date"
-                                                    placeholder="Payment date"
+                                                    placeholder={t('Payment date')}
                                                     buttonClassName={inputCls + ' mt-1'}
                                                 />
                                             </div>
                                         </div>
                                         {changeDue > 0 && (
                                             <div className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
-                                                <span className="text-sm text-green-700 dark:text-green-400">Change Due</span>
+                                                <span className="text-sm text-green-700 dark:text-green-400">{t('Change Due')}</span>
                                                 <span className="text-sm font-bold text-green-700 dark:text-green-400">{formatCurrency(changeDue, currencyCode)}</span>
                                             </div>
                                         )}
                                         {overpaymentNotAllowed && (
                                             <div className="flex items-center justify-between p-3 bg-red-50 dark:bg-red-900/20 rounded-lg">
-                                                <span className="text-sm text-red-700 dark:text-red-400">Overpayment is only allowed for cash payments</span>
+                                                <span className="text-sm text-red-700 dark:text-red-400">{t('Overpayment is only allowed for cash payments')}</span>
                                             </div>
                                         )}
                                         {balanceDue > 0 && paymentEnabled && (
                                             <div className="flex items-center justify-between p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg">
-                                                <span className="text-sm text-amber-700 dark:text-amber-400">Balance Due</span>
+                                                <span className="text-sm text-amber-700 dark:text-amber-400">{t('Balance Due')}</span>
                                                 <span className="text-sm font-bold text-amber-700 dark:text-amber-400">{formatCurrency(balanceDue, currencyCode)}</span>
                                             </div>
                                         )}
@@ -1616,58 +1618,58 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                 </div>
 
                 {/* Right: Financial Summary */}
-                <FormSection title="Financial Summary" icon={Calculator}>
+                <FormSection title={t('Financial Summary')} icon={Calculator}>
                     <div className="space-y-3 mt-2">
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Gross Subtotal</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Gross Subtotal')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(totals.grossSubtotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Line Discount</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Line Discount')}</span>
                             <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatCurrency(totals.discountTotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Net Subtotal</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Net Subtotal')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(totals.netSubtotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Line Tax</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Line Tax')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">+{formatCurrency(totals.taxTotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Subtotal</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Subtotal')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(totals.lineGrandTotal, currencyCode)}</span>
                         </div>
                         {totals.invoiceDiscountAmount > 0 && (
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Invoice Discount</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('Invoice Discount')}</span>
                                 <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatCurrency(totals.invoiceDiscountAmount, currencyCode)}</span>
                             </div>
                         )}
                         {totals.orderTaxAmount > 0 && (
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Order Tax</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('Order Tax')}</span>
                                 <span className="text-sm font-medium text-blue-600 dark:text-blue-400">+{formatCurrency(totals.orderTaxAmount, currencyCode)}</span>
                             </div>
                         )}
                         {totals.shippingCharges > 0 && (
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Shipping Charges</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('Shipping Charges')}</span>
                                 <span className="text-sm font-medium text-slate-700 dark:text-slate-300">+{formatCurrency(totals.shippingCharges, currencyCode)}</span>
                             </div>
                         )}
                         <div className="flex items-center justify-between py-2">
-                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Grand Total</span>
+                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{t('Grand Total')}</span>
                             <span className="text-xl font-bold text-indigo-600 dark:text-indigo-400">{formatCurrency(totals.grandTotal, currencyCode)}</span>
                         </div>
                         {paymentEnabled && showPaymentCollection && (
                             <>
                                 <div className="flex items-center justify-between py-2 border-t border-slate-100 dark:border-slate-800">
-                                    <span className="text-sm text-slate-500 dark:text-slate-400">Amount Paid</span>
+                                    <span className="text-sm text-slate-500 dark:text-slate-400">{t('Amount Paid')}</span>
                                     <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(paidAmount, currencyCode)}</span>
                                 </div>
                                 <div className="flex items-center justify-between py-2">
-                                    <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Balance Due</span>
+                                    <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{t('Balance Due')}</span>
                                     <span className={`text-lg font-bold ${balanceDue > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
                                         {formatCurrency(balanceDue, currencyCode)}
                                     </span>
@@ -1676,7 +1678,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                         )}
                         <div className="flex items-center gap-2 pt-2 text-xs text-slate-400">
                             <AlertCircle className="w-3.5 h-3.5" />
-                            <span>{totals.lineCount} line item(s) • Stock will be deducted automatically on completion</span>
+                            <span>{t('{n} line item(s) • Stock will be deducted automatically on completion', { n: totals.lineCount })}</span>
                         </div>
                     </div>
                 </FormSection>
@@ -1689,7 +1691,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                         <AlertCircle className="w-5 h-5 text-red-500 dark:text-red-400 flex-shrink-0 mt-0.5" />
                         <div className="flex-1">
                             <p className="text-sm font-semibold text-red-700 dark:text-red-400">
-                                Insufficient stock — cannot save or print until resolved
+                                {t('Insufficient stock — cannot save or print until resolved')}
                             </p>
                             <ul className="mt-1.5 space-y-0.5">
                                 {stockErrors.map((err) => (
@@ -1709,10 +1711,10 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                         <AlertCircle className="w-5 h-5 text-amber-500 dark:text-amber-400 flex-shrink-0 mt-0.5" />
                         <div className="flex-1">
                             <p className="text-sm font-semibold text-amber-700 dark:text-amber-400">
-                                Draft mode — no stock will be deducted
+                                {t('Draft mode — no stock will be deducted')}
                             </p>
                             <p className="text-xs text-amber-600 dark:text-amber-500 mt-1">
-                                This sale will be saved as a draft. Stock validation, payment collection, and invoice printing are skipped. You can complete the sale later from the Drafts tab.
+                                {t('This sale will be saved as a draft. Stock validation, payment collection, and invoice printing are skipped. You can complete the sale later from the Drafts tab.')}
                             </p>
                         </div>
                     </div>
@@ -1727,17 +1729,17 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                     onClick={onCancel}
                     disabled={saving}
                 >
-                    Cancel
+                    {t('Cancel')}
                 </Button>
                 {allowDraftSave && (
                     <Button
                         onClick={() => handleSave('DRAFT')}
                         variant={draftOnly ? "primary" : "secondary"}
                         disabled={saving || (!draftOnly && hasStockErrors)}
-                        title={(!draftOnly && hasStockErrors) ? 'Resolve stock errors before saving' : ''}
+                        title={(!draftOnly && hasStockErrors) ? t('Resolve stock errors before saving') : ''}
                     >
                         <Save className="w-4 h-4 mr-1" />
-                        {isEditMode ? 'Update Draft Sale' : 'Create Draft Sale'}
+                        {isEditMode ? t('Update Draft Sale') : t('Create Draft Sale')}
                     </Button>
                 )}
                 {!isEditMode && !draftOnly && (
@@ -1745,10 +1747,10 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                         onClick={handleSaveAsQuotation}
                         variant="secondary"
                         disabled={saving}
-                        title="Save this sale as a quotation. No stock will be deducted or reserved."
+                        title={t('Save this sale as a quotation. No stock will be deducted or reserved.')}
                     >
                         <FileText className="w-4 h-4 mr-1" />
-                        Save as Quotation
+                        {t('Save as Quotation')}
                     </Button>
                 )}
                 {!isEditMode && !draftOnly && (
@@ -1756,10 +1758,10 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                         onClick={handleSaveAsProforma}
                         variant="secondary"
                         disabled={saving}
-                        title="Save this sale as a proforma invoice. No stock will be deducted."
+                        title={t('Save this sale as a proforma invoice. No stock will be deducted.')}
                     >
                         <FileText className="w-4 h-4 mr-1" />
-                        Save as Proforma
+                        {t('Save as Proforma')}
                     </Button>
                 )}
                 {!draftOnly && (
@@ -1767,25 +1769,25 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                         onClick={() => handleSave('COMPLETED')}
                         variant="primary"
                         disabled={saving || hasStockErrors}
-                        title={hasStockErrors ? 'Resolve stock errors before completing' : ''}
+                        title={hasStockErrors ? t('Resolve stock errors before completing') : ''}
                     >
                         <Rocket className="w-4 h-4 mr-1" />
-                        {isCompletedEdit ? 'Update Sale' : isEditMode ? 'Update Sale' : 'Create Sale'}
+                        {isCompletedEdit ? t('Update Sale') : isEditMode ? t('Update Sale') : t('Create Sale')}
                     </Button>
                 )}
             </div>
 
             {shortExpiryWarning && (
-                <Modal isOpen={true} onClose={() => { setShortExpiryWarning(null); setPendingSaveStatus(null); }} title="Short-Expiry Product Warning" size="md">
+                <Modal isOpen={true} onClose={() => { setShortExpiryWarning(null); setPendingSaveStatus(null); }} title={t('Short-Expiry Product Warning')} size="md">
                     <div className="space-y-4">
                         <div className="flex items-start gap-3 p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
                             <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
                             <div>
                                 <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
-                                    You are about to sell short-expiry products
+                                    {t('You are about to sell short-expiry products')}
                                 </p>
                                 <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                                    The following items draw from batches expiring within 30 days. Please verify before proceeding.
+                                    {t('The following items draw from batches expiring within 30 days. Please verify before proceeding.')}
                                 </p>
                             </div>
                         </div>
@@ -1795,11 +1797,11 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                                     <div>
                                         <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{item.product_name}</p>
                                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                                            Batch: {item.batch_number} • Qty: {item.quantity}
+                                            {t('Batch: {batch}', { batch: item.batch_number })} • {t('Qty: {qty}', { qty: item.quantity })}
                                         </p>
                                     </div>
                                     <span className="text-xs font-medium text-amber-700 dark:text-amber-400 px-2 py-1 rounded-full bg-amber-100 dark:bg-amber-900/30">
-                                        {item.days_left < 0 ? `Expired: ${item.expiry_date}` : item.days_left === 0 ? 'Expires today' : `${item.days_left}d left (${item.expiry_date})`}
+                                        {item.days_left < 0 ? t('Expired: {date}', { date: item.expiry_date }) : item.days_left === 0 ? t('Expires today') : t('{days}d left ({date})', { days: item.days_left, date: item.expiry_date })}
                                     </span>
                                 </div>
                             ))}
@@ -1810,7 +1812,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                                 onClick={() => { setShortExpiryWarning(null); setPendingSaveStatus(null); }}
                                 className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 bg-transparent border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 type="button"
@@ -1823,7 +1825,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                                 className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700 transition"
                             >
                                 <AlertTriangle className="w-4 h-4" />
-                                Confirm Sale
+                                {t('Confirm Sale')}
                             </button>
                         </div>
                     </div>

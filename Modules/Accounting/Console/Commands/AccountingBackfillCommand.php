@@ -49,7 +49,7 @@ class AccountingBackfillCommand extends Command
         $dryRun = (bool) $this->option('dry-run');
 
         if ($dryRun) {
-            $this->warn('Dry run — no journals will be written.');
+            $this->warn(__('Dry run — no journals will be written.'));
         }
 
         // Step 1: standalone sale payments (recorded after the sale) post
@@ -221,14 +221,18 @@ class AccountingBackfillCommand extends Command
         });
 
         $this->newLine();
-        $this->info("Done — {$this->posted} journal(s) " . ($dryRun ? 'would post' : 'posted') . ", {$this->skipped} skipped (already posted).");
+        $this->info(__('Done — :posted journal(s) :verb, :skipped skipped (already posted).', [
+            'posted' => $this->posted,
+            'verb' => $dryRun ? __('would post') : __('posted'),
+            'skipped' => $this->skipped,
+        ]));
 
         return self::SUCCESS;
     }
 
     private function step(string $label, callable $run): void
     {
-        $this->info("→ {$label}...");
+        $this->info(__('→ :label...', ['label' => $label]));
         $run();
     }
 

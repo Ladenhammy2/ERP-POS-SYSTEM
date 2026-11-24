@@ -81,7 +81,7 @@ class PromotionController extends Controller
             'created_by' => auth()->id(),
         ]);
 
-        return response()->json(['message' => 'Promotion created successfully', 'data' => $promo], 201);
+        return response()->json(['message' => __('Promotion created successfully'), 'data' => $promo], 201);
     }
 
     public function show(LpPromotion $promotion): JsonResponse
@@ -114,13 +114,13 @@ class PromotionController extends Controller
         $validated['version'] = (int) $promotion->version + 1;
         $promotion->update($validated);
 
-        return response()->json(['message' => 'Promotion updated successfully', 'data' => $promotion->fresh()]);
+        return response()->json(['message' => __('Promotion updated successfully'), 'data' => $promotion->fresh()]);
     }
 
     public function destroy(LpPromotion $promotion): JsonResponse
     {
         $promotion->delete();
-        return response()->json(['message' => 'Promotion deleted successfully']);
+        return response()->json(['message' => __('Promotion deleted successfully')]);
     }
 
     public function simulate(Request $request): JsonResponse

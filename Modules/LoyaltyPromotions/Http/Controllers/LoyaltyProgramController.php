@@ -59,7 +59,7 @@ class LoyaltyProgramController extends Controller
         $program = LpLoyaltyProgram::withoutGlobalScopes()->firstOrCreate(['company_id' => $companyId]);
         $program->update($validated);
 
-        return response()->json(['message' => 'Loyalty program settings updated successfully', 'data' => $program]);
+        return response()->json(['message' => __('Loyalty program settings updated successfully'), 'data' => $program]);
     }
 
     public function storeTier(Request $request): JsonResponse
@@ -81,7 +81,7 @@ class LoyaltyProgramController extends Controller
             'priority' => (int) $validated['priority'],
         ]);
 
-        return response()->json(['message' => 'Tier created successfully', 'data' => $tier], 201);
+        return response()->json(['message' => __('Tier created successfully'), 'data' => $tier], 201);
     }
 
     public function updateTier(Request $request, LpLoyaltyTier $tier): JsonResponse
@@ -95,12 +95,12 @@ class LoyaltyProgramController extends Controller
         ]);
 
         $tier->update($validated);
-        return response()->json(['message' => 'Tier updated successfully', 'data' => $tier]);
+        return response()->json(['message' => __('Tier updated successfully'), 'data' => $tier]);
     }
 
     public function destroyTier(LpLoyaltyTier $tier): JsonResponse
     {
         $tier->delete();
-        return response()->json(['message' => 'Tier deleted successfully']);
+        return response()->json(['message' => __('Tier deleted successfully')]);
     }
 }

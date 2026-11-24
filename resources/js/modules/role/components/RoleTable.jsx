@@ -3,8 +3,10 @@ import DataTable from '../../../components/shared/DataTable';
 import DeleteConfirmation from '../../../components/shared/DeleteConfirmation';
 import Button from '../../../components/shared/Button';
 import { Pencil, Trash2, Plus } from 'lucide-react';
+import { useT } from '../../../components/shared';
 
 export default function RoleTable({ roles, onEdit, onDelete, onAdd, loading, permissions = [] }) {
+    const t = useT();
     const [deleting, setDeleting] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
 
@@ -25,17 +27,17 @@ export default function RoleTable({ roles, onEdit, onDelete, onAdd, loading, per
     };
 
     const columns = [
-        { key: 'name', label: 'Name', sortable: true },
-        { key: 'code', label: 'Code', sortable: true },
+        { key: 'name', label: t('Name'), sortable: true },
+        { key: 'code', label: t('Code'), sortable: true },
         {
             key: 'owner',
-            label: 'Owner',
+            label: t('Owner'),
             sortable: false,
             render: (row) => {
                 if (row.is_system) {
                     return (
                         <span className="inline-flex px-2 py-0.5 text-xs font-medium rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">
-                            System
+                            {t('System')}
                         </span>
                     );
                 }
@@ -45,15 +47,15 @@ export default function RoleTable({ roles, onEdit, onDelete, onAdd, loading, per
                     </span>
                 ) : (
                     <span className="inline-flex px-2 py-0.5 text-xs font-medium rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                        Platform
+                        {t('Platform')}
                     </span>
                 );
             },
         },
-        { key: 'description', label: 'Description', sortable: false },
+        { key: 'description', label: t('Description'), sortable: false },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => (
                 <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
@@ -61,24 +63,24 @@ export default function RoleTable({ roles, onEdit, onDelete, onAdd, loading, per
                         ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
                         : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
                 }`}>
-                    {row.status}
+                    {t(row.status)}
                 </span>
             ),
         },
         {
             key: 'actions',
-            label: 'Actions',
+            label: t('Actions'),
             sortable: false,
             render: (row) => (
                 row.is_writable === false ? (
                     <span className="text-xs text-slate-400 dark:text-slate-500">
-                        {row.is_system ? 'System role' : 'Read-only'}
+                        {row.is_system ? t('System role') : t('Read-only')}
                     </span>
                 ) : (
                     <DataTable.ActionMenu
                         actions={[
-                            permissions.includes('roles.edit') && { label: 'Edit', icon: Pencil, variant: 'indigo', onClick: () => onEdit?.(row) },
-                            permissions.includes('roles.delete') && { label: 'Delete', icon: Trash2, danger: true, disabled: deleting === row.id, onClick: () => requestDelete(row) },
+                            permissions.includes('roles.edit') && { label: t('Edit'), icon: Pencil, variant: 'indigo', onClick: () => onEdit?.(row) },
+                            permissions.includes('roles.delete') && { label: t('Delete'), icon: Trash2, danger: true, disabled: deleting === row.id, onClick: () => requestDelete(row) },
                         ]}
                     />
                 )
@@ -89,7 +91,7 @@ export default function RoleTable({ roles, onEdit, onDelete, onAdd, loading, per
     return (
         <>
             <DataTable
-            title="Roles"
+            title={t('Roles')}
             columns={columns}
             data={roles}
             loading={loading}
@@ -98,7 +100,7 @@ export default function RoleTable({ roles, onEdit, onDelete, onAdd, loading, per
             actions={
                 permissions.includes('roles.create') && (
                     <Button onClick={onAdd} icon={Plus} variant="primary">
-                        Add Role
+                        {t('Add Role')}
                     </Button>
                 )
             }
@@ -106,8 +108,8 @@ export default function RoleTable({ roles, onEdit, onDelete, onAdd, loading, per
             {!!itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title={`Delete ${itemToDelete.name}?`}
-                    message="Are you sure you want to delete this role? This action cannot be undone."
+                    title={t('Delete {name}?', { name: itemToDelete.name })}
+                    message={t('Are you sure you want to delete this role? This action cannot be undone.')}
                     onConfirm={handleConfirmDelete}
                     onCancel={closeConfirm}
                     loading={deleting === itemToDelete?.id}

@@ -158,13 +158,13 @@ class BranchController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'name', 'label' => 'Name', 'accessor' => fn($row) => $row->name],
-            ['name' => 'code', 'label' => 'Code', 'accessor' => fn($row) => $row->code],
-            ['name' => 'email', 'label' => 'Email', 'accessor' => fn($row) => $row->email],
-            ['name' => 'phone', 'label' => 'Phone', 'accessor' => fn($row) => $row->phone],
-            ['name' => 'city', 'label' => 'City', 'accessor' => fn($row) => $row->city],
-            ['name' => 'is_head_office', 'label' => 'Head Office', 'accessor' => fn($row) => $row->is_head_office ? 'Yes' : 'No'],
-            ['name' => 'is_active', 'label' => 'Status', 'accessor' => fn($row) => $row->is_active ? 'Active' : 'Inactive'],
+            ['name' => 'name', 'label' => __('Name'), 'accessor' => fn($row) => $row->name],
+            ['name' => 'code', 'label' => __('Code'), 'accessor' => fn($row) => $row->code],
+            ['name' => 'email', 'label' => __('Email'), 'accessor' => fn($row) => $row->email],
+            ['name' => 'phone', 'label' => __('Phone'), 'accessor' => fn($row) => $row->phone],
+            ['name' => 'city', 'label' => __('City'), 'accessor' => fn($row) => $row->city],
+            ['name' => 'is_head_office', 'label' => __('Head Office'), 'accessor' => fn($row) => $row->is_head_office ? 'Yes' : 'No'],
+            ['name' => 'is_active', 'label' => __('Status'), 'accessor' => fn($row) => $row->is_active ? 'Active' : 'Inactive'],
         ];
     }
 
@@ -357,7 +357,7 @@ class BranchController extends Controller
         $companyId = session('current_company_id');
 
         if (!$companyId) {
-            return response()->json(['message' => 'No company selected'], 400);
+            return response()->json(['message' => __('No company selected')], 400);
         }
 
         // Minting a location is company-level config: a restricted user's
@@ -383,7 +383,7 @@ class BranchController extends Controller
         });
 
         return response()->json([
-            'message' => 'Branch created successfully',
+            'message' => __('Branch created successfully'),
             'data' => $branch,
         ], 201);
     }
@@ -425,7 +425,7 @@ class BranchController extends Controller
         });
 
         return response()->json([
-            'message' => 'Branch updated successfully',
+            'message' => __('Branch updated successfully'),
             'data' => $branch,
         ]);
     }
@@ -444,7 +444,7 @@ class BranchController extends Controller
         $user = Auth::user();
         if ($user && ! $user->isSuperadmin() && ! $user->isAdmin() && ! $user->hasCompanyAccess($companyId)) {
             return response()->json([
-                'message' => 'Only a company-level user can delete a branch.',
+                'message' => __('Only a company-level user can delete a branch.'),
             ], 403);
         }
 
@@ -460,7 +460,7 @@ class BranchController extends Controller
         });
 
         return response()->json([
-            'message' => 'Branch deleted successfully',
+            'message' => __('Branch deleted successfully'),
         ]);
     }
 
@@ -469,13 +469,13 @@ class BranchController extends Controller
         $branch = Branch::find($id);
 
         if (!$branch) {
-            return response()->json(['message' => 'Branch not found'], 404);
+            return response()->json(['message' => __('Branch not found')], 404);
         }
 
         $companyId = session('current_company_id');
 
         if ($branch->company_id != $companyId) {
-            return response()->json(['message' => 'Branch does not belong to current company'], 403);
+            return response()->json(['message' => __('Branch does not belong to current company')], 403);
         }
 
         // Check user has access to this branch. hasCompanyAccess already
@@ -486,7 +486,7 @@ class BranchController extends Controller
         if ($user && !$user->hasCompanyAccess($companyId)) {
             $accessible = $user->accessibleBranchIds($companyId);
             if (is_array($accessible) && !in_array($branch->id, $accessible)) {
-                return response()->json(['message' => 'You do not have access to this branch'], 403);
+                return response()->json(['message' => __('You do not have access to this branch')], 403);
             }
         }
 
@@ -495,7 +495,7 @@ class BranchController extends Controller
         $this->logAudit('updated', $branch, null, null, null, "Switched to branch \"{$branch->name}\"");
 
         return response()->json([
-            'message' => 'Switched to ' . $branch->name,
+            'message' => __('Switched to ') . $branch->name,
             'data' => $branch,
         ]);
     }
@@ -517,7 +517,7 @@ class BranchController extends Controller
         session()->forget('current_branch_id');
 
         return response()->json([
-            'message' => 'Branch filter cleared',
+            'message' => __('Branch filter cleared'),
         ]);
     }
 

@@ -24,10 +24,11 @@ class CheckSubscriptionsCommand extends Command
         $expired = $service->expireOverdue();
         foreach ($expired as $sub) {
             $this->notifyOwner($sub->company_id,
-                "Your subscription has expired",
-                "Hi,\n\nYour {$sub->package?->name} subscription for \"{$sub->company?->name}\" has expired. Renew to keep making changes.");
+                __('Your subscription has expired'),
+                __('Hi,')."\n\n"
+                .__('Your :package subscription for ":company" has expired. Renew to keep making changes.', ['package' => $sub->package?->name, 'company' => $sub->company?->name]));
         }
-        $this->info("Expired {$expired->count()} subscription(s).");
+        $this->info(__('Expired :count subscription(s).', ['count' => $expired->count()]));
 
         // 2. Renewal warnings — each stage mailed once per cycle
         foreach (self::WARNINGS as $days => $bit) {
@@ -36,8 +37,9 @@ class CheckSubscriptionsCommand extends Command
                     continue;
                 }
                 $this->notifyOwner($sub->company_id,
-                    "Your subscription expires in {$days} day(s)",
-                    "Hi,\n\nYour {$sub->package?->name} subscription for \"{$sub->company?->name}\" expires in {$days} day(s). Renew now to avoid interruption.");
+                    __('Your subscription expires in :days day(s)', ['days' => $days]),
+                    __('Hi,')."\n\n"
+                    .__('Your :package subscription for ":company" expires in :days day(s). Renew now to avoid interruption.', ['package' => $sub->package?->name, 'company' => $sub->company?->name, 'days' => $days]));
                 $sub->update(['expiry_notice_stage' => $sub->expiry_notice_stage | $bit]);
             }
         }

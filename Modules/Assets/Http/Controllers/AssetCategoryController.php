@@ -37,7 +37,7 @@ class AssetCategoryController extends Controller
         $validated['created_by'] = Auth::id();
         $category = AssetCategory::create($validated);
 
-        return response()->json(['message' => 'Category created.', 'data' => $category], 201);
+        return response()->json(['message' => __('Category created.'), 'data' => $category], 201);
     }
 
     public function update(Request $request, AssetCategory $category): JsonResponse
@@ -53,7 +53,7 @@ class AssetCategoryController extends Controller
 
         $category->update($validated);
 
-        return response()->json(['message' => 'Category updated.', 'data' => $category]);
+        return response()->json(['message' => __('Category updated.'), 'data' => $category]);
     }
 
     public function destroy(AssetCategory $category): JsonResponse
@@ -61,11 +61,11 @@ class AssetCategoryController extends Controller
         \App\Support\BranchScope::assertWritable($category->branch_id);
 
         if ($category->assets()->exists()) {
-            return response()->json(['message' => 'Category has assets — reassign them first.'], 422);
+            return response()->json(['message' => __('Category has assets — reassign them first.')], 422);
         }
 
         $category->delete();
 
-        return response()->json(['message' => 'Category deleted.']);
+        return response()->json(['message' => __('Category deleted.')]);
     }
 }

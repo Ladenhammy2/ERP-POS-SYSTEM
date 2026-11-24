@@ -268,7 +268,7 @@
                     @if($logoBase64)
                         <img src="data:{{ $logoMime ?? 'image/png' }};base64,{{ $logoBase64 }}" alt="Company Logo" class="logo">
                     @else
-                        <div class="logo-placeholder">LOGO</div>
+                        <div class="logo-placeholder">{{ __('LOGO') }}</div>
                     @endif
                     <div style="margin-top: 12px;">
                         <div class="company-name">{{ $company?->name ?? 'Company' }}</div>
@@ -283,7 +283,7 @@
                     </div>
                 </td>
                 <td style="width: 40%; text-align: right;">
-                    <div class="transfer-title">STOCK TRANSFER</div>
+                    <div class="transfer-title">{{ __('STOCK TRANSFER') }}</div>
                     <div class="transfer-no">{{ $transfer->transfer_number }}</div>
                     <div class="transfer-meta">
                         Dispatch Date: {{ $transfer->dispatch_date?->format($dateFormat) }}<br>
@@ -301,7 +301,7 @@
         <table class="locations-table">
             <tr>
                 <td>
-                    <div class="section-label">From (Source Location)</div>
+                    <div class="section-label">{{ __('From (Source Location)') }}</div>
                     @if($sourceLocation)
                         @php $src = is_object($sourceLocation) ? $sourceLocation : (object) $sourceLocation; @endphp
                         <div class="branch-name">{{ $src->name }}</div>
@@ -314,7 +314,7 @@
                     @endif
                 </td>
                 <td style="text-align: right;">
-                    <div class="section-label">To (Destination Location)</div>
+                    <div class="section-label">{{ __('To (Destination Location)') }}</div>
                     @if($destinationLocation)
                         @php $dst = is_object($destinationLocation) ? $destinationLocation : (object) $destinationLocation; @endphp
                         <div class="branch-name">{{ $dst->name }}</div>
@@ -351,13 +351,13 @@
         <thead>
             <tr>
                 <th style="width: 5%;">#</th>
-                <th style="width: 28%;">Product</th>
+                <th style="width: 28%;">{{ __('Product') }}</th>
                 <th style="width: 15%;">Batch #</th>
-                <th style="width: 12%;" class="center">Expiry</th>
-                <th style="width: 12%;" class="right">Qty Transferred</th>
-                <th style="width: 12%;" class="right">Qty Received</th>
-                <th style="width: 8%;" class="right">Unit Cost</th>
-                <th style="width: 13%;" class="right">Total Value</th>
+                <th style="width: 12%;" class="center">{{ __('Expiry') }}</th>
+                <th style="width: 12%;" class="right">{{ __('Qty Transferred') }}</th>
+                <th style="width: 12%;" class="right">{{ __('Qty Received') }}</th>
+                <th style="width: 8%;" class="right">{{ __('Unit Cost') }}</th>
+                <th style="width: 13%;" class="right">{{ __('Total Value') }}</th>
             </tr>
         </thead>
         <tbody>
@@ -384,15 +384,15 @@
     <div class="totals-section">
         <table class="totals-table">
             <tr>
-                <td class="label">Total Items</td>
+                <td class="label">{{ __('Total Items') }}</td>
                 <td class="value">{{ $transfer->total_items }}</td>
             </tr>
             <tr>
-                <td class="label">Total Quantity</td>
+                <td class="label">{{ __('Total Quantity') }}</td>
                 <td class="value">{{ $fmtNum($transfer->total_quantity) }}</td>
             </tr>
             <tr class="grand-total">
-                <td class="label">Total Transfer Value</td>
+                <td class="label">{{ __('Total Transfer Value') }}</td>
                 <td class="value">{{ $fmt($transfer->total_value) }}</td>
             </tr>
         </table>
@@ -400,7 +400,7 @@
 
     @if($transfer->notes)
     <div class="notes-section">
-        <h4>Notes</h4>
+        <h4>{{ __('Notes') }}</h4>
         <p>{{ $transfer->notes }}</p>
     </div>
     @endif
@@ -409,10 +409,10 @@
         <table class="signature-table">
             <tr>
                 <td>
-                    <div class="signature-line">Dispatched By (Signature)</div>
+                    <div class="signature-line">{{ __('Dispatched By (Signature)') }}</div>
                 </td>
                 <td>
-                    <div class="signature-line">Received By (Signature)</div>
+                    <div class="signature-line">{{ __('Received By (Signature)') }}</div>
                 </td>
             </tr>
         </table>

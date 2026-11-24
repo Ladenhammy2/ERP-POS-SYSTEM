@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
-    useToast, Button, FormContainer, FormSection, FormLabel,
+    useToast, useT, Button, FormContainer, FormSection, FormLabel,
     DateChooser, useCompanySettings, useDateFormatter, useCurrencyFormatter, AsyncSelect,
 } from '../../../components/shared';
 import { useIdempotentSubmit } from '../../../components/shared/useIdempotentSubmit';
@@ -29,6 +29,7 @@ export default function ExpenseFormPage({ expenseId, onBack }) {
     const [attachments, setAttachments] = useState([]);
     const [uploadingFiles, setUploadingFiles] = useState(false);
     const toast = useToast();
+    const t = useT();
     const { company } = useCompanySettings();
     const { formatCurrency, precision } = useCurrencyFormatter();
 
@@ -51,7 +52,7 @@ export default function ExpenseFormPage({ expenseId, onBack }) {
                 setAttachments(exp.attachments || []);
             }
         } catch {
-            toast.error('Failed to load data');
+            toast.error(t('Failed to load data'));
         } finally {
             setLoading(false);
         }
@@ -63,7 +64,7 @@ export default function ExpenseFormPage({ expenseId, onBack }) {
 
     const handleFileUpload = async (files) => {
         if (!expenseId) {
-            toast.info('Please save the expense first before uploading attachments');
+            toast.info(t('Please save the expense first before uploading attachments'));
             return;
         }
         setUploadingFiles(true);
@@ -75,11 +76,11 @@ export default function ExpenseFormPage({ expenseId, onBack }) {
                     headers: { 'Content-Type': 'multipart/form-data' },
                 });
             }
-            toast.success(`${files.length} file(s) uploaded`);
+            toast.success(t('{n} file(s) uploaded', { n: files.length }));
             const res = await axios.get(`api/expenses/${expenseId}`);
             setAttachments(res.data.data.attachments || []);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to upload files');
+            toast.error(err.response?.data?.message || t('Failed to upload files'));
         } finally {
             setUploadingFiles(false);
         }
@@ -88,16 +89,16 @@ export default function ExpenseFormPage({ expenseId, onBack }) {
     const handleDeleteAttachment = async (attachmentId) => {
         try {
             await axios.delete(`api/expenses/${expenseId}/attachments/${attachmentId}`);
-            toast.success('Attachment deleted');
+            toast.success(t('Attachment deleted'));
             setAttachments(attachments.filter((a) => a.id !== attachmentId));
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete attachment');
+            toast.error(err.response?.data?.message || t('Failed to delete attachment'));
         }
     };
 
     const doSave = async (status, confirmDuplicate = false) => {
         if (!expenseDate || !description || !amount) {
-            toast.error('Please fill in all required fields');
+            toast.error(t('Please fill in all required fields'));
             return;
         }
 
@@ -120,10 +121,10 @@ export default function ExpenseFormPage({ expenseId, onBack }) {
         try {
             if (expenseId) {
                 await axios.put(`api/expenses/${expenseId}`, payload);
-                toast.success('Expense updated successfully');
+                toast.success(t('Expense updated successfully'));
             } else {
                 const res = await axios.post('api/expenses', payload);
-                toast.success(status === 'SUBMITTED' ? 'Expense submitted' : 'Expense saved as draft');
+                toast.success(status === 'SUBMITTED' ? t('Expense submitted') : t('Expense saved as draft'));
                 if (res.data.data?.id) {
                     onBack?.();
                     return;
@@ -139,7 +140,7 @@ export default function ExpenseFormPage({ expenseId, onBack }) {
                 return doSave(status, true);
             }
             const fieldErrors = Object.values(err.response?.data?.errors || {}).flat().join(' ');
-            toast.error(fieldErrors || err.response?.data?.message || 'Failed to save expense');
+            toast.error(fieldErrors || err.response?.data?.message || t('Failed to save expense'));
         } finally {
             setSaving(false);
         }
@@ -150,20 +151,20 @@ export default function ExpenseFormPage({ expenseId, onBack }) {
     if (loading) {
         return (
             <div className="flex items-center justify-center py-20">
-                <div className="text-slate-400">Loading...</div>
+                <div className="text-slate-400">{t('Loading...')}</div>
             </div>
         );
     }
 
     return (
         <FormContainer
-            title={expenseId ? 'Edit Expense' : 'New Expense'}
+            title={expenseId ? t('Edit Expense') : t('New Expense')}
             subtitle={expenseNumber}
             onBack={onBack}
             actions={
                 <div className="flex gap-2">
                     <Button variant="danger_outline" size="sm" onClick={onBack}>
-                        Cancel
+                        {t('Cancel')}
                     </Button>
                     <Button
                         variant="secondary"
@@ -172,7 +173,7 @@ export default function ExpenseFormPage({ expenseId, onBack }) {
                         disabled={saving}
                         icon={Save}
                     >
-                        {saving ? 'Saving...' : expenseId ? 'Update Draft Expense' : 'Create Draft Expense'}
+                        {saving ? t('Saving...') : expenseId ? t('Update Draft Expense') : t('Create Draft Expense')}
                     </Button>
                     <Button
                         variant="primary"
@@ -181,27 +182,27 @@ export default function ExpenseFormPage({ expenseId, onBack }) {
                         disabled={saving}
                         icon={Send}
                     >
-                        {saving ? 'Saving...' : expenseId ? 'Update Expense' : 'Create Expense'}
+                        {saving ? t('Saving...') : expenseId ? t('Update Expense') : t('Create Expense')}
                     </Button>
                 </div>
             }
         >
             {/* General Information */}
-            <FormSection title="General Information" icon={FileText}>
+            <FormSection title={t('General Information')} icon={FileText}>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <FormLabel>Expense Number</FormLabel>
+                        <FormLabel>{t('Expense Number')}</FormLabel>
                         <input className={inputClsRo} value={expenseNumber} readOnly />
                     </div>
                     <div>
-                        <FormLabel required>Expense Date</FormLabel>
+                        <FormLabel required>{t('Expense Date')}</FormLabel>
                         <DateChooser
                             value={expenseDate}
                             onChange={setExpenseDate}
                         />
                     </div>
                     <div>
-                        <FormLabel>Category</FormLabel>
+                        <FormLabel>{t('Category')}</FormLabel>
                         <AsyncSelect
                             endpoint="api/expense-categories/search"
                             resolveEndpoint={(id) => `api/expense-categories/${id}/lookup`}
@@ -210,45 +211,45 @@ export default function ExpenseFormPage({ expenseId, onBack }) {
                             valueKey="id"
                             itemLabel={(cat) => cat.name || `#${cat.id}`}
                             itemSublabel={(cat) => cat.code || null}
-                            placeholder="— Select Category —"
+                            placeholder={t('— Select Category —')}
                         />
                     </div>
                     <div>
-                        <FormLabel>Payee</FormLabel>
+                        <FormLabel>{t('Payee')}</FormLabel>
                         <input
                             className={inputCls}
                             value={payeeName}
                             onChange={(e) => setPayeeName(e.target.value)}
-                            placeholder="e.g. Juba Electricity Company"
+                            placeholder={t('e.g. Juba Electricity Company')}
                         />
                     </div>
                     <div className="md:col-span-2">
-                        <FormLabel required>Description</FormLabel>
+                        <FormLabel required>{t('Description')}</FormLabel>
                         <textarea
                             className={inputCls}
                             rows={3}
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
-                            placeholder="What is this expense for?"
+                            placeholder={t('What is this expense for?')}
                         />
                     </div>
                     <div>
-                        <FormLabel>Reference No</FormLabel>
+                        <FormLabel>{t('Reference No')}</FormLabel>
                         <input
                             className={inputCls}
                             value={referenceNo}
                             onChange={(e) => setReferenceNo(e.target.value)}
-                            placeholder="Invoice/receipt/cheque number"
+                            placeholder={t('Invoice/receipt/cheque number')}
                         />
                     </div>
                 </div>
             </FormSection>
 
             {/* Amount */}
-            <FormSection title="Amount" icon={DollarSign}>
+            <FormSection title={t('Amount')} icon={DollarSign}>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <FormLabel required>Amount</FormLabel>
+                        <FormLabel required>{t('Amount')}</FormLabel>
                         <input
                             type="number"
                             step={10 ** -Math.min(precision, 4)}
@@ -269,7 +270,7 @@ export default function ExpenseFormPage({ expenseId, onBack }) {
 
             {/* Attachments (only for existing expenses) */}
             {expenseId && (
-                <FormSection title="Attachments" icon={Paperclip}>
+                <FormSection title={t('Attachments')} icon={Paperclip}>
                     <div className="space-y-3">
                         {attachments.length > 0 && (
                             <div className="space-y-2">
@@ -284,7 +285,7 @@ export default function ExpenseFormPage({ expenseId, onBack }) {
                                                 {att.file_name}
                                             </span>
                                             <span className="text-xs text-slate-400">
-                                                ({Math.round((att.file_size || 0) / 1024)} KB)
+                                                ({Math.round((att.file_size || 0) / 1024)} {t('KB')})
                                             </span>
                                         </div>
                                         <button
@@ -300,7 +301,7 @@ export default function ExpenseFormPage({ expenseId, onBack }) {
                         <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-lg cursor-pointer hover:border-indigo-400 transition-colors">
                             <Upload className="w-6 h-6 text-slate-400 mb-2" />
                             <span className="text-sm text-slate-500 dark:text-slate-400">
-                                {uploadingFiles ? 'Uploading...' : 'Click to upload receipts/documents'}
+                                {uploadingFiles ? t('Uploading...') : t('Click to upload receipts/documents')}
                             </span>
                             <input
                                 type="file"
@@ -319,13 +320,13 @@ export default function ExpenseFormPage({ expenseId, onBack }) {
             )}
 
             {/* Notes */}
-            <FormSection title="Notes" icon={FileText}>
+            <FormSection title={t('Notes')} icon={FileText}>
                 <textarea
                     className={inputCls}
                     rows={3}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Additional information about this expense..."
+                    placeholder={t('Additional information about this expense...')}
                 />
             </FormSection>
         </FormContainer>

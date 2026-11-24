@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
-    useToast, Button, FormContainer, FormSection, CartTable,
+    useToast, useT, Button, FormContainer, FormSection, CartTable,
     useCurrencyFormatter, useCompanySettings, useDateFormatter, DateChooser, SupplierSelect, AsyncSelect,
     sanitizeInteger, blockNonIntegerKeys,
 } from '../../../components/shared';
@@ -16,16 +16,16 @@ const inputCls = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:borde
 const inputClsRo = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed';
 
 const DISCOUNT_TYPE_OPTIONS = [
-    { value: 'NONE', label: 'None' },
-    { value: 'FIXED', label: 'Fixed' },
-    { value: 'PERCENTAGE', label: 'Percentage (%)' },
+    { value: 'NONE', label: t('None') },
+    { value: 'FIXED', label: t('Fixed') },
+    { value: 'PERCENTAGE', label: t('Percentage (%)') },
 ];
 
 const SHIPPING_STATUS_OPTIONS = [
-    { value: 'PENDING', label: 'Pending' },
-    { value: 'IN_TRANSIT', label: 'In Transit' },
-    { value: 'DELIVERED', label: 'Delivered' },
-    { value: 'CANCELLED', label: 'Cancelled' },
+    { value: 'PENDING', label: t('Pending') },
+    { value: 'IN_TRANSIT', label: t('In Transit') },
+    { value: 'DELIVERED', label: t('Delivered') },
+    { value: 'CANCELLED', label: t('Cancelled') },
 ];
 
 function emptyRow() {
@@ -66,6 +66,7 @@ function calcLine(row) {
 
 export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
     const toast = useToast();
+    const t = useT();
     const { formatCurrency } = useCurrencyFormatter();
     const { settings, company } = useCompanySettings();
     const { toDateInputValue } = useDateFormatter();
@@ -101,7 +102,7 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
     const [deliveredTo, setDeliveredTo] = useState('');
     const [deliveryPerson, setDeliveryPerson] = useState('');
     const [shippingDocument, setShippingDocument] = useState('');
-    const companyName = company?.name || 'Main Company';
+    const companyName = company?.name || t('Main Company');
 
     const fetchInitialData = useCallback(async () => {
         try {
@@ -152,7 +153,7 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
                 })));
             }
         } catch (err) {
-            toastLoadError(toast, err, 'Failed to load initial data');
+            toastLoadError(toast, err, t('Failed to load initial data'));
         } finally {
             setLoading(false);
         }
@@ -271,7 +272,7 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
     const cartColumns = useMemo(() => [
         {
             key: 'product_name',
-            label: 'Product',
+            label: t('Product'),
             className: 'text-left',
             cellClassName: 'text-left',
             width: '260px',
@@ -279,14 +280,14 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
                 <div className="flex flex-col">
                     <span className="font-medium text-slate-700 dark:text-slate-200">{row.product_name || '—'}</span>
                     {row.product_sku && (
-                        <span className="text-xs text-slate-400">SKU: {row.product_sku}</span>
+                        <span className="text-xs text-slate-400">{t('SKU: {sku}', { sku: row.product_sku })}</span>
                     )}
                 </div>
             ),
         },
         {
             key: 'ordered_qty',
-            label: 'Qty',
+            label: t('Qty'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '80px',
@@ -305,7 +306,7 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
         },
         {
             key: 'unit_cost',
-            label: 'Unit Cost',
+            label: t('Unit Cost'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '110px',
@@ -323,8 +324,8 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
                             placeholder="0.00"
                         />
                         {prev && (
-                            <span className="mt-1 text-[10px] text-indigo-500 dark:text-indigo-400 leading-tight whitespace-nowrap" title={`Last ${prev.source === 'grn' || prev.source === 'received_po' ? 'received' : 'ordered'} on ${prev.document_date || '—'} in ${prev.document_no || '—'}`}>
-                                Prev: {formatCurrency(prev.unit_cost, currencyCode)}
+                            <span className="mt-1 text-[10px] text-indigo-500 dark:text-indigo-400 leading-tight whitespace-nowrap" title={t('Last {action} on {date} in {no}', { action: prev.source === 'grn' || prev.source === 'received_po' ? t('received') : t('ordered'), date: prev.document_date || '—', no: prev.document_no || '—' })}>
+                                {t('Prev: {price}', { price: formatCurrency(prev.unit_cost, currencyCode) })}
                             </span>
                         )}
                     </div>
@@ -333,7 +334,7 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
         },
         {
             key: 'discount',
-            label: 'Discount',
+            label: t('Discount'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '160px',
@@ -346,7 +347,7 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
                         style={{ width: '5rem' }}
                     >
                         {DISCOUNT_TYPE_OPTIONS.map((o) => (
-                            <option key={o.value} value={o.value}>{o.label}</option>
+                            <option key={o.value} value={o.value}>{t(o.label)}</option>
                         ))}
                     </select>
                     <input
@@ -365,7 +366,7 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
         },
         {
             key: 'tax_rate',
-            label: 'Tax',
+            label: t('Tax'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '130px',
@@ -374,25 +375,25 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
                     value={row.tax_rate_id ?? ''}
                     onChange={(e) => {
                         const id = e.target.value;
-                        const selected = taxRates.find((t) => String(t.id) === id);
+                        const selected = taxRates.find((rate) => String(rate.id) === id);
                         updateRow('tax_rate_id', id === '' ? null : parseInt(id));
                         updateRow('tax_rate', selected ? String(selected.rate) : '0');
                     }}
                     className={inputCls + ' text-center'}
                 >
-                    <option value="">None (0%)</option>
-                    {taxRates.map((t) => (
-                        <option key={t.id} value={String(t.id)}>{t.name} ({t.rate}%)</option>
+                    <option value="">{t('None (0%)')}</option>
+                    {taxRates.map((rate) => (
+                        <option key={rate.id} value={String(rate.id)}>{rate.name} ({rate.rate}%)</option>
                     ))}
-                    {row.tax_rate_id && !taxRates.some((t) => String(t.id) === String(row.tax_rate_id)) && (
-                        <option value={String(row.tax_rate_id)} disabled>Stored rate ({row.tax_rate}%)</option>
+                    {row.tax_rate_id && !taxRates.some((rate) => String(rate.id) === String(row.tax_rate_id)) && (
+                        <option value={String(row.tax_rate_id)} disabled>{t('Stored rate ({rate}%)', { rate: row.tax_rate })}</option>
                     )}
                 </select>
             ),
         },
         {
             key: 'line_total',
-            label: 'Line Total',
+            label: t('Line Total'),
             className: 'text-right',
             cellClassName: 'text-right',
             width: '110px',
@@ -409,32 +410,32 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
 
     const validate = () => {
         if (!supplierId) {
-            toast.error('Please select a supplier');
+            toast.error(t('Please select a supplier'));
             return false;
         }
         if (!orderDate) {
-            toast.error('Please select an order date');
+            toast.error(t('Please select an order date'));
             return false;
         }
         const validRows = rows.filter((r) => r.product_id);
         if (validRows.length === 0) {
-            toast.error('Please add at least one line item');
+            toast.error(t('Please add at least one line item'));
             return false;
         }
         for (let i = 0; i < validRows.length; i++) {
             const r = validRows[i];
             if (!r.ordered_qty || parseFloat(r.ordered_qty) <= 0) {
-                toast.error(`Line ${i + 1}: Quantity must be greater than 0`);
+                toast.error(t('Line {n}: Quantity must be greater than 0', { n: i + 1 }));
                 return false;
             }
             if (!r.unit_cost || parseFloat(r.unit_cost) < 0) {
-                toast.error(`Line ${i + 1}: Unit cost is required`);
+                toast.error(t('Line {n}: Unit cost is required', { n: i + 1 }));
                 return false;
             }
             if (r.discount_type === 'PERCENTAGE') {
                 const dv = parseFloat(r.discount_value) || 0;
                 if (dv < 0 || dv > 100) {
-                    toast.error(`Line ${i + 1}: Percentage discount must be between 0 and 100`);
+                    toast.error(t('Line {n}: Percentage discount must be between 0 and 100', { n: i + 1 }));
                     return false;
                 }
             }
@@ -442,7 +443,7 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
                 const dv = parseFloat(r.discount_value) || 0;
                 const gross = (parseFloat(r.ordered_qty) || 0) * (parseFloat(r.unit_cost) || 0);
                 if (dv > gross) {
-                    toast.error(`Line ${i + 1}: Fixed discount cannot exceed line gross amount`);
+                    toast.error(t('Line {n}: Fixed discount cannot exceed line gross amount', { n: i + 1 }));
                     return false;
                 }
             }
@@ -488,12 +489,12 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
                 await axios.post('api/purchase-orders', payload);
             }
             toast.success(status === 'ORDERED'
-                ? 'Purchase order created and marked as ordered'
-                : 'Purchase order saved as pending');
+                ? t('Purchase order created and marked as ordered')
+                : t('Purchase order saved as pending'));
             rotateRequestId();
             onCancel?.();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save purchase order');
+            toast.error(err.response?.data?.message || t('Failed to save purchase order'));
         } finally {
             setSaving(false);
         }
@@ -502,24 +503,24 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
     if (loading) {
         return (
             <div className="flex items-center justify-center py-20">
-                <div className="text-slate-400 text-sm">Loading purchase order...</div>
+                <div className="text-slate-400 text-sm">{t('Loading purchase order...')}</div>
             </div>
         );
     }
 
     return (
         <FormContainer
-            title={purchaseOrderId ? `Edit Purchase Order — ${poNumber}` : 'Create Purchase Order'}
-            description="Create a purchase order with line-item discounts and tax calculations"
+            title={purchaseOrderId ? t('Edit Purchase Order — {no}', { no: poNumber }) : t('Create Purchase Order')}
+            description={t('Create a purchase order with line-item discounts and tax calculations')}
             onBack={onCancel}
-            backLabel="Back to List"
+            backLabel={t('Back to List')}
         >
             {/* Header Meta */}
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 mb-6">
                 <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Hash className="w-3 h-3" /> PO Number
+                            <Hash className="w-3 h-3" /> {t('PO Number')}
                         </label>
                         <input
                             value={poNumber}
@@ -529,7 +530,7 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <GitBranch className="w-3 h-3" /> Branch / Location
+                            <GitBranch className="w-3 h-3" /> {t('Branch / Location')}
                         </label>
                         <div className="mt-1.5">
                             <AsyncSelect
@@ -547,48 +548,48 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Truck className="w-3 h-3" /> Supplier
+                            <Truck className="w-3 h-3" /> {t('Supplier')}
                         </label>
                         <div className="mt-1.5">
                             <SupplierSelect
                                 value={supplierId}
                                 onChange={(val) => setSupplierId(val)}
                                 valueKey="id"
-                                placeholder="— Select Supplier —"
+                                placeholder={t('— Select Supplier —')}
                             />
                         </div>
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Calendar className="w-3 h-3" /> Order Date
+                            <Calendar className="w-3 h-3" /> {t('Order Date')}
                         </label>
                         <DateChooser
                             value={orderDate}
                             onChange={(val) => setOrderDate(val)}
                             name="order_date"
-                            placeholder="Select date"
+                            placeholder={t('Select date')}
                             buttonClassName={inputCls + ' mt-1.5'}
                         />
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Calendar className="w-3 h-3" /> Expected Delivery
+                            <Calendar className="w-3 h-3" /> {t('Expected Delivery')}
                         </label>
                         <DateChooser
                             value={expectedDate}
                             onChange={(val) => setExpectedDate(val)}
                             name="expected_date"
                             minDate={orderDate || ''}
-                            placeholder="Select date"
+                            placeholder={t('Select date')}
                             buttonClassName={inputCls + ' mt-1.5'}
                         />
                     </div>
                 </div>
                 {existingStatus && (
                     <div className="mt-3 flex items-center gap-2">
-                        <span className="text-xs text-slate-400">Current Status:</span>
+                        <span className="text-xs text-slate-400">{t('Current Status:')}</span>
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">
-                            {existingStatus}
+                            {t(existingStatus)}
                         </span>
                     </div>
                 )}
@@ -597,15 +598,15 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
             {/* Line Items */}
             <div className="mb-6">
                 <CartTable
-                    title="Line Items"
+                    title={t('Line Items')}
                     titleIcon={Package}
                     columns={cartColumns}
                     rows={rows}
                     onRowsChange={setRows}
                     onProductSelect={handleProductSelect}
                     emptyRow={emptyRow}
-                    addRowLabel="Add Blank Row"
-                    searchPlaceholder="Search product by name, SKU, or barcode to add to order..."
+                    addRowLabel={t('Add Blank Row')}
+                    searchPlaceholder={t('Search product by name, SKU, or barcode to add to order...')}
                     resultLabel={(p) => p.name}
                     resultSublabel={(p) => p.sku}
                     minRows={0}
@@ -617,22 +618,22 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
                 {/* Left: Invoice Discount + Order Tax */}
                 <div className="space-y-6">
-                    <FormSection title="Invoice Discount" icon={Percent} columns={1}>
+                    <FormSection title={t('Invoice Discount')} icon={Percent} columns={1}>
                         <div className="grid grid-cols-2 gap-3 mt-2">
                             <div>
-                                <label className="text-xs text-slate-500">Discount Type</label>
+                                <label className="text-xs text-slate-500">{t('Discount Type')}</label>
                                 <select
                                     value={invoiceDiscountType}
                                     onChange={(e) => setInvoiceDiscountType(e.target.value)}
                                     className={inputCls + ' mt-1'}
                                 >
                                     {DISCOUNT_TYPE_OPTIONS.map((o) => (
-                                        <option key={o.value} value={o.value}>{o.label}</option>
+                                        <option key={o.value} value={o.value}>{t(o.label)}</option>
                                     ))}
                                 </select>
                             </div>
                             <div>
-                                <label className="text-xs text-slate-500">Discount Value</label>
+                                <label className="text-xs text-slate-500">{t('Discount Value')}</label>
                                 <input
                                     type="number"
                                     step="0.01"
@@ -647,38 +648,38 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
                         </div>
                         {totals.invoiceDiscountAmount > 0 && (
                             <div className="mt-3 flex items-center justify-between p-3 bg-red-50 dark:bg-red-900/20 rounded-lg">
-                                <span className="text-sm text-red-700 dark:text-red-400">Invoice Discount Amount</span>
+                                <span className="text-sm text-red-700 dark:text-red-400">{t('Invoice Discount Amount')}</span>
                                 <span className="text-sm font-bold text-red-700 dark:text-red-400">-{formatCurrency(totals.invoiceDiscountAmount, currencyCode)}</span>
                             </div>
                         )}
                     </FormSection>
 
-                    <FormSection title="Order Tax" icon={Calculator}>
+                    <FormSection title={t('Order Tax')} icon={Calculator}>
                         <div className="space-y-3 mt-2">
                             <div>
-                                <label className="text-xs text-slate-500">Order Tax Rate</label>
+                                <label className="text-xs text-slate-500">{t('Order Tax Rate')}</label>
                                 <select
                                     value={orderTaxRateId}
                                     onChange={(e) => {
                                         const id = e.target.value;
                                         setOrderTaxRateId(id);
-                                        const selected = taxRates.find((t) => String(t.id) === id);
+                                        const selected = taxRates.find((rate) => String(rate.id) === id);
                                         setOrderTaxRate(selected ? String(selected.rate) : '');
                                     }}
                                     className={inputCls + ' mt-1'}
                                 >
-                                    <option value="">None</option>
-                                    {taxRates.map((t) => (
-                                        <option key={t.id} value={String(t.id)}>{t.name} ({t.rate}%)</option>
+                                    <option value="">{t('None')}</option>
+                                    {taxRates.map((rate) => (
+                                        <option key={rate.id} value={String(rate.id)}>{rate.name} ({rate.rate}%)</option>
                                     ))}
-                                    {orderTaxRateId && !taxRates.some((t) => String(t.id) === orderTaxRateId) && (
-                                        <option value={orderTaxRateId} disabled>Stored rate ({orderTaxRate}%)</option>
+                                    {orderTaxRateId && !taxRates.some((rate) => String(rate.id) === orderTaxRateId) && (
+                                        <option value={orderTaxRateId} disabled>{t('Stored rate ({rate}%)', { rate: orderTaxRate })}</option>
                                     )}
                                 </select>
                             </div>
                             {totals.orderTaxAmount > 0 && (
                                 <div className="flex items-center justify-between p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                                    <span className="text-sm text-blue-700 dark:text-blue-400">Order Tax Amount</span>
+                                    <span className="text-sm text-blue-700 dark:text-blue-400">{t('Order Tax Amount')}</span>
                                     <span className="text-sm font-bold text-blue-700 dark:text-blue-400">+{formatCurrency(totals.orderTaxAmount, currencyCode)}</span>
                                 </div>
                             )}
@@ -687,19 +688,19 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
                 </div>
 
                 {/* Right: Shipping Details */}
-                <FormSection title="Shipping Details" icon={Truck} columns={2}>
+                <FormSection title={t('Shipping Details')} icon={Truck} columns={2}>
                     <div className="sm:col-span-2">
-                        <label className="text-xs text-slate-500">Shipping Address</label>
+                        <label className="text-xs text-slate-500">{t('Shipping Address')}</label>
                         <textarea
                             value={shippingAddress}
                             onChange={(e) => setShippingAddress(e.target.value)}
                             rows={2}
                             className={inputCls + ' mt-1 resize-none'}
-                            placeholder="Delivery destination address..."
+                            placeholder={t('Delivery destination address...')}
                         />
                     </div>
                     <div>
-                        <label className="text-xs text-slate-500">Shipping Charges</label>
+                        <label className="text-xs text-slate-500">{t('Shipping Charges')}</label>
                         <input
                             type="number"
                             step="0.01"
@@ -711,45 +712,45 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
                         />
                     </div>
                     <div>
-                        <label className="text-xs text-slate-500">Shipping Status</label>
+                        <label className="text-xs text-slate-500">{t('Shipping Status')}</label>
                         <select
                             value={shippingStatus}
                             onChange={(e) => setShippingStatus(e.target.value)}
                             className={inputCls + ' mt-1'}
                         >
                             {SHIPPING_STATUS_OPTIONS.map((o) => (
-                                <option key={o.value} value={o.value}>{o.label}</option>
+                                <option key={o.value} value={o.value}>{t(o.label)}</option>
                             ))}
                         </select>
                     </div>
                     <div>
-                        <label className="text-xs text-slate-500">Delivered To</label>
+                        <label className="text-xs text-slate-500">{t('Delivered To')}</label>
                         <input
                             type="text"
                             value={deliveredTo}
                             onChange={(e) => setDeliveredTo(e.target.value)}
                             className={inputCls + ' mt-1'}
-                            placeholder="Recipient name"
+                            placeholder={t('Recipient name')}
                         />
                     </div>
                     <div>
-                        <label className="text-xs text-slate-500">Delivery Person</label>
+                        <label className="text-xs text-slate-500">{t('Delivery Person')}</label>
                         <input
                             type="text"
                             value={deliveryPerson}
                             onChange={(e) => setDeliveryPerson(e.target.value)}
                             className={inputCls + ' mt-1'}
-                            placeholder="Driver / courier name"
+                            placeholder={t('Driver / courier name')}
                         />
                     </div>
                     <div className="sm:col-span-2">
-                        <label className="text-xs text-slate-500">Shipping Document</label>
+                        <label className="text-xs text-slate-500">{t('Shipping Document')}</label>
                         <input
                             type="text"
                             value={shippingDocument}
                             onChange={(e) => setShippingDocument(e.target.value)}
                             className={inputCls + ' mt-1'}
-                            placeholder="Tracking number / delivery note reference"
+                            placeholder={t('Tracking number / delivery note reference')}
                         />
                     </div>
                 </FormSection>
@@ -757,58 +758,58 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
 
             {/* Summary Footer */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-                <FormSection title="Notes & Payment Terms" icon={FileText}>
+                <FormSection title={t('Notes & Payment Terms')} icon={FileText}>
                     <textarea
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         rows={5}
-                        placeholder="Net 30 payment terms. 10% promo discount applied on line 1..."
+                        placeholder={t('Net 30 payment terms. 10% promo discount applied on line 1...')}
                         className={inputCls + ' mt-2 resize-none'}
                     />
                 </FormSection>
 
-                <FormSection title="Order Financial Summary" icon={Calculator}>
+                <FormSection title={t('Order Financial Summary')} icon={Calculator}>
                     <div className="space-y-3 mt-2">
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Gross Subtotal</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Gross Subtotal')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(totals.grossSubtotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Total Discount</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Total Discount')}</span>
                             <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatCurrency(totals.discountTotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Net Subtotal</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Net Subtotal')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(totals.netSubtotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Total Tax</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Total Tax')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">+{formatCurrency(totals.taxTotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Subtotal</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Subtotal')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(totals.lineGrandTotal, currencyCode)}</span>
                         </div>
                         {totals.invoiceDiscountAmount > 0 && (
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Invoice Discount</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('Invoice Discount')}</span>
                                 <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatCurrency(totals.invoiceDiscountAmount, currencyCode)}</span>
                             </div>
                         )}
                         {totals.orderTaxAmount > 0 && (
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Order Tax</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('Order Tax')}</span>
                                 <span className="text-sm font-medium text-blue-600 dark:text-blue-400">+{formatCurrency(totals.orderTaxAmount, currencyCode)}</span>
                             </div>
                         )}
                         {totals.shippingCharges > 0 && (
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Shipping Charges</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('Shipping Charges')}</span>
                                 <span className="text-sm font-medium text-slate-700 dark:text-slate-300">+{formatCurrency(totals.shippingCharges, currencyCode)}</span>
                             </div>
                         )}
                         <div className="flex items-center justify-between py-2">
-                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Grand Total</span>
+                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{t('Grand Total')}</span>
                             <span className="text-xl font-bold text-indigo-600 dark:text-indigo-400">{formatCurrency(totals.grandTotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center gap-2 pt-2 text-xs text-slate-400">
@@ -827,7 +828,7 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
                     onClick={onCancel}
                     disabled={saving}
                 >
-                    Cancel
+                    {t('Cancel')}
                 </Button>
                 <Button
                     onClick={() => handleSave('PENDING')}
@@ -835,7 +836,7 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
                     disabled={saving}
                 >
                     <Save className="w-4 h-4 mr-1" />
-                    {isEditMode ? 'Update Draft Purchase Order' : 'Create Draft Purchase Order'}
+                    {isEditMode ? t('Update Draft Purchase Order') : t('Create Draft Purchase Order')}
                 </Button>
                 <Button
                     onClick={() => handleSave('ORDERED')}
@@ -843,7 +844,7 @@ export default function CreatePurchaseOrderPage({ purchaseOrderId, onCancel }) {
                     disabled={saving}
                 >
                     <Rocket className="w-4 h-4 mr-1" />
-                    {isEditMode ? 'Update Purchase Order' : 'Create Purchase Order'}
+                    {isEditMode ? t('Update Purchase Order') : t('Create Purchase Order')}
                 </Button>
             </div>
         </FormContainer>

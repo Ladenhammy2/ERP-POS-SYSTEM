@@ -2,6 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from
 import axios from 'axios';
 import { Search, X, ChevronDown } from 'lucide-react';
 import { useMediaQuery } from './useMediaQuery';
+import { useT } from './LocaleProvider';
 
 const inputClass = 'w-full px-3 py-1.5 sm:py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-[13px] sm:text-sm text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
 
@@ -96,7 +97,7 @@ function VirtualizedList({ items, highlightIndex, onSelect, onHover, icon: Icon,
                                 onClick={() => onSelect(item)}
                                 onMouseEnter={() => onHover(realIndex)}
                                 style={{ height: itemHeight }}
-                                className={`w-full flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 text-left text-xs sm:text-sm transition ${
+                                className={`w-full flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 text-start text-xs sm:text-sm transition ${
                                     highlightIndex === realIndex
                                         ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300'
                                         : 'text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800'
@@ -178,6 +179,7 @@ export default function AsyncSelect({
     dropdownFixed = false,
     required = false,
 }) {
+    const t = useT();
     const isMobile = useMediaQuery('(max-width: 767px)');
     const itemHeight = isMobile ? ITEM_HEIGHT_MOBILE : ITEM_HEIGHT;
     const dropdownHeight = itemHeight * MAX_VISIBLE;
@@ -337,7 +339,7 @@ export default function AsyncSelect({
         }
     };
 
-    const entityLabel = placeholder.replace(/^Search\s+/i, '').replace(/\.\.\.$/, '').toLowerCase();
+    const entityLabel = t(placeholder.replace(/^Search\s+/i, '').replace(/\.\.\.$/, '').toLowerCase());
 
     return (
         <div ref={containerRef} className={`relative ${className}`}>
@@ -390,7 +392,7 @@ export default function AsyncSelect({
             ) : (
                 <div className="relative">
                     {showSearchIcon && (
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-400 dark:text-slate-500 pointer-events-none" />
+                        <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-400 dark:text-slate-500 pointer-events-none" />
                     )}
                     <input
                         ref={inputRef}
@@ -399,17 +401,17 @@ export default function AsyncSelect({
                         onChange={handleSearchChange}
                         onFocus={() => { if (!open) handleOpen(); }}
                         onKeyDown={handleKeyDown}
-                        placeholder={selectedLabel || value || placeholder}
+                        placeholder={selectedLabel || value || t(placeholder)}
                         disabled={disabled}
-                        className={`${inputClass} ${inputClassName} ${showSearchIcon ? 'pl-9' : ''} pr-9`}
+                        className={`${inputClass} ${inputClassName} ${showSearchIcon ? 'ps-9' : ''} pe-9`}
                         autoFocus={open}
                     />
                     {loading && (
-                        <div className="absolute right-8 top-1/2 -translate-y-1/2">
+                        <div className="absolute end-8 top-1/2 -translate-y-1/2">
                             <div className="w-4 h-4 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
                         </div>
                     )}
-                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-400 dark:text-slate-500 pointer-events-none" />
+                    <ChevronDown className="absolute end-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-400 dark:text-slate-500 pointer-events-none" />
                 </div>
             )}
 
@@ -425,14 +427,14 @@ export default function AsyncSelect({
                     } : undefined}
                 >
                     {loading && items.length === 0 ? (
-                        <div className="px-3 py-3 text-xs sm:text-sm text-gray-400 dark:text-slate-500 text-center">Loading...</div>
+                        <div className="px-3 py-3 text-xs sm:text-sm text-gray-400 dark:text-slate-500 text-center">{t('Loading...')}</div>
                     ) : items.length === 0 ? (
                         <div className="px-3 py-3 sm:py-4 text-center">
                             <p className="text-xs sm:text-sm text-gray-400 dark:text-slate-500 mb-2 sm:mb-3">
                                 {search ? (
-                                    <>No {entityLabel}s found for <span className="font-medium text-gray-600 dark:text-slate-300">"{search}"</span></>
+                                    <>{t('No {entity}s found for', { entity: entityLabel })} <span className="font-medium text-gray-600 dark:text-slate-300">"{search}"</span></>
                                 ) : (
-                                    `No ${entityLabel}s available.`
+                                    t('No {entity}s available.', { entity: entityLabel })
                                 )}
                             </p>
                             {allowAdd && onAdd && (
@@ -441,7 +443,7 @@ export default function AsyncSelect({
                                     onClick={() => onAdd(search)}
                                     className="inline-flex items-center gap-2 px-3 py-1.5 text-xs sm:text-sm font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 rounded-lg transition"
                                 >
-                                    {addLabel}{search ? ` "${search}"` : ''}
+                                    {t(addLabel)}{search ? ` "${search}"` : ''}
                                 </button>
                             )}
                         </div>
@@ -463,11 +465,13 @@ export default function AsyncSelect({
                                     onClick={() => onAdd(search)}
                                     className="w-full flex items-center gap-2 px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-indigo-600 dark:text-indigo-400 border-t border-gray-100 dark:border-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition"
                                 >
-                                    {addLabel}{search ? ` "${search}"` : ''}
+                                    {t(addLabel)}{search ? ` "${search}"` : ''}
                                 </button>
                             )}
                             <div className="px-3 py-1 sm:py-1.5 border-t border-gray-100 dark:border-slate-800 text-[10px] sm:text-[11px] text-gray-400 dark:text-slate-500">
-                                {items.length} result{items.length !== 1 ? 's' : ''}{search ? ` for "${search}"` : ''}
+                                {search
+                                    ? t('{n} results for "{q}"', { n: items.length, q: search })
+                                    : t('{n} results', { n: items.length })}
                             </div>
                         </>
                     )}

@@ -26,7 +26,7 @@ class LabelSettingController extends Controller
             $setting->setAsDefault();
         }
 
-        return response()->json(['message' => 'Label setting created.', 'data' => $setting], 201);
+        return response()->json(['message' => __('Label setting created.'), 'data' => $setting], 201);
     }
 
     public function update(Request $request, LabelSetting $labelSetting): JsonResponse
@@ -37,21 +37,21 @@ class LabelSettingController extends Controller
             $labelSetting->setAsDefault();
         }
 
-        return response()->json(['message' => 'Label setting updated.', 'data' => $labelSetting]);
+        return response()->json(['message' => __('Label setting updated.'), 'data' => $labelSetting]);
     }
 
     public function destroy(LabelSetting $labelSetting): JsonResponse
     {
         $labelSetting->delete();
 
-        return response()->json(['message' => 'Label setting deleted.']);
+        return response()->json(['message' => __('Label setting deleted.')]);
     }
 
     public function setDefault(LabelSetting $labelSetting): JsonResponse
     {
         $labelSetting->setAsDefault();
 
-        return response()->json(['message' => 'Default label setting updated.', 'data' => $labelSetting]);
+        return response()->json(['message' => __('Default label setting updated.'), 'data' => $labelSetting]);
     }
 
     private function validated(Request $request): array

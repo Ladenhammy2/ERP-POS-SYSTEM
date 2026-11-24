@@ -109,7 +109,7 @@ class LowStockAlertCommand extends Command
 
             $settings->update(['low_stock_state' => ['hash' => $hash, 'sent_at' => now()->toIso8601String()]]);
 
-            $this->info("Company {$companyId}: low-stock alert dispatched ({$rows->count()} products).");
+            $this->info(__('Company :id: low-stock alert dispatched (:count products).', ['id' => $companyId, 'count' => $rows->count()]));
         }
 
         return self::SUCCESS;

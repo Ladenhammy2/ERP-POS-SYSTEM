@@ -4,14 +4,15 @@ import AccountSubTypesPage from './AccountSubTypesPage';
 import AccountMappingsPage from './AccountMappingsPage';
 import PeriodsPage from './PeriodsPage';
 import { canImplied } from '../permissions';
-
-const SECTIONS = [
-    { key: 'sub-types', label: 'Account Sub Types', icon: Tags, permission: 'accounts.manage' },
-    { key: 'mappings', label: 'Account Mappings', icon: Settings2, permission: 'accounting.mappings' },
-    { key: 'periods', label: 'Periods', icon: Lock, permission: 'accounting.manage' },
-];
+import { useT } from '@shared';
 
 export default function AccountingSettingsPage({ permissions = [], onOpenLedgerSubType }) {
+    const t = useT();
+    const SECTIONS = [
+        { key: 'sub-types', label: t('Account Sub Types'), icon: Tags, permission: 'accounts.manage' },
+        { key: 'mappings', label: t('Account Mappings'), icon: Settings2, permission: 'accounting.mappings' },
+        { key: 'periods', label: t('Periods'), icon: Lock, permission: 'accounting.manage' },
+    ];
     const visibleSections = useMemo(() => {
         return SECTIONS.filter((s) => !s.permission || canImplied(permissions, s.permission));
     }, [permissions]);

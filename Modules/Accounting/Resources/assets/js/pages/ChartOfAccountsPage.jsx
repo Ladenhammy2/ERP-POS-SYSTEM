@@ -6,16 +6,8 @@ import {
     DataTable, FilterDropdown, Modal, Button, FormLabel,
     AsyncSelect, DeleteConfirmation, DateChooser,
     useCurrencyFormatter, useCompanySettings, useToast,
-    BRANCH_FILTER, useLiveRefresh,
+    BRANCH_FILTER, useLiveRefresh, useT,
 } from '@shared';
-
-const TYPE_OPTIONS = [
-    { value: 'asset', label: 'Asset' },
-    { value: 'liability', label: 'Liability' },
-    { value: 'equity', label: 'Equity' },
-    { value: 'income', label: 'Income' },
-    { value: 'expense', label: 'Expense' },
-];
 
 const TYPE_BADGE = {
     asset: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
@@ -29,6 +21,14 @@ const EMPTY_FORM = { account_number: '', name: '', account_type: '', account_sub
 
 export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, editRequest, onEditRequestHandled }) {
     const toast = useToast();
+    const t = useT();
+    const TYPE_OPTIONS = [
+        { value: 'asset', label: t('Asset') },
+        { value: 'liability', label: t('Liability') },
+        { value: 'equity', label: t('Equity') },
+        { value: 'income', label: t('Income') },
+        { value: 'expense', label: t('Expense') },
+    ];
     const { formatCurrency } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
     const currencyCode = settings?.default_currency_code || '';
@@ -60,7 +60,7 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
                 setAccounts(accRes.data.data || []);
                 setSubTypes(stRes.data.data || []);
             })
-            .catch(() => { if (!silent) toast.error('Failed to load accounts'); })
+            .catch(() => { if (!silent) toast.error(t('Failed to load accounts')); })
             .finally(() => { if (!silent) setLoading(false); });
     }, [toast]);
 
@@ -69,8 +69,8 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
 
     const filterConfig = useMemo(() => [
         BRANCH_FILTER,
-        { key: 'account_type', label: 'Type', options: TYPE_OPTIONS },
-        { key: 'is_active', label: 'Status', options: [{ value: '1', label: 'Active' }, { value: '0', label: 'Inactive' }] },
+        { key: 'account_type', label: t('Type'), options: TYPE_OPTIONS },
+        { key: 'is_active', label: t('Status'), options: [{ value: '1', label: t('Active') }, { value: '0', label: t('Inactive') }] },
     ], []);
 
     const filterValues = useMemo(() => ({ account_type: typeFilter, is_active: activeFilter }), [typeFilter, activeFilter]);
@@ -161,11 +161,11 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
             ? axios.put(`accounting/api/accounts/${editing.id}`, payload)
             : axios.post('accounting/api/accounts', payload);
         req.then((res) => {
-            toast.success(res.data.message || 'Account saved');
+            toast.success(res.data.message || t('Account saved'));
             setModalOpen(false);
             fetchAccounts();
         })
-            .catch((err) => toast.error(err.response?.data?.message || 'Failed to save account'))
+            .catch((err) => toast.error(err.response?.data?.message || t('Failed to save account')))
             .finally(() => setSaving(false));
     };
 
@@ -179,18 +179,18 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
             .map((a) => ({ account_id: a.id, amount: parseFloat(openingAmounts[a.id]) || 0 }))
             .filter((b) => b.amount > 0);
         if (!balances.length) {
-            toast.error('Enter at least one opening balance');
+            toast.error(t('Enter at least one opening balance'));
             return;
         }
         setOpeningSaving(true);
         axios.post('accounting/api/journals/opening-balances', { entry_date: openingDate, balances })
             .then((res) => {
-                toast.success(res.data.message || 'Opening balances posted');
+                toast.success(res.data.message || t('Opening balances posted'));
                 setOpeningOpen(false);
                 setOpeningAmounts({});
                 fetchAccounts();
             })
-            .catch((err) => toast.error(err.response?.data?.message || 'Failed to post opening balances'))
+            .catch((err) => toast.error(err.response?.data?.message || t('Failed to post opening balances')))
             .finally(() => setOpeningSaving(false));
     };
 
@@ -206,38 +206,38 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
             is_payment_account: account.is_payment_account,
             bank_account_number: account.bank_account_number,
         })
-            .then(() => { toast.success(account.is_active ? 'Account deactivated' : 'Account activated'); fetchAccounts(); })
-            .catch((err) => toast.error(err.response?.data?.message || 'Failed to update account'));
+            .then(() => { toast.success(account.is_active ? t('Account deactivated') : t('Account activated')); fetchAccounts(); })
+            .catch((err) => toast.error(err.response?.data?.message || t('Failed to update account')));
     };
 
     const columns = useMemo(() => [
-        { key: 'account_number', label: 'Code', sortable: true, render: (r) => <span className="font-mono font-medium whitespace-nowrap">{r.account_number}</span> },
-        { key: 'name', label: 'Account', sortable: true, render: (r) => (
+        { key: 'account_number', label: t('Code'), sortable: true, render: (r) => <span className="font-mono font-medium whitespace-nowrap">{r.account_number}</span> },
+        { key: 'name', label: t('Account'), sortable: true, render: (r) => (
             <span className="whitespace-nowrap" style={{ paddingLeft: `${(r._depth || 0) * 20}px` }}>
                 {r._depth > 0 && <span className="text-slate-300 dark:text-slate-600 mr-1">└</span>}
                 <span className={r._depth === 0 ? 'font-semibold' : ''}>{r.name}</span>
             </span>
         ) },
-        { key: 'account_type', label: 'Type', sortable: true, className: 'text-center', render: (r) => (
-            <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium capitalize ${TYPE_BADGE[r.account_type] || ''}`}>{r.account_type}</span>
+        { key: 'account_type', label: t('Type'), sortable: true, className: 'text-center', render: (r) => (
+            <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium capitalize ${TYPE_BADGE[r.account_type] || ''}`}>{t(r.account_type)}</span>
         ) },
-        { key: 'account_sub_type', label: 'Sub Type', render: (r) => <span className="text-xs text-slate-500 whitespace-nowrap">{subTypeName(r) || '—'}</span> },
-        { key: 'current_balance', label: 'Balance', sortable: true, className: 'text-right', render: (r) => <span className="font-medium whitespace-nowrap">{formatCurrency(r.current_balance ?? 0, currencyCode)}</span> },
-        { key: 'is_system', label: 'System', className: 'text-center', render: (r) => r.is_system ? <span className="text-xs text-indigo-500 font-medium">System</span> : <span className="text-slate-300 dark:text-slate-600">—</span> },
-        { key: 'is_active', label: 'Status', sortable: true, className: 'text-center', render: (r) => r.is_active
-            ? <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">Active</span>
-            : <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300">Inactive</span> },
-    ], [formatCurrency, currencyCode, subTypeName]);
+        { key: 'account_sub_type', label: t('Sub Type'), render: (r) => <span className="text-xs text-slate-500 whitespace-nowrap">{subTypeName(r) || '—'}</span> },
+        { key: 'current_balance', label: t('Balance'), sortable: true, className: 'text-right', render: (r) => <span className="font-medium whitespace-nowrap">{formatCurrency(r.current_balance ?? 0, currencyCode)}</span> },
+        { key: 'is_system', label: t('System'), className: 'text-center', render: (r) => r.is_system ? <span className="text-xs text-indigo-500 font-medium">{t('System')}</span> : <span className="text-slate-300 dark:text-slate-600">—</span> },
+        { key: 'is_active', label: t('Status'), sortable: true, className: 'text-center', render: (r) => r.is_active
+            ? <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">{t('Active')}</span>
+            : <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300">{t('Inactive')}</span> },
+    ], [formatCurrency, currencyCode, subTypeName, t]);
 
     const rowActions = (row) => {
         const actions = [
-            { label: 'Ledger', icon: ScrollText, onClick: () => onOpenLedger?.(row.id), show: !String(row.account_sub_type || '').endsWith('_group') },
+            { label: t('Ledger'), icon: ScrollText, onClick: () => onOpenLedger?.(row.id), show: !String(row.account_sub_type || '').endsWith('_group') },
         ];
         if (!canManage) return actions;
         actions.push(
-            { label: 'Edit', icon: Pencil, onClick: () => openEdit(row) },
-            { label: row.is_active ? 'Deactivate' : 'Activate', icon: row.is_active ? Ban : CheckCircle2, onClick: () => toggleActive(row) },
-            { label: 'Delete', icon: Trash2, danger: true, onClick: () => setDeleting(row) },
+            { label: t('Edit'), icon: Pencil, onClick: () => openEdit(row) },
+            { label: row.is_active ? t('Deactivate') : t('Activate'), icon: row.is_active ? Ban : CheckCircle2, onClick: () => toggleActive(row) },
+            { label: t('Delete'), icon: Trash2, danger: true, onClick: () => setDeleting(row) },
         );
         return actions;
     };
@@ -246,13 +246,13 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
         <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-800 dark:text-white mb-1">Chart of Accounts</h1>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">Hierarchical ledger accounts — system accounts power automatic POS postings</p>
+                    <h1 className="text-2xl font-bold text-gray-800 dark:text-white mb-1">{t('Chart of Accounts')}</h1>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{t('Hierarchical ledger accounts — system accounts power automatic POS postings')}</p>
                 </div>
                 {canManage && (
                     <div className="flex gap-2">
-                        <Button variant="secondary" icon={Scale} onClick={() => { setOpeningDate(new Date().toISOString().slice(0, 10)); setOpeningOpen(true); }}>Opening Balances</Button>
-                        <Button icon={Plus} onClick={openCreate}>New Account</Button>
+                        <Button variant="secondary" icon={Scale} onClick={() => { setOpeningDate(new Date().toISOString().slice(0, 10)); setOpeningOpen(true); }}>{t('Opening Balances')}</Button>
+                        <Button icon={Plus} onClick={openCreate}>{t('New Account')}</Button>
                     </div>
                 )}
             </div>
@@ -260,7 +260,7 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
             <FilterDropdown variant="section" storageKey="accounting:coa-filters" filters={filterConfig} values={filterValues} onChange={handleFilterChange} onClear={() => handleFilterChange({})} />
 
             <DataTable
-                title="Accounts"
+                title={t('Accounts')}
                 columns={columns}
                 data={rows}
                 loading={loading}
@@ -268,7 +268,7 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
                 exportable
                 permissions={permissions}
                 exportFilename="chart-of-accounts"
-                emptyMessage="No accounts yet — run the accounting seeder to create the default chart."
+                emptyMessage={t('No accounts yet — run the accounting seeder to create the default chart.')}
                 rowActions={rowActions}
                 showAddedOn={false}
             />
@@ -276,75 +276,75 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
             <Modal
                 isOpen={modalOpen}
                 onClose={() => setModalOpen(false)}
-                title={editing ? `Edit ${editing.account_number}` : 'New Account'}
+                title={editing ? t('Edit {number}', { number: editing.account_number }) : t('New Account')}
                 size="lg"
                 footer={
                     <div className="flex justify-end gap-2">
-                        <Button variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
-                        <Button onClick={save} loading={saving} disabled={!form.account_number || !form.name || !form.account_type}>{editing ? 'Save Changes' : 'Create Account'}</Button>
+                        <Button variant="secondary" onClick={() => setModalOpen(false)}>{t('Cancel')}</Button>
+                        <Button onClick={save} loading={saving} disabled={!form.account_number || !form.name || !form.account_type}>{editing ? t('Save Changes') : t('Create Account')}</Button>
                     </div>
                 }
             >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <FormLabel required>Account Number</FormLabel>
+                        <FormLabel required>{t('Account Number')}</FormLabel>
                         <input
                             value={form.account_number}
                             onChange={(e) => setForm({ ...form, account_number: e.target.value })}
                             className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono"
-                            placeholder="e.g. 1010"
+                            placeholder={t('e.g. 1010')}
                         />
                     </div>
                     <div>
-                        <FormLabel required>Name</FormLabel>
+                        <FormLabel required>{t('Name')}</FormLabel>
                         <input
                             value={form.name}
                             onChange={(e) => setForm({ ...form, name: e.target.value })}
                             className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
-                            placeholder="e.g. Cash on Hand"
+                            placeholder={t('e.g. Cash on Hand')}
                         />
                     </div>
                     <div>
-                        <FormLabel required>Type</FormLabel>
+                        <FormLabel required>{t('Type')}</FormLabel>
                         <select
                             value={form.account_type}
                             onChange={(e) => setForm({ ...form, account_type: e.target.value, account_sub_type: '' })}
                             className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
                         >
-                            <option value="">Select type…</option>
+                            <option value="">{t('Select type…')}</option>
                             {TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                         </select>
                     </div>
                     <div>
-                        <FormLabel>Sub Type</FormLabel>
+                        <FormLabel>{t('Sub Type')}</FormLabel>
                         <select
                             value={form.account_sub_type}
                             onChange={(e) => setForm({ ...form, account_sub_type: e.target.value })}
                             disabled={!form.account_type}
                             className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm disabled:opacity-50"
                         >
-                            <option value="">{form.account_type ? 'Select sub type…' : 'Select a type first'}</option>
+                            <option value="">{form.account_type ? t('Select sub type…') : t('Select a type first')}</option>
                             {subTypeOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                         </select>
                     </div>
                     <div className="sm:col-span-2">
-                        <FormLabel>Parent Account</FormLabel>
+                        <FormLabel>{t('Parent Account')}</FormLabel>
                         <AsyncSelect
                             value={form.parent_id}
                             onChange={(v) => setForm({ ...form, parent_id: v })}
                             options={accounts.filter((a) => a.id !== editing?.id)}
                             valueKey="id"
                             itemLabel={(a) => `${a.account_number} — ${a.name}`}
-                            placeholder="None (top-level)"
+                            placeholder={t('None (top-level)')}
                         />
                     </div>
                     <div>
-                        <FormLabel>Bank Account #</FormLabel>
+                        <FormLabel>{t('Bank Account #')}</FormLabel>
                         <input
                             value={form.bank_account_number}
                             onChange={(e) => setForm({ ...form, bank_account_number: e.target.value })}
                             className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono"
-                            placeholder="Optional"
+                            placeholder={t('Optional')}
                         />
                     </div>
                     <div className="flex items-end pb-1">
@@ -356,12 +356,12 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
                                 disabled={form.account_type !== 'asset'}
                                 className="rounded border-slate-300 dark:border-slate-600 disabled:opacity-50"
                             />
-                            Payment account
-                            <span className="text-xs text-slate-400">(selectable on payment forms)</span>
+                            {t('Payment account')}
+                            <span className="text-xs text-slate-400">{t('(selectable on payment forms)')}</span>
                         </label>
                     </div>
                     <div className="sm:col-span-2">
-                        <FormLabel>Description</FormLabel>
+                        <FormLabel>{t('Description')}</FormLabel>
                         <textarea
                             value={form.description}
                             onChange={(e) => setForm({ ...form, description: e.target.value })}
@@ -375,20 +375,20 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
             <Modal
                 isOpen={openingOpen}
                 onClose={() => setOpeningOpen(false)}
-                title="Opening Balances"
+                title={t('Opening Balances')}
                 size="lg"
                 footer={
                     <div className="flex justify-end gap-2">
-                        <Button variant="secondary" onClick={() => setOpeningOpen(false)}>Cancel</Button>
-                        <Button onClick={saveOpeningBalances} loading={openingSaving} disabled={!openingDate}>Post Opening Balances</Button>
+                        <Button variant="secondary" onClick={() => setOpeningOpen(false)}>{t('Cancel')}</Button>
+                        <Button onClick={saveOpeningBalances} loading={openingSaving} disabled={!openingDate}>{t('Post Opening Balances')}</Button>
                     </div>
                 }
             >
                 <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-                    Enter each account's balance on its normal side as of the go-live date. The net difference is offset against Opening Balance Equity. Re-posting replaces the previous opening journal.
+                    {t("Enter each account's balance on its normal side as of the go-live date. The net difference is offset against Opening Balance Equity. Re-posting replaces the previous opening journal.")}
                 </p>
                 <div className="mb-4">
-                    <FormLabel required>As of Date</FormLabel>
+                    <FormLabel required>{t('As of Date')}</FormLabel>
                     <DateChooser
                         value={openingDate}
                         onChange={setOpeningDate}
@@ -414,7 +414,7 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
                             />
                         </div>
                     ))}
-                    {!leafAccounts.length && <div className="px-3 py-6 text-center text-sm text-slate-400">No active posting accounts found.</div>}
+                    {!leafAccounts.length && <div className="px-3 py-6 text-center text-sm text-slate-400">{t('No active posting accounts found.')}</div>}
                 </div>
             </Modal>
 
@@ -423,11 +423,11 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
                 onClose={() => setDeleting(null)}
                 onConfirm={() => {
                     axios.delete(`accounting/api/accounts/${deleting.id}`)
-                        .then(() => { toast.success('Account deleted'); setDeleting(null); fetchAccounts(); })
-                        .catch((err) => toast.error(err.response?.data?.message || 'Failed to delete account'));
+                        .then(() => { toast.success(t('Account deleted')); setDeleting(null); fetchAccounts(); })
+                        .catch((err) => toast.error(err.response?.data?.message || t('Failed to delete account')));
                 }}
-                title="Delete Account"
-                message={`Delete ${deleting?.account_number} ${deleting?.name}? Only accounts with no journal entries or children can be deleted.`}
+                title={t('Delete Account')}
+                message={t('Delete {number} {name}? Only accounts with no journal entries or children can be deleted.', { number: deleting?.account_number, name: deleting?.name })}
             />
         </div>
     );

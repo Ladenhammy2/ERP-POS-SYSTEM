@@ -44,7 +44,7 @@ class PurchasePaymentController extends Controller
         // bypass for small teams where one seat does both.
         if ((int) $purchaseOrder->created_by === (int) Auth::id()
             && ! Auth::user()->hasPermission(['purchases.manage', 'purchases.order.manage'])) {
-            return response()->json(['message' => 'You cannot record a payment on a purchase order you created.'], 422);
+            return response()->json(['message' => __('You cannot record a payment on a purchase order you created.')], 422);
         }
 
         $validated = $request->validate([
@@ -64,7 +64,7 @@ class PurchasePaymentController extends Controller
 
         if ($amount > $balanceDue + 0.01) {
             return response()->json([
-                'message' => "Payment amount ({$amount}) exceeds remaining balance due ({$balanceDue}).",
+                'message' => __('Payment amount (:p1) exceeds remaining balance due (:p2).', ['p1' => $amount, 'p2' => $balanceDue]),
             ], 422);
         }
 
@@ -77,7 +77,7 @@ class PurchasePaymentController extends Controller
             $balanceDue = max(0, round($grandTotal - (float) $po->total_paid, 4));
             if ($amount > $balanceDue + 0.01) {
                 throw new HttpResponseException(response()->json([
-                    'message' => "Payment amount ({$amount}) exceeds remaining balance due ({$balanceDue}).",
+                    'message' => __('Payment amount (:p1) exceeds remaining balance due (:p2).', ['p1' => $amount, 'p2' => $balanceDue]),
                 ], 422));
             }
 
@@ -122,7 +122,7 @@ class PurchasePaymentController extends Controller
     private function storeResponse(PurchasePayment $payment, PurchaseOrder $purchaseOrder, bool $replayed): JsonResponse
     {
         return response()->json([
-            'message' => 'Payment recorded successfully.',
+            'message' => __('Payment recorded successfully.'),
             'replayed' => $replayed,
             'data' => $payment,
             'summary' => $this->summaryPayload($purchaseOrder),
@@ -132,7 +132,7 @@ class PurchasePaymentController extends Controller
     public function update(Request $request, PurchaseOrder $purchaseOrder, PurchasePayment $payment): JsonResponse
     {
         if ((int) $payment->purchase_order_id !== (int) $purchaseOrder->id) {
-            return response()->json(['message' => 'Payment does not belong to this purchase order.'], 404);
+            return response()->json(['message' => __('Payment does not belong to this purchase order.')], 404);
         }
 
         $validated = $request->validate([
@@ -161,7 +161,7 @@ class PurchasePaymentController extends Controller
             if ($projectedTotalPaid > $grandTotal + 0.01) {
                 $remaining = $grandTotal - $otherPaymentsTotal;
                 throw new HttpResponseException(response()->json([
-                    'message' => "Payment amount ({$newAmount}) exceeds remaining balance due ({$remaining}).",
+                    'message' => __('Payment amount (:p1) exceeds remaining balance due (:p2).', ['p1' => $newAmount, 'p2' => $remaining]),
                 ], 422));
             }
 
@@ -190,7 +190,7 @@ class PurchasePaymentController extends Controller
         $payment->load(['goodsReceivedNote:id,grn_number', 'creator:id,name']);
 
         return response()->json([
-            'message' => 'Payment updated successfully.',
+            'message' => __('Payment updated successfully.'),
             'data' => $payment,
             'summary' => $this->summaryPayload($purchaseOrder->fresh()),
         ]);
@@ -199,7 +199,7 @@ class PurchasePaymentController extends Controller
     public function destroy(PurchaseOrder $purchaseOrder, PurchasePayment $payment): JsonResponse
     {
         if ((int) $payment->purchase_order_id !== (int) $purchaseOrder->id) {
-            return response()->json(['message' => 'Payment does not belong to this purchase order.'], 404);
+            return response()->json(['message' => __('Payment does not belong to this purchase order.')], 404);
         }
 
         DB::transaction(function () use ($purchaseOrder, $payment) {
@@ -217,7 +217,7 @@ class PurchasePaymentController extends Controller
         });
 
         return response()->json([
-            'message' => 'Payment deleted successfully.',
+            'message' => __('Payment deleted successfully.'),
             'summary' => $this->summaryPayload($purchaseOrder->fresh()),
         ]);
     }

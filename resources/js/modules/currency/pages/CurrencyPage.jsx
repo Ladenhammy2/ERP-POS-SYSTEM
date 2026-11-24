@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { useToast, Modal, useLiveRefresh } from '../../../components/shared';
+import { useToast, Modal, useLiveRefresh, useT } from '../../../components/shared';
 import CurrencyTable from '../components/CurrencyTable';
 import CurrencyForm from '../components/CurrencyForm';
 
@@ -11,6 +11,7 @@ export default function CurrencyPage({ permissions = [], user = null }) {
     const [showForm, setShowForm] = useState(false);
     const [editing, setEditing] = useState(null);
     const toast = useToast();
+    const t = useT();
 
     const fetchCurrencies = useCallback(async ({ silent = false } = {}) => {
         if (!silent) setLoading(true);
@@ -18,7 +19,7 @@ export default function CurrencyPage({ permissions = [], user = null }) {
             const res = await axios.get('api/currencies');
             setCurrencies(res.data.data);
         } catch (err) {
-            if (!silent) toast.error(err.response?.data?.message || 'Failed to load currencies');
+            if (!silent) toast.error(err.response?.data?.message || t('Failed to load currencies'));
         } finally {
             if (!silent) setLoading(false);
         }
@@ -47,16 +48,16 @@ export default function CurrencyPage({ permissions = [], user = null }) {
         try {
             if (editing) {
                 await axios.put(`api/currencies/${editing.id}`, form);
-                toast.success('Currency updated successfully');
+                toast.success(t('Currency updated successfully'));
             } else {
                 await axios.post('api/currencies', form);
-                toast.success('Currency created successfully');
+                toast.success(t('Currency created successfully'));
             }
             setShowForm(false);
             setEditing(null);
             await fetchCurrencies();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save currency');
+            toast.error(err.response?.data?.message || t('Failed to save currency'));
         } finally {
             setSaving(false);
         }
@@ -65,10 +66,10 @@ export default function CurrencyPage({ permissions = [], user = null }) {
     const handleDelete = async (currency) => {
         try {
             await axios.delete(`api/currencies/${currency.id}`);
-            toast.success('Currency deleted successfully');
+            toast.success(t('Currency deleted successfully'));
             await fetchCurrencies();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete currency');
+            toast.error(err.response?.data?.message || t('Failed to delete currency'));
         }
     };
 
@@ -87,7 +88,7 @@ export default function CurrencyPage({ permissions = [], user = null }) {
             <Modal
                 isOpen={showForm}
                 onClose={handleCancel}
-                title={editing ? 'Edit Currency' : 'Add Currency'}
+                title={editing ? t('Edit Currency') : t('Add Currency')}
                 size="md"
             >
                 <CurrencyForm

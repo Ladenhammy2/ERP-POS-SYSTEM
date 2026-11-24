@@ -1,6 +1,7 @@
 import React from 'react';
 import { Modal } from '../../../components/shared';
 import ViewSalePage from './ViewSalePage';
+import { t } from '@app/lib/translate';
 
 /**
  * Read-only sale view inside a shared Modal — reuses ViewSalePage so the

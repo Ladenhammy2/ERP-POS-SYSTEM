@@ -21,16 +21,16 @@ class SalePaymentReportController extends Controller
     protected function detailExportColumns(): array
     {
         return [
-            ['key' => 'payment_no', 'label' => 'Payment No'],
-            ['key' => 'payment_date', 'label' => 'Date', 'format' => 'date'],
-            ['key' => 'sale.invoice_no', 'label' => 'Invoice'],
-            ['key' => 'sale.customer.name', 'label' => 'Customer'],
-            ['key' => 'branch.name', 'label' => 'Branch'],
-            ['key' => 'amount', 'label' => 'Amount', 'format' => 'money'],
-            ['key' => 'payment_method', 'label' => 'Method'],
-            ['key' => 'reference_no', 'label' => 'Reference'],
-            ['key' => 'creator.name', 'label' => 'Recorded By'],
-            ['key' => 'collector.name', 'label' => 'Collected By'],
+            ['key' => 'payment_no', 'label' => __('Payment No')],
+            ['key' => 'payment_date', 'label' => __('Date'), 'format' => 'date'],
+            ['key' => 'sale.invoice_no', 'label' => __('Invoice')],
+            ['key' => 'sale.customer.name', 'label' => __('Customer')],
+            ['key' => 'branch.name', 'label' => __('Branch')],
+            ['key' => 'amount', 'label' => __('Amount'), 'format' => 'money'],
+            ['key' => 'payment_method', 'label' => __('Method')],
+            ['key' => 'reference_no', 'label' => __('Reference')],
+            ['key' => 'creator.name', 'label' => __('Recorded By')],
+            ['key' => 'collector.name', 'label' => __('Collected By')],
         ];
     }
     /**
@@ -149,8 +149,11 @@ class SalePaymentReportController extends Controller
         if ($request->filled('sales_person_id')) $saleQuery->where('sales_person_id', $request->sales_person_id);
 
         $agingBuckets = ['0-30' => 0, '31-60' => 0, '61-90' => 0, '90+' => 0];
+        $daysSql = DB::connection()->getDriverName() === 'sqlite'
+            ? "CAST(julianday('{$today}') - julianday(sale_date) AS INTEGER)"
+            : "DATEDIFF('{$today}', sale_date)";
         $agingData = (clone $saleQuery)
-            ->selectRaw("DATEDIFF('{$today}', sale_date) as days_outstanding, balance_due")
+            ->selectRaw("{$daysSql} as days_outstanding, balance_due")
             ->get()
             ->each(function ($row) use (&$agingBuckets) {
                 $days = (int) $row->days_outstanding;
@@ -197,12 +200,16 @@ class SalePaymentReportController extends Controller
         if (!$dateFrom) $dateFrom = now()->startOfYear()->toDateString();
         if (!$dateTo) $dateTo = now()->endOfYear()->toDateString();
 
+        $sqlite = DB::connection()->getDriverName() === 'sqlite';
         switch ($groupBy) {
             case 'daily': $dateFormat = '%Y-%m-%d'; break;
-            case 'weekly': $dateFormat = '%x-W%v'; break;
+            case 'weekly': $dateFormat = $sqlite ? '%Y-W%W' : '%x-W%v'; break;
             case 'yearly': $dateFormat = '%Y'; break;
             default: $dateFormat = '%Y-%m'; break;
         }
+        $periodSql = fn (string $column) => $sqlite
+            ? "strftime('{$dateFormat}', {$column})"
+            : "DATE_FORMAT({$column}, '{$dateFormat}')";
 
         $allPeriods = $this->generatePeriodRange($dateFrom, $dateTo, $groupBy);
 
@@ -210,7 +217,7 @@ class SalePaymentReportController extends Controller
         $query = $this->applyFilters($request, $query);
 
         $trendData = (clone $query)
-            ->selectRaw("DATE_FORMAT(sale_payments.payment_date, '{$dateFormat}') as period")
+            ->selectRaw("{$periodSql('sale_payments.payment_date')} as period")
             ->selectRaw('SUM(amount) as total')
             ->groupBy('period')
             ->orderBy('period')
@@ -245,7 +252,8 @@ class SalePaymentReportController extends Controller
                 break;
             case 'weekly':
                 $cursor = $start->copy()->startOfWeek();
-                while ($cursor->lte($end)) { $periods[] = $cursor->format('o-\WW'); $cursor->addWeek(); }
+                $weekFormat = DB::connection()->getDriverName() === 'sqlite' ? 'Y-\WW' : 'o-\WW';
+                while ($cursor->lte($end)) { $periods[] = $cursor->format($weekFormat); $cursor->addWeek(); }
                 break;
             case 'yearly':
                 $cursor = $start->copy()->startOfYear();
@@ -414,7 +422,7 @@ class SalePaymentReportController extends Controller
 
         $today = now()->startOfDay();
         $rows = $query->orderBy('sale_date', 'asc')->get()->map(function ($sale) use ($today) {
-            $days = (int) $today->diffInDays($sale->sale_date, false);
+            $days = $sale->sale_date ? (int) \Carbon\Carbon::parse($sale->sale_date)->startOfDay()->diffInDays($today) : 0;
             $bucket = $days <= 30 ? '0-30' : ($days <= 60 ? '31-60' : ($days <= 90 ? '61-90' : '90+'));
             $sale->days_outstanding = $days;
             $sale->aging_bucket = $bucket;

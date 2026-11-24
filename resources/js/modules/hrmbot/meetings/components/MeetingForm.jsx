@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { FormSection, FormLabel, AsyncSelect, DateChooser } from '../../../../components/shared';
+import { FormSection, FormLabel, AsyncSelect, DateChooser, useT } from '../../../../components/shared';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 import { X } from 'lucide-react';
 
 const inputClass = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
 
 export default function MeetingForm({ meeting, onSubmit, onCancel, loading }) {
+    const t = useT();
     const { toDateInputValue } = useDateFormatter();
     const [form, setForm] = useState({
         title: '',
@@ -80,7 +81,7 @@ export default function MeetingForm({ meeting, onSubmit, onCancel, loading }) {
         const now = new Date();
         const selectedDateTime = new Date(`${form.meeting_date}T${form.start_time}:00`);
         if (selectedDateTime < now) {
-            alert('The meeting date and time cannot be in the past. Please select a future date and time.');
+            alert(t('The meeting date and time cannot be in the past. Please select a future date and time.'));
             return;
         }
         const payload = { ...form };
@@ -94,7 +95,7 @@ export default function MeetingForm({ meeting, onSubmit, onCancel, loading }) {
 
     return (
         <form onSubmit={handleSubmit} className="space-y-4">
-            <FormSection title="Meeting Details" columns={2}>
+            <FormSection title={t('Meeting Details')} columns={2}>
                 <div className="sm:col-span-2">
                     <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Title *</FormLabel>
                     <input
@@ -103,32 +104,32 @@ export default function MeetingForm({ meeting, onSubmit, onCancel, loading }) {
                         onChange={(e) => handleChange('title', e.target.value)}
                         required
                         className={inputClass}
-                        placeholder="e.g. Weekly Team Sync"
+                        placeholder={t('e.g. Weekly Team Sync')}
                     />
                 </div>
                 <div className="sm:col-span-2">
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Description</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Description')}</FormLabel>
                     <textarea
                         value={form.description}
                         onChange={(e) => handleChange('description', e.target.value)}
                         rows={2}
                         className={inputClass}
-                        placeholder="Brief description of the meeting purpose"
+                        placeholder={t('Brief description of the meeting purpose')}
                     />
                 </div>
                 <div className="sm:col-span-2">
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Agenda</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Agenda')}</FormLabel>
                     <textarea
                         value={form.agenda}
                         onChange={(e) => handleChange('agenda', e.target.value)}
                         rows={3}
                         className={inputClass}
-                        placeholder="Meeting agenda items, one per line"
+                        placeholder={t('Meeting agenda items, one per line')}
                     />
                 </div>
             </FormSection>
 
-            <FormSection title="Schedule" columns={3}>
+            <FormSection title={t('Schedule')} columns={3}>
                 <div>
                     <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Meeting Date *</FormLabel>
                     <DateChooser
@@ -162,7 +163,7 @@ export default function MeetingForm({ meeting, onSubmit, onCancel, loading }) {
                 </div>
             </FormSection>
 
-            <FormSection title="Type & Location" columns={2}>
+            <FormSection title={t('Type & Location')} columns={2}>
                 <div>
                     <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Meeting Type *</FormLabel>
                     <select
@@ -170,21 +171,21 @@ export default function MeetingForm({ meeting, onSubmit, onCancel, loading }) {
                         onChange={(e) => handleChange('type', e.target.value)}
                         className={inputClass}
                     >
-                        <option value="physical">Physical</option>
-                        <option value="virtual">Virtual</option>
-                        <option value="hybrid">Hybrid</option>
+                        <option value="physical">{t('Physical')}</option>
+                        <option value="virtual">{t('Virtual')}</option>
+                        <option value="hybrid">{t('Hybrid')}</option>
                     </select>
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Status</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Status')}</FormLabel>
                     <div className="px-3 py-2 border border-gray-200 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-800/60 text-sm text-gray-500 dark:text-slate-400">
-                        {meeting ? (meeting.status || 'scheduled') : 'scheduled'} — managed by lifecycle actions
+                        {t(meeting ? (meeting.status || 'scheduled') : 'scheduled')} — {t('managed by lifecycle actions')}
                     </div>
                 </div>
                 {(form.type === 'physical' || form.type === 'hybrid') && (
                     <div className={form.type === 'hybrid' ? 'sm:col-span-2' : ''}>
                         <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
-                            Location {form.type === 'physical' ? '*' : '(for in-person attendees)'}
+                            {t('Location')} {form.type === 'physical' ? '*' : t('(for in-person attendees)')}
                         </FormLabel>
                         <input
                             type="text"
@@ -192,14 +193,14 @@ export default function MeetingForm({ meeting, onSubmit, onCancel, loading }) {
                             onChange={(e) => handleChange('location', e.target.value)}
                             required={form.type === 'physical'}
                             className={inputClass}
-                            placeholder="e.g. Conference Room A"
+                            placeholder={t('e.g. Conference Room A')}
                         />
                     </div>
                 )}
                 {(form.type === 'virtual' || form.type === 'hybrid') && (
                     <div className={form.type === 'hybrid' ? 'sm:col-span-2' : ''}>
                         <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
-                            Meeting Link {form.type === 'virtual' ? '*' : '(for remote attendees)'}
+                            {t('Meeting Link')} {form.type === 'virtual' ? '*' : t('(for remote attendees)')}
                         </FormLabel>
                         <input
                             type="url"
@@ -207,13 +208,13 @@ export default function MeetingForm({ meeting, onSubmit, onCancel, loading }) {
                             onChange={(e) => handleChange('meeting_link', e.target.value)}
                             required={form.type === 'virtual'}
                             className={inputClass}
-                            placeholder="https://meet.google.com/xxx-xxxx-xxx"
+                            placeholder={t('https://meet.google.com/xxx-xxxx-xxx')}
                         />
                     </div>
                 )}
             </FormSection>
 
-            <FormSection title="Organizer & Attendees" columns={1}>
+            <FormSection title={t('Organizer & Attendees')} columns={1}>
                 <div>
                     <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Organizer *</FormLabel>
                     <AsyncSelect
@@ -224,12 +225,12 @@ export default function MeetingForm({ meeting, onSubmit, onCancel, loading }) {
                         valueKey="id"
                         itemLabel={(u) => u.name || `#${u.id}`}
                         itemSublabel={(u) => u.email || null}
-                        placeholder="Select organizer"
+                        placeholder={t('Select organizer')}
                     />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">Attendees</FormLabel>
-                    <p className="text-xs text-gray-400 dark:text-slate-500 mb-2">Selected attendees will receive an in-app and email notification about this meeting.</p>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-2">{t('Attendees')}</FormLabel>
+                    <p className="text-xs text-gray-400 dark:text-slate-500 mb-2">{t('Selected attendees will receive an in-app and email notification about this meeting.')}</p>
                     <AsyncSelect
                         key={attendeePickerKey}
                         value=""
@@ -239,7 +240,7 @@ export default function MeetingForm({ meeting, onSubmit, onCancel, loading }) {
                         valueKey="id"
                         itemLabel={(u) => u.name || `#${u.id}`}
                         itemSublabel={(u) => u.email || null}
-                        placeholder="Search attendee"
+                        placeholder={t('Search attendee')}
                     />
                     {form.attendee_ids.length > 0 && (
                         <div className="mt-3 flex flex-wrap gap-2">
@@ -264,20 +265,20 @@ export default function MeetingForm({ meeting, onSubmit, onCancel, loading }) {
                         </div>
                     )}
                     {form.attendee_ids.length > 0 && (
-                        <p className="text-xs text-indigo-600 dark:text-indigo-400 mt-2">{form.attendee_ids.length} attendee(s) selected</p>
+                        <p className="text-xs text-indigo-600 dark:text-indigo-400 mt-2">{t('{n} attendee(s) selected', { n: form.attendee_ids.length })}</p>
                     )}
                 </div>
             </FormSection>
 
-            <FormSection title="Notes" columns={1}>
+            <FormSection title={t('Notes')} columns={1}>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Notes</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Notes')}</FormLabel>
                     <textarea
                         value={form.notes}
                         onChange={(e) => handleChange('notes', e.target.value)}
                         rows={3}
                         className={inputClass}
-                        placeholder="Any additional notes or reminders"
+                        placeholder={t('Any additional notes or reminders')}
                     />
                 </div>
             </FormSection>
@@ -288,14 +289,14 @@ export default function MeetingForm({ meeting, onSubmit, onCancel, loading }) {
                     onClick={onCancel}
                     className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition"
                 >
-                    Cancel
+                    {t('Cancel')}
                 </button>
                 <button
                     type="submit"
                     disabled={loading}
                     className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition"
                 >
-                    {loading ? 'Saving...' : meeting ? 'Update Meeting' : 'Create Meeting'}
+                    {loading ? t('Saving...') : meeting ? t('Update Meeting') : t('Create Meeting')}
                 </button>
             </div>
         </form>

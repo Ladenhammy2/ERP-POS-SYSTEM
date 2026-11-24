@@ -61,7 +61,7 @@ class LoyaltyAccountController extends Controller
         );
 
         return response()->json([
-            'message' => 'Points adjusted successfully',
+            'message' => __('Points adjusted successfully'),
             'data' => $ledger,
             'summary' => $this->loyaltyService->getCustomerSummary($customerId),
         ]);

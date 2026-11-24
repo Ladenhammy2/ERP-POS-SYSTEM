@@ -17,7 +17,7 @@ class DispatchCampaignsCommand extends Command
     {
         $attempted = $service->dispatchPending();
 
-        $this->info("CRM campaign dispatch complete — {$attempted} message(s) attempted.");
+        $this->info(__('CRM campaign dispatch complete — :n message(s) attempted.', ['n' => $attempted]));
 
         return self::SUCCESS;
     }

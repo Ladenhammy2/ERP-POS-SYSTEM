@@ -101,13 +101,13 @@ class ActivityController extends Controller
         ], 'start_datetime', 'desc');
 
         if ($response = $this->exportTable($request, clone $query, 'activities', [
-            ['key' => 'title', 'label' => 'Title', 'accessor' => fn ($row) => $row->title],
-            ['key' => 'category', 'label' => 'Category', 'accessor' => fn ($row) => $row->category],
-            ['key' => 'start_datetime', 'label' => 'Start', 'accessor' => fn ($row) => $row->start_datetime?->format('Y-m-d H:i')],
+            ['key' => 'title', 'label' => __('Title'), 'accessor' => fn ($row) => $row->title],
+            ['key' => 'category', 'label' => __('Category'), 'accessor' => fn ($row) => $row->category],
+            ['key' => 'start_datetime', 'label' => __('Start'), 'accessor' => fn ($row) => $row->start_datetime?->format('Y-m-d H:i')],
             ['key' => 'end_datetime', 'label' => 'End', 'accessor' => fn ($row) => $row->end_datetime?->format('Y-m-d H:i')],
-            ['key' => 'location_type', 'label' => 'Location Type', 'accessor' => fn ($row) => $row->location_type],
-            ['key' => 'participants', 'label' => 'Participants', 'accessor' => fn ($row) => $row->participants->where('rsvp_status', 'Attending')->count()],
-            ['key' => 'status', 'label' => 'Status', 'accessor' => fn ($row) => $row->status],
+            ['key' => 'location_type', 'label' => __('Location Type'), 'accessor' => fn ($row) => $row->location_type],
+            ['key' => 'participants', 'label' => __('Participants'), 'accessor' => fn ($row) => $row->participants->where('rsvp_status', 'Attending')->count()],
+            ['key' => 'status', 'label' => __('Status'), 'accessor' => fn ($row) => $row->status],
         ])) {
             return $response;
         }
@@ -150,7 +150,7 @@ class ActivityController extends Controller
         $activity->load(['organizer', 'creator', 'updater']);
 
         return response()->json([
-            'message' => 'Activity created successfully',
+            'message' => __('Activity created successfully'),
             'data' => $activity,
         ], 201);
     }
@@ -209,7 +209,7 @@ class ActivityController extends Controller
         $activity->load(['organizer', 'creator', 'updater']);
 
         return response()->json([
-            'message' => 'Activity updated successfully',
+            'message' => __('Activity updated successfully'),
             'data' => $activity->fresh(['organizer', 'creator', 'updater']),
         ]);
     }
@@ -254,14 +254,14 @@ class ActivityController extends Controller
         }
 
         return response()->json([
-            'message' => 'Activity deleted successfully',
+            'message' => __('Activity deleted successfully'),
         ]);
     }
 
     public function publish(Activity $activity): JsonResponse
     {
         if ($activity->status !== 'Draft') {
-            return response()->json(['message' => 'Only draft activities can be published.'], 422);
+            return response()->json(['message' => __('Only draft activities can be published.')], 422);
         }
 
         $recipients = DB::transaction(function () use ($activity) {
@@ -281,7 +281,7 @@ class ActivityController extends Controller
         }
 
         return response()->json([
-            'message' => 'Activity published successfully',
+            'message' => __('Activity published successfully'),
             'data' => $activity->fresh(),
         ]);
     }
@@ -289,7 +289,7 @@ class ActivityController extends Controller
     public function cancel(Activity $activity): JsonResponse
     {
         if (in_array($activity->status, ['Completed', 'Cancelled'])) {
-            return response()->json(['message' => 'Cannot cancel a completed or already cancelled activity.'], 422);
+            return response()->json(['message' => __('Cannot cancel a completed or already cancelled activity.')], 422);
         }
 
         DB::transaction(function () use ($activity) {
@@ -301,7 +301,7 @@ class ActivityController extends Controller
         });
 
         return response()->json([
-            'message' => 'Activity cancelled successfully',
+            'message' => __('Activity cancelled successfully'),
             'data' => $activity->fresh(),
         ]);
     }
@@ -317,11 +317,11 @@ class ActivityController extends Controller
             ->first();
 
         if (!$participant) {
-            return response()->json(['message' => 'Invalid ticket for this activity.'], 404);
+            return response()->json(['message' => __('Invalid ticket for this activity.')], 404);
         }
 
         if ($participant->attendance_status === 'Present') {
-            return response()->json(['message' => 'Already checked in.'], 422);
+            return response()->json(['message' => __('Already checked in.')], 422);
         }
 
         DB::transaction(function () use ($participant, $activity) {
@@ -338,7 +338,7 @@ class ActivityController extends Controller
         });
 
         return response()->json([
-            'message' => 'Check-in successful',
+            'message' => __('Check-in successful'),
             'data' => $participant->fresh(['user']),
         ]);
     }
@@ -354,11 +354,11 @@ class ActivityController extends Controller
             ->first();
 
         if (!$participant) {
-            return response()->json(['message' => 'Participant not found for this activity.'], 404);
+            return response()->json(['message' => __('Participant not found for this activity.')], 404);
         }
 
         if ($participant->attendance_status === 'Present') {
-            return response()->json(['message' => 'Already checked in.'], 422);
+            return response()->json(['message' => __('Already checked in.')], 422);
         }
 
         DB::transaction(function () use ($participant, $activity) {
@@ -375,7 +375,7 @@ class ActivityController extends Controller
         });
 
         return response()->json([
-            'message' => 'Manual check-in successful',
+            'message' => __('Manual check-in successful'),
             'data' => $participant->fresh(['user']),
         ]);
     }

@@ -29,7 +29,7 @@ class FcmClient
      */
     public function send(string $token, string $title, string $body, array $data = []): void
     {
-        $creds = self::credentials() ?? throw new \RuntimeException('Push is not configured — FCM service-account credentials are missing.');
+        $creds = self::credentials() ?? throw new \RuntimeException(__('Push is not configured — FCM service-account credentials are missing.'));
 
         $message = [
             'token' => $token,
@@ -67,10 +67,10 @@ class FcmClient
 
         if (in_array('UNREGISTERED', $codes, true) || $response->status() === 404
             || (($error['status'] ?? null) === 'INVALID_ARGUMENT' && str_contains((string) ($error['message'] ?? ''), 'token'))) {
-            throw new FcmInvalidTokenException('Device token is no longer registered.');
+            throw new FcmInvalidTokenException(__('Device token is no longer registered.'));
         }
 
-        throw new \RuntimeException('FCM error ' . $response->status() . ': ' . ($error['status'] ?? '') . ' ' . substr((string) ($error['message'] ?? $response->body()), 0, 300));
+        throw new \RuntimeException(__('FCM error :status: :detail', ['status' => $response->status(), 'detail' => ($error['status'] ?? '') . ' ' . substr((string) ($error['message'] ?? $response->body()), 0, 300)]));
     }
 
     private function accessToken(array $creds): string
@@ -89,7 +89,7 @@ class FcmClient
             ];
 
             if (! openssl_sign(implode('.', $segments), $signature, $creds['private_key'], OPENSSL_ALGO_SHA256)) {
-                throw new \RuntimeException('FCM: could not sign the service-account assertion.');
+                throw new \RuntimeException(__('FCM: could not sign the service-account assertion.'));
             }
             $segments[] = self::b64($signature);
 
@@ -99,7 +99,7 @@ class FcmClient
             ]);
 
             if (! $response->successful() || ! $response->json('access_token')) {
-                throw new \RuntimeException('FCM: OAuth token exchange failed (' . $response->status() . ').');
+                throw new \RuntimeException(__('FCM: OAuth token exchange failed (:status).', ['status' => $response->status()]));
             }
 
             return $response->json('access_token');

@@ -5,6 +5,7 @@ import DOMPurify from 'dompurify';
 import { Printer, X } from 'lucide-react';
 import Button from './Button';
 import { registerBackInterceptor } from '../../native/backButton';
+import { useT } from './LocaleProvider';
 
 const SCOPE = 'tr-doc';
 const PRINT_ROOT_ID = 'thermal-receipt-print-root';
@@ -68,6 +69,7 @@ function scopeCss(css, scope) {
  * dimmed app. Print only fires the OS dialog on explicit button press.
  */
 export default function ReceiptPrintModal({ isOpen, onClose, url, paperWidth = 80 }) {
+    const t = useT();
     const [markup, setMarkup] = useState('');
     const [styleText, setStyleText] = useState('');
     const [error, setError] = useState(false);
@@ -189,8 +191,8 @@ export default function ReceiptPrintModal({ isOpen, onClose, url, paperWidth = 8
             {/* Close — floats over the backdrop, no dialog chrome */}
             <button
                 onClick={onClose}
-                className="fixed top-4 right-4 p-2 rounded-full text-slate-400 hover:text-white hover:bg-slate-800/70 transition"
-                aria-label="Close"
+                className="fixed top-4 end-4 p-2 rounded-full text-slate-400 hover:text-white hover:bg-slate-800/70 transition"
+                aria-label={t('Close')}
             >
                 <X className="w-5 h-5" />
             </button>
@@ -215,7 +217,7 @@ export default function ReceiptPrintModal({ isOpen, onClose, url, paperWidth = 8
 
                         {/* brand plate */}
                         <div className="absolute top-3 left-4 leading-none">
-                            <div className="text-[9px] font-bold tracking-[0.25em] text-slate-100">SEHACORE</div>
+                            <div className="text-[9px] font-bold tracking-[0.25em] text-slate-100">{t('SEHACORE')}</div>
                             <div className="text-[7px] tracking-[0.2em] text-slate-400 mt-1">TP-{paperWidth} THERMAL</div>
                         </div>
 
@@ -311,7 +313,7 @@ export default function ReceiptPrintModal({ isOpen, onClose, url, paperWidth = 8
                     )}
                     {error && (
                         <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-[11px] text-red-500">
-                            Could not load the receipt.
+                            {t('Could not load the receipt.')}
                         </div>
                     )}
                 </div>
@@ -322,12 +324,12 @@ export default function ReceiptPrintModal({ isOpen, onClose, url, paperWidth = 8
 
                 <p className="mt-3 text-xs text-slate-400">
                     {error
-                        ? 'Open the receipt in a new tab to print it.'
+                        ? t('Open the receipt in a new tab to print it.')
                         : truncated
-                            ? 'Receipt ready — scroll the paper to see it all, then press Print.'
+                            ? t('Receipt ready — scroll the paper to see it all, then press Print.')
                             : loaded
-                                ? 'Receipt ready — press Print to send it to the printer.'
-                                : 'Printing…'}
+                                ? t('Receipt ready — press Print to send it to the printer.')
+                                : t('Printing…')}
                 </p>
 
                 {/* Floating actions — no panel behind them */}
@@ -337,12 +339,12 @@ export default function ReceiptPrintModal({ isOpen, onClose, url, paperWidth = 8
                             variant="secondary"
                             onClick={() => window.open(url, '_blank')}
                         >
-                            Open in tab
+                            {t('Open in tab')}
                         </Button>
                     )}
-                    <Button variant="secondary" onClick={onClose}>Cancel</Button>
+                    <Button variant="secondary" onClick={onClose}>{t('Cancel')}</Button>
                     <Button variant="primary" icon={Printer} onClick={handlePrint} disabled={!loaded}>
-                        Print
+                        {t('Print')}
                     </Button>
                 </div>
             </div>

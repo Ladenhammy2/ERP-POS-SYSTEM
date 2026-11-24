@@ -8,6 +8,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import axios from 'axios';
 import { installCsrfRecovery } from '@app/lib/csrfRecovery';
+import { t, setDictionary } from '@app/lib/translate';
 
 // Resolve API paths against the app's base path — the app may be served
 // from a subdirectory (e.g. /pay) or a root vhost, so derive it from the
@@ -36,7 +37,7 @@ function Login({ onLogin }) {
             const res = await axios.post('crm/api/portal/login', form);
             onLogin(res.data.data.contact);
         } catch (err) {
-            setError(err.response?.data?.message || 'Login failed.');
+            setError(err.response?.data?.message || t('Login failed.'));
         } finally {
             setBusy(false);
         }
@@ -45,22 +46,22 @@ function Login({ onLogin }) {
     return (
         <div className="min-h-screen flex items-center justify-center px-4">
             <form onSubmit={submit} className="w-full max-w-sm bg-white rounded-2xl shadow-lg p-8 space-y-4">
-                <h1 className="text-xl font-semibold text-gray-900">Client Portal</h1>
-                <p className="text-sm text-gray-500">Sign in to view your invoices, statements and scheduled follow-ups.</p>
+                <h1 className="text-xl font-semibold text-gray-900">{t('Client Portal')}</h1>
+                <p className="text-sm text-gray-500">{t('Sign in to view your invoices, statements and scheduled follow-ups.')}</p>
                 {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
                 <input
-                    required type="text" placeholder="Username" value={form.username}
+                    required type="text" placeholder={t('Username')} value={form.username}
                     onChange={(e) => setForm({ ...form, username: e.target.value })}
                     className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
                 <input
-                    required type="password" placeholder="Password" value={form.password}
+                    required type="password" placeholder={t('Password')} value={form.password}
                     onChange={(e) => setForm({ ...form, password: e.target.value })}
                     className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
                 <button type="submit" disabled={busy}
                     className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg py-2 text-sm disabled:opacity-60">
-                    {busy ? 'Signing in…' : 'Sign In'}
+                    {busy ? t('Signing in…') : t('Sign In')}
                 </button>
             </form>
         </div>
@@ -73,7 +74,7 @@ function StatusBadge({ status }) {
         PARTIALLY_PAID: 'bg-amber-100 text-amber-700',
         UNPAID: 'bg-red-100 text-red-700',
     }[status] || 'bg-gray-100 text-gray-600';
-    return <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${cls}`}>{(status || '').replace(/_/g, ' ')}</span>;
+    return <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${cls}`}>{t((status || '').replace(/_/g, ' '))}</span>;
 }
 
 function Invoices() {
@@ -93,8 +94,8 @@ function Invoices() {
         } catch (e) { /* ignore */ }
     };
 
-    if (rows === null) return <p className="text-sm text-gray-400 py-8 text-center">Loading…</p>;
-    if (rows.length === 0) return <p className="text-sm text-gray-400 py-8 text-center">No invoices yet.</p>;
+    if (rows === null) return <p className="text-sm text-gray-400 py-8 text-center">{t('Loading…')}</p>;
+    if (rows.length === 0) return <p className="text-sm text-gray-400 py-8 text-center">{t('No invoices yet.')}</p>;
 
     return (
         <>
@@ -102,12 +103,12 @@ function Invoices() {
                 <table className="w-full text-sm">
                     <thead>
                         <tr className="text-left text-xs uppercase text-gray-400 border-b">
-                            <th className="py-2 pr-4">Invoice</th>
-                            <th className="py-2 pr-4">Date</th>
-                            <th className="py-2 pr-4">Due</th>
-                            <th className="py-2 pr-4 text-right">Total</th>
-                            <th className="py-2 pr-4 text-right">Balance</th>
-                            <th className="py-2">Status</th>
+                            <th className="py-2 pr-4">{t('Invoice')}</th>
+                            <th className="py-2 pr-4">{t('Date')}</th>
+                            <th className="py-2 pr-4">{t('Due')}</th>
+                            <th className="py-2 pr-4 text-right">{t('Total')}</th>
+                            <th className="py-2 pr-4 text-right">{t('Balance')}</th>
+                            <th className="py-2">{t('Status')}</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y">
@@ -132,17 +133,17 @@ function Invoices() {
                             <h3 className="text-lg font-semibold font-mono">{detail.invoice_no}</h3>
                             <div className="flex gap-2">
                                 <a href={`${appBase}crm/api/portal/invoices/${detail.id}/pdf`} target="_blank" rel="noreferrer"
-                                    className="text-sm text-blue-600 hover:underline">Download PDF</a>
+                                    className="text-sm text-blue-600 hover:underline">{t('Download PDF')}</a>
                                 <button onClick={() => setDetail(null)} className="text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
                             </div>
                         </div>
                         <table className="w-full text-sm mb-4">
                             <thead>
                                 <tr className="text-left text-xs uppercase text-gray-400 border-b">
-                                    <th className="py-2">Item</th>
-                                    <th className="py-2 text-right">Qty</th>
-                                    <th className="py-2 text-right">Price</th>
-                                    <th className="py-2 text-right">Total</th>
+                                    <th className="py-2">{t('Item')}</th>
+                                    <th className="py-2 text-right">{t('Qty')}</th>
+                                    <th className="py-2 text-right">{t('Price')}</th>
+                                    <th className="py-2 text-right">{t('Total')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y">
@@ -157,12 +158,12 @@ function Invoices() {
                             </tbody>
                         </table>
                         <div className="text-right space-y-1 text-sm">
-                            <p>Grand Total: <span className="font-semibold">{money(detail.grand_total)}</span></p>
-                            <p>Balance Due: <span className="font-semibold text-red-600">{money(detail.balance_due)}</span></p>
+                            <p>{t('Grand Total')}: <span className="font-semibold">{money(detail.grand_total)}</span></p>
+                            <p>{t('Balance Due')}: <span className="font-semibold text-red-600">{money(detail.balance_due)}</span></p>
                         </div>
                         {(detail.payments || []).length > 0 && (
                             <>
-                                <h4 className="text-xs font-semibold uppercase text-gray-400 mt-4 mb-2">Payments</h4>
+                                <h4 className="text-xs font-semibold uppercase text-gray-400 mt-4 mb-2">{t('Payments')}</h4>
                                 <ul className="text-sm space-y-1">
                                     {detail.payments.map((p) => (
                                         <li key={p.id} className="flex justify-between">
@@ -189,25 +190,25 @@ function Ledger() {
             .catch(() => setData({ entries: [], balance: 0 }));
     }, []);
 
-    if (!data) return <p className="text-sm text-gray-400 py-8 text-center">Loading…</p>;
+    if (!data) return <p className="text-sm text-gray-400 py-8 text-center">{t('Loading…')}</p>;
 
     return (
         <div>
             <div className="flex justify-between items-center mb-4 bg-gray-50 rounded-lg px-4 py-3">
-                <span className="text-sm font-medium text-gray-600">Outstanding Balance</span>
+                <span className="text-sm font-medium text-gray-600">{t('Outstanding Balance')}</span>
                 <span className={`text-lg font-bold ${data.balance > 0 ? 'text-red-600' : 'text-green-600'}`}>{money(data.balance)}</span>
             </div>
             {data.entries.length === 0 ? (
-                <p className="text-sm text-gray-400 py-8 text-center">No transactions.</p>
+                <p className="text-sm text-gray-400 py-8 text-center">{t('No transactions.')}</p>
             ) : (
                 <table className="w-full text-sm">
                     <thead>
                         <tr className="text-left text-xs uppercase text-gray-400 border-b">
-                            <th className="py-2 pr-4">Date</th>
-                            <th className="py-2 pr-4">Description</th>
-                            <th className="py-2 pr-4 text-right">Debit</th>
-                            <th className="py-2 pr-4 text-right">Credit</th>
-                            <th className="py-2 text-right">Balance</th>
+                            <th className="py-2 pr-4">{t('Date')}</th>
+                            <th className="py-2 pr-4">{t('Description')}</th>
+                            <th className="py-2 pr-4 text-right">{t('Debit')}</th>
+                            <th className="py-2 pr-4 text-right">{t('Credit')}</th>
+                            <th className="py-2 text-right">{t('Balance')}</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y">
@@ -236,8 +237,8 @@ function Followups() {
             .catch(() => setRows([]));
     }, []);
 
-    if (rows === null) return <p className="text-sm text-gray-400 py-8 text-center">Loading…</p>;
-    if (rows.length === 0) return <p className="text-sm text-gray-400 py-8 text-center">No upcoming follow-ups.</p>;
+    if (rows === null) return <p className="text-sm text-gray-400 py-8 text-center">{t('Loading…')}</p>;
+    if (rows.length === 0) return <p className="text-sm text-gray-400 py-8 text-center">{t('No upcoming follow-ups.')}</p>;
 
     return (
         <ul className="space-y-2">
@@ -263,12 +264,12 @@ function Profile({ contact }) {
 
     const p = profile || contact;
     const rows = [
-        ['Name', `${p.prefix || ''} ${p.first_name || ''} ${p.last_name || ''}`.trim()],
-        ['Company', p.company_name],
-        ['Email', p.email],
-        ['Mobile', p.mobile],
-        ['Tax Number', p.tax_number],
-        ['Address', [p.address_line_1, p.address_line_2, p.city, p.state, p.country, p.zip_code].filter(Boolean).join(', ')],
+        [t('Name'), `${p.prefix || ''} ${p.first_name || ''} ${p.last_name || ''}`.trim()],
+        [t('Company'), p.company_name],
+        [t('Email'), p.email],
+        [t('Mobile'), p.mobile],
+        [t('Tax Number'), p.tax_number],
+        [t('Address'), [p.address_line_1, p.address_line_2, p.city, p.state, p.country, p.zip_code].filter(Boolean).join(', ')],
     ];
 
     return (
@@ -286,7 +287,23 @@ function Profile({ contact }) {
 function App() {
     const [contact, setContact] = useState(null);
     const [checked, setChecked] = useState(false);
+    const [dictReady, setDictReady] = useState(false);
     const [tab, setTab] = useState('invoices');
+
+    // Load the shared dictionary for the session-resolved locale — the
+    // endpoint is public so the standalone portal (no LocaleProvider)
+    // translates with the same en/ar JSON files as the admin app.
+    useEffect(() => {
+        const code = window.__CRM_LOCALE__ || 'en';
+        if (code === 'en') { setDictionary('en', {}); setDictReady(true); return; }
+        axios.get(`lang/api/dictionary/${code}`)
+            .then((r) => {
+                setDictionary(code, r.data?.strings || {});
+                document.documentElement.dir = r.data?.dir || 'ltr';
+            })
+            .catch(() => setDictionary('en', {}))
+            .finally(() => setDictReady(true));
+    }, []);
 
     useEffect(() => {
         axios.get('crm/api/portal/me')
@@ -300,14 +317,14 @@ function App() {
         setContact(null);
     }, []);
 
-    if (!checked) return <div className="min-h-screen flex items-center justify-center text-gray-400">Loading…</div>;
+    if (!checked || !dictReady) return <div className="min-h-screen flex items-center justify-center text-gray-400">{t('Loading…')}</div>;
     if (!contact) return <Login onLogin={setContact} />;
 
     const tabs = [
-        { key: 'invoices', label: 'Invoices' },
-        { key: 'ledger', label: 'Statement' },
-        { key: 'followups', label: 'Follow-ups' },
-        { key: 'profile', label: 'Profile' },
+        { key: 'invoices', label: t('Invoices') },
+        { key: 'ledger', label: t('Statement') },
+        { key: 'followups', label: t('Follow-ups') },
+        { key: 'profile', label: t('Profile') },
     ];
 
     return (
@@ -315,10 +332,10 @@ function App() {
             <header className="bg-white border-b">
                 <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
                     <div>
-                        <h1 className="font-semibold text-gray-900">Client Portal</h1>
+                        <h1 className="font-semibold text-gray-900">{t('Client Portal')}</h1>
                         <p className="text-xs text-gray-500">{contact.company_name || `${contact.first_name || ''} ${contact.last_name || ''}`.trim()}</p>
                     </div>
-                    <button onClick={logout} className="text-sm text-gray-500 hover:text-gray-800">Sign out</button>
+                    <button onClick={logout} className="text-sm text-gray-500 hover:text-gray-800">{t('Sign out')}</button>
                 </div>
             </header>
             <main className="max-w-5xl mx-auto px-4 py-6 space-y-4">

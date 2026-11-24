@@ -45,7 +45,7 @@ class BackupService
         $config = config("database.connections.{$connection}");
 
         if (($config['driver'] ?? null) !== 'mysql') {
-            throw new \RuntimeException("Backup module supports MySQL/MariaDB connections only ({$config['driver']}).");
+            throw new \RuntimeException(__('Backup module supports MySQL/MariaDB connections only (:driver).', ['driver' => $config['driver']]));
         }
 
         $mysqldump = $this->mysqldumpBinary();
@@ -75,7 +75,7 @@ class BackupService
         // dependence on a gzip binary (Windows-safe).
         $gz = gzopen($target, 'wb9');
         if ($gz === false) {
-            throw new \RuntimeException("Cannot write backup file to {$target} — check disk space and permissions.");
+            throw new \RuntimeException(__('Cannot write backup file to :path — check disk space and permissions.', ['path' => $target]));
         }
         $process->run(function ($type, $buffer) use ($gz) {
             if ($type === Process::OUT) {
@@ -93,14 +93,14 @@ class BackupService
                 'filename' => $filename,
                 'duration_ms' => $duration,
                 'status' => 'failed',
-                'error' => mb_substr($process->getErrorOutput() ?: 'mysqldump produced no output', 0, 2000),
+                'error' => mb_substr($process->getErrorOutput() ?: __('mysqldump produced no output'), 0, 2000),
                 'triggered_by' => $triggeredBy,
             ]);
 
             // Alert on the success→failure transition only — the scheduler
             // retries every minute while broken; page once, not per tick.
             if (! $previous || $previous->status === 'success') {
-                $this->alert("Database backup FAILED — {$filename}", $run->error);
+                $this->alert(__('Database backup FAILED — :file', ['file' => $filename]), $run->error);
             }
 
             throw new \RuntimeException($run->error);
@@ -118,7 +118,7 @@ class BackupService
                 'triggered_by' => $triggeredBy,
             ]);
             if (! $previous || $previous->status === 'success') {
-                $this->alert("Database backup FAILED — {$filename}", $run->error);
+                $this->alert(__('Database backup FAILED — :file', ['file' => $filename]), $run->error);
             }
             throw $e;
         }
@@ -352,7 +352,7 @@ class BackupService
         try {
             $zip = new \ZipArchive();
             if ($zip->open($target, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
-                throw new \RuntimeException("Cannot create archive {$target}");
+                throw new \RuntimeException(__('Cannot create archive :path', ['path' => $target]));
             }
             $count = 0;
             $it = new \RecursiveIteratorIterator(
@@ -389,7 +389,7 @@ class BackupService
                 'error' => mb_substr($e->getMessage(), 0, 2000),
                 'triggered_by' => $triggeredBy,
             ]);
-            $this->alert("Files backup FAILED — {$filename}", $e->getMessage());
+            $this->alert(__('Files backup FAILED — :file', ['file' => $filename]), $e->getMessage());
             throw $e;
         }
     }
@@ -493,7 +493,7 @@ class BackupService
 
             return true;
         } catch (\Throwable $e) {
-            $this->alert('Offsite backup upload FAILED', basename($path).': '.$e->getMessage());
+            $this->alert(__('Offsite backup upload FAILED'), basename($path).': '.$e->getMessage());
 
             return false;
         }
@@ -588,7 +588,7 @@ class BackupService
         $free = disk_free_space($this->storagePath());
         if ($free !== false && $free < $floor) {
             throw new \RuntimeException(sprintf(
-                'Insufficient disk space for backup: %.0f MB free, need %.0f MB',
+                __('Insufficient disk space for backup: %.0f MB free, need %.0f MB'),
                 $free / 1048576, $floor / 1048576
             ));
         }
@@ -604,7 +604,7 @@ class BackupService
                 $zip->close();
             }
             if (! $ok) {
-                throw new \RuntimeException('Backup archive failed post-write verification.');
+                throw new \RuntimeException(__('Backup archive failed post-write verification.'));
             }
 
             return;
@@ -612,12 +612,12 @@ class BackupService
 
         $gz = gzopen($path, 'rb');
         if ($gz === false) {
-            throw new \RuntimeException('Backup file failed post-write verification (unreadable).');
+            throw new \RuntimeException(__('Backup file failed post-write verification (unreadable).'));
         }
         while (! gzeof($gz)) {
             if (gzread($gz, 1 << 20) === false) {
                 gzclose($gz);
-                throw new \RuntimeException('Backup file is corrupt (gz decompress failed).');
+                throw new \RuntimeException(__('Backup file is corrupt (gz decompress failed).'));
             }
         }
         gzclose($gz);
@@ -666,6 +666,6 @@ class BackupService
             }
         }
 
-        throw new \RuntimeException('mysqldump binary not found — set BACKUP_MYSQLDUMP_PATH in .env.');
+        throw new \RuntimeException(__('mysqldump binary not found — set BACKUP_MYSQLDUMP_PATH in .env.'));
     }
 }

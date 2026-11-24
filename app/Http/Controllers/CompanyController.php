@@ -118,7 +118,7 @@ class CompanyController extends Controller
         // one. `companies.create` is platform-reserved so the middleware
         // already blocks everyone else; this stays as defense-in-depth.
         if (! Auth::user()?->isSuperadmin()) {
-            return response()->json(['message' => 'Only the platform owner can create a business.'], 403);
+            return response()->json(['message' => __('Only the platform owner can create a business.')], 403);
         }
 
         $validated = $request->validate($this->rules());
@@ -169,7 +169,7 @@ class CompanyController extends Controller
         });
 
         return response()->json([
-            'message' => 'Company created successfully',
+            'message' => __('Company created successfully'),
             'data' => $this->hideGatewaySecrets($company),
         ], 201);
     }
@@ -186,7 +186,7 @@ class CompanyController extends Controller
         // branch rows in that company.
         $user = Auth::user();
         if ($user && ! $user->isSuperadmin() && ! $user->hasCompanyAccess($company->id)) {
-            return response()->json(['message' => 'You do not have access to this company.'], 403);
+            return response()->json(['message' => __('You do not have access to this company.')], 403);
         }
 
         $validated = $request->validate($this->rules($company));
@@ -249,7 +249,7 @@ class CompanyController extends Controller
         }
 
         return response()->json([
-            'message' => 'Company updated successfully',
+            'message' => __('Company updated successfully'),
             'data' => $this->hideGatewaySecrets($company->fresh()),
         ]);
     }
@@ -264,7 +264,7 @@ class CompanyController extends Controller
         // could never let through.
         $user = Auth::user();
         if (! $user?->isSuperadmin()) {
-            return response()->json(['message' => 'Only the platform owner can delete a business.'], 403);
+            return response()->json(['message' => __('Only the platform owner can delete a business.')], 403);
         }
 
         // You cannot raze the building you're standing in: the delete
@@ -272,7 +272,7 @@ class CompanyController extends Controller
         // session company must still exist afterwards.
         if ((int) session('current_company_id') === (int) $company->id) {
             return response()->json([
-                'message' => 'Switch to another company before deleting this one.',
+                'message' => __('Switch to another company before deleting this one.'),
             ], 422);
         }
 
@@ -296,7 +296,7 @@ class CompanyController extends Controller
         }
 
         return response()->json([
-            'message' => 'Company deleted successfully',
+            'message' => __('Company deleted successfully'),
         ]);
     }
 
@@ -306,7 +306,7 @@ class CompanyController extends Controller
         $company = Company::find($id);
 
         if (!$company) {
-            return response()->json(['message' => 'Company not found'], 404);
+            return response()->json(['message' => __('Company not found')], 404);
         }
 
         // Company switching is admin-only — the sidebar, filter selects,
@@ -314,14 +314,14 @@ class CompanyController extends Controller
         // the same rule (a member could previously hop between their own
         // companies by raw API despite the read-only UI).
         if (!$user->isSuperadmin() && !$user->isAdmin()) {
-            return response()->json(['message' => 'Only admins can switch companies.'], 403);
+            return response()->json(['message' => __('Only admins can switch companies.')], 403);
         }
 
         // Superadmins switch anywhere; admins may switch only among their
         // own memberships — a company admin with two businesses can hop
         // between them, a tenant admin can never leave their tenant.
         if (!$user->isSuperadmin() && !$user->accessibleCompanies()->contains('id', $company->id)) {
-            return response()->json(['message' => 'You do not have access to this company.'], 403);
+            return response()->json(['message' => __('You do not have access to this company.')], 403);
         }
 
         // Store the model id, not the raw route param — the param is a
@@ -336,7 +336,7 @@ class CompanyController extends Controller
         $this->logAudit('updated', $company, null, null, null, "Switched to company \"{$company->name}\"");
 
         return response()->json([
-            'message' => 'Switched to ' . $company->name,
+            'message' => __('Switched to ') . $company->name,
             'data' => $company,
         ]);
     }

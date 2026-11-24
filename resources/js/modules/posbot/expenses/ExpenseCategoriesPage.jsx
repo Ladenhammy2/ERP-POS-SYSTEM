@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import {
-    useToast, DataTable, Button, Modal, FormLabel, DeleteConfirmation,
+    useToast, useT, DataTable, Button, Modal, FormLabel, DeleteConfirmation,
     AsyncSelect, BRANCH_FILTER, useServerTable,
 } from '../../../components/shared';
 import {
@@ -17,6 +17,7 @@ export default function ExpenseCategoriesPage({ onBack, embedded = false, permis
     const [saving, setSaving] = useState(false);
     const [itemToDelete, setItemToDelete] = useState(null);
     const toast = useToast();
+    const t = useT();
 
     const canCreate = permissions.includes('expense.manage_categories');
     const canEdit = permissions.includes('expense.manage_categories');
@@ -47,7 +48,7 @@ export default function ExpenseCategoriesPage({ onBack, embedded = false, permis
 
     const handleSave = async () => {
         if (!form.name) {
-            toast.error('Category name is required');
+            toast.error(t('Category name is required'));
             return;
         }
         setSaving(true);
@@ -61,15 +62,15 @@ export default function ExpenseCategoriesPage({ onBack, embedded = false, permis
             };
             if (editing) {
                 await axios.put(`api/expense-categories/${editing.id}`, payload);
-                toast.success('Category updated');
+                toast.success(t('Category updated'));
             } else {
                 await axios.post('api/expense-categories', payload);
-                toast.success('Category created');
+                toast.success(t('Category created'));
             }
             setShowModal(false);
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save category');
+            toast.error(err.response?.data?.message || t('Failed to save category'));
         } finally {
             setSaving(false);
         }
@@ -79,11 +80,11 @@ export default function ExpenseCategoriesPage({ onBack, embedded = false, permis
         if (!itemToDelete) return;
         try {
             await axios.delete(`api/expense-categories/${itemToDelete.id}`);
-            toast.success('Category deleted');
+            toast.success(t('Category deleted'));
             setItemToDelete(null);
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete category');
+            toast.error(err.response?.data?.message || t('Failed to delete category'));
             setItemToDelete(null);
         }
     };
@@ -91,25 +92,25 @@ export default function ExpenseCategoriesPage({ onBack, embedded = false, permis
     const columns = [
         {
             key: 'name',
-            label: 'Category Name',
+            label: t('Category Name'),
             sortable: true,
             render: (row) => <span className="font-medium text-slate-700 dark:text-slate-200">{row.name}</span>,
         },
         {
             key: 'code',
-            label: 'Code',
+            label: t('Code'),
             sortable: true,
             render: (row) => <span className="text-slate-500">{row.code || '—'}</span>,
         },
         {
             key: 'parent',
-            label: 'Parent',
+            label: t('Parent'),
             sortable: true,
             render: (row) => <span className="text-slate-500">{row.parent?.name || '—'}</span>,
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => (
                 <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${
@@ -117,15 +118,15 @@ export default function ExpenseCategoriesPage({ onBack, embedded = false, permis
                         ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
                         : 'bg-slate-100 text-slate-600 dark:bg-slate-700/30 dark:text-slate-400'
                 }`}>
-                    {row.status === 'active' ? 'Active' : 'Inactive'}
+                    {row.status === 'active' ? t('Active') : t('Inactive')}
                 </span>
             ),
         },
     ];
 
     const rowActions = [
-        { label: 'Edit', icon: Pencil, show: () => canEdit, onClick: (row) => handleOpenEdit(row) },
-        { label: 'Delete', icon: Trash2, show: () => canDelete, onClick: (row) => setItemToDelete(row) },
+        { label: t('Edit'), icon: Pencil, show: () => canEdit, onClick: (row) => handleOpenEdit(row) },
+        { label: t('Delete'), icon: Trash2, show: () => canDelete, onClick: (row) => setItemToDelete(row) },
     ];
 
     return (
@@ -141,12 +142,12 @@ export default function ExpenseCategoriesPage({ onBack, embedded = false, permis
                         </button>
                         <h2 className="text-lg font-semibold text-slate-800 dark:text-white flex items-center gap-2">
                             <Tag className="w-5 h-5 text-indigo-500" />
-                            Expense Categories
+                            {t('Expense Categories')}
                         </h2>
                     </div>
                     {canCreate && (
                         <Button variant="primary" size="sm" onClick={handleOpenCreate} icon={Plus}>
-                            New Category
+                            {t('New Category')}
                         </Button>
                     )}
                 </div>
@@ -154,7 +155,7 @@ export default function ExpenseCategoriesPage({ onBack, embedded = false, permis
             {embedded && canCreate && (
                 <div className="flex justify-end">
                     <Button variant="primary" size="sm" onClick={handleOpenCreate} icon={Plus}>
-                        New Category
+                        {t('New Category')}
                     </Button>
                 </div>
             )}
@@ -163,14 +164,14 @@ export default function ExpenseCategoriesPage({ onBack, embedded = false, permis
                 {...table.tableProps}
                 columns={columns}
                 rowActions={rowActions}
-                searchPlaceholder="Search categories..."
+                searchPlaceholder={t('Search categories...')}
                 exportFilename="expense-categories"
                 permissions={permissions}
                 filters={[
                     BRANCH_FILTER,
                     {
                         key: 'parent_id',
-                        label: 'Parent',
+                        label: t('Parent'),
                         asyncOptions: {
                             endpoint: 'api/expense-categories/search',
                             resolveEndpoint: (id) => `api/expense-categories/${id}/lookup`,
@@ -181,10 +182,10 @@ export default function ExpenseCategoriesPage({ onBack, embedded = false, permis
                     },
                     {
                         key: 'status',
-                        label: 'Status',
+                        label: t('Status'),
                         options: [
-                            { value: 'active', label: 'Active' },
-                            { value: 'inactive', label: 'Inactive' },
+                            { value: 'active', label: t('Active') },
+                            { value: 'inactive', label: t('Inactive') },
                         ],
                     },
                 ]}
@@ -194,31 +195,31 @@ export default function ExpenseCategoriesPage({ onBack, embedded = false, permis
             <Modal
                 isOpen={showModal}
                 onClose={() => setShowModal(false)}
-                title={editing ? 'Edit Category' : 'New Category'}
+                title={editing ? t('Edit Category') : t('New Category')}
                 size="md"
             >
                 <div className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <FormLabel required>Category Name</FormLabel>
+                            <FormLabel required>{t('Category Name')}</FormLabel>
                             <input
                                 className={inputCls}
                                 value={form.name}
                                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                                placeholder="e.g. Electricity"
+                                placeholder={t('e.g. Electricity')}
                             />
                         </div>
                         <div>
-                            <FormLabel>Code</FormLabel>
+                            <FormLabel>{t('Code')}</FormLabel>
                             <input
                                 className={inputCls}
                                 value={form.code}
                                 onChange={(e) => setForm({ ...form, code: e.target.value })}
-                                placeholder="e.g. ELEC"
+                                placeholder={t('e.g. ELEC')}
                             />
                         </div>
                         <div>
-                            <FormLabel>Parent Category</FormLabel>
+                            <FormLabel>{t('Parent Category')}</FormLabel>
                             <AsyncSelect
                                 endpoint="api/expense-categories/search"
                                 resolveEndpoint={(id) => `api/expense-categories/${id}/lookup`}
@@ -228,37 +229,37 @@ export default function ExpenseCategoriesPage({ onBack, embedded = false, permis
                                 itemLabel={(cat) => cat.name || `#${cat.id}`}
                                 itemSublabel={(cat) => cat.code || null}
                                 searchParams={editing ? { exclude_id: editing.id } : {}}
-                                placeholder="— None —"
+                                placeholder={t('— None —')}
                             />
                         </div>
                         <div>
-                            <FormLabel>Status</FormLabel>
+                            <FormLabel>{t('Status')}</FormLabel>
                             <select
                                 className={inputCls}
                                 value={form.status}
                                 onChange={(e) => setForm({ ...form, status: e.target.value })}
                             >
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
+                                <option value="active">{t('Active')}</option>
+                                <option value="inactive">{t('Inactive')}</option>
                             </select>
                         </div>
                         <div className="md:col-span-2">
-                            <FormLabel>Description</FormLabel>
+                            <FormLabel>{t('Description')}</FormLabel>
                             <textarea
                                 className={inputCls}
                                 rows={2}
                                 value={form.description}
                                 onChange={(e) => setForm({ ...form, description: e.target.value })}
-                                placeholder="Optional description..."
+                                placeholder={t('Optional description...')}
                             />
                         </div>
                     </div>
                     <div className="flex justify-end gap-2">
                         <Button variant="danger_outline" size="sm" onClick={() => setShowModal(false)}>
-                            Cancel
+                            {t('Cancel')}
                         </Button>
                         <Button variant="primary" size="sm" onClick={handleSave} disabled={saving}>
-                            {saving ? 'Saving...' : editing ? 'Update Category' : 'Create Category'}
+                            {saving ? t('Saving...') : editing ? t('Update Category') : t('Create Category')}
                         </Button>
                     </div>
                 </div>
@@ -266,8 +267,8 @@ export default function ExpenseCategoriesPage({ onBack, embedded = false, permis
 
             <DeleteConfirmation
                 isOpen={!!itemToDelete}
-                title="Delete Category"
-                message={`Are you sure you want to delete "${itemToDelete?.name}"?`}
+                title={t('Delete Category')}
+                message={t('Are you sure you want to delete "{name}"?', { name: itemToDelete?.name })}
                 onConfirm={handleDelete}
                 onCancel={() => setItemToDelete(null)}
             />

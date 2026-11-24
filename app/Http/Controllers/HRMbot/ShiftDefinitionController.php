@@ -58,13 +58,13 @@ class ShiftDefinitionController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'name', 'label' => 'Name', 'value' => fn($row) => $row->name],
-            ['name' => 'start_time', 'label' => 'Start', 'value' => fn($row) => $row->start_time],
+            ['name' => 'name', 'label' => __('Name'), 'value' => fn($row) => $row->name],
+            ['name' => 'start_time', 'label' => __('Start'), 'value' => fn($row) => $row->start_time],
             ['name' => 'end_time', 'label' => 'End', 'value' => fn($row) => $row->end_time],
-            ['name' => 'crosses_midnight', 'label' => 'Overnight', 'value' => fn($row) => $row->crosses_midnight ? 'Yes' : 'No'],
-            ['name' => 'grace_minutes', 'label' => 'Grace Minutes', 'value' => fn($row) => $row->grace_minutes],
-            ['name' => 'break_duration_minutes', 'label' => 'Break Minutes', 'value' => fn($row) => $row->break_duration_minutes],
-            ['name' => 'is_active', 'label' => 'Status', 'value' => fn($row) => $row->is_active ? 'Active' : 'Inactive'],
+            ['name' => 'crosses_midnight', 'label' => __('Overnight'), 'value' => fn($row) => $row->crosses_midnight ? 'Yes' : 'No'],
+            ['name' => 'grace_minutes', 'label' => __('Grace Minutes'), 'value' => fn($row) => $row->grace_minutes],
+            ['name' => 'break_duration_minutes', 'label' => __('Break Minutes'), 'value' => fn($row) => $row->break_duration_minutes],
+            ['name' => 'is_active', 'label' => __('Status'), 'value' => fn($row) => $row->is_active ? 'Active' : 'Inactive'],
         ];
     }
 
@@ -108,7 +108,7 @@ class ShiftDefinitionController extends Controller
         $this->logAudit('created', $shift, null, $shift->getAttributes());
 
         return response()->json([
-            'message' => 'Shift definition created successfully',
+            'message' => __('Shift definition created successfully'),
             'data' => $shift,
         ], 201);
     }
@@ -141,7 +141,7 @@ class ShiftDefinitionController extends Controller
         $this->logAudit('updated', $shiftDefinition, $oldValues, $shiftDefinition->fresh()->getAttributes());
 
         return response()->json([
-            'message' => 'Shift definition updated successfully',
+            'message' => __('Shift definition updated successfully'),
             'data' => $shiftDefinition->fresh(),
         ]);
     }
@@ -157,7 +157,7 @@ class ShiftDefinitionController extends Controller
 
         $this->logAudit('deleted', null, $oldValues, null, $shiftName);
 
-        return response()->json(['message' => 'Shift definition deleted successfully']);
+        return response()->json(['message' => __('Shift definition deleted successfully')]);
     }
 
     private function logAudit(string $action, ?ShiftDefinition $shift, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null): void

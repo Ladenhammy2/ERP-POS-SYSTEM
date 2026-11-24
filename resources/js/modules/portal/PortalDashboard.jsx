@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { KpiCard, Button, useCurrencyFormatter } from '../../components/shared';
+import { KpiCard, Button, useCurrencyFormatter, useT } from '../../components/shared';
 import { CalendarX, Receipt, Clock, Gift, ArrowRight } from 'lucide-react';
 
 export default function PortalDashboard({ user, onNavigate }) {
+    const t = useT();
     const [profile, setProfile] = useState(null);
     const [payslips, setPayslips] = useState([]);
     const [leaveBalances, setLeaveBalances] = useState([]);
@@ -66,43 +67,43 @@ export default function PortalDashboard({ user, onNavigate }) {
     };
 
     const quickLinks = [
-        { label: 'My Profile', icon: '👤', key: 'portal_profile' },
-        { label: 'My Payslips', icon: '📄', key: 'portal_payslips' },
-        { label: 'My Leave', icon: '🏖️', key: 'portal_leave' },
-        { label: 'My Allowances & Deductions', icon: '💰', key: 'portal_allowances' },
+        { label: t('My Profile'), icon: '👤', key: 'portal_profile' },
+        { label: t('My Payslips'), icon: '📄', key: 'portal_payslips' },
+        { label: t('My Leave'), icon: '🏖️', key: 'portal_leave' },
+        { label: t('My Allowances & Deductions'), icon: '💰', key: 'portal_allowances' },
     ];
 
     return (
         <div className="space-y-6">
             <div>
                 <h2 className="text-xl font-bold text-gray-800 dark:text-white">
-                    Welcome, {profile ? `${profile.first_name} ${profile.last_name}` : user.name}!
+                    {t('Welcome, {name}!', { name: profile ? `${profile.first_name} ${profile.last_name}` : user.name })}
                 </h2>
-                <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Here's your employee overview.</p>
+                <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Here\'s your employee overview.')}</p>
             </div>
 
             {/* KPI Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <KpiCard
-                    title="Leave Remaining"
-                    value={`${totalLeaveRemaining.toFixed(1)} days`}
+                    title={t('Leave Remaining')}
+                    value={t('{n} days', { n: totalLeaveRemaining.toFixed(1) })}
                     icon={CalendarX}
                     color="indigo"
                 />
                 <KpiCard
-                    title="Pending Leave Requests"
+                    title={t('Pending Leave Requests')}
                     value={pendingRequests}
                     icon={Clock}
                     color="amber"
                 />
                 <KpiCard
-                    title="Latest Net Pay"
+                    title={t('Latest Net Pay')}
                     value={latestPayslip ? renderMoneyValue(latestPayslip.net_pay, latestPayslip.currency_code, latestPayslip.net_pay_2, latestPayslip.currency_code_2) : '-'}
                     icon={Receipt}
                     color="green"
                 />
                 <KpiCard
-                    title="Allowances / Deductions"
+                    title={t('Allowances / Deductions')}
                     value={`${totalAllowances} / ${totalDeductions}`}
                     icon={Gift}
                     color="purple"
@@ -111,7 +112,7 @@ export default function PortalDashboard({ user, onNavigate }) {
 
             {/* Quick Links */}
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Quick Access</h3>
+                <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Quick Access')}</h3>
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                     {quickLinks.map((link) => (
                         <Button
@@ -132,19 +133,19 @@ export default function PortalDashboard({ user, onNavigate }) {
 
             {/* Recent Payslips */}
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Recent Payslips</h3>
+                <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Recent Payslips')}</h3>
                 {payslips.length === 0 ? (
-                    <p className="text-sm text-gray-400 dark:text-slate-500">No payslips available.</p>
+                    <p className="text-sm text-gray-400 dark:text-slate-500">{t('No payslips available.')}</p>
                 ) : (
                     <div className="space-y-2">
                         {payslips.slice(0, 5).map((p) => (
                             <div key={p.id} className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-slate-800/50">
                                 <div>
                                     <p className="text-sm font-medium text-gray-700 dark:text-slate-300">
-                                        {p.payroll_period?.name || 'N/A'}
+                                        {p.payroll_period?.name || t('N/A')}
                                     </p>
                                     <p className="text-xs text-gray-500 dark:text-slate-400">
-                                        Pay Date: {p.pay_date || '-'}
+                                        {t('Pay Date: {date}', { date: p.pay_date || '—' })}
                                     </p>
                                 </div>
                                 <div className="text-right">
@@ -152,7 +153,7 @@ export default function PortalDashboard({ user, onNavigate }) {
                                         {renderMoneyValue(p.net_pay, p.currency_code, p.net_pay_2, p.currency_code_2)}
                                     </div>
                                     <span className={`text-xs ${p.status === 'paid' ? 'text-green-600' : 'text-amber-600'}`}>
-                                        {p.status}
+                                        {t(p.status)}
                                     </span>
                                 </div>
                             </div>

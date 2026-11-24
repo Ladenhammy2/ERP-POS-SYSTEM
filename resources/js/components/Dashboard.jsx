@@ -1,6 +1,6 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import axios from 'axios';
-import { Layout, KpiCard, Button, LeaveCalendar, LineChart, DateRangePicker, useCurrencyFormatter, useCompanySettings, DataTable, WorldClock } from './shared';
+import { Layout, KpiCard, Button, LeaveCalendar, LineChart, DateRangePicker, useCurrencyFormatter, useCompanySettings, DataTable, WorldClock, useT } from './shared';
 import { modulePages } from '../moduleRegistry';
 import { useEnabledModules } from '../navigation/enabledModules';
 import { isHrmKey } from '../navigation/adminNavigation';
@@ -151,9 +151,10 @@ const DocumentationPage = namedLazy(() => import('../modules/admin/Documentation
 const SystemUpdatesPage = namedLazy(() => import('../modules/admin/SystemUpdatesPage'), 'default');
 
 function PageLoader() {
+    const t = useT();
     return (
         <div className="flex items-center justify-center py-24">
-            <div className="text-gray-400 text-sm">Loading...</div>
+            <div className="text-gray-400 text-sm">{t('Loading...')}</div>
         </div>
     );
 }
@@ -163,14 +164,18 @@ const navKeyFromUrl = () => {
     return segment || window.location.hash.replace('#', '');
 };
 
-const ModuleUnavailable = () => (
-    <div className="flex flex-col items-center justify-center py-24 text-center">
-        <Package className="h-10 w-10 text-slate-300 dark:text-slate-600 mb-3" />
-        <p className="text-sm text-slate-500 dark:text-slate-400">This module isn't installed or enabled.</p>
-    </div>
-);
+const ModuleUnavailable = () => {
+    const t = useT();
+    return (
+        <div className="flex flex-col items-center justify-center py-24 text-center">
+            <Package className="h-10 w-10 text-slate-300 dark:text-slate-600 mb-3" />
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t("This module isn't installed or enabled.")}</p>
+        </div>
+    );
+};
 
 export default function Dashboard({ user, onLogout }) {
+    const t = useT();
     const [activeKey, setActiveKey] = useState(() => {
         return navKeyFromUrl() || 'home';
     });
@@ -1815,7 +1820,7 @@ export default function Dashboard({ user, onLogout }) {
                     fetchUrl="api/leave-requests"
                     meetingFetchUrl="api/meetings"
                     showEmployee={true}
-                    title="Leave & Meeting Calendar"
+                    title={t('Leave & Meeting Calendar')}
                     subtitle="View all employee leave days and scheduled meetings on the calendar."
                 />
             );
@@ -1982,8 +1987,8 @@ export default function Dashboard({ user, onLogout }) {
         return (
             <div className="space-y-6">
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Welcome back, {user.name}!</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Here's your system overview.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Welcome back, {name}!', { name: user.name })}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t("Here's your system overview.")}</p>
                 </div>
 
                 <div className="flex items-center justify-between mb-4">
@@ -1997,55 +2002,55 @@ export default function Dashboard({ user, onLogout }) {
 
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                     <KpiCard
-                        title="Total Employees"
+                        title={t('Total Employees')}
                         value={dashboardStats?.total_employees ?? '—'}
                         icon={Users}
                         color="indigo"
                     />
                     <KpiCard
-                        title="Active Employees"
+                        title={t('Active Employees')}
                         value={dashboardStats?.active_employees ?? '—'}
                         icon={UserCheck}
                         color="green"
                     />
                     <KpiCard
-                        title="Total Departments"
+                        title={t('Total Departments')}
                         value={dashboardStats?.total_departments ?? '—'}
                         icon={Building2}
                         color="amber"
                     />
                     <KpiCard
-                        title="Active Departments"
+                        title={t('Active Departments')}
                         value={dashboardStats?.active_departments ?? '—'}
                         icon={Building2}
                         color="purple"
                     />
                     <KpiCard
-                        title="Payslips Paid"
+                        title={t('Payslips Paid')}
                         value={dashboardStats?.payslips_paid ?? '—'}
                         icon={Receipt}
                         color="green"
                     />
                     <KpiCard
-                        title="Total Payroll (Month)"
+                        title={t('Total Payroll (Month)')}
                         value={renderMoneyValue(dashboardStats?.total_payroll, dashboardStats?.currency_code, dashboardStats?.total_payroll_2, dashboardStats?.currency_code_2)}
                         icon={Wallet}
                         color="indigo"
                     />
                     <KpiCard
-                        title="Total Allowances"
+                        title={t('Total Allowances')}
                         value={renderMoneyValue(dashboardStats?.total_allowances, dashboardStats?.currency_code, dashboardStats?.total_allowances_2, dashboardStats?.currency_code_2)}
                         icon={Gift}
                         color="amber"
                     />
                     <KpiCard
-                        title="Total Deductions"
+                        title={t('Total Deductions')}
                         value={renderMoneyValue(dashboardStats?.total_deductions, dashboardStats?.currency_code, dashboardStats?.total_deductions_2, dashboardStats?.currency_code_2)}
                         icon={MinusCircle}
                         color="purple"
                     />
                     <KpiCard
-                        title="Net Payroll"
+                        title={t('Net Payroll')}
                         value={renderMoneyValue(dashboardStats?.net_payroll, dashboardStats?.currency_code, dashboardStats?.net_payroll_2, dashboardStats?.currency_code_2)}
                         icon={DollarSign}
                         color="green"
@@ -2053,58 +2058,58 @@ export default function Dashboard({ user, onLogout }) {
                 </div>
 
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Payroll Overview ({new Date().getFullYear()})</h3>
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Payroll Overview')} ({t(String(new Date().getFullYear()))})</h3>
                     <LineChart data={payrollChart} height={300} />
                 </div>
 
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Allowances & Deductions Trends ({new Date().getFullYear()})</h3>
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Allowances & Deductions Trends')} ({t(String(new Date().getFullYear()))})</h3>
                     <LineChart data={trendsChart} height={300} />
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                        <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Recent Payroll Runs</h3>
+                        <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Recent Payroll Runs')}</h3>
                         <DataTable
                             columns={[
-                                { key: 'payslip_number', label: 'Payslip #', sortable: true, render: (row) => <span className="font-mono text-xs">{row.payslip_number}</span> },
-                                { key: 'employee_name', label: 'Employee', sortable: true },
-                                { key: 'period_name', label: 'Period', sortable: true },
-                                { key: 'pay_date', label: 'Pay Date', sortable: true, render: (row) => row.pay_date || '—' },
-                                { key: 'net_pay', label: 'Net Pay', sortable: true, render: (row) => renderMoneyValue(row.net_pay, row.currency_code, row.net_pay_2, row.currency_code_2) },
-                                { key: 'status', label: 'Status', sortable: true, render: (row) => (
+                                { key: 'payslip_number', label: t('Payslip #'), sortable: true, render: (row) => <span className="font-mono text-xs">{row.payslip_number}</span> },
+                                { key: 'employee_name', label: t('Employee'), sortable: true },
+                                { key: 'period_name', label: t('Period'), sortable: true },
+                                { key: 'pay_date', label: t('Pay Date'), sortable: true, render: (row) => row.pay_date || '—' },
+                                { key: 'net_pay', label: t('Net Pay'), sortable: true, render: (row) => renderMoneyValue(row.net_pay, row.currency_code, row.net_pay_2, row.currency_code_2) },
+                                { key: 'status', label: t('Status'), sortable: true, render: (row) => (
                                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
                                         row.status === 'paid'
                                             ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
                                             : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
                                     }`}>
-                                        {row.status}
+                                        {t(row.status)}
                                     </span>
                                 ) },
                             ]}
                             data={dashboardStats?.recent_payrolls || []}
                             searchable={false}
                             exportable={false}
-                            emptyMessage="No recent payroll runs."
+                            emptyMessage={t('No recent payroll runs.')}
                         />
                     </div>
 
                     <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                        <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Leave Summary</h3>
+                        <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Leave Summary')}</h3>
                         <DataTable
                             columns={[
-                                { key: 'label', label: 'Status', sortable: true, render: (row) => (
+                                { key: 'label', label: t('Status'), sortable: true, render: (row) => (
                                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${row.badgeClass}`}>
-                                        {row.label}
+                                        {t(row.label)}
                                     </span>
                                 ) },
-                                { key: 'count', label: 'Requests', sortable: true, render: (row) => dashboardStats?.leave_summary?.[row.key]?.count ?? 0 },
-                                { key: 'days', label: 'Total Days', sortable: true, render: (row) => dashboardStats?.leave_summary?.[row.key]?.days ?? 0 },
+                                { key: 'count', label: t('Requests'), sortable: true, render: (row) => dashboardStats?.leave_summary?.[row.key]?.count ?? 0 },
+                                { key: 'days', label: t('Total Days'), sortable: true, render: (row) => dashboardStats?.leave_summary?.[row.key]?.days ?? 0 },
                             ]}
                             data={[
-                                { label: 'Pending', key: 'pending', badgeClass: 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400' },
-                                { label: 'Approved', key: 'approved', badgeClass: 'bg-green-50 text-green-600 dark:bg-green-500/10 dark:text-green-400' },
-                                { label: 'Rejected', key: 'rejected', badgeClass: 'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400' },
+                                { label: t('Pending'), key: 'pending', badgeClass: 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400' },
+                                { label: t('Approved'), key: 'approved', badgeClass: 'bg-green-50 text-green-600 dark:bg-green-500/10 dark:text-green-400' },
+                                { label: t('Rejected'), key: 'rejected', badgeClass: 'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400' },
                             ]}
                             searchable={false}
                             exportable={false}
@@ -2113,11 +2118,11 @@ export default function Dashboard({ user, onLogout }) {
                 </div>
 
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Quick Actions</h3>
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Quick Actions')}</h3>
                     <div className="flex flex-wrap gap-3">
-                        <Button variant="primary" icon={CreditCard}>New Transaction</Button>
-                        <Button variant="secondary" icon={Users}>Add User</Button>
-                        <Button variant="outline" icon={TrendingUp}>View Reports</Button>
+                        <Button variant="primary" icon={CreditCard}>{t('New Transaction')}</Button>
+                        <Button variant="secondary" icon={Users}>{t('Add User')}</Button>
+                        <Button variant="outline" icon={TrendingUp}>{t('View Reports')}</Button>
                     </div>
                 </div>
             </div>
@@ -2130,7 +2135,7 @@ export default function Dashboard({ user, onLogout }) {
             onNavigate={setActiveKey}
             onLogout={onLogout}
             user={user}
-            title={pageTitle}
+            title={t(pageTitle)}
             companies={companies}
             currentCompanyId={currentCompanyId}
             onSwitchCompany={handleSwitchCompany}

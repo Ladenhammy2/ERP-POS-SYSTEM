@@ -49,7 +49,7 @@ class PromoCodeController extends Controller
 
         if (! empty($validated['is_bulk'])) {
             $created = $this->promotionService->generatePromoCodes((int) $validated['promotion_id'], $validated);
-            return response()->json(['message' => "Generated " . count($created) . " promo codes", 'count' => count($created)], 201);
+            return response()->json(['message' => __('Generated :count promo codes', ['count' => count($created)]), 'count' => count($created)], 201);
         }
 
         $promoCode = LpPromoCode::create([
@@ -63,7 +63,7 @@ class PromoCodeController extends Controller
             'is_active' => true,
         ]);
 
-        return response()->json(['message' => 'Promo code created successfully', 'data' => $promoCode], 201);
+        return response()->json(['message' => __('Promo code created successfully'), 'data' => $promoCode], 201);
     }
 
     public function update(Request $request, LpPromoCode $promoCode): JsonResponse
@@ -75,13 +75,13 @@ class PromoCodeController extends Controller
         ]);
 
         $promoCode->update($validated);
-        return response()->json(['message' => 'Promo code updated successfully', 'data' => $promoCode]);
+        return response()->json(['message' => __('Promo code updated successfully'), 'data' => $promoCode]);
     }
 
     public function destroy(LpPromoCode $promoCode): JsonResponse
     {
         $promoCode->delete();
-        return response()->json(['message' => 'Promo code deleted successfully']);
+        return response()->json(['message' => __('Promo code deleted successfully')]);
     }
 
     public function export(Request $request): StreamedResponse

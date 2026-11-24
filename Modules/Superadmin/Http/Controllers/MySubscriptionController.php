@@ -67,7 +67,7 @@ class MySubscriptionController extends Controller
     public function checkout(Request $request): JsonResponse
     {
         if (! SaSetting::enabled('enable_offline_payment')) {
-            return response()->json(['message' => 'Offline payments are currently disabled.'], 422);
+            return response()->json(['message' => __('Offline payments are currently disabled.')], 422);
         }
 
         $validated = $request->validate([
@@ -94,7 +94,7 @@ class MySubscriptionController extends Controller
             // holds the last use (the tx releases it before consuming).
             $coupon = SaCoupon::where('code', $validated['coupon'])->first();
             if (! $coupon) {
-                return response()->json(['message' => 'Coupon is invalid or expired.'], 422);
+                return response()->json(['message' => __('Coupon is invalid or expired.')], 422);
             }
             $discount = $coupon->discountFor($gross);
         }
@@ -127,8 +127,8 @@ class MySubscriptionController extends Controller
                 $alreadyRedeemed = SaCouponRedemption::where('coupon_id', $coupon->id)
                     ->where('company_id', $company->id)->exists();
                 abort(422, $alreadyRedeemed
-                    ? 'You have already redeemed this coupon.'
-                    : 'Coupon is invalid or expired.');
+                    ? __('You have already redeemed this coupon.')
+                    : __('Coupon is invalid or expired.'));
             }
 
             $payment = SaPayment::create([
@@ -148,7 +148,7 @@ class MySubscriptionController extends Controller
         $this->alertSuperadmins($company, $package, $payment);
 
         return response()->json([
-            'message' => 'Payment submitted — your subscription will activate once an administrator verifies it.',
+            'message' => __('Payment submitted — your subscription will activate once an administrator verifies it.'),
             'data' => ['subscription' => $subscription->load('package'), 'payment' => $payment],
         ], 201);
     }
@@ -158,10 +158,10 @@ class MySubscriptionController extends Controller
     {
         $companyId = (int) session('current_company_id');
         if ($payment->company_id !== $companyId) {
-            return response()->json(['message' => 'Not found.'], 404);
+            return response()->json(['message' => __('Not found.')], 404);
         }
         if ($payment->status !== SaPayment::STATUS_PENDING) {
-            return response()->json(['message' => 'Payment already reviewed.'], 422);
+            return response()->json(['message' => __('Payment already reviewed.')], 422);
         }
 
         $request->validate([
@@ -189,7 +189,7 @@ class MySubscriptionController extends Controller
             $this->alertSuperadmins($payment->company, $payment->subscription?->package, $payment);
         }
 
-        return response()->json(['message' => 'Payment proof uploaded — awaiting review.', 'data' => $payment]);
+        return response()->json(['message' => __('Payment proof uploaded — awaiting review.'), 'data' => $payment]);
     }
 
     /** Stream the payment proof — owning tenant or superadmin only. */

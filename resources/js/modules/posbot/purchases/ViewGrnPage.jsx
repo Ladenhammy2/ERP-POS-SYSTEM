@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import {
     useToast, FormContainer, FormSection,
-    useCurrencyFormatter, useCompanySettings, useDateFormatter, useLiveRefresh,
+    useCurrencyFormatter, useCompanySettings, useDateFormatter, useLiveRefresh, useT,
 } from '../../../components/shared';
 import {
     Hash, Calendar, Truck, FileText, Package, Calculator, Printer, CreditCard, Barcode,
@@ -14,6 +14,7 @@ export default function ViewGrnPage({ grnId, onCancel, permissions = [] }) {
     const [grn, setGrn] = useState(null);
     const [loading, setLoading] = useState(true);
     const toast = useToast();
+    const t = useT();
     const { formatCurrency, formatAmount } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
     const { formatDate } = useDateFormatter();
@@ -31,7 +32,7 @@ export default function ViewGrnPage({ grnId, onCancel, permissions = [] }) {
         if (!silent) setLoading(true);
         axios.get(`api/grns/${grnId}`)
             .then((res) => setGrn(res.data.data))
-            .catch(() => { if (!silent) toast.error('Failed to load GRN'); })
+            .catch(() => { if (!silent) toast.error(t('Failed to load GRN')); })
             .finally(() => { if (!silent) setLoading(false); });
     }, [grnId, toast]);
 
@@ -41,7 +42,7 @@ export default function ViewGrnPage({ grnId, onCancel, permissions = [] }) {
     if (loading) {
         return (
             <div className="flex items-center justify-center py-20">
-                <div className="text-slate-400 text-sm">Loading goods received note...</div>
+                <div className="text-slate-400 text-sm">{t('Loading goods received note...')}</div>
             </div>
         );
     }
@@ -49,72 +50,72 @@ export default function ViewGrnPage({ grnId, onCancel, permissions = [] }) {
     if (!grn) {
         return (
             <div className="flex items-center justify-center py-20">
-                <div className="text-slate-400 text-sm">Goods received note not found.</div>
+                <div className="text-slate-400 text-sm">{t('Goods received note not found.')}</div>
             </div>
         );
     }
 
     return (
         <FormContainer
-            title={`GRN — ${grn.grn_number}`}
-            description="View goods received note details and line items"
+            title={t('GRN — {no}', { no: grn.grn_number })}
+            description={t('View goods received note details and line items')}
             onBack={onCancel}
-            backLabel="Back to List"
+            backLabel={t('Back to List')}
         >
             {/* Header Info */}
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 mb-6">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Hash className="w-3 h-3" /> GRN Number
+                            <Hash className="w-3 h-3" /> {t('GRN Number')}
                         </label>
                         <div className="mt-1.5 text-sm font-medium text-indigo-600 dark:text-indigo-400">{grn.grn_number}</div>
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Truck className="w-3 h-3" /> Supplier
+                            <Truck className="w-3 h-3" /> {t('Supplier')}
                         </label>
                         <div className="mt-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">{grn.supplier?.name || '—'}</div>
                         <div className="text-xs text-slate-400">{grn.supplier?.code}</div>
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Hash className="w-3 h-3" /> PO Reference
+                            <Hash className="w-3 h-3" /> {t('PO Reference')}
                         </label>
                         <div className="mt-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">{grn.purchase_order?.po_number || '—'}</div>
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Calendar className="w-3 h-3" /> Received Date
+                            <Calendar className="w-3 h-3" /> {t('Received Date')}
                         </label>
                         <div className="mt-1.5 text-sm text-slate-700 dark:text-slate-200">{formatDate(grn.received_date)}</div>
                     </div>
                 </div>
                 <div className="mt-3 flex items-center gap-3 text-xs text-slate-400">
-                    <span>Invoice #: {grn.supplier_invoice_no || '—'}</span>
+                    <span>{t('Invoice #')}: {grn.supplier_invoice_no || '—'}</span>
                     <span>•</span>
-                    <span>Received by: {grn.receiver?.name || '—'}</span>
+                    <span>{t('Received by')}: {grn.receiver?.name || '—'}</span>
                 </div>
             </div>
 
             {/* Line Items Table */}
             <div className="mb-6">
-                <FormSection title="Received Items" icon={Package}>
+                <FormSection title={t('Received Items')} icon={Package}>
                     <div className="overflow-x-auto mt-2">
                         <table className="w-full text-sm border border-slate-200 dark:border-slate-700 rounded-lg">
                             <thead className="bg-slate-50 dark:bg-slate-800/50">
                                 <tr>
                                     <th className="px-3 py-2 text-left font-medium text-slate-500 w-8">#</th>
-                                    <th className="px-3 py-2 text-left font-medium text-slate-500">Product</th>
-                                    <th className="px-3 py-2 text-right font-medium text-slate-500">Qty Recd</th>
-                                    <th className="px-3 py-2 text-right font-medium text-slate-500">Gross Unit</th>
-                                    <th className="px-3 py-2 text-center font-medium text-slate-500">Disc Type</th>
-                                    <th className="px-3 py-2 text-right font-medium text-slate-500">Disc Val</th>
-                                    <th className="px-3 py-2 text-right font-medium text-slate-500">Disc ($)</th>
-                                    <th className="px-3 py-2 text-right font-medium text-slate-500">Net Unit</th>
-                                    <th className="px-3 py-2 text-center font-medium text-slate-500">Batch #</th>
-                                    <th className="px-3 py-2 text-center font-medium text-slate-500">MFG</th>
-                                    <th className="px-3 py-2 text-center font-medium text-slate-500">Expiry</th>
+                                    <th className="px-3 py-2 text-left font-medium text-slate-500">{t('Product')}</th>
+                                    <th className="px-3 py-2 text-right font-medium text-slate-500">{t('Qty Recd')}</th>
+                                    <th className="px-3 py-2 text-right font-medium text-slate-500">{t('Gross Unit')}</th>
+                                    <th className="px-3 py-2 text-center font-medium text-slate-500">{t('Disc Type')}</th>
+                                    <th className="px-3 py-2 text-right font-medium text-slate-500">{t('Disc Val')}</th>
+                                    <th className="px-3 py-2 text-right font-medium text-slate-500">{t('Disc ($)')}</th>
+                                    <th className="px-3 py-2 text-right font-medium text-slate-500">{t('Net Unit')}</th>
+                                    <th className="px-3 py-2 text-center font-medium text-slate-500">{t('Batch #')}</th>
+                                    <th className="px-3 py-2 text-center font-medium text-slate-500">{t('MFG')}</th>
+                                    <th className="px-3 py-2 text-center font-medium text-slate-500">{t('Expiry')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -129,7 +130,7 @@ export default function ViewGrnPage({ grnId, onCancel, permissions = [] }) {
                                         </td>
                                         <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-400">{formatAmount(item.quantity_received)}</td>
                                         <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-400">{formatCurrency(item.gross_unit_cost, currencyCode)}</td>
-                                        <td className="px-3 py-2 text-center text-xs text-slate-500 dark:text-slate-400">{item.discount_type}</td>
+                                        <td className="px-3 py-2 text-center text-xs text-slate-500 dark:text-slate-400">{t(item.discount_type)}</td>
                                         <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-400">{formatAmount(item.discount_value)}</td>
                                         <td className="px-3 py-2 text-right text-red-600 dark:text-red-400 text-xs">
                                             {Number(item.discount_amount) > 0 ? `-${formatCurrency(item.discount_amount, currencyCode)}` : '—'}
@@ -148,24 +149,24 @@ export default function ViewGrnPage({ grnId, onCancel, permissions = [] }) {
 
             {/* Summary & Notes */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-                <FormSection title="Notes" icon={FileText}>
+                <FormSection title={t('Notes')} icon={FileText}>
                     <div className="mt-2 text-sm text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 rounded-lg p-3 min-h-[80px]">
-                        {grn.notes || 'No notes provided.'}
+                        {grn.notes || t('No notes provided.')}
                     </div>
                 </FormSection>
 
-                <FormSection title="Financial Summary" icon={Calculator}>
+                <FormSection title={t('Financial Summary')} icon={Calculator}>
                     <div className="space-y-3 mt-2">
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Total Gross Amount</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Total Gross Amount')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(grn.total_gross_amount, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Total Discount</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Total Discount')}</span>
                             <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatCurrency(grn.total_discount_amount, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Net Value Added to Stock</span>
+                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{t('Net Value Added to Stock')}</span>
                             <span className="text-lg font-bold text-indigo-600 dark:text-indigo-400">{formatCurrency(grn.total_net_amount, currencyCode)}</span>
                         </div>
                     </div>
@@ -175,16 +176,16 @@ export default function ViewGrnPage({ grnId, onCancel, permissions = [] }) {
             {/* Linked Payments */}
             {grn.payments && grn.payments.length > 0 && (
                 <div className="mt-6">
-                    <FormSection title="Linked Payments" icon={CreditCard}>
+                    <FormSection title={t('Linked Payments')} icon={CreditCard}>
                         <div className="overflow-x-auto mt-2">
                             <table className="w-full text-sm border border-slate-200 dark:border-slate-700 rounded-lg">
                                 <thead className="bg-slate-50 dark:bg-slate-800/50">
                                     <tr>
-                                        <th className="px-3 py-2 text-left font-medium text-slate-500">Payment No</th>
-                                        <th className="px-3 py-2 text-left font-medium text-slate-500">Date</th>
-                                        <th className="px-3 py-2 text-left font-medium text-slate-500">Method</th>
-                                        <th className="px-3 py-2 text-left font-medium text-slate-500">Reference</th>
-                                        <th className="px-3 py-2 text-right font-medium text-slate-500">Amount</th>
+                                        <th className="px-3 py-2 text-left font-medium text-slate-500">{t('Payment No')}</th>
+                                        <th className="px-3 py-2 text-left font-medium text-slate-500">{t('Date')}</th>
+                                        <th className="px-3 py-2 text-left font-medium text-slate-500">{t('Method')}</th>
+                                        <th className="px-3 py-2 text-left font-medium text-slate-500">{t('Reference')}</th>
+                                        <th className="px-3 py-2 text-right font-medium text-slate-500">{t('Amount')}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -192,7 +193,7 @@ export default function ViewGrnPage({ grnId, onCancel, permissions = [] }) {
                                         <tr key={pay.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
                                             <td className="px-3 py-2 font-medium text-indigo-600 dark:text-indigo-400">{pay.payment_no}</td>
                                             <td className="px-3 py-2 text-slate-600 dark:text-slate-400">{formatDate(pay.payment_date)}</td>
-                                            <td className="px-3 py-2 text-slate-600 dark:text-slate-400">{pay.payment_method.replace('_', ' ')}</td>
+                                            <td className="px-3 py-2 text-slate-600 dark:text-slate-400">{t(pay.payment_method.replace(/_/g, ' '))}</td>
                                             <td className="px-3 py-2 text-slate-600 dark:text-slate-400">{pay.reference_no || '—'}</td>
                                             <td className="px-3 py-2 text-right font-medium text-green-600 dark:text-green-400">{formatCurrency(pay.amount, currencyCode)}</td>
                                         </tr>
@@ -215,7 +216,7 @@ export default function ViewGrnPage({ grnId, onCancel, permissions = [] }) {
                         className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700"
                     >
                         <Barcode className="w-4 h-4" />
-                        Print Labels
+                        {t('Print Labels')}
                     </button>
                 )}
                 {canPrintCompleted && (
@@ -224,7 +225,7 @@ export default function ViewGrnPage({ grnId, onCancel, permissions = [] }) {
                         className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700"
                     >
                         <Printer className="w-4 h-4" />
-                        Print
+                        {t('Print')}
                     </button>
                 )}
             </div>

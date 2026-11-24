@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
-import { KpiCard, LineChart, PieChart, useCurrencyFormatter } from '../../../../components/shared';
+import { KpiCard, LineChart, PieChart, useCurrencyFormatter, useT } from '../../../../components/shared';
 import { Gift, Users, DollarSign, Percent, Repeat, CheckCircle, Wallet, UserCheck, FileText } from 'lucide-react';
 
 export default function AllowanceAnalytics({ analytics, loading }) {
+    const t = useT();
     const { formatAmount } = useCurrencyFormatter();
 
     const stats = useMemo(() => {
@@ -43,37 +44,37 @@ export default function AllowanceAnalytics({ analytics, loading }) {
     }, [analytics]);
 
     if (loading && !analytics) {
-        return <div className="py-12 text-center text-sm text-gray-400 dark:text-slate-500">Loading analytics...</div>;
+        return <div className="py-12 text-center text-sm text-gray-400 dark:text-slate-500">{t('Loading analytics...')}</div>;
     }
 
     return (
         <div className="space-y-6">
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-                <KpiCard title="Total Types" value={stats.total} icon={Gift} color="indigo" />
-                <KpiCard title="Active" value={stats.active} icon={CheckCircle} color="green" />
-                <KpiCard title="Assignments" value={stats.totalAssignments} icon={Users} color="blue" />
-                <KpiCard title="Fixed" value={stats.fixed} icon={DollarSign} color="amber" />
-                <KpiCard title="Percentage" value={stats.percentage} icon={Percent} color="purple" />
-                <KpiCard title="Recurring" value={stats.recurring} icon={Repeat} color="red" />
+                <KpiCard title={t('Total Types')} value={stats.total} icon={Gift} color="indigo" />
+                <KpiCard title={t('Active')} value={stats.active} icon={CheckCircle} color="green" />
+                <KpiCard title={t('Assignments')} value={stats.totalAssignments} icon={Users} color="blue" />
+                <KpiCard title={t('Fixed')} value={stats.fixed} icon={DollarSign} color="amber" />
+                <KpiCard title={t('Percentage')} value={stats.percentage} icon={Percent} color="purple" />
+                <KpiCard title={t('Recurring')} value={stats.recurring} icon={Repeat} color="red" />
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                <KpiCard title="Total Amount Summary" value={formatAmount(stats.totalAmountSummary)} icon={Wallet} color="green" />
-                <KpiCard title="Employees with Allowances" value={stats.employeesWithAllowances} icon={UserCheck} color="blue" />
-                <KpiCard title="Total Allowance Records" value={stats.totalAssignments} icon={FileText} color="indigo" />
+                <KpiCard title={t('Total Amount Summary')} value={formatAmount(stats.totalAmountSummary)} icon={Wallet} color="green" />
+                <KpiCard title={t('Employees with Allowances')} value={stats.employeesWithAllowances} icon={UserCheck} color="blue" />
+                <KpiCard title={t('Total Allowance Records')} value={stats.totalAssignments} icon={FileText} color="indigo" />
             </div>
 
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-5">
-                <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4">Total Allowance Records by Currency</h3>
+                <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4">{t('Total Allowance Records by Currency')}</h3>
                 {Object.keys(stats.recordsByCurrency).length === 0 ? (
-                    <p className="text-sm text-gray-400 dark:text-slate-500">No records yet.</p>
+                    <p className="text-sm text-gray-400 dark:text-slate-500">{t('No records yet.')}</p>
                 ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
                         {Object.entries(stats.recordsByCurrency).map(([currency, count]) => (
                             <div key={currency} className="bg-indigo-50 dark:bg-indigo-900/20 rounded-lg p-4 text-center">
                                 <p className="text-xs text-gray-500 dark:text-slate-400 mb-1">{currency}</p>
                                 <p className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">{count}</p>
-                                <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">records</p>
+                                <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">{t('records')}</p>
                             </div>
                         ))}
                     </div>
@@ -81,17 +82,17 @@ export default function AllowanceAnalytics({ analytics, loading }) {
             </div>
 
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-5">
-                <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4">Monthly Allowance Trend</h3>
+                <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4">{t('Monthly Allowance Trend')}</h3>
                 <LineChart data={stats.monthlyTrend} height={250} />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-5">
-                    <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4">Allowance Types Distribution</h3>
+                    <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4">{t('Allowance Types Distribution')}</h3>
                     <PieChart data={stats.allowanceTypeDistribution} height={300} />
                 </div>
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-5">
-                    <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4">Currency Distribution</h3>
+                    <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4">{t('Currency Distribution')}</h3>
                     <PieChart data={stats.currencyDistribution} height={300} />
                 </div>
             </div>

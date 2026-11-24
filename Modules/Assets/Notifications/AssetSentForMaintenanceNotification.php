@@ -25,17 +25,17 @@ class AssetSentForMaintenanceNotification extends Notification
         $gateway = Company::withoutGlobalScopes()->find($this->maintenance->company_id)?->email_gateway_config ?? [];
 
         $mail = (new MailMessage())
-            ->subject("Asset Sent for Maintenance: {$this->maintenance->maintenance_code}")
-            ->greeting("Hello {$notifiable->name},")
-            ->line("Asset **{$asset?->name}** ({$asset?->asset_code}) has been sent for maintenance.")
-            ->line("**Maintenance Code:** {$this->maintenance->maintenance_code}")
-            ->line("**Status:** " . ucfirst(str_replace('_', ' ', $this->maintenance->status)));
+            ->subject(__('Asset Sent for Maintenance: :code', ['code' => $this->maintenance->maintenance_code]))
+            ->greeting(__('Hello :name,', ['name' => $notifiable->name]))
+            ->line(__('Asset **:name** (:code) has been sent for maintenance.', ['name' => $asset?->name, 'code' => $asset?->asset_code]))
+            ->line(__('**Maintenance Code:** :code', ['code' => $this->maintenance->maintenance_code]))
+            ->line(__('**Status:** :status', ['status' => ucfirst(str_replace('_', ' ', $this->maintenance->status))]));
 
         if ($this->maintenance->details) {
-            $mail->line("**Details:** {$this->maintenance->details}");
+            $mail->line(__('**Details:** :details', ['details' => $this->maintenance->details]));
         }
         if ($this->maintenance->assignee) {
-            $mail->line("**Assigned To:** {$this->maintenance->assignee->name}");
+            $mail->line(__('**Assigned To:** :name', ['name' => $this->maintenance->assignee->name]));
         }
 
         if (! empty($gateway['from_address'])) {
@@ -58,7 +58,7 @@ class AssetSentForMaintenanceNotification extends Notification
             'asset_id' => $this->maintenance->asset_id,
             'asset_name' => $this->maintenance->asset?->name,
             'asset_code' => $this->maintenance->asset?->asset_code,
-            'title' => "Asset sent for maintenance: {$this->maintenance->asset?->name}",
+            'title' => __('Asset sent for maintenance: :name', ['name' => $this->maintenance->asset?->name]),
         ];
     }
 }

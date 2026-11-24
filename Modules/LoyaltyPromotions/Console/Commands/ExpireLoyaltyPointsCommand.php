@@ -13,7 +13,7 @@ class ExpireLoyaltyPointsCommand extends Command
     public function handle(LoyaltyService $service): int
     {
         $count = $service->expirePoints();
-        $this->info("Expired {$count} points batches.");
+        $this->info(__('Expired :n points batches.', ['n' => $count]));
         return self::SUCCESS;
     }
 }

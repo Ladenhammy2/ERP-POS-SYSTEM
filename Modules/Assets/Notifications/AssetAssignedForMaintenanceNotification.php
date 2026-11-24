@@ -25,16 +25,16 @@ class AssetAssignedForMaintenanceNotification extends Notification
         $gateway = Company::withoutGlobalScopes()->find($this->maintenance->company_id)?->email_gateway_config ?? [];
 
         $mail = (new MailMessage())
-            ->subject("Asset Assigned to You for Maintenance: {$this->maintenance->maintenance_code}")
-            ->greeting("Hello {$notifiable->name},")
-            ->line("You have been assigned to maintain asset **{$asset?->name}** ({$asset?->asset_code}).")
-            ->line("**Maintenance Code:** {$this->maintenance->maintenance_code}");
+            ->subject(__('Asset Assigned to You for Maintenance: :code', ['code' => $this->maintenance->maintenance_code]))
+            ->greeting(__('Hello :name,', ['name' => $notifiable->name]))
+            ->line(__('You have been assigned to maintain asset **:name** (:code).', ['name' => $asset?->name, 'code' => $asset?->asset_code]))
+            ->line(__('**Maintenance Code:** :code', ['code' => $this->maintenance->maintenance_code]));
 
         if ($this->maintenance->details) {
-            $mail->line("**Details:** {$this->maintenance->details}");
+            $mail->line(__('**Details:** :details', ['details' => $this->maintenance->details]));
         }
         if ($this->maintenance->start_date) {
-            $mail->line("**Start Date:** {$this->maintenance->start_date->format('Y-m-d')}");
+            $mail->line(__('**Start Date:** :date', ['date' => $this->maintenance->start_date->format('Y-m-d')]));
         }
 
         if (! empty($gateway['from_address'])) {
@@ -57,7 +57,7 @@ class AssetAssignedForMaintenanceNotification extends Notification
             'asset_id' => $this->maintenance->asset_id,
             'asset_name' => $this->maintenance->asset?->name,
             'asset_code' => $this->maintenance->asset?->asset_code,
-            'title' => "Asset assigned to you: {$this->maintenance->asset?->name}",
+            'title' => __('Asset assigned to you: :name', ['name' => $this->maintenance->asset?->name]),
         ];
     }
 }

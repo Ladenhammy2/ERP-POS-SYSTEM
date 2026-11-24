@@ -58,7 +58,7 @@ class SendNotificationJob implements ShouldQueue
             if ($log && in_array($log->status, ['queued', 'sending'], true)) {
                 $log->update([
                     'status' => 'failed',
-                    'error_message' => 'Job failed: ' . substr($e->getMessage(), 0, 400),
+                    'error_message' => __('Job failed: :error', ['error' => substr($e->getMessage(), 0, 400)]),
                 ]);
             }
         } catch (\Throwable $ignored) {

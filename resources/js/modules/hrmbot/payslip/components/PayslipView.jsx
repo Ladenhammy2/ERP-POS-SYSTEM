@@ -1,12 +1,13 @@
 import React from 'react';
 import { Printer, X } from 'lucide-react';
-import { useCurrencyFormatter } from '../../../../components/shared';
+import { useCurrencyFormatter, useT } from '../../../../components/shared';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 import { printHtml } from '../../../../native/print';
 
 export default function PayslipView({ payslip, onClose }) {
     const { toFixed } = useCurrencyFormatter();
     const { formatDate } = useDateFormatter();
+    const t = useT();
     if (!payslip) return null;
 
     const cur1 = payslip.currency_code;
@@ -23,7 +24,7 @@ export default function PayslipView({ payslip, onClose }) {
     const handlePrint = () => {
         const printContent = document.getElementById('payslip-print-area');
         const html = `
-            <html><head><title>Payslip ${payslip.payslip_number}</title>
+            <html><head><title>${t('Payslip {num}', { num: payslip.payslip_number })}</title>
             <style>
                 body { font-family: sans-serif; padding: 40px; color: #1e293b; }
                 table { width: 100%; border-collapse: collapse; margin-top: 16px; }
@@ -41,7 +42,7 @@ export default function PayslipView({ payslip, onClose }) {
         const win = window.open('', '_blank');
         if (!win) {
             // Android WebView can't open popups — print via the native bridge.
-            printHtml(html, `Payslip ${payslip.payslip_number}`);
+            printHtml(html, t('Payslip {num}', { num: payslip.payslip_number }));
             return;
         }
         win.document.write(html);
@@ -52,15 +53,15 @@ export default function PayslipView({ payslip, onClose }) {
 
     const renderCurrencySection = (currency, basicSalary, allowances, deductions, taxAmount, grossPay, totalDeductions, netPay) => (
         <div className="currency-section">
-            <div className="currency-title">Salary in {currency}</div>
+            <div className="currency-title">{t('Salary in {currency}', { currency })}</div>
 
             <table>
                 <thead>
-                    <tr><th>Earnings ({currency})</th><th style={{ textAlign: 'right' }}>Amount</th></tr>
+                    <tr><th>{t('Earnings ({currency})', { currency })}</th><th style={{ textAlign: 'right' }}>{t('Amount')}</th></tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td>Basic Salary</td>
+                        <td>{t('Basic Salary')}</td>
                         <td style={{ textAlign: 'right' }}>{fmt(basicSalary, currency)}</td>
                     </tr>
                     {allowances.map((item, i) => (
@@ -70,7 +71,7 @@ export default function PayslipView({ payslip, onClose }) {
                         </tr>
                     ))}
                     <tr style={{ fontWeight: 'bold' }}>
-                        <td>Gross Pay ({currency})</td>
+                        <td>{t('Gross Pay ({currency})', { currency })}</td>
                         <td style={{ textAlign: 'right' }}>{fmt(grossPay, currency)}</td>
                     </tr>
                 </tbody>
@@ -78,11 +79,11 @@ export default function PayslipView({ payslip, onClose }) {
 
             <table style={{ marginTop: '16px' }}>
                 <thead>
-                    <tr><th>Deductions ({currency})</th><th style={{ textAlign: 'right' }}>Amount</th></tr>
+                    <tr><th>{t('Deductions ({currency})', { currency })}</th><th style={{ textAlign: 'right' }}>{t('Amount')}</th></tr>
                 </thead>
                 <tbody>
                     {deductions.length === 0 && (
-                        <tr><td colSpan={2} style={{ textAlign: 'center', color: '#94a3b8' }}>No deductions</td></tr>
+                        <tr><td colSpan={2} style={{ textAlign: 'center', color: '#94a3b8' }}>{t('No deductions')}</td></tr>
                     )}
                     {deductions.map((item, i) => (
                         <tr key={`d-${i}`}>
@@ -91,11 +92,11 @@ export default function PayslipView({ payslip, onClose }) {
                         </tr>
                     ))}
                     <tr>
-                        <td>Tax</td>
+                        <td>{t('Tax')}</td>
                         <td style={{ textAlign: 'right' }}>{fmt(taxAmount, currency)}</td>
                     </tr>
                     <tr style={{ fontWeight: 'bold' }}>
-                        <td>Total Deductions ({currency})</td>
+                        <td>{t('Total Deductions ({currency})', { currency })}</td>
                         <td style={{ textAlign: 'right' }}>{fmt(parseFloat(totalDeductions) + parseFloat(taxAmount), currency)}</td>
                     </tr>
                 </tbody>
@@ -103,7 +104,7 @@ export default function PayslipView({ payslip, onClose }) {
 
             <div style={{ marginTop: '16px', borderTop: '2px solid #1e293b', paddingTop: '12px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '18px', fontWeight: 'bold' }}>
-                    <span>Net Pay ({currency})</span>
+                    <span>{t('Net Pay ({currency})', { currency })}</span>
                     <span>{fmt(netPay, currency)}</span>
                 </div>
             </div>
@@ -115,13 +116,13 @@ export default function PayslipView({ payslip, onClose }) {
             <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
                 {/* Header bar */}
                 <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10">
-                    <h3 className="text-lg font-bold text-gray-800 dark:text-white">Payslip Detail</h3>
+                    <h3 className="text-lg font-bold text-gray-800 dark:text-white">{t('Payslip Detail')}</h3>
                     <div className="flex items-center gap-2">
                         <button
                             onClick={handlePrint}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition"
                         >
-                            <Printer className="w-4 h-4" /> Print
+                            <Printer className="w-4 h-4" /> {t('Print')}
                         </button>
                         <button
                             onClick={onClose}
@@ -136,23 +137,23 @@ export default function PayslipView({ payslip, onClose }) {
                 <div id="payslip-print-area" className="p-6">
                     <div className="header">
                         <div>
-                            <h1 style={{ fontSize: '22px', margin: 0, fontWeight: 'bold' }}>Payslip</h1>
+                            <h1 style={{ fontSize: '22px', margin: 0, fontWeight: 'bold' }}>{t('Payslip')}</h1>
                             <p style={{ margin: '4px 0', fontSize: '13px', color: '#64748b' }}>#{payslip.payslip_number}</p>
                         </div>
                         <div style={{ textAlign: 'right' }}>
-                            <p style={{ margin: '4px 0', fontSize: '13px', color: '#64748b' }}>Period: {payslip.payroll_period?.name || '-'}</p>
-                            <p style={{ margin: '4px 0', fontSize: '13px', color: '#64748b' }}>Pay Date: {formatDate(payslip.pay_date) || payslip.pay_date || '-'}</p>
-                            <p style={{ margin: '4px 0', fontSize: '13px', color: '#64748b' }}>Status: {payslip.status}</p>
+                            <p style={{ margin: '4px 0', fontSize: '13px', color: '#64748b' }}>{t('Period:')} {payslip.payroll_period?.name || '-'}</p>
+                            <p style={{ margin: '4px 0', fontSize: '13px', color: '#64748b' }}>{t('Pay Date:')} {formatDate(payslip.pay_date) || payslip.pay_date || '-'}</p>
+                            <p style={{ margin: '4px 0', fontSize: '13px', color: '#64748b' }}>{t('Status:')} {t(payslip.status)}</p>
                         </div>
                     </div>
 
                     {/* Employee info */}
                     <div style={{ background: '#f8fafc', borderRadius: '8px', padding: '16px', marginBottom: '16px' }}>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '13px' }}>
-                            <div><strong>Employee:</strong> {payslip.employee ? `${payslip.employee.first_name} ${payslip.employee.last_name}` : '-'}</div>
-                            <div><strong>Employee #:</strong> {payslip.employee?.employee_number || '-'}</div>
-                            <div><strong>Department:</strong> {payslip.employee?.department?.name || '-'}</div>
-                            <div><strong>Job Title:</strong> {payslip.employee?.job_title || '-'}</div>
+                            <div><strong>{t('Employee:')}</strong> {payslip.employee ? `${payslip.employee.first_name} ${payslip.employee.last_name}` : '-'}</div>
+                            <div><strong>{t('Employee #:')}</strong> {payslip.employee?.employee_number || '-'}</div>
+                            <div><strong>{t('Department:')}</strong> {payslip.employee?.department?.name || '-'}</div>
+                            <div><strong>{t('Job Title:')}</strong> {payslip.employee?.job_title || '-'}</div>
                         </div>
                     </div>
 
@@ -170,12 +171,12 @@ export default function PayslipView({ payslip, onClose }) {
 
                     {payslip.notes && (
                         <div style={{ marginTop: '24px', fontSize: '13px', color: '#64748b' }}>
-                            <strong>Notes:</strong> {payslip.notes}
+                            <strong>{t('Notes:')}</strong> {payslip.notes}
                         </div>
                     )}
 
                     <div style={{ marginTop: '24px', fontSize: '12px', color: '#94a3b8', textAlign: 'center' }}>
-                        Payment Method: {payslip.payment_method?.replace('_', ' ')} | Generated: {formatDate(payslip.generated_at) || '—'}
+                        {t('Payment Method: {method} | Generated: {date}', { method: payslip.payment_method ? t(payslip.payment_method.replace('_', ' ')) : '—', date: formatDate(payslip.generated_at) || '—' })}
                     </div>
                 </div>
             </div>

@@ -2,9 +2,11 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../components/shared/ToastProvider';
 import { useDateFormatter } from '../../components/shared/useDateFormatter';
+import { useT } from '../../components/shared';
 import { Award, Star, Trophy, Zap } from 'lucide-react';
 
 export default function MyActivityBadges() {
+    const t = useT();
     const { formatDate } = useDateFormatter();
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -15,7 +17,7 @@ export default function MyActivityBadges() {
             const res = await axios.get('api/self/activity-badges');
             setData(res.data.data);
         } catch (err) {
-            toast.error('Failed to load badges');
+            toast.error(t('Failed to load badges'));
         } finally {
             setLoading(false);
         }
@@ -25,7 +27,7 @@ export default function MyActivityBadges() {
         fetchBadges();
     }, []);
 
-    if (loading) return <div className="text-center py-24 text-gray-400 text-sm">Loading...</div>;
+    if (loading) return <div className="text-center py-24 text-gray-400 text-sm">{t('Loading...')}</div>;
 
     const badges = data?.badges || [];
     const totalPoints = data?.total_points || 0;
@@ -38,8 +40,8 @@ export default function MyActivityBadges() {
                     <Award className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">My Badges</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Your engagement achievements and points.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('My Badges')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Your engagement achievements and points.')}</p>
                 </div>
             </div>
 
@@ -47,24 +49,24 @@ export default function MyActivityBadges() {
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-4 text-center">
                     <Trophy className="w-6 h-6 text-amber-500 mx-auto mb-2" />
                     <p className="text-2xl font-bold text-gray-800 dark:text-white">{badgeCount}</p>
-                    <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">Badges Earned</p>
+                    <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">{t('Badges Earned')}</p>
                 </div>
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-4 text-center">
                     <Zap className="w-6 h-6 text-indigo-500 mx-auto mb-2" />
                     <p className="text-2xl font-bold text-gray-800 dark:text-white">{totalPoints}</p>
-                    <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">Engagement Points</p>
+                    <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">{t('Engagement Points')}</p>
                 </div>
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-4 text-center">
                     <Star className="w-6 h-6 text-purple-500 mx-auto mb-2" />
                     <p className="text-2xl font-bold text-gray-800 dark:text-white">{badges.length}</p>
-                    <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">Total Awards</p>
+                    <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">{t('Total Awards')}</p>
                 </div>
             </div>
 
             {badges.length === 0 ? (
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-12 text-center">
                     <Award className="w-12 h-12 text-gray-300 dark:text-slate-600 mx-auto mb-3" />
-                    <p className="text-gray-400 dark:text-slate-500">No badges earned yet. Participate in activities to earn badges!</p>
+                    <p className="text-gray-400 dark:text-slate-500">{t('No badges earned yet. Participate in activities to earn badges!')}</p>
                 </div>
             ) : (
                 <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
@@ -87,11 +89,11 @@ export default function MyActivityBadges() {
                             {ub.engagement_points > 0 && (
                                 <div className="flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400">
                                     <Zap className="w-3.5 h-3.5" />
-                                    {ub.engagement_points} points
+                                    {t('{n} points', { n: ub.engagement_points })}
                                 </div>
                             )}
                             {ub.activity?.title && (
-                                <p className="text-xs text-gray-400 dark:text-slate-500 mt-2">From: {ub.activity.title}</p>
+                                <p className="text-xs text-gray-400 dark:text-slate-500 mt-2">{t('From: {title}', { title: ub.activity.title })}</p>
                             )}
                         </div>
                     ))}

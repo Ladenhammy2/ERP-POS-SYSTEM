@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { FormLabel } from '../../../components/shared';
+import { FormLabel, useT } from '../../../components/shared';
 import Button from '../../../components/shared/Button';
 
 export default function CurrencyForm({ currency, onSubmit, onCancel, loading }) {
+    const t = useT();
     const [form, setForm] = useState({
         code: '',
         name: '',
@@ -42,7 +43,7 @@ export default function CurrencyForm({ currency, onSubmit, onCancel, loading }) 
     return (
         <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-                <FormLabel className={labelClass}>Currency Code</FormLabel>
+                <FormLabel className={labelClass}>{t('Currency Code')}</FormLabel>
                 <input
                     name="code"
                     maxLength={3}
@@ -51,43 +52,43 @@ export default function CurrencyForm({ currency, onSubmit, onCancel, loading }) 
                     onChange={handleChange}
                     disabled={!!currency}
                     className={inputClass}
-                    placeholder="e.g. USD"
+                    placeholder={t('e.g. USD')}
                 />
                 {currency && (
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                        Code is fixed after creation — it is stored as the reference key on companies and payroll records.
+                        {t('Code is fixed after creation — it is stored as the reference key on companies and payroll records.')}
                     </p>
                 )}
             </div>
             <div>
-                <FormLabel className={labelClass}>Currency Name</FormLabel>
+                <FormLabel className={labelClass}>{t('Currency Name')}</FormLabel>
                 <input
                     name="name"
                     required
                     value={form.name}
                     onChange={handleChange}
                     className={inputClass}
-                    placeholder="e.g. United States Dollar"
+                    placeholder={t('e.g. United States Dollar')}
                 />
             </div>
             <div>
-                <FormLabel className={labelClass}>Symbol</FormLabel>
+                <FormLabel className={labelClass}>{t('Symbol')}</FormLabel>
                 <input
                     name="symbol"
                     value={form.symbol}
                     onChange={handleChange}
                     className={inputClass}
-                    placeholder="e.g. $"
+                    placeholder={t('e.g. $')}
                 />
             </div>
             <div>
-                <FormLabel className={labelClass}>Country / Region</FormLabel>
+                <FormLabel className={labelClass}>{t('Country / Region')}</FormLabel>
                 <input
                     name="country"
                     value={form.country}
                     onChange={handleChange}
                     className={inputClass}
-                    placeholder="e.g. United States"
+                    placeholder={t('e.g. United States')}
                 />
             </div>
             <div className="flex items-center gap-2">
@@ -98,15 +99,15 @@ export default function CurrencyForm({ currency, onSubmit, onCancel, loading }) 
                     onChange={handleChange}
                     className="rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-indigo-500"
                 />
-                <FormLabel className="text-sm text-slate-700 dark:text-slate-300">Active</FormLabel>
+                <FormLabel className="text-sm text-slate-700 dark:text-slate-300">{t('Active')}</FormLabel>
             </div>
 
             <div className="flex justify-end gap-3 pt-2">
                 <Button type="button" variant="danger_outline" onClick={onCancel}>
-                    Cancel
+                    {t('Cancel')}
                 </Button>
                 <Button type="submit" variant="primary" disabled={loading}>
-                    {loading ? 'Saving...' : currency ? 'Update Currency' : 'Create Currency'}
+                    {loading ? t('Saving...') : currency ? t('Update Currency') : t('Create Currency')}
                 </Button>
             </div>
         </form>

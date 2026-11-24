@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useT } from './LocaleProvider';
 
 const defaultPageSizeOptions = [5, 10, 15, 25, 50, 100, 500, 'All'];
 
@@ -37,6 +38,7 @@ export default function Pagination({
     showPageSize = true,
     className = '',
 }) {
+    const t = useT();
     const effectivePageSize = pageSize === 'All' ? Infinity : Number(pageSize);
     const totalPages = effectivePageSize === Infinity ? 1 : Math.ceil(totalItems / effectivePageSize);
     const start = totalItems === 0 ? 0 : (effectivePageSize === Infinity ? 1 : (currentPage - 1) * effectivePageSize + 1);
@@ -49,7 +51,7 @@ export default function Pagination({
             <div className="text-xs sm:text-sm text-gray-500 dark:text-slate-400">
                 {showPageSize ? (
                     <div className="flex items-center gap-2">
-                        <span className="hidden sm:inline">Records per page</span>
+                        <span className="hidden sm:inline">{t('Records per page')}</span>
                         <select
                             value={pageSize}
                             onChange={(e) => {
@@ -59,26 +61,26 @@ export default function Pagination({
                             className="px-2 py-1.5 text-sm border border-gray-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
                         >
                             {pageSizeOptions.map((option) => (
-                                <option key={option} value={option}>{option}</option>
+                                <option key={option} value={option}>{option === 'All' ? t('All') : t('{n}', { n: option })}</option>
                             ))}
                         </select>
                         <span className="hidden sm:inline">
                             {totalItems > 0 ? (
-                                `Showing ${start} to ${end} of ${totalItems} entries`
+                                t('Showing {start} to {end} of {total} entries', { start, end, total: totalItems })
                             ) : (
-                                'No records'
+                                t('No records')
                             )}
                         </span>
                         <span className="sm:hidden">
-                            {totalItems > 0 ? `${start}–${end} of ${totalItems}` : 'No records'}
+                            {totalItems > 0 ? t('{start}–{end} of {total}', { start, end, total: totalItems }) : t('No records')}
                         </span>
                     </div>
                 ) : (
                     <span>
                         {totalItems > 0 ? (
-                            `Showing ${start} to ${end} of ${totalItems} entries`
+                            t('Showing {start} to {end} of {total} entries', { start, end, total: totalItems })
                         ) : (
-                            'No records'
+                            t('No records')
                         )}
                     </span>
                 )}
@@ -90,13 +92,13 @@ export default function Pagination({
                         onClick={() => onPageChange?.(clampPage(currentPage - 1, totalPages))}
                         disabled={currentPage === 1}
                         className="p-2 text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded disabled:opacity-30 disabled:cursor-not-allowed transition"
-                        title="Previous"
+                        title={t('Previous')}
                     >
-                        <ChevronLeft className="w-4 h-4" />
+                        <ChevronLeft className="w-4 h-4 rtl:-scale-x-100" />
                     </button>
 
                     <span className="sm:hidden px-2 text-xs text-gray-600 dark:text-slate-300">
-                        {currentPage} / {totalPages}
+                        {t('{n}', { n: currentPage })} / {t('{n}', { n: totalPages })}
                     </span>
                     <div className="hidden sm:flex items-center gap-1">
                         {pages.map((page) => (
@@ -109,7 +111,7 @@ export default function Pagination({
                                         : 'text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800'
                                 }`}
                             >
-                                {page}
+                                {t('{n}', { n: page })}
                             </button>
                         ))}
                     </div>
@@ -118,9 +120,9 @@ export default function Pagination({
                         onClick={() => onPageChange?.(clampPage(currentPage + 1, totalPages))}
                         disabled={currentPage === totalPages}
                         className="p-2 text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded disabled:opacity-30 disabled:cursor-not-allowed transition"
-                        title="Next"
+                        title={t('Next')}
                     >
-                        <ChevronRight className="w-4 h-4" />
+                        <ChevronRight className="w-4 h-4 rtl:-scale-x-100" />
                     </button>
                 </div>
             )}

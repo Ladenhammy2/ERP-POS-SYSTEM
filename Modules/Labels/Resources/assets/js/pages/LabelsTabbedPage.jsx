@@ -1,14 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { Printer, Settings2 } from 'lucide-react';
+import { useT } from '@shared';
 import PrintLabelsPage from './PrintLabelsPage';
 import LabelSettingsPage from './LabelSettingsPage';
 
-const TABS = [
-    { key: 'print', label: 'Print Labels', icon: Printer, permission: 'label.view' },
-    { key: 'settings', label: 'Barcode Settings', icon: Settings2, permission: 'label.view' },
-];
-
 export default function LabelsTabbedPage({ permissions = [] }) {
+    const t = useT();
+    const TABS = [
+        { key: 'print', label: t('Print Labels'), icon: Printer, permission: 'label.view' },
+        { key: 'settings', label: t('Barcode Settings'), icon: Settings2, permission: 'label.view' },
+    ];
     const [activeTab, setActiveTab] = useState('print');
 
     const tabs = useMemo(() => {
@@ -18,8 +19,8 @@ export default function LabelsTabbedPage({ permissions = [] }) {
     return (
         <div className="space-y-6">
             <div>
-                <h2 className="text-xl font-bold text-gray-800 dark:text-white">Print Labels</h2>
-                <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Print product barcode labels on sticker sheets or thermal rolls.</p>
+                <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Print Labels')}</h2>
+                <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Print product barcode labels on sticker sheets or thermal rolls.')}</p>
             </div>
 
             <div className="border-b border-slate-200 dark:border-slate-700">

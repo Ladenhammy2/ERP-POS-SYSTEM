@@ -27,17 +27,17 @@ class ExpenseController extends Controller
     protected function expenseExportColumns(): array
     {
         return [
-            ['key' => 'expense_number', 'label' => 'Expense #'],
-            ['key' => 'expense_date', 'label' => 'Date', 'format' => 'date'],
-            ['key' => 'category.name', 'label' => 'Category'],
-            ['key' => 'description', 'label' => 'Description'],
-            ['key' => 'payee_name', 'label' => 'Payee'],
-            ['key' => 'amount', 'label' => 'Amount', 'format' => 'money'],
-            ['key' => 'status', 'label' => 'Status'],
-            ['key' => 'payment_methods', 'label' => 'Payment Methods'],
-            ['key' => 'payment_status', 'label' => 'Payment Status'],
-            ['key' => 'creator.name', 'label' => 'Added By'],
-            ['key' => 'created_at', 'label' => 'Added On', 'format' => 'datetime'],
+            ['key' => 'expense_number', 'label' => __('Expense #')],
+            ['key' => 'expense_date', 'label' => __('Date'), 'format' => 'date'],
+            ['key' => 'category.name', 'label' => __('Category')],
+            ['key' => 'description', 'label' => __('Description')],
+            ['key' => 'payee_name', 'label' => __('Payee')],
+            ['key' => 'amount', 'label' => __('Amount'), 'format' => 'money'],
+            ['key' => 'status', 'label' => __('Status')],
+            ['key' => 'payment_methods', 'label' => __('Payment Methods')],
+            ['key' => 'payment_status', 'label' => __('Payment Status')],
+            ['key' => 'creator.name', 'label' => __('Added By')],
+            ['key' => 'created_at', 'label' => __('Added On'), 'format' => 'datetime'],
         ];
     }
 
@@ -180,7 +180,7 @@ class ExpenseController extends Controller
             ->exists();
         if ($hasBranches && $branchId === null && \App\Support\BranchScope::accessibleIds() !== null) {
             return response()->json([
-                'message' => 'Select a branch before recording the expense.',
+                'message' => __('Select a branch before recording the expense.'),
                 'branch_required' => true,
             ], 422);
         }
@@ -190,7 +190,7 @@ class ExpenseController extends Controller
         // endpoint once the expense is APPROVED.
         if (! empty($validated['initial_payment'])) {
             return response()->json([
-                'message' => 'Payments can only be recorded after the expense is approved — use the payments endpoint.',
+                'message' => __('Payments can only be recorded after the expense is approved — use the payments endpoint.'),
             ], 422);
         }
 
@@ -202,7 +202,7 @@ class ExpenseController extends Controller
             && ! $request->boolean('confirm_duplicate_reference')
             && Expense::where('reference_no', $validated['reference_no'])->exists()) {
             return response()->json([
-                'message' => "An expense with reference '{$validated['reference_no']}' already exists — confirm this is not a duplicate claim.",
+                'message' => __('An expense with reference \':p1\' already exists — confirm this is not a duplicate claim.', ['p1' => $validated['reference_no']]),
                 'duplicate_reference' => true,
             ], 422);
         }
@@ -279,11 +279,11 @@ class ExpenseController extends Controller
         // amount or payee. expense.manage is the deliberate bypass.
         if ((int) $expense->created_by !== (int) Auth::id()
             && ! Auth::user()->hasPermission('expense.manage')) {
-            return response()->json(['message' => 'Only the creator may edit this expense.'], 403);
+            return response()->json(['message' => __('Only the creator may edit this expense.')], 403);
         }
 
         if (!in_array($expense->status, ['DRAFT'], true)) {
-            return response()->json(['message' => 'Only draft expenses can be edited'], 422);
+            return response()->json(['message' => __('Only draft expenses can be edited')], 422);
         }
 
         $validated = $request->validate([
@@ -306,7 +306,7 @@ class ExpenseController extends Controller
                 ->whereKeyNot($expense->id)
                 ->exists()) {
             return response()->json([
-                'message' => "An expense with reference '{$validated['reference_no']}' already exists — confirm this is not a duplicate claim.",
+                'message' => __('An expense with reference \':p1\' already exists — confirm this is not a duplicate claim.', ['p1' => $validated['reference_no']]),
                 'duplicate_reference' => true,
             ], 422);
         }
@@ -342,7 +342,7 @@ class ExpenseController extends Controller
         });
 
         return response()->json([
-            'message' => 'Expense updated successfully',
+            'message' => __('Expense updated successfully'),
             'data' => $expense->fresh()->load(['category', 'creator:id,name', 'branch:id,name,code', 'supplier:id,name,code']),
         ]);
     }
@@ -353,11 +353,11 @@ class ExpenseController extends Controller
         // approval, so it must be the creator's own document.
         if ((int) $expense->created_by !== (int) Auth::id()
             && ! Auth::user()->hasPermission('expense.manage')) {
-            return response()->json(['message' => 'Only the creator may submit this expense.'], 403);
+            return response()->json(['message' => __('Only the creator may submit this expense.')], 403);
         }
 
         if ($expense->status !== 'DRAFT') {
-            return response()->json(['message' => 'Only draft expenses can be submitted'], 422);
+            return response()->json(['message' => __('Only draft expenses can be submitted')], 422);
         }
 
         DB::transaction(function () use ($expense) {
@@ -366,7 +366,7 @@ class ExpenseController extends Controller
         });
 
         return response()->json([
-            'message' => 'Expense submitted for approval',
+            'message' => __('Expense submitted for approval'),
             'data' => $expense->fresh(),
         ]);
     }
@@ -377,11 +377,11 @@ class ExpenseController extends Controller
         // creator. expense.manage is the deliberate bypass.
         if ((int) $expense->created_by === (int) Auth::id()
             && ! Auth::user()->hasPermission('expense.manage')) {
-            return response()->json(['message' => 'You cannot approve an expense you created.'], 422);
+            return response()->json(['message' => __('You cannot approve an expense you created.')], 422);
         }
 
         if (!in_array($expense->status, ['SUBMITTED', 'PENDING_APPROVAL'], true)) {
-            return response()->json(['message' => 'Only submitted or pending expenses can be approved'], 422);
+            return response()->json(['message' => __('Only submitted or pending expenses can be approved')], 422);
         }
 
         // Compare-and-set so two concurrent approvals produce one accrual.
@@ -409,11 +409,11 @@ class ExpenseController extends Controller
         });
 
         if ($approved === 0) {
-            return response()->json(['message' => 'Only submitted or pending expenses can be approved'], 422);
+            return response()->json(['message' => __('Only submitted or pending expenses can be approved')], 422);
         }
 
         return response()->json([
-            'message' => 'Expense approved successfully',
+            'message' => __('Expense approved successfully'),
             'data' => $expense->fresh()->load(['approver:id,name']),
         ]);
     }
@@ -424,11 +424,11 @@ class ExpenseController extends Controller
         // creator. expense.manage is the deliberate bypass.
         if ((int) $expense->created_by === (int) Auth::id()
             && ! Auth::user()->hasPermission('expense.manage')) {
-            return response()->json(['message' => 'You cannot reject an expense you created.'], 422);
+            return response()->json(['message' => __('You cannot reject an expense you created.')], 422);
         }
 
         if (!in_array($expense->status, ['SUBMITTED', 'PENDING_APPROVAL'], true)) {
-            return response()->json(['message' => 'Only submitted or pending expenses can be rejected'], 422);
+            return response()->json(['message' => __('Only submitted or pending expenses can be rejected')], 422);
         }
 
         $validated = $request->validate([
@@ -447,7 +447,7 @@ class ExpenseController extends Controller
         });
 
         return response()->json([
-            'message' => 'Expense rejected',
+            'message' => __('Expense rejected'),
             'data' => $expense->fresh()->load(['approver:id,name']),
         ]);
     }
@@ -455,11 +455,11 @@ class ExpenseController extends Controller
     public function cancel(Request $request, Expense $expense): JsonResponse
     {
         if ($expense->status === 'CANCELLED') {
-            return response()->json(['message' => 'Expense is already cancelled'], 422);
+            return response()->json(['message' => __('Expense is already cancelled')], 422);
         }
 
         if ((float) $expense->amount_paid > 0) {
-            return response()->json(['message' => 'Cannot cancel an expense with payments. Please reverse the payments first.'], 422);
+            return response()->json(['message' => __('Cannot cancel an expense with payments. Please reverse the payments first.')], 422);
         }
 
         $validated = $request->validate([
@@ -490,11 +490,11 @@ class ExpenseController extends Controller
         });
 
         if ($cancelled === 0) {
-            return response()->json(['message' => 'Expense is already cancelled'], 422);
+            return response()->json(['message' => __('Expense is already cancelled')], 422);
         }
 
         return response()->json([
-            'message' => 'Expense cancelled successfully',
+            'message' => __('Expense cancelled successfully'),
             'data' => $expense->fresh()->load(['canceller:id,name']),
         ]);
     }
@@ -546,7 +546,7 @@ class ExpenseController extends Controller
         // after approval would cover a fraudulent claim.
         if (! in_array($expense->status, ['DRAFT', 'SUBMITTED'], true)
             && ! Auth::user()->hasPermission('expense.manage')) {
-            return response()->json(['message' => 'Attachments are locked once the expense is decided.'], 422);
+            return response()->json(['message' => __('Attachments are locked once the expense is decided.')], 422);
         }
 
         $validated = $request->validate([
@@ -582,7 +582,7 @@ class ExpenseController extends Controller
         }
 
         return response()->json([
-            'message' => 'Attachment uploaded successfully',
+            'message' => __('Attachment uploaded successfully'),
             'data' => $attachment->load('uploader:id,name'),
         ], 201);
     }
@@ -591,7 +591,7 @@ class ExpenseController extends Controller
     {
         if (! in_array($expense->status, ['DRAFT', 'SUBMITTED'], true)
             && ! Auth::user()->hasPermission('expense.manage')) {
-            return response()->json(['message' => 'Attachments are locked once the expense is decided.'], 422);
+            return response()->json(['message' => __('Attachments are locked once the expense is decided.')], 422);
         }
 
         $attachment = ExpenseAttachment::where('expense_id', $expense->id)->findOrFail($attachmentId);
@@ -606,7 +606,7 @@ class ExpenseController extends Controller
             DB::afterCommit(fn () => Storage::disk('local')->delete($attachment->file_path));
         });
 
-        return response()->json(['message' => 'Attachment deleted successfully']);
+        return response()->json(['message' => __('Attachment deleted successfully')]);
     }
 
     public function downloadAttachment(Expense $expense, $attachmentId)
@@ -614,7 +614,7 @@ class ExpenseController extends Controller
         $attachment = ExpenseAttachment::where('expense_id', $expense->id)->findOrFail($attachmentId);
 
         if (!Storage::disk('local')->exists($attachment->file_path)) {
-            abort(404, 'File not found');
+            abort(404, __('File not found'));
         }
 
         return response()->download(

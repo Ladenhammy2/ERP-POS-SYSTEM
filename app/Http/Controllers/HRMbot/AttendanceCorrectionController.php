@@ -85,12 +85,12 @@ class AttendanceCorrectionController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'employee', 'label' => 'Employee', 'accessor' => fn($row) => trim(($row->employee?->first_name ?? '') . ' ' . ($row->employee?->last_name ?? ''))],
-            ['name' => 'correction_type', 'label' => 'Type', 'accessor' => fn($row) => $row->correction_type],
-            ['name' => 'target_date', 'label' => 'Target Date', 'accessor' => fn($row) => $row->target_date],
-            ['name' => 'requested_event_type', 'label' => 'Event', 'accessor' => fn($row) => $row->requested_event_type],
-            ['name' => 'requested_time', 'label' => 'Requested Time', 'accessor' => fn($row) => $row->requested_time],
-            ['name' => 'status', 'label' => 'Status', 'accessor' => fn($row) => $row->status],
+            ['name' => 'employee', 'label' => __('Employee'), 'accessor' => fn($row) => trim(($row->employee?->first_name ?? '') . ' ' . ($row->employee?->last_name ?? ''))],
+            ['name' => 'correction_type', 'label' => __('Type'), 'accessor' => fn($row) => $row->correction_type],
+            ['name' => 'target_date', 'label' => __('Target Date'), 'accessor' => fn($row) => $row->target_date],
+            ['name' => 'requested_event_type', 'label' => __('Event'), 'accessor' => fn($row) => $row->requested_event_type],
+            ['name' => 'requested_time', 'label' => __('Requested Time'), 'accessor' => fn($row) => $row->requested_time],
+            ['name' => 'status', 'label' => __('Status'), 'accessor' => fn($row) => $row->status],
         ];
     }
 
@@ -123,7 +123,7 @@ class AttendanceCorrectionController extends Controller
         $this->logAudit('created', $correction, null, $correction->getAttributes());
 
         return response()->json([
-            'message' => 'Correction request submitted successfully',
+            'message' => __('Correction request submitted successfully'),
             'data' => $correction,
         ], 201);
     }
@@ -140,12 +140,12 @@ class AttendanceCorrectionController extends Controller
     public function approve(Request $request, AttendanceCorrection $attendanceCorrection): JsonResponse
     {
         if ($attendanceCorrection->status !== 'PENDING') {
-            return response()->json(['message' => 'Correction is not pending.'], 422);
+            return response()->json(['message' => __('Correction is not pending.')], 422);
         }
 
         // Legacy rows predate requested_status — they can never take effect.
         if ($attendanceCorrection->correction_type === 'STATUS_OVERRIDE' && !$attendanceCorrection->requested_status) {
-            return response()->json(['message' => 'Status override corrections must specify a requested status.'], 422);
+            return response()->json(['message' => __('Status override corrections must specify a requested status.')], 422);
         }
 
         $validated = $request->validate([
@@ -191,7 +191,7 @@ class AttendanceCorrectionController extends Controller
         }
 
         return response()->json([
-            'message' => 'Correction approved successfully',
+            'message' => __('Correction approved successfully'),
             'data' => $attendanceCorrection->fresh(['employee.department', 'approver', 'exception']),
         ]);
     }
@@ -199,7 +199,7 @@ class AttendanceCorrectionController extends Controller
     public function reject(Request $request, AttendanceCorrection $attendanceCorrection): JsonResponse
     {
         if ($attendanceCorrection->status !== 'PENDING') {
-            return response()->json(['message' => 'Correction is not pending.'], 422);
+            return response()->json(['message' => __('Correction is not pending.')], 422);
         }
 
         $validated = $request->validate([
@@ -218,7 +218,7 @@ class AttendanceCorrectionController extends Controller
         $this->logAudit('rejected', $attendanceCorrection, $oldValues, $attendanceCorrection->fresh()->getAttributes());
 
         return response()->json([
-            'message' => 'Correction rejected',
+            'message' => __('Correction rejected'),
             'data' => $attendanceCorrection->fresh(['employee.department', 'approver', 'exception']),
         ]);
     }

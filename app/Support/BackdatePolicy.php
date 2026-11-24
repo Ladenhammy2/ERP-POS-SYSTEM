@@ -27,7 +27,7 @@ class BackdatePolicy
         }
 
         throw new HttpResponseException(response()->json([
-            'message' => "Backdating the {$label} requires the {$permission} permission.",
+            'message' => __('Backdating the :p1 requires the :p2 permission.', ['p1' => $label, 'p2' => $permission]),
             'backdate_denied' => true,
         ], 422));
     }

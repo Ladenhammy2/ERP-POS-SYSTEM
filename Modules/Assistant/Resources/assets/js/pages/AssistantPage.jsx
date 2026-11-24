@@ -4,24 +4,11 @@ import {
     Bot, Send, Sparkles, Loader2, ArrowRight, User, ChevronDown,
     Plus, MessageSquare, History, Pencil, Trash2, Check, X,
 } from 'lucide-react';
-import { useCurrencyFormatter, useDateFormatter, useToast, DeleteConfirmation } from '@shared';
-
-const SUGGESTIONS = [
-    'What were my total sales today?',
-    'Which products are low on stock?',
-    'What stock is expiring in the next 30 days?',
-    'Which customers owe me money?',
-    'Total expenses by category this month?',
-    'Which registers are open right now?',
-    'Who is on leave this week?',
-    'How many employees do we have?',
-    "What's this month's payroll?",
-    'Show the latest payslips',
-    'Show me a diagram of the sales process',
-];
+import { useCurrencyFormatter, useDateFormatter, useToast, DeleteConfirmation, useT } from '@shared';
 
 /** Lazily-loaded mermaid renderer for ```mermaid fenced blocks. */
 function MermaidDiagram({ code }) {
+    const t = useT();
     const [svg, setSvg] = useState(null);
     const [failed, setFailed] = useState(false);
     useEffect(() => {
@@ -39,19 +26,20 @@ function MermaidDiagram({ code }) {
         return <pre className="mt-2 text-xs bg-slate-50 dark:bg-slate-800 rounded-lg p-3 overflow-x-auto whitespace-pre-wrap">{code}</pre>;
     }
     if (!svg) {
-        return <div className="mt-2 flex items-center gap-2 text-xs text-slate-400"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Drawing diagram…</div>;
+        return <div className="mt-2 flex items-center gap-2 text-xs text-slate-400"><Loader2 className="w-3.5 h-3.5 animate-spin" /> {t('Drawing diagram…')}</div>;
     }
     return <div className="mt-2 overflow-x-auto rounded-lg bg-white dark:bg-slate-800 p-3 [&_svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
 /** Numbered step-flow — how_to guides rendered as a process diagram. */
 function FlowSteps({ flow }) {
+    const t = useT();
     const [open, setOpen] = useState(true);
     if (!flow?.steps?.length) return null;
     return (
         <div className="mt-2 rounded-xl border border-indigo-100 dark:border-indigo-500/20 overflow-hidden">
             <button onClick={() => setOpen(!open)} className="w-full flex items-center justify-between px-3 py-2 bg-indigo-50 dark:bg-indigo-500/10 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
-                <span>{flow.title || 'Steps'}</span>
+                <span>{flow.title || t('Steps')}</span>
                 <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
             </button>
             {open && (
@@ -73,7 +61,7 @@ function FlowSteps({ flow }) {
     );
 }
 
-/** Minimal markdown — fenced blocks (mermaid/code), **bold**, `code`, bullets. */
+/** Minimal markdown — fenced blocks (mermaid/code), **bold**, `code`, headings, bullets, numbered lists, tables. */
 function renderText(text) {
     const inline = (s, k) =>
         s.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((seg, i) => {
@@ -81,6 +69,43 @@ function renderText(text) {
             if (seg.startsWith('`') && seg.endsWith('`')) return <code key={`${k}-${i}`} className="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[0.85em]">{seg.slice(1, -1)}</code>;
             return <React.Fragment key={`${k}-${i}`}>{seg}</React.Fragment>;
         });
+
+    const headingClass = (level) => ({
+        1: 'text-base font-bold mt-3 mb-1 text-slate-900 dark:text-white',
+        2: 'text-sm font-bold mt-3 mb-1 text-slate-900 dark:text-white',
+    }[Math.min(level, 2)] || 'text-sm font-semibold mt-2 mb-0.5 text-slate-800 dark:text-slate-100');
+
+    const parseTable = (rows, key) => {
+        // Cells may carry embedded markup the model emits (<br>, <ul><li>) —
+        // turn those into separate display lines instead of stripping to a run-on.
+        const cells = (row) => row.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+        const cellLines = (cell) =>
+            cell.replace(/<li\s*>/gi, '• ')
+                .split(/<br\s*\/?\s*>|<\/li\s*>|<\/p\s*>|<\/?ul\s*>/i)
+                .map((s) => s.replace(/<\/?[^>]+>/g, '').trim())
+                .filter(Boolean);
+        const isSep = (row) => cells(row).every((c) => /^:?-{2,}:?$/.test(c) || c === '');
+        const header = cells(rows[0]);
+        const body = rows.slice(1).filter((r) => !isSep(r)).map(cells);
+        return (
+            <div key={key} className="mt-2 overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+                <table className="min-w-full text-xs">
+                    <thead>
+                        <tr className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400">
+                            {header.map((c, i) => <th key={i} className="px-3 py-2 text-left font-semibold align-top">{cellLines(c).map((l, li) => <div key={li}>{inline(l, `h-${key}-${i}-${li}`)}</div>)}</th>)}
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {body.map((row, i) => (
+                            <tr key={i} className="text-slate-700 dark:text-slate-300 align-top">
+                                {row.map((c, j) => <td key={j} className="px-3 py-2 align-top">{cellLines(c).map((l, li) => <div key={li}>{inline(l, `c-${key}-${i}-${j}-${li}`)}</div>)}</td>)}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        );
+    };
 
     // Split off fenced blocks first: ```lang\n…```
     const blocks = String(text || '').split(/```(\w*)\n([\s\S]*?)```/g);
@@ -93,19 +118,47 @@ function renderText(text) {
 
         const lines = plain.split('\n');
         let bullets = [];
+        let numbers = [];
+        let tableLines = [];
         const flush = () => {
             if (bullets.length) {
                 out.push(<ul key={`ul-${out.length}`} className="list-disc pl-5 space-y-1 my-1">{bullets}</ul>);
                 bullets = [];
             }
+            if (numbers.length) {
+                out.push(<ol key={`ol-${out.length}`} className="list-decimal pl-5 space-y-1 my-1">{numbers}</ol>);
+                numbers = [];
+            }
+            if (tableLines.length) {
+                if (tableLines.length > 1 && tableLines.some((r) => r.replace(/[\s|:-]/g, '') === '')) {
+                    out.push(parseTable(tableLines, `tbl-${out.length}`));
+                } else {
+                    tableLines.forEach((r, i) => out.push(<p key={`tp-${out.length}-${i}`}>{inline(r, `tp-${out.length}-${i}`)}</p>));
+                }
+                tableLines = [];
+            }
         };
         lines.forEach((line, i) => {
             const t = line.trim();
-            if (/^[-•*]\s+/.test(t)) {
+            if (/^[-•*]\s+/.test(t) && !/^\*\*[^*]+\*\*\s*$/.test(t)) {
+                numbers.length || tableLines.length ? flush() : null;
                 bullets.push(<li key={`${b}-${i}`}>{inline(t.replace(/^[-•*]\s+/, ''), `${b}-${i}`)}</li>);
+            } else if (/^\d{1,3}[.)]\s+/.test(t)) {
+                bullets.length || tableLines.length ? flush() : null;
+                numbers.push(<li key={`${b}-${i}`}>{inline(t.replace(/^\d{1,3}[.)]\s+/, ''), `${b}-${i}`)}</li>);
+            } else if (t.startsWith('|') && t.endsWith('|') && t.length > 1) {
+                bullets.length || numbers.length ? flush() : null;
+                tableLines.push(t);
             } else {
                 flush();
-                if (t !== '') out.push(<p key={`p-${b}-${i}`}>{inline(t, `${b}-${i}`)}</p>);
+                const h = t.match(/^(#{1,6})\s+(.*)$/);
+                if (h) {
+                    out.push(<div key={`h-${b}-${i}`} className={headingClass(h[1].length)}>{inline(h[2], `h-${b}-${i}`)}</div>);
+                } else if (/^(?:-{3,}|_{3,}|\*{3,})$/.test(t)) {
+                    out.push(<hr key={`hr-${b}-${i}`} className="my-3 border-slate-200 dark:border-slate-700" />);
+                } else if (t !== '') {
+                    out.push(<p key={`p-${b}-${i}`}>{inline(t, `${b}-${i}`)}</p>);
+                }
             }
         });
         flush();
@@ -154,8 +207,30 @@ function ResultTable({ table }) {
 }
 
 export default function AssistantPage({ onNavigate, user }) {
+    const t = useT();
     const toast = useToast();
     const { formatDateTime } = useDateFormatter();
+
+    const SUGGESTIONS = [
+        t('What were my total sales today?'),
+        t('Which products are low on stock?'),
+        t('What stock is expiring in the next 30 days?'),
+        t('Which customers owe me money?'),
+        t('Total expenses by category this month?'),
+        t('Which registers are open right now?'),
+        t('Who is on leave this week?'),
+        t('How many employees do we have?'),
+        t("What's this month's payroll?"),
+        t('Show the latest payslips'),
+        t('Show me a diagram of the sales process'),
+    ];
+
+    const SUMMARY_LABELS = {
+        name: t('Name'), email: t('Email'), phone: t('Phone'), role: t('Role'),
+        status: t('Status'), role_expires_at: t('Role expires'), department_id: t('Department'),
+        employee_id: t('Employee'), company_ids: t('Companies'), branch_ids: t('Branches'),
+        currently_locked: t('Currently locked'),
+    };
 
     const [conversations, setConversations] = useState([]);
     const [convPage, setConvPage] = useState(1);
@@ -187,7 +262,7 @@ export default function AssistantPage({ onNavigate, user }) {
             setConvPage(res.data?.current_page || 1);
             setConvLastPage(res.data?.last_page || 1);
         } catch {
-            toast.error('Could not load chat history');
+            toast.error(t('Could not load chat history'));
         } finally {
             setListLoading(false);
         }
@@ -218,7 +293,7 @@ export default function AssistantPage({ onNavigate, user }) {
                 diagrams: m.diagrams || [],
             })));
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Could not open that chat');
+            toast.error(err.response?.data?.message || t('Could not open that chat'));
             setActiveId(null);
         } finally {
             setChatLoading(false);
@@ -252,7 +327,7 @@ export default function AssistantPage({ onNavigate, user }) {
             const d = res.data?.data || {};
             setMessages((m) => [...m, {
                 role: 'assistant',
-                text: d.answer || 'Done.',
+                text: d.answer || t('Done.'),
                 tables: d.tables || [],
                 actions: d.actions || [],
                 flows: d.flows || [],
@@ -269,7 +344,7 @@ export default function AssistantPage({ onNavigate, user }) {
                 if (!activeId) setActiveId(newId);
             }
         } catch (err) {
-            const msg = err.response?.data?.message || 'The assistant could not answer right now.';
+            const msg = err.response?.data?.message || t('The assistant could not answer right now.');
             setMessages((m) => [...m, { role: 'error', text: msg }]);
             // A lazily-created chat may exist server-side even on failure —
             // refresh the sidebar so the unanswered question isn't lost.
@@ -291,9 +366,9 @@ export default function AssistantPage({ onNavigate, user }) {
             await axios.delete(`assistant/api/conversations/${deleteTarget.id}`);
             setConversations((prev) => prev.filter((c) => c.id !== deleteTarget.id));
             if (deleteTarget.id === activeId) newChat();
-            toast.success('Chat deleted');
+            toast.success(t('Chat deleted'));
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Delete failed');
+            toast.error(err.response?.data?.message || t('Delete failed'));
         } finally {
             setDeleting(false);
             setDeleteTarget(null);
@@ -308,20 +383,23 @@ export default function AssistantPage({ onNavigate, user }) {
 
     const submitCreateUser = async () => {
         if (!createUser || createBusy || !createPassword) return;
+        const isReset = createUser.type === 'user_password_reset';
         setCreateBusy(true);
         setCreateError('');
         try {
-            const res = await axios.post('assistant/api/users/create-confirm', {
-                creation_token: createUser.creation_token,
-                password: createPassword,
-            });
+            const res = await axios.post(
+                isReset ? 'assistant/api/users/password-reset-confirm' : 'assistant/api/users/create-confirm',
+                isReset
+                    ? { reset_token: createUser.reset_token, password: createPassword }
+                    : { creation_token: createUser.creation_token, password: createPassword }
+            );
             const d = res.data || {};
-            const suffix = d.role_pending_approval ? ' The role assignment is pending approval by another manager.' : '';
-            setMessages((m) => [...m, { role: 'assistant', text: `${d.message || 'User created.'} ${d.data?.name || ''} ${d.data?.email || ''}.${suffix}` }]);
+            const suffix = d.role_pending_approval ? ` ${t('The role assignment is pending approval by another manager.')}` : '';
+            setMessages((m) => [...m, { role: 'assistant', text: `${d.message || (isReset ? t('Password reset.') : t('User created.'))} ${d.data?.name || ''} ${d.data?.email || ''}.${suffix}` }]);
             setCreateUser(null);
         } catch (err) {
             const status = err.response?.status;
-            setCreateError(err.response?.data?.message || (status === 404 ? 'The creation preview expired — ask the assistant to prepare it again.' : 'Could not create the user.'));
+            setCreateError(err.response?.data?.message || (status === 404 ? t('The preview expired — ask the assistant to prepare it again.') : t('Could not complete this action.')));
         } finally {
             setCreateBusy(false);
         }
@@ -336,7 +414,7 @@ export default function AssistantPage({ onNavigate, user }) {
             const res = await axios.patch(`assistant/api/conversations/${id}`, { title });
             setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, title: res.data?.data?.title || title } : c)));
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Rename failed');
+            toast.error(err.response?.data?.message || t('Rename failed'));
         }
     };
 
@@ -357,12 +435,12 @@ export default function AssistantPage({ onNavigate, user }) {
                     className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition shadow-sm"
                 >
                     <Plus className="w-4 h-4" />
-                    New Chat
+                    {t('New Chat')}
                 </button>
             </div>
             <div className="flex-1 overflow-y-auto px-2 pb-3 space-y-0.5">
                 {conversations.length === 0 && !listLoading && (
-                    <p className="px-3 py-6 text-xs text-slate-400 text-center">No chats yet — ask your first question.</p>
+                    <p className="px-3 py-6 text-xs text-slate-400 text-center">{t('No chats yet — ask your first question.')}</p>
                 )}
                 {conversations.map((c) => (
                     <div
@@ -387,8 +465,8 @@ export default function AssistantPage({ onNavigate, user }) {
                                     }}
                                     className="flex-1 min-w-0 px-1.5 py-0.5 text-xs rounded border border-indigo-300 dark:border-indigo-500/40 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 outline-none"
                                 />
-                                <button onClick={submitRename} className="p-1 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 rounded" aria-label="Save name"><Check className="w-3.5 h-3.5" /></button>
-                                <button onClick={() => setRenameId(null)} className="p-1 text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 rounded" aria-label="Cancel"><X className="w-3.5 h-3.5" /></button>
+                                <button onClick={submitRename} className="p-1 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 rounded" aria-label={t('Save name')}><Check className="w-3.5 h-3.5" /></button>
+                                <button onClick={() => setRenameId(null)} className="p-1 text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 rounded" aria-label={t('Cancel')}><X className="w-3.5 h-3.5" /></button>
                             </div>
                         ) : (
                             <>
@@ -400,14 +478,14 @@ export default function AssistantPage({ onNavigate, user }) {
                                     <button
                                         onClick={() => { setRenameId(c.id); setRenameValue(c.title); }}
                                         className="p-1 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-500/10"
-                                        aria-label="Rename chat"
+                                        aria-label={t('Rename chat')}
                                     >
                                         <Pencil className="w-3.5 h-3.5" />
                                     </button>
                                     <button
                                         onClick={() => setDeleteTarget(c)}
                                         className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10"
-                                        aria-label="Delete chat"
+                                        aria-label={t('Delete chat')}
                                     >
                                         <Trash2 className="w-3.5 h-3.5" />
                                     </button>
@@ -424,7 +502,7 @@ export default function AssistantPage({ onNavigate, user }) {
                         onClick={() => loadConversations(convPage + 1, true)}
                         className="w-full mt-2 px-3 py-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 transition"
                     >
-                        Show older chats
+                        {t('Show older chats')}
                     </button>
                 )}
             </div>
@@ -451,7 +529,7 @@ export default function AssistantPage({ onNavigate, user }) {
                     <button
                         onClick={() => setDrawerOpen(true)}
                         className="lg:hidden w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-300 flex items-center justify-center"
-                        aria-label="Chat history"
+                        aria-label={t('Chat history')}
                     >
                         <History className="w-4 h-4" />
                     </button>
@@ -460,15 +538,15 @@ export default function AssistantPage({ onNavigate, user }) {
                     </span>
                     <div className="flex-1 min-w-0">
                         <h1 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                            AI Assistant
+                            {t('AI Assistant')}
                             <Sparkles className="w-4 h-4 text-amber-400" />
                         </h1>
-                        <p className="text-xs text-slate-400 truncate">Ask anything about your business — answers use only your {user?.is_superadmin ? '' : 'company\'s '}scoped data.</p>
+                        <p className="text-xs text-slate-400 truncate">{user?.is_superadmin ? t('Ask anything about your business — answers use only your scoped data.') : t('Ask anything about your business — answers use only your company\'s scoped data.')}</p>
                     </div>
                     <button
                         onClick={newChat}
                         className="lg:hidden w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-300 flex items-center justify-center"
-                        aria-label="New chat"
+                        aria-label={t('New chat')}
                     >
                         <Plus className="w-4 h-4" />
                     </button>
@@ -487,8 +565,8 @@ export default function AssistantPage({ onNavigate, user }) {
                             <span className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
                                 <Sparkles className="w-7 h-7" />
                             </span>
-                            <h2 className="mt-4 text-base font-semibold text-slate-800 dark:text-slate-200">Ask me about your numbers</h2>
-                            <p className="mt-1 text-sm text-slate-400 max-w-md">Sales, stock, expiry, credit, purchases, expenses, registers, staff — or how to get things done.</p>
+                            <h2 className="mt-4 text-base font-semibold text-slate-800 dark:text-slate-200">{t('Ask me about your numbers')}</h2>
+                            <p className="mt-1 text-sm text-slate-400 max-w-md">{t('Sales, stock, expiry, credit, purchases, expenses, registers, staff — or how to get things done.')}</p>
                             <div className="mt-5 flex flex-wrap justify-center gap-2 max-w-2xl">
                                 {SUGGESTIONS.map((s) => (
                                     <button
@@ -527,17 +605,17 @@ export default function AssistantPage({ onNavigate, user }) {
                                         onClick={() => onNavigate?.(a.key)}
                                         className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 text-xs font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition"
                                     >
-                                        Go to {a.label}
+                                        {t('Go to {label}', { label: a.label })}
                                         <ArrowRight className="w-3.5 h-3.5" />
                                     </button>
                                 ))}
-                                {m.actions?.filter((a) => a.type === 'user_create').map((a, ai) => (
+                                {m.actions?.filter((a) => ['user_create', 'user_password_reset'].includes(a.type)).map((a, ai) => (
                                     <button
                                         key={`uc-${ai}`}
                                         onClick={() => openCreateUser(a)}
                                         className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-300 text-xs font-semibold hover:bg-violet-100 dark:hover:bg-violet-500/20 transition"
                                     >
-                                        {a.label || 'Review and create user'}
+                                        {a.label || t('Review and create user')}
                                         <ArrowRight className="w-3.5 h-3.5" />
                                     </button>
                                 ))}
@@ -569,7 +647,7 @@ export default function AssistantPage({ onNavigate, user }) {
                             </span>
                             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl rounded-bl-md px-4 py-3 text-sm text-slate-400 flex items-center gap-2 shadow-sm">
                                 <Loader2 className="w-4 h-4 animate-spin" />
-                                Looking that up…
+                                {t('Looking that up…')}
                             </div>
                         </div>
                     )}
@@ -588,7 +666,7 @@ export default function AssistantPage({ onNavigate, user }) {
                             }}
                             onKeyDown={onKeyDown}
                             rows={1}
-                            placeholder="Ask a question — e.g. “Top 10 products this month?”"
+                            placeholder={t('Ask a question — e.g. “Top 10 products this month?”')}
                             className="flex-1 resize-none bg-transparent text-sm text-slate-700 dark:text-slate-200 placeholder-slate-400 outline-none overflow-y-auto"
                             style={{ minHeight: '1.5rem', maxHeight: '10rem' }}
                         />
@@ -596,19 +674,19 @@ export default function AssistantPage({ onNavigate, user }) {
                             onClick={() => send()}
                             disabled={thinking || !input.trim()}
                             className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition flex-shrink-0"
-                            aria-label="Send"
+                            aria-label={t('Send')}
                         >
                             {thinking ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                         </button>
                     </div>
-                    <p className="mt-2 text-[11px] text-slate-400 text-center">The assistant sees data your permissions allow and can create records its tools support. Enter sends, Shift+Enter for a new line.</p>
+                    <p className="mt-2 text-[11px] text-slate-400 text-center">{t('The assistant sees data your permissions allow and can create records its tools support. Enter sends, Shift+Enter for a new line.')}</p>
                 </div>
             </div>
 
             <DeleteConfirmation
                 isOpen={!!deleteTarget}
-                title="Delete this chat?"
-                message={deleteTarget ? `"${deleteTarget.title}" and all its messages will be permanently deleted.` : ''}
+                title={t('Delete this chat?')}
+                message={deleteTarget ? t('“{title}” and all its messages will be permanently deleted.', { title: deleteTarget.title }) : ''}
                 onConfirm={confirmDelete}
                 onCancel={() => setDeleteTarget(null)}
                 loading={deleting}
@@ -618,41 +696,41 @@ export default function AssistantPage({ onNavigate, user }) {
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => !createBusy && setCreateUser(null)}>
                     <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl" onClick={(e) => e.stopPropagation()}>
                         <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800">
-                            <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Review and create user</h3>
-                            <p className="text-[11px] text-slate-400 mt-0.5">The account below will be created exactly as reviewed. Elevated roles may still require another manager's approval.</p>
+                            <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">{createUser.type === 'user_password_reset' ? t('Review and reset password') : t('Review and create user')}</h3>
+                            <p className="text-[11px] text-slate-400 mt-0.5">{createUser.type === 'user_password_reset' ? t('A new password will be set for the account below. Any sign-in lockout clears and that person\'s other sessions end.') : t('The account below will be created exactly as reviewed. Elevated roles may still require another manager\'s approval.')}</p>
                         </div>
                         <div className="px-5 py-4 space-y-3 max-h-72 overflow-y-auto">
                             <dl className="space-y-1.5">
                                 {Object.entries(createUser.summary || {}).map(([k, v]) => (
                                     <div key={k} className="flex justify-between gap-4 text-xs">
-                                        <dt className="text-slate-400 capitalize">{k.replaceAll('_', ' ')}</dt>
+                                        <dt className="text-slate-400 capitalize">{SUMMARY_LABELS[k] || k.replaceAll('_', ' ')}</dt>
                                         <dd className="text-slate-700 dark:text-slate-200 text-right break-all">{Array.isArray(v) ? v.join(', ') || '—' : String(v ?? '—')}</dd>
                                     </div>
                                 ))}
                             </dl>
                             <div>
-                                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">New account password</label>
+                                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{createUser.type === 'user_password_reset' ? t('New password') : t('New account password')}</label>
                                 <input
                                     type="password"
                                     value={createPassword}
                                     onChange={(e) => setCreatePassword(e.target.value)}
                                     autoComplete="new-password"
                                     className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-sm text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-violet-500 outline-none"
-                                    placeholder="Enter the password for this account"
+                                    placeholder={t('Enter the password for this account')}
                                 />
-                                <p className="mt-1 text-[10px] text-slate-400">Entered directly to the server — never part of the chat.</p>
+                                <p className="mt-1 text-[10px] text-slate-400">{t('Entered directly to the server — never part of the chat.')}</p>
                             </div>
                             {createError && <p className="text-xs text-rose-600 dark:text-rose-400">{createError}</p>}
                         </div>
                         <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
-                            <button onClick={() => setCreateUser(null)} disabled={createBusy} className="px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40">Cancel</button>
+                            <button onClick={() => setCreateUser(null)} disabled={createBusy} className="px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40">{t('Cancel')}</button>
                             <button
                                 onClick={submitCreateUser}
                                 disabled={createBusy || !createPassword}
                                 className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-40 flex items-center gap-1.5"
                             >
                                 {createBusy && <Loader2 className="w-3 h-3 animate-spin" />}
-                                Create user
+                                {createUser.type === 'user_password_reset' ? t('Reset password') : t('Create user')}
                             </button>
                         </div>
                     </div>

@@ -24,14 +24,14 @@ class AssetMaintenanceController extends Controller
     protected function indexExportColumns(): array
     {
         return [
-            ['key' => 'maintenance_code', 'label' => 'Code'],
-            ['key' => 'asset.name', 'label' => 'Asset'],
-            ['key' => 'asset.asset_code', 'label' => 'Asset Code'],
-            ['key' => 'assignee.name', 'label' => 'Assigned To'],
-            ['key' => 'status', 'label' => 'Status'],
-            ['key' => 'cost', 'label' => 'Cost', 'format' => 'money'],
-            ['key' => 'start_date', 'label' => 'Started', 'format' => 'date'],
-            ['key' => 'completion_date', 'label' => 'Completed', 'format' => 'date'],
+            ['key' => 'maintenance_code', 'label' => __('Code')],
+            ['key' => 'asset.name', 'label' => __('Asset')],
+            ['key' => 'asset.asset_code', 'label' => __('Asset Code')],
+            ['key' => 'assignee.name', 'label' => __('Assigned To')],
+            ['key' => 'status', 'label' => __('Status')],
+            ['key' => 'cost', 'label' => __('Cost'), 'format' => 'money'],
+            ['key' => 'start_date', 'label' => __('Started'), 'format' => 'date'],
+            ['key' => 'completion_date', 'label' => __('Completed'), 'format' => 'date'],
         ];
     }
 
@@ -113,7 +113,7 @@ class AssetMaintenanceController extends Controller
 
         $maintenance = $this->service->updateMaintenance($maintenance, $validated, $scope);
 
-        return response()->json(['message' => 'Maintenance updated.', 'data' => $maintenance->load('assignee:id,name')]);
+        return response()->json(['message' => __('Maintenance updated.'), 'data' => $maintenance->load('assignee:id,name')]);
     }
 
     public function complete(AssetMaintenance $maintenance): JsonResponse
@@ -122,7 +122,7 @@ class AssetMaintenanceController extends Controller
 
         $maintenance = $this->service->completeMaintenance($maintenance);
 
-        return response()->json(['message' => 'Maintenance completed — asset is unallocated again.', 'data' => $maintenance]);
+        return response()->json(['message' => __('Maintenance completed — asset is unallocated again.'), 'data' => $maintenance]);
     }
 
     public function attachment(AssetMaintenance $maintenance)

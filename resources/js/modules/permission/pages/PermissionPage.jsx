@@ -5,6 +5,7 @@ import Modal from '../../../components/shared/Modal';
 import DeleteConfirmation from '../../../components/shared/DeleteConfirmation';
 import Button from '../../../components/shared/Button';
 import { Plus, Trash2, Shield, Save } from 'lucide-react';
+import { useT } from '../../../components/shared';
 
 export default function PermissionPage() {
     const [permissions, setPermissions] = useState([]);
@@ -17,13 +18,14 @@ export default function PermissionPage() {
     const [form, setForm] = useState({ name: '', code: '', description: '', status: 'active' });
     const [itemToDelete, setItemToDelete] = useState(null);
     const toast = useToast();
+    const t = useT();
 
     const fetchPermissions = async () => {
         try {
             const res = await axios.get('api/permissions');
             setPermissions(res.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load permissions');
+            toast.error(err.response?.data?.message || t('Failed to load permissions'));
         }
     };
 
@@ -35,7 +37,7 @@ export default function PermissionPage() {
                 setSelectedRoleId(String(res.data.data[0].id));
             }
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load roles');
+            toast.error(err.response?.data?.message || t('Failed to load roles'));
         }
     };
 
@@ -72,13 +74,13 @@ export default function PermissionPage() {
         setSaving(true);
         try {
             await axios.post('api/permissions', form);
-            toast.success('Permission created successfully');
+            toast.success(t('Permission created successfully'));
             setShowForm(false);
             setForm({ name: '', code: '', description: '', status: 'active' });
             await fetchPermissions();
             await fetchRoles();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to create permission');
+            toast.error(err.response?.data?.message || t('Failed to create permission'));
         } finally {
             setSaving(false);
         }
@@ -92,12 +94,12 @@ export default function PermissionPage() {
         if (!itemToDelete) return;
         try {
             await axios.delete(`api/permissions/${itemToDelete.id}`);
-            toast.success('Permission deleted successfully');
+            toast.success(t('Permission deleted successfully'));
             setItemToDelete(null);
             await fetchPermissions();
             await fetchRoles();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete permission');
+            toast.error(err.response?.data?.message || t('Failed to delete permission'));
         }
     };
 
@@ -117,7 +119,7 @@ export default function PermissionPage() {
 
     const handleAssign = async () => {
         if (!selectedRoleId) {
-            toast.error('Select a role first');
+            toast.error(t('Select a role first'));
             return;
         }
         setSaving(true);
@@ -126,10 +128,10 @@ export default function PermissionPage() {
                 role_id: Number(selectedRoleId),
                 permission_ids: Array.from(selectedPermissionIds).map(Number),
             });
-            toast.success('Permissions assigned successfully');
+            toast.success(t('Permissions assigned successfully'));
             await fetchRoles();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to assign permissions');
+            toast.error(err.response?.data?.message || t('Failed to assign permissions'));
         } finally {
             setSaving(false);
         }
@@ -139,22 +141,22 @@ export default function PermissionPage() {
         <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h2 className="text-xl font-bold text-slate-800 dark:text-white">Permissions</h2>
-                    <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Manage permissions and assign them to roles.</p>
+                    <h2 className="text-xl font-bold text-slate-800 dark:text-white">{t('Permissions')}</h2>
+                    <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">{t('Manage permissions and assign them to roles.')}</p>
                 </div>
                 <Button onClick={handleAdd} icon={Plus} variant="primary">
-                    Add Permission
+                    {t('Add Permission')}
                 </Button>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Permissions list */}
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
-                    <h3 className="text-base font-semibold text-slate-800 dark:text-white mb-4">All Permissions</h3>
+                    <h3 className="text-base font-semibold text-slate-800 dark:text-white mb-4">{t('All Permissions')}</h3>
                     {loading ? (
-                        <p className="text-slate-500 dark:text-slate-400 text-sm">Loading...</p>
+                        <p className="text-slate-500 dark:text-slate-400 text-sm">{t('Loading...')}</p>
                     ) : permissions.length === 0 ? (
-                        <p className="text-slate-500 dark:text-slate-400 text-sm">No permissions found.</p>
+                        <p className="text-slate-500 dark:text-slate-400 text-sm">{t('No permissions found.')}</p>
                     ) : (
                         <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-96 overflow-y-auto">
                             {permissions.map((permission) => (
@@ -186,10 +188,10 @@ export default function PermissionPage() {
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
                     <h3 className="text-base font-semibold text-slate-800 dark:text-white mb-4 flex items-center gap-2">
                         <Shield className="w-4 h-4" />
-                        Assign to Role
+                        {t('Assign to Role')}
                     </h3>
 
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Select role</label>
+                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">{t('Select role')}</label>
                     <select
                         value={selectedRoleId}
                         onChange={(e) => setSelectedRoleId(e.target.value)}
@@ -204,9 +206,9 @@ export default function PermissionPage() {
 
                     <div className="mb-4 max-h-80 overflow-y-auto border border-slate-100 dark:border-slate-800 rounded-lg p-3">
                         {loading ? (
-                            <p className="text-slate-500 dark:text-slate-400 text-sm">Loading...</p>
+                            <p className="text-slate-500 dark:text-slate-400 text-sm">{t('Loading...')}</p>
                         ) : permissions.length === 0 ? (
-                            <p className="text-slate-500 dark:text-slate-400 text-sm">No permissions to assign.</p>
+                            <p className="text-slate-500 dark:text-slate-400 text-sm">{t('No permissions to assign.')}</p>
                         ) : (
                             <div className="space-y-2">
                                 {permissions.map((permission) => (
@@ -236,10 +238,10 @@ export default function PermissionPage() {
 
                     <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 pt-2">
                         <Button type="button" variant="danger_outline" onClick={() => setSelectedPermissionIds(new Set())} disabled={saving}>
-                            Reset
+                            {t('Reset')}
                         </Button>
                         <Button onClick={handleAssign} icon={Save} variant="primary" disabled={saving}>
-                            {saving ? 'Saving...' : 'Save Assignments'}
+                            {saving ? t('Saving...') : t('Save Assignments')}
                         </Button>
                     </div>
                 </div>
@@ -248,8 +250,8 @@ export default function PermissionPage() {
             {!!itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title={`Delete ${itemToDelete.name}?`}
-                    message="Are you sure you want to delete this permission? This action cannot be undone."
+                    title={t('Delete {name}?', { name: itemToDelete.name })}
+                    message={t('Are you sure you want to delete this permission? This action cannot be undone.')}
                     onConfirm={handleConfirmDelete}
                     onCancel={closeConfirm}
                     loading={false}
@@ -259,12 +261,12 @@ export default function PermissionPage() {
             <Modal
                 isOpen={showForm}
                 onClose={handleClose}
-                title="Add Permission"
+                title={t('Add Permission')}
                 size="md"
             >
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Name</label>
+                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('Name')}</label>
                         <input
                             type="text"
                             required
@@ -274,7 +276,7 @@ export default function PermissionPage() {
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Code</label>
+                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('Code')}</label>
                         <input
                             type="text"
                             required
@@ -284,7 +286,7 @@ export default function PermissionPage() {
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Description</label>
+                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('Description')}</label>
                         <textarea
                             rows={3}
                             value={form.description}
@@ -293,22 +295,22 @@ export default function PermissionPage() {
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Status</label>
+                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('Status')}</label>
                         <select
                             value={form.status}
                             onChange={(e) => setForm({ ...form, status: e.target.value })}
                             className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none"
                         >
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
+                            <option value="active">{t('Active')}</option>
+                            <option value="inactive">{t('Inactive')}</option>
                         </select>
                     </div>
                     <div className="flex justify-end gap-3 pt-2">
                         <Button type="button" variant="danger_outline" onClick={handleClose}>
-                            Cancel
+                            {t('Cancel')}
                         </Button>
                         <Button type="submit" variant="primary" disabled={saving}>
-                            {saving ? 'Saving...' : 'Create Permission'}
+                            {saving ? t('Saving...') : t('Create Permission')}
                         </Button>
                     </div>
                 </form>

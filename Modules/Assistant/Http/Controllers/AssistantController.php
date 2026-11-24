@@ -20,6 +20,11 @@ class AssistantController extends Controller
         return \Modules\Assistant\Support\ToolCatalog::completeUserCreation($request);
     }
 
+    public function confirmUserPasswordReset(Request $request): JsonResponse
+    {
+        return \Modules\Assistant\Support\ToolCatalog::completeUserPasswordReset($request);
+    }
+
     public function ask(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -40,7 +45,7 @@ class AssistantController extends Controller
                 ->where('user_id', $request->user()->id)
                 ->find($validated['conversation_id']);
             if (! $conversation) {
-                return response()->json(['message' => 'Chat not found.'], 404);
+                return response()->json(['message' => __('Chat not found.')], 404);
             }
         }
 
@@ -62,7 +67,7 @@ class AssistantController extends Controller
         if (! $service->configured()) {
             $env = config('assistant.driver', 'groq') === 'gemini' ? 'GEMINI_API_KEY' : 'ASSISTANT_API_KEY';
             return response()->json([
-                'message' => "The AI assistant is not configured yet — an admin needs to set {$env} in the server .env.",
+                'message' => __('The AI assistant is not configured yet — an admin needs to set :env in the server .env.', ['env' => $env]),
             ], 503);
         }
 
@@ -87,7 +92,7 @@ class AssistantController extends Controller
         } catch (Throwable $e) {
             Log::warning('Assistant ask failed: '.$e->getMessage());
             return response()->json([
-                'message' => 'The assistant could not answer right now — '.$e->getMessage(),
+                'message' => __('The assistant could not answer right now — :error', ['error' => $e->getMessage()]),
                 'conversation_id' => $conversation->id,
             ], 502);
         }
@@ -106,7 +111,7 @@ class AssistantController extends Controller
             ],
         ]);
 
-        return response()->json(['data' => $result + [
+        return response()->json(['data' => self::localizeRichPayload($result) + [
             'conversation_id' => $conversation->id,
             'title' => $conversation->title,
         ]]);
@@ -131,10 +136,12 @@ class AssistantController extends Controller
                 'id' => $m->id,
                 'role' => $m->role,
                 'text' => $m->content,
-                'tables' => $m->meta['tables'] ?? [],
-                'actions' => $m->meta['actions'] ?? [],
-                'flows' => $m->meta['flows'] ?? [],
-                'diagrams' => $m->meta['diagrams'] ?? [],
+                ...self::localizeRichPayload([
+                    'tables' => $m->meta['tables'] ?? [],
+                    'actions' => $m->meta['actions'] ?? [],
+                    'flows' => $m->meta['flows'] ?? [],
+                    'diagrams' => $m->meta['diagrams'] ?? [],
+                ]),
                 'created_at' => $m->created_at,
             ]);
 
@@ -161,7 +168,7 @@ class AssistantController extends Controller
     {
         $this->findOwned($request, $conversation)->delete();
 
-        return response()->json(['message' => 'Chat deleted.']);
+        return response()->json(['message' => __('Chat deleted.')]);
     }
 
     /**
@@ -192,6 +199,64 @@ class AssistantController extends Controller
         ]);
 
         return app(PayslipController::class)->pdf($payslip);
+    }
+
+    /**
+     * Translate the render-bound parts of a tool payload (table column
+     * labels, row values, action button labels, flow titles/steps) in the
+     * current locale. Stored meta stays English so a reopened chat re-
+     * localizes when the user's language changes; misses pass through
+     * untouched. Model-facing fields (summary/data) are never translated.
+     */
+    private static function localizeRichPayload(array $payload): array
+    {
+        if (isset($payload['tables']) && is_array($payload['tables'])) {
+            $payload['tables'] = array_map(function ($table) {
+                if (! is_array($table)) {
+                    return $table;
+                }
+                if (isset($table['columns']) && is_array($table['columns'])) {
+                    $table['columns'] = array_map(function ($col) {
+                        if (is_string($col)) {
+                            return ['key' => $col, 'label' => __(str_replace('_', ' ', ucwords($col, '_'))), 'type' => 'text'];
+                        }
+                        if (is_array($col) && isset($col['label']) && is_string($col['label'])) {
+                            $col['label'] = __($col['label']);
+                        }
+                        return $col;
+                    }, $table['columns']);
+                }
+                if (isset($table['rows']) && is_array($table['rows'])) {
+                    $table['rows'] = array_map(fn ($row) => is_array($row)
+                        ? array_map(fn ($v) => is_string($v) ? __($v) : $v, $row)
+                        : $row, $table['rows']);
+                }
+                return $table;
+            }, $payload['tables']);
+        }
+        if (isset($payload['actions']) && is_array($payload['actions'])) {
+            $payload['actions'] = array_map(function ($a) {
+                if (is_array($a) && isset($a['label']) && is_string($a['label'])) {
+                    $a['label'] = __($a['label']);
+                }
+                return $a;
+            }, $payload['actions']);
+        }
+        if (isset($payload['flows']) && is_array($payload['flows'])) {
+            $payload['flows'] = array_map(function ($f) {
+                if (! is_array($f)) {
+                    return $f;
+                }
+                if (isset($f['title']) && is_string($f['title'])) {
+                    $f['title'] = __($f['title']);
+                }
+                if (isset($f['steps']) && is_array($f['steps'])) {
+                    $f['steps'] = array_map(fn ($s) => is_string($s) ? __($s) : $s, $f['steps']);
+                }
+                return $f;
+            }, $payload['flows']);
+        }
+        return $payload;
     }
 
     private function findOwned(Request $request, int $id): AssistantConversation

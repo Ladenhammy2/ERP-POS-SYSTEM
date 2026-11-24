@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
-import { FormContainer, useIdempotentSubmit } from '../../../../components/shared';
+import { FormContainer, useIdempotentSubmit, useT } from '../../../../components/shared';
 import EmployeeForm from '../components/EmployeeForm';
 
 export default function EmployeeAddPage({ onCancel }) {
     const [saving, setSaving] = useState(false);
     const toast = useToast();
+    const t = useT();
     const { requestId, rotateRequestId, guard } = useIdempotentSubmit();
 
     const handleSubmit = (form, profilePictureFile) => guard(async () => {
@@ -30,10 +31,10 @@ export default function EmployeeAddPage({ onCancel }) {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
             rotateRequestId();
-            toast.success('Employee created successfully');
+            toast.success(t('Employee created successfully'));
             onCancel?.();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to create employee');
+            toast.error(err.response?.data?.message || t('Failed to create employee'));
         } finally {
             setSaving(false);
         }
@@ -41,10 +42,10 @@ export default function EmployeeAddPage({ onCancel }) {
 
     return (
         <FormContainer
-            title="Add Employee"
-            description="Enter the employee's personal, job, and salary details."
+            title={t('Add Employee')}
+            description={t('Enter the employee\u2019s personal, job, and salary details.')}
             onBack={onCancel}
-            backLabel="Back to Employees"
+            backLabel={t('Back to Employees')}
         >
             <EmployeeForm
                 onSubmit={handleSubmit}

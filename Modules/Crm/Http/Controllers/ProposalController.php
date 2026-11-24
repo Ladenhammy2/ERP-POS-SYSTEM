@@ -32,12 +32,12 @@ class ProposalController extends Controller
     protected function indexExportColumns(): array
     {
         return [
-            ['key' => 'subject', 'label' => 'Subject'],
-            ['key' => 'contact.display_name', 'label' => 'Contact'],
-            ['key' => 'template.subject', 'label' => 'Template'],
-            ['key' => 'status', 'label' => 'Status'],
-            ['key' => 'sent_at', 'label' => 'Sent', 'format' => 'date'],
-            ['key' => 'created_at', 'label' => 'Created', 'format' => 'date'],
+            ['key' => 'subject', 'label' => __('Subject')],
+            ['key' => 'contact.display_name', 'label' => __('Contact')],
+            ['key' => 'template.subject', 'label' => __('Template')],
+            ['key' => 'status', 'label' => __('Status')],
+            ['key' => 'sent_at', 'label' => __('Sent'), 'format' => 'date'],
+            ['key' => 'created_at', 'label' => __('Created'), 'format' => 'date'],
         ];
     }
 
@@ -106,7 +106,7 @@ class ProposalController extends Controller
     {
         if ($existing = Idempotent::existing(CrmProposal::class, $request)) {
             return response()->json([
-                'message' => 'Proposal already created.',
+                'message' => __('Proposal already created.'),
                 'data' => $existing->fresh('contact:id,first_name,last_name,company_name'),
                 'replayed' => true,
             ], 200);
@@ -151,7 +151,7 @@ class ProposalController extends Controller
             return $proposal;
         }));
 
-        return response()->json(['message' => 'Proposal created.', 'data' => $proposal->fresh('contact:id,first_name,last_name,company_name')], 201);
+        return response()->json(['message' => __('Proposal created.'), 'data' => $proposal->fresh('contact:id,first_name,last_name,company_name')], 201);
     }
 
     public function show(CrmProposal $proposal): JsonResponse
@@ -169,7 +169,7 @@ class ProposalController extends Controller
     public function update(Request $request, CrmProposal $proposal, ProposalMergeService $merger): JsonResponse
     {
         if (! in_array($proposal->status, ['draft', 'revised'])) {
-            return response()->json(['message' => 'Only draft or revised proposals can be edited.'], 422);
+            return response()->json(['message' => __('Only draft or revised proposals can be edited.')], 422);
         }
 
         $companyId = (int) session('current_company_id');
@@ -195,13 +195,13 @@ class ProposalController extends Controller
             $this->logAudit('updated', $proposal, $oldValues);
         });
 
-        return response()->json(['message' => 'Proposal updated.', 'data' => $proposal->fresh()]);
+        return response()->json(['message' => __('Proposal updated.'), 'data' => $proposal->fresh()]);
     }
 
     public function destroy(CrmProposal $proposal): JsonResponse
     {
         if ($proposal->status === 'sent') {
-            return response()->json(['message' => 'Sent proposals cannot be deleted — revise or decline instead.'], 422);
+            return response()->json(['message' => __('Sent proposals cannot be deleted — revise or decline instead.')], 422);
         }
 
         DB::transaction(function () use ($proposal) {
@@ -209,7 +209,7 @@ class ProposalController extends Controller
             $proposal->delete();
         });
 
-        return response()->json(['message' => 'Proposal deleted.']);
+        return response()->json(['message' => __('Proposal deleted.')]);
     }
 
     public function updateStatus(Request $request, CrmProposal $proposal): JsonResponse
@@ -225,7 +225,7 @@ class ProposalController extends Controller
             $this->logAudit($validated['status'], $proposal, $oldValues);
         });
 
-        return response()->json(['message' => "Proposal marked {$validated['status']}.", 'data' => $proposal->fresh()]);
+        return response()->json(['message' => __('Proposal marked :status.', ['status' => $validated['status']]), 'data' => $proposal->fresh()]);
     }
 
     public function pdf(CrmProposal $proposal)
@@ -252,7 +252,7 @@ class ProposalController extends Controller
         // a second copy.
         if ($existing = Idempotent::existing(CrmProposal::class, $request)) {
             return response()->json([
-                'message' => 'Proposal already queued for delivery.',
+                'message' => __('Proposal already queued for delivery.'),
                 'data' => $existing->fresh('contact:id,first_name,last_name,company_name'),
                 'queued' => true,
                 'replayed' => true,
@@ -345,7 +345,7 @@ class ProposalController extends Controller
 
         $recipient = $validated['email'] ?? $proposal->contact?->email;
         if (! $recipient) {
-            return response()->json(['message' => 'No recipient email — provide one or set an email on the contact.'], 422);
+            return response()->json(['message' => __('No recipient email — provide one or set an email on the contact.')], 422);
         }
 
         // Sending a proposal (contact details + pricing) to an address that
@@ -358,7 +358,7 @@ class ProposalController extends Controller
 
         if ($recipientOverride && empty($validated['recipient_confirmed'])) {
             return response()->json([
-                'message' => "Recipient differs from the contact's stored email ({$storedEmail}) — confirm to send to an external address.",
+                'message' => __('Recipient differs from the contact\'s stored email (:email) — confirm to send to an external address.', ['email' => $storedEmail]),
                 'recipient_override' => true,
             ], 422);
         }
@@ -367,7 +367,7 @@ class ProposalController extends Controller
         // blunt scripted exfiltration through this endpoint.
         $throttleKey = 'crm-proposal-send:'.Auth::id();
         if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($throttleKey, 10)) {
-            return response()->json(['message' => 'Too many proposal sends — try again later.'], 429);
+            return response()->json(['message' => __('Too many proposal sends — try again later.')], 429);
         }
         \Illuminate\Support\Facades\RateLimiter::hit($throttleKey, 3600);
 
@@ -412,7 +412,7 @@ class ProposalController extends Controller
         });
 
         return response()->json([
-            'message' => "Proposal queued for delivery to {$recipient}.",
+            'message' => __('Proposal queued for delivery to :email.', ['email' => $recipient]),
             'data' => $proposal->fresh('contact:id,first_name,last_name,company_name'),
             'queued' => true,
         ], $status);

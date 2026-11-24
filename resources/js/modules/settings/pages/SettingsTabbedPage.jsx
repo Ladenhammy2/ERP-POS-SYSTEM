@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
 import { Settings as SettingsIcon, SlidersHorizontal, Plug } from 'lucide-react';
+import { useT } from '../../../components/shared';
 import SettingsPage from './SettingsPage';
 import GeneralSettingsPage from './GeneralSettingsPage';
 import GatewaysSettingsPage from './GatewaysSettingsPage';
 
 const TABS = [
-    { key: 'company', label: 'Company Details', icon: SettingsIcon },
-    { key: 'general', label: 'General Settings', icon: SlidersHorizontal },
-    { key: 'gateways', label: 'Gateways', icon: Plug },
+    { key: 'company', label: t('Company Details'), icon: SettingsIcon },
+    { key: 'general', label: t('General Settings'), icon: SlidersHorizontal },
+    { key: 'gateways', label: t('Gateways'), icon: Plug },
 ];
 
 export default function SettingsTabbedPage({ initialTab = 'company', user, permissions = [] }) {
+    const t = useT();
     const [activeTab, setActiveTab] = useState(initialTab);
 
     // Nav lets settings.view/companies.* holders in — writes on all three
@@ -28,8 +30,8 @@ export default function SettingsTabbedPage({ initialTab = 'company', user, permi
                     <SettingsIcon className="w-5 h-5 text-slate-600 dark:text-slate-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Settings</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Manage your company profile and preferences.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Settings')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Manage your company profile and preferences.')}</p>
                 </div>
             </div>
 
@@ -49,7 +51,7 @@ export default function SettingsTabbedPage({ initialTab = 'company', user, permi
                                 }`}
                             >
                                 <Icon className="w-4 h-4" />
-                                {tab.label}
+                                {t(tab.label)}
                             </button>
                         );
                     })}
@@ -58,7 +60,7 @@ export default function SettingsTabbedPage({ initialTab = 'company', user, permi
 
             {readOnly && (
                 <div className="px-4 py-3 text-sm rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
-                    You have view-only access — saving changes here requires the <code className="font-mono">companies.edit</code> permission.
+                    {t('You have view-only access — saving changes here requires the {code} permission.', { code: 'companies.edit' })}
                 </div>
             )}
 

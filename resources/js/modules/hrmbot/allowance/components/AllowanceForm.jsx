@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { FormLabel, FormSection, AsyncSelect } from '../../../../components/shared';
+import { FormLabel, FormSection, AsyncSelect, useT } from '../../../../components/shared';
 
 const inputClass = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
 
 export default function AllowanceForm({ allowance, onSubmit, onCancel, loading }) {
+    const t = useT();
     const [form, setForm] = useState({
         name: '',
         code: '',
@@ -50,31 +51,31 @@ export default function AllowanceForm({ allowance, onSubmit, onCancel, loading }
 
     return (
         <form onSubmit={handleSubmit} className="space-y-4">
-            <FormSection title="Basic Information" columns={2}>
+            <FormSection title={t('Basic Information')} columns={2}>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Name</FormLabel>
-                    <input name="name" type="text" value={form.name} onChange={handleChange} required className={inputClass} placeholder="e.g. Housing Allowance" />
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Name')}</FormLabel>
+                    <input name="name" type="text" value={form.name} onChange={handleChange} required className={inputClass} placeholder={t('e.g. Housing Allowance')} />
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Code</FormLabel>
-                    <input name="code" type="text" value={form.code} onChange={handleChange} required className={inputClass} placeholder="e.g. HOUSING" />
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Code')}</FormLabel>
+                    <input name="code" type="text" value={form.code} onChange={handleChange} required className={inputClass} placeholder={t('e.g. HOUSING')} />
                 </div>
                 <div className="sm:col-span-2">
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Description</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Description')}</FormLabel>
                     <textarea name="description" value={form.description} onChange={handleChange} rows={2} className={inputClass} />
                 </div>
             </FormSection>
 
-            <FormSection title="Calculation" columns={2}>
+            <FormSection title={t('Calculation')} columns={2}>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Type</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Type')}</FormLabel>
                     <select name="type" value={form.type} onChange={handleChange} className={inputClass}>
-                        <option value="fixed">Fixed Amount</option>
-                        <option value="percentage">Percentage</option>
+                        <option value="fixed">{t('Fixed Amount')}</option>
+                        <option value="percentage">{t('Percentage')}</option>
                     </select>
                 </div>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Currency</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Currency')}</FormLabel>
                     <AsyncSelect
                         value={form.currency_code}
                         onChange={(val) => setForm((prev) => ({ ...prev, currency_code: val }))}
@@ -83,47 +84,47 @@ export default function AllowanceForm({ allowance, onSubmit, onCancel, loading }
                         valueKey="code"
                         itemLabel={(c) => c.code || `#${c.id}`}
                         itemSublabel={(c) => c.name || null}
-                        placeholder="Select currency"
+                        placeholder={t('Select currency')}
                     />
                 </div>
                 {form.type === 'fixed' ? (
                     <div>
-                        <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Amount</FormLabel>
+                        <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Amount')}</FormLabel>
                         <input name="amount" type="number" step="0.01" min="0" value={form.amount} onChange={handleChange} className={inputClass} placeholder="0.00" />
                     </div>
                 ) : (
                     <>
                         <div>
-                            <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Percentage (%)</FormLabel>
+                            <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Percentage (%)')}</FormLabel>
                             <input name="percentage" type="number" step="0.01" min="0" max="100" value={form.percentage} onChange={handleChange} className={inputClass} placeholder="0.00" />
                         </div>
                         <div>
-                            <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Calculation Base</FormLabel>
+                            <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Calculation Base')}</FormLabel>
                             <select name="calculation_base" value={form.calculation_base} onChange={handleChange} className={inputClass}>
-                                <option value="basic_salary">Basic Salary</option>
-                                <option value="gross_salary">Gross Salary</option>
+                                <option value="basic_salary">{t('Basic Salary')}</option>
+                                <option value="gross_salary">{t('Gross Salary')}</option>
                             </select>
                         </div>
                     </>
                 )}
             </FormSection>
 
-            <FormSection title="Settings" columns={1}>
+            <FormSection title={t('Settings')} columns={1}>
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Status</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Status')}</FormLabel>
                     <select name="status" value={form.status} onChange={handleChange} className={inputClass}>
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
+                        <option value="active">{t('Active')}</option>
+                        <option value="inactive">{t('Inactive')}</option>
                     </select>
                 </div>
             </FormSection>
 
             <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={onCancel} className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition">
-                    Cancel
+                    {t('Cancel')}
                 </button>
                 <button type="submit" disabled={loading} className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition">
-                    {loading ? 'Saving...' : allowance ? 'Update Allowance' : 'Create Allowance'}
+                    {loading ? t('Saving...') : allowance ? t('Update Allowance') : t('Create Allowance')}
                 </button>
             </div>
         </form>

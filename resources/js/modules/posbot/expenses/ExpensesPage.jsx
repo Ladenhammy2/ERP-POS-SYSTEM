@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
-    useToast, DataTable, useCurrencyFormatter, useDateFormatter,
+    useToast, useT, DataTable, useCurrencyFormatter, useDateFormatter,
     useCompanySettings, KpiCard, Modal, Button,
     PaymentFormModal, PaymentViewModal, DateRangePicker, BRANCH_FILTER, useServerTable,
 } from '../../../components/shared';
@@ -13,27 +13,35 @@ import {
 import ExpenseCategoriesPage from './ExpenseCategoriesPage';
 
 const TABS = [
-    { key: 'all', label: 'All Expenses', icon: Wallet, permission: 'expense.view' },
-    { key: 'categories', label: 'Categories', icon: Tag, permission: 'expense.manage_categories' },
+    { key: 'all', label: t('All Expenses'), icon: Wallet, permission: 'expense.view' },
+    { key: 'categories', label: t('Categories'), icon: Tag, permission: 'expense.manage_categories' },
 ];
 
 const STATUS_META = {
-    DRAFT: { label: 'Draft', cls: 'bg-slate-100 text-slate-600 dark:bg-slate-700/30 dark:text-slate-400' },
-    SUBMITTED: { label: 'Submitted', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    PENDING_APPROVAL: { label: 'Pending', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    APPROVED: { label: 'Approved', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    REJECTED: { label: 'Rejected', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
-    CANCELLED: { label: 'Cancelled', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    DRAFT: { label: t('Draft'), cls: 'bg-slate-100 text-slate-600 dark:bg-slate-700/30 dark:text-slate-400' },
+    SUBMITTED: { label: t('Submitted'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    PENDING_APPROVAL: { label: t('Pending'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    APPROVED: { label: t('Approved'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    REJECTED: { label: t('Rejected'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    CANCELLED: { label: t('Cancelled'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
 };
 
 const PAYMENT_STATUS_META = {
-    UNPAID: { label: 'Unpaid', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
-    PARTIALLY_PAID: { label: 'Partial', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    PAID: { label: 'Paid', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    UNPAID: { label: t('Unpaid'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    PARTIALLY_PAID: { label: t('Partial'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    PAID: { label: t('Paid'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
 };
 
 const STATUS_OPTIONS = Object.entries(STATUS_META).map(([value, meta]) => ({ value, label: meta.label }));
 const PAYMENT_STATUS_OPTIONS = Object.entries(PAYMENT_STATUS_META).map(([value, meta]) => ({ value, label: meta.label }));
+
+const PAYMENT_METHOD_LABELS = {
+    CASH: 'Cash',
+    BANK_TRANSFER: 'Bank Transfer',
+    CHEQUE: 'Cheque',
+    MOBILE_MONEY: 'Mobile Money',
+    CASH_UNLINKED: 'Cash (Unlinked)',
+};
 
 /**
  * Build a "party" object that the shared PaymentFormModal / PaymentViewModal
@@ -80,6 +88,7 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
     const [loadingViewPayments, setLoadingViewPayments] = useState(false);
 
     const toast = useToast();
+    const t = useT();
     const { formatCurrency } = useCurrencyFormatter();
     const { formatDate, toDateInputValue } = useDateFormatter();
     const { settings, company } = useCompanySettings();
@@ -129,20 +138,20 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
     const handleSubmit = useCallback(async (expense) => {
         try {
             await axios.post(`api/expenses/${expense.id}/submit`);
-            toast.success('Expense submitted for approval');
+            toast.success(t('Expense submitted for approval'));
             fetchExpenses();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to submit expense');
+            toast.error(err.response?.data?.message || t('Failed to submit expense'));
         }
     }, [toast, fetchExpenses]);
 
     const handleApprove = useCallback(async (expense) => {
         try {
             await axios.post(`api/expenses/${expense.id}/approve`);
-            toast.success('Expense approved');
+            toast.success(t('Expense approved'));
             fetchExpenses();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to approve expense');
+            toast.error(err.response?.data?.message || t('Failed to approve expense'));
         }
     }, [toast, fetchExpenses]);
 
@@ -153,11 +162,11 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
             await axios.post(`api/expenses/${cancelItem.id}/cancel`, {
                 cancellation_reason: cancelItem.cancellation_reason,
             });
-            toast.success('Expense cancelled');
+            toast.success(t('Expense cancelled'));
             setCancelItem(null);
             fetchExpenses();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to cancel expense');
+            toast.error(err.response?.data?.message || t('Failed to cancel expense'));
         } finally {
             setCancelling(false);
         }
@@ -170,11 +179,11 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
             await axios.post(`api/expenses/${rejectItem.id}/reject`, {
                 rejection_reason: rejectItem.rejection_reason,
             });
-            toast.success('Expense rejected');
+            toast.success(t('Expense rejected'));
             setRejectItem(null);
             fetchExpenses();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to reject expense');
+            toast.error(err.response?.data?.message || t('Failed to reject expense'));
         } finally {
             setRejecting(false);
         }
@@ -201,7 +210,7 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
         if (!paymentExpense) return;
         const amount = parseFloat(formData.amount);
         if (!amount || amount <= 0) {
-            toast.error('Please enter a valid payment amount');
+            toast.error(t('Please enter a valid payment amount'));
             return;
         }
         setSavingPayment(true);
@@ -210,12 +219,12 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
                 ...formData,
                 client_request_id: paymentRequestId(),
             });
-            toast.success('Payment recorded successfully');
+            toast.success(t('Payment recorded successfully'));
             rotatePaymentRequestId();
             handleClosePayment();
             fetchExpenses();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to record payment');
+            toast.error(err.response?.data?.message || t('Failed to record payment'));
         } finally {
             setSavingPayment(false);
         }
@@ -250,14 +259,14 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
                 `api/expenses/${viewPaymentExpense.id}/payments/${payment.id}`,
                 newData
             );
-            toast.success('Payment updated successfully');
+            toast.success(t('Payment updated successfully'));
             // Refresh view payment data
             const res = await axios.get(`api/expenses/${viewPaymentExpense.id}/payments`);
             setViewPaymentRecords(res.data.data || []);
             setViewPaymentSummary(res.data.summary || null);
             fetchExpenses();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to update payment');
+            toast.error(err.response?.data?.message || t('Failed to update payment'));
             throw err;
         }
     }, [viewPaymentExpense, toast, fetchExpenses]);
@@ -268,14 +277,14 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
             await axios.delete(
                 `api/expenses/${viewPaymentExpense.id}/payments/${payment.id}`
             );
-            toast.success('Payment deleted successfully');
+            toast.success(t('Payment deleted successfully'));
             // Refresh view payment data
             const res = await axios.get(`api/expenses/${viewPaymentExpense.id}/payments`);
             setViewPaymentRecords(res.data.data || []);
             setViewPaymentSummary(res.data.summary || null);
             fetchExpenses();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete payment');
+            toast.error(err.response?.data?.message || t('Failed to delete payment'));
             throw err;
         }
     }, [viewPaymentExpense, toast, fetchExpenses]);
@@ -283,7 +292,7 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
     const columns = useMemo(() => [
         {
             key: 'expense_number',
-            label: 'Expense #',
+            label: t('Expense #'),
             className: 'text-left',
             render: (row) => (
                 <span className="font-medium text-slate-700 dark:text-slate-200">{row.expense_number}</span>
@@ -291,22 +300,22 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
         },
         {
             key: 'expense_date',
-            label: 'Date',
+            label: t('Date'),
             format: 'date',
             render: (row) => <span className="text-slate-600 dark:text-slate-300">{formatDate(row.expense_date)}</span>,
         },
         {
             key: 'category',
-            label: 'Category',
+            label: t('Category'),
             render: (row) => (
                 <span className="text-slate-600 dark:text-slate-300">
-                    {row.category?.name || row.category || 'N/A'}
+                    {row.category?.name || row.category || t('N/A')}
                 </span>
             ),
         },
         {
             key: 'description',
-            label: 'Description',
+            label: t('Description'),
             className: 'text-left',
             render: (row) => (
                 <div className="max-w-xs truncate text-slate-600 dark:text-slate-300" title={row.description}>
@@ -316,16 +325,16 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
         },
         {
             key: 'payee_name',
-            label: 'Payee',
+            label: t('Payee'),
             render: (row) => (
                 <span className="text-slate-600 dark:text-slate-300">
-                    {row.payee_name || row.supplier?.name || 'N/A'}
+                    {row.payee_name || row.supplier?.name || t('N/A')}
                 </span>
             ),
         },
         {
             key: 'amount',
-            label: 'Amount',
+            label: t('Amount'),
             align: 'right',
             render: (row) => (
                 <span className="font-semibold text-slate-700 dark:text-slate-200">
@@ -335,19 +344,19 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             render: (row) => {
                 const meta = STATUS_META[row.status] || STATUS_META.DRAFT;
                 return (
                     <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${meta.cls}`}>
-                        {meta.label}
+                        {t(meta.label)}
                     </span>
                 );
             },
         },
         {
             key: 'payment_methods',
-            label: 'Method',
+            label: t('Method'),
             render: (row) => {
                 const methods = row.payment_methods || [];
                 if (methods.length === 0) {
@@ -357,7 +366,7 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
                     <div className="flex flex-wrap gap-1">
                         {methods.map((m) => (
                             <span key={m} className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 dark:bg-slate-700/40 dark:text-slate-300">
-                                {m.replace('_', ' ')}
+                                {t(PAYMENT_METHOD_LABELS[m] || m)}
                             </span>
                         ))}
                     </div>
@@ -366,12 +375,12 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
         },
         {
             key: 'payment_status',
-            label: 'Payment',
+            label: t('Payment'),
             render: (row) => {
                 const meta = PAYMENT_STATUS_META[row.payment_status] || PAYMENT_STATUS_META.UNPAID;
                 return (
                     <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${meta.cls}`}>
-                        {meta.label}
+                        {t(meta.label)}
                     </span>
                 );
             },
@@ -381,13 +390,13 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
     const rowActions = useMemo(() => {
         const actions = [
             {
-                label: 'View',
+                label: t('View'),
                 icon: Eye,
                 show: () => canView,
                 onClick: (row) => onView?.(row),
             },
             {
-                label: 'Print',
+                label: t('Print'),
                 icon: Printer,
                 show: () => canPrint,
                 onClick: (row) => handlePrint(row),
@@ -395,49 +404,49 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
         ];
 
         actions.push({
-            label: 'Edit',
+            label: t('Edit'),
             icon: Pencil,
             onClick: (row) => onEdit?.(row),
             show: (row) => row.status === 'DRAFT' && canEdit,
         });
 
         actions.push({
-            label: 'Submit',
+            label: t('Submit'),
             icon: Send,
             onClick: (row) => handleSubmit(row),
             show: (row) => row.status === 'DRAFT' && canEdit,
         });
 
         actions.push({
-            label: 'Approve',
+            label: t('Approve'),
             icon: CheckCircle,
             onClick: (row) => handleApprove(row),
             show: (row) => ['SUBMITTED', 'PENDING_APPROVAL'].includes(row.status) && canApprove,
         });
 
         actions.push({
-            label: 'Reject',
+            label: t('Reject'),
             icon: Ban,
             onClick: (row) => setRejectItem({ ...row, rejection_reason: '' }),
             show: (row) => ['SUBMITTED', 'PENDING_APPROVAL'].includes(row.status) && canApprove,
         });
 
         actions.push({
-            label: 'Cancel',
+            label: t('Cancel'),
             icon: XCircle,
             onClick: (row) => setCancelItem({ ...row, cancellation_reason: '' }),
             show: (row) => row.status !== 'CANCELLED' && canCancel,
         });
 
         actions.push({
-            label: 'View Payments',
+            label: t('View Payments'),
             icon: Receipt,
             onClick: (row) => handleOpenViewPayment(row),
             show: (row) => parseFloat(row.amount_paid) > 0 && canView,
         });
 
         actions.push({
-            label: 'Add Payment',
+            label: t('Add Payment'),
             icon: CreditCard,
             onClick: (row) => handleOpenPayment(row),
             show: (row) => row.status === 'APPROVED' && parseFloat(row.balance_due) > 0 && canPay,
@@ -449,17 +458,17 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
     const filters = useMemo(() => [
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             options: STATUS_OPTIONS,
         },
         {
             key: 'payment_status',
-            label: 'Payment',
+            label: t('Payment'),
             options: PAYMENT_STATUS_OPTIONS,
         },
         {
             key: 'category_id',
-            label: 'Category',
+            label: t('Category'),
             asyncOptions: {
                 endpoint: 'api/expense-categories/search',
                 resolveEndpoint: (id) => `api/expense-categories/${id}/lookup`,
@@ -503,15 +512,15 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
                 <div>
                     <h2 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
                         <Wallet className="w-5 h-5" />
-                        Expenses
+                        {t('Expenses')}
                     </h2>
                     <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-                        Track and manage business operating expenses, approvals, and payments.
+                        {t('Track and manage business operating expenses, approvals, and payments.')}
                     </p>
                 </div>
                 {activeTab === 'all' && canCreate && (
                     <Button variant="primary" size="sm" onClick={() => onAdd?.()} icon={Plus}>
-                        New Expense
+                        {t('New Expense')}
                     </Button>
                 )}
             </div>
@@ -533,7 +542,7 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
                                 }`}
                             >
                                 <Icon className="w-4 h-4" />
-                                {tab.label}
+                                {t(tab.label)}
                             </button>
                         );
                     })}
@@ -546,35 +555,35 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
                     {/* KPI Cards */}
                     <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
                         <KpiCard
-                            title="Today"
+                            title={t('Today')}
                             value={formatCurrency(kpis.todayTotal)}
                             icon={Wallet}
                             color="indigo"
                             loading={loading}
                         />
                         <KpiCard
-                            title="This Week"
+                            title={t('This Week')}
                             value={formatCurrency(kpis.weekTotal)}
                             icon={DollarSign}
                             color="blue"
                             loading={loading}
                         />
                         <KpiCard
-                            title="This Month"
+                            title={t('This Month')}
                             value={formatCurrency(kpis.monthTotal)}
                             icon={Wallet}
                             color="purple"
                             loading={loading}
                         />
                         <KpiCard
-                            title="Total Paid"
+                            title={t('Total Paid')}
                             value={formatCurrency(kpis.totalPaid)}
                             icon={CheckCircle}
                             color="green"
                             loading={loading}
                         />
                         <KpiCard
-                            title="Outstanding"
+                            title={t('Outstanding')}
                             value={formatCurrency(kpis.totalOutstanding)}
                             icon={AlertCircle}
                             color="red"
@@ -584,12 +593,12 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
 
                     {/* Expenses Table */}
                     <DataTable
-                        title="Expenses"
+                        title={t('Expenses')}
                         columns={columns}
                         {...expensesTable.tableProps}
                         rowActions={rowActions}
                         filters={filters}
-                        searchPlaceholder="Search expense #, description, payee, reference..."
+                        searchPlaceholder={t('Search expense #, description, payee, reference...')}
                         exportFilename="expenses"
                         permissions={permissions}
                         actions={dataTableActions}
@@ -606,30 +615,29 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
             <Modal
                 isOpen={!!cancelItem}
                 onClose={() => setCancelItem(null)}
-                title="Cancel Expense"
+                title={t('Cancel Expense')}
                 size="sm"
             >
                 {cancelItem && (
                     <div className="space-y-4">
                         <p className="text-sm text-slate-600 dark:text-slate-300">
-                            Are you sure you want to cancel expense <strong>{cancelItem.expense_number}</strong>?
-                            This action cannot be undone.
+                            {t('Are you sure you want to cancel expense {no}? This action cannot be undone.', { no: cancelItem.expense_number })}
                         </p>
                         <div>
                             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                                Cancellation Reason <span className="text-red-500">*</span>
+                                {t('Cancellation Reason')} <span className="text-red-500">*</span>
                             </label>
                             <textarea
                                 className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500"
                                 rows={3}
                                 value={cancelItem.cancellation_reason}
                                 onChange={(e) => setCancelItem({ ...cancelItem, cancellation_reason: e.target.value })}
-                                placeholder="Enter the reason for cancellation..."
+                                placeholder={t('Enter the reason for cancellation...')}
                             />
                         </div>
                         <div className="flex justify-end gap-2">
                             <Button variant="danger_outline" size="sm" onClick={() => setCancelItem(null)}>
-                                Close
+                                {t('Close')}
                             </Button>
                             <Button
                                 variant="danger"
@@ -637,7 +645,7 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
                                 onClick={handleCancel}
                                 disabled={!cancelItem.cancellation_reason || cancelling}
                             >
-                                {cancelling ? 'Cancelling...' : 'Cancel Expense'}
+                                {cancelling ? t('Cancelling...') : t('Cancel Expense')}
                             </Button>
                         </div>
                     </div>
@@ -648,29 +656,29 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
             <Modal
                 isOpen={!!rejectItem}
                 onClose={() => setRejectItem(null)}
-                title="Reject Expense"
+                title={t('Reject Expense')}
                 size="sm"
             >
                 {rejectItem && (
                     <div className="space-y-4">
                         <p className="text-sm text-slate-600 dark:text-slate-300">
-                            Reject expense <strong>{rejectItem.expense_number}</strong>?
+                            {t('Reject expense {no}?', { no: rejectItem.expense_number })}
                         </p>
                         <div>
                             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                                Rejection Reason <span className="text-red-500">*</span>
+                                {t('Rejection Reason')} <span className="text-red-500">*</span>
                             </label>
                             <textarea
                                 className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500"
                                 rows={3}
                                 value={rejectItem.rejection_reason}
                                 onChange={(e) => setRejectItem({ ...rejectItem, rejection_reason: e.target.value })}
-                                placeholder="Enter the reason for rejection..."
+                                placeholder={t('Enter the reason for rejection...')}
                             />
                         </div>
                         <div className="flex justify-end gap-2">
                             <Button variant="danger_outline" size="sm" onClick={() => setRejectItem(null)}>
-                                Close
+                                {t('Close')}
                             </Button>
                             <Button
                                 variant="danger"
@@ -678,7 +686,7 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
                                 onClick={handleReject}
                                 disabled={!rejectItem.rejection_reason || rejecting}
                             >
-                                {rejecting ? 'Rejecting...' : 'Reject Expense'}
+                                {rejecting ? t('Rejecting...') : t('Reject Expense')}
                             </Button>
                         </div>
                     </div>
@@ -689,7 +697,7 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
             <PaymentFormModal
                 isOpen={!!paymentExpense}
                 onClose={handleClosePayment}
-                title={`Add Payment — ${paymentExpense?.expense_number || ''}`}
+                title={t('Add Payment — {no}', { no: paymentExpense?.expense_number || '' })}
                 company={company}
                 document={paymentExpense}
                 summary={paymentSummary ? {
@@ -709,7 +717,7 @@ export default function ExpensesPage({ onAdd, onEdit, onView, permissions = [], 
             <PaymentViewModal
                 isOpen={!!viewPaymentExpense}
                 onClose={handleCloseViewPayment}
-                title={`Payment Records — ${viewPaymentExpense?.expense_number || ''}`}
+                title={t('Payment Records — {no}', { no: viewPaymentExpense?.expense_number || '' })}
                 company={company}
                 document={viewPaymentExpense}
                 payments={viewPaymentRecords}

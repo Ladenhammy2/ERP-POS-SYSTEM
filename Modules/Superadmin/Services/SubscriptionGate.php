@@ -84,7 +84,7 @@ class SubscriptionGate
             return null;
         }
 
-        return "Your {$package->name} package allows at most {$limit} {$resource}(s). Upgrade your subscription to continue.";
+        return __('Your :package package allows at most :limit :resource(s). Upgrade your subscription to continue.', ['package' => $package->name, 'limit' => $limit, 'resource' => $resource]);
     }
 
     /**

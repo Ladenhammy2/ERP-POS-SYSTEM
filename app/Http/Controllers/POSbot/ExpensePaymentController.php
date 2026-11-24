@@ -41,11 +41,11 @@ class ExpensePaymentController extends Controller
     public function store(Request $request, Expense $expense): JsonResponse
     {
         if ($expense->status === 'CANCELLED') {
-            return response()->json(['message' => 'Cannot add payments to a cancelled expense'], 422);
+            return response()->json(['message' => __('Cannot add payments to a cancelled expense')], 422);
         }
 
         if ($expense->status !== 'APPROVED') {
-            return response()->json(['message' => 'Only approved expenses can receive payments'], 422);
+            return response()->json(['message' => __('Only approved expenses can receive payments')], 422);
         }
 
         if ($existing = Idempotent::existing(ExpensePayment::class, $request, ['expense_id' => $expense->id])) {
@@ -117,7 +117,7 @@ class ExpensePaymentController extends Controller
     private function storeResponse(ExpensePayment $payment, bool $replayed): JsonResponse
     {
         return response()->json([
-            'message' => 'Payment recorded successfully',
+            'message' => __('Payment recorded successfully'),
             'replayed' => $replayed,
             'data' => $payment->load('creator:id,name'),
         ], 201);
@@ -126,7 +126,7 @@ class ExpensePaymentController extends Controller
     public function update(Request $request, Expense $expense, ExpensePayment $payment): JsonResponse
     {
         if ($expense->status === 'CANCELLED') {
-            return response()->json(['message' => 'Cannot edit payments on a cancelled expense'], 422);
+            return response()->json(['message' => __('Cannot edit payments on a cancelled expense')], 422);
         }
 
         if ($payment->expense_id !== $expense->id) {
@@ -183,7 +183,7 @@ class ExpensePaymentController extends Controller
         });
 
         return response()->json([
-            'message' => 'Payment updated successfully',
+            'message' => __('Payment updated successfully'),
             'data' => $payment->fresh()->load('creator:id,name'),
         ]);
     }
@@ -191,7 +191,7 @@ class ExpensePaymentController extends Controller
     public function destroy(Expense $expense, ExpensePayment $payment): JsonResponse
     {
         if ($expense->status === 'CANCELLED') {
-            return response()->json(['message' => 'Cannot delete payments on a cancelled expense'], 422);
+            return response()->json(['message' => __('Cannot delete payments on a cancelled expense')], 422);
         }
 
         if ($payment->expense_id !== $expense->id) {
@@ -211,7 +211,7 @@ class ExpensePaymentController extends Controller
             $this->logAudit('payment_deleted', $expense, $payment, $oldValues);
         });
 
-        return response()->json(['message' => 'Payment deleted successfully']);
+        return response()->json(['message' => __('Payment deleted successfully')]);
     }
 
     private function logAudit(string $action, Expense $expense, $payment = null, ?array $oldValues = null): void

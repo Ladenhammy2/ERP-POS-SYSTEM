@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import DataTable from '../../../../components/shared/DataTable';
 import DeleteConfirmation from '../../../../components/shared/DeleteConfirmation';
 import Button from '../../../../components/shared/Button';
-import { useCurrencyFormatter, BRANCH_FILTER, EMPLOYEE_FILTER } from '../../../../components/shared';
+import { useCurrencyFormatter, BRANCH_FILTER, EMPLOYEE_FILTER, useT } from '../../../../components/shared';
 import { Pencil, Trash2, Plus } from 'lucide-react';
 
 export default function EmployeeAllowanceTable({ table, onEdit, onDelete, onAdd, permissions = [] }) {
     const [deleting, setDeleting] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
+    const t = useT();
     const { toFixed } = useCurrencyFormatter();
 
     const requestDelete = (item) => setItemToDelete(item);
@@ -24,14 +25,14 @@ export default function EmployeeAllowanceTable({ table, onEdit, onDelete, onAdd,
 
     const rowActions = (row) => [
         {
-            label: 'Edit',
+            label: t('Edit'),
             icon: Pencil,
             variant: 'indigo',
             show: permissions.includes('allowance.assign'),
             onClick: () => onEdit?.(row),
         },
         {
-            label: 'Remove',
+            label: t('Remove'),
             icon: Trash2,
             variant: 'danger',
             show: permissions.includes('allowance.assign'),
@@ -43,7 +44,7 @@ export default function EmployeeAllowanceTable({ table, onEdit, onDelete, onAdd,
     const columns = [
         {
             key: 'employee',
-            label: 'Employee',
+            label: t('Employee'),
             sortable: true,
             isTitle: true,
             render: (row) => (
@@ -59,7 +60,7 @@ export default function EmployeeAllowanceTable({ table, onEdit, onDelete, onAdd,
         },
         {
             key: 'allowance',
-            label: 'Allowance',
+            label: t('Allowance'),
             sortable: true,
             render: (row) => (
                 <div>
@@ -74,7 +75,7 @@ export default function EmployeeAllowanceTable({ table, onEdit, onDelete, onAdd,
         },
         {
             key: 'amount',
-            label: 'Amount',
+            label: t('Amount'),
             sortable: true,
             render: (row) => {
                 const amount = row.amount ?? row.allowance?.amount;
@@ -88,19 +89,19 @@ export default function EmployeeAllowanceTable({ table, onEdit, onDelete, onAdd,
         },
         {
             key: 'start_date',
-            label: 'Start Date',
+            label: t('Start Date'),
             sortable: true,
             render: (row) => row.start_date || '-',
         },
         {
             key: 'end_date',
-            label: 'End Date',
+            label: t('End Date'),
             sortable: true,
             render: (row) => row.end_date || '-',
         },
         {
             key: 'notes',
-            label: 'Notes',
+            label: t('Notes'),
             sortable: false,
             hideOnMobile: true,
             render: (row) => (
@@ -111,7 +112,7 @@ export default function EmployeeAllowanceTable({ table, onEdit, onDelete, onAdd,
         },
         {
             key: 'actions',
-            label: 'Actions',
+            label: t('Actions'),
             sortable: false,
             render: (row) => <DataTable.ActionMenu actions={rowActions} row={row} />,
         },
@@ -120,7 +121,7 @@ export default function EmployeeAllowanceTable({ table, onEdit, onDelete, onAdd,
     return (
         <>
             <DataTable
-                title="Employee Assignments"
+                title={t('Employee Assignments')}
                 columns={columns}
                 {...table.tableProps}
                 searchable
@@ -130,7 +131,7 @@ export default function EmployeeAllowanceTable({ table, onEdit, onDelete, onAdd,
                     EMPLOYEE_FILTER,
                     {
                         key: 'allowance_id',
-                        label: 'Allowance',
+                        label: t('Allowance'),
                         asyncOptions: {
                             endpoint: 'api/allowances/search',
                             valueKey: 'id',
@@ -144,7 +145,7 @@ export default function EmployeeAllowanceTable({ table, onEdit, onDelete, onAdd,
                 actions={
                     permissions.includes('allowance.assign') && (
                         <Button onClick={onAdd} icon={Plus} variant="primary">
-                            Assign Allowance
+                            {t('Assign Allowance')}
                         </Button>
                     )
                 }
@@ -152,7 +153,7 @@ export default function EmployeeAllowanceTable({ table, onEdit, onDelete, onAdd,
             {!!itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title={`Remove ${itemToDelete.employee ? itemToDelete.employee.first_name + ' ' + itemToDelete.employee.last_name : 'assignment'}?`}
+                    title={t('Remove {name}?', { name: itemToDelete.employee ? itemToDelete.employee.first_name + ' ' + itemToDelete.employee.last_name : t('assignment') })}
                     message="Are you sure you want to remove this allowance assignment?"
                     onConfirm={handleConfirmDelete}
                     onCancel={closeConfirm}

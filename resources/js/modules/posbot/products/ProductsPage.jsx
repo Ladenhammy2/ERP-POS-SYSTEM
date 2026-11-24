@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useT } from '../../../components/shared';
 import { Plus, Package, FolderTree, Tag, Layers, Ruler, ShieldCheck, Upload, PackageOpen, Percent } from 'lucide-react';
 import AllProductsPage from './AllProductsPage';
 import ProductCategoryPage from './ProductCategoryPage';
@@ -11,20 +12,21 @@ import ImportProductPage from './ImportProductPage';
 import ImportOpeningStockPage from './ImportOpeningStockPage';
 
 const TABS = [
-    { key: 'all', label: 'All Products', icon: Package, permission: 'products.manage' },
-    { key: 'category', label: 'Categories', icon: FolderTree, permission: 'product_categories.manage' },
-    { key: 'brand', label: 'Brands', icon: Tag, permission: 'product_brands.manage' },
-    { key: 'variation', label: 'Variations', icon: Layers, permission: 'product_variations.manage' },
-    { key: 'units', label: 'Units', icon: Ruler, permission: 'product_units.manage' },
-    { key: 'warranty', label: 'Warranties', icon: ShieldCheck, permission: 'product_warranties.manage' },
-    { key: 'tax', label: 'Tax Rates', icon: Percent, permission: 'tax_rates.manage' },
-    { key: 'import', label: 'Import Products', icon: Upload, permission: 'products.import' },
-    { key: 'import_stock', label: 'Import Opening Stock', icon: PackageOpen, permission: 'products.import_opening_stock' },
+    { key: 'all', label: t('All Products'), icon: Package, permission: 'products.manage' },
+    { key: 'category', label: t('Categories'), icon: FolderTree, permission: 'product_categories.manage' },
+    { key: 'brand', label: t('Brands'), icon: Tag, permission: 'product_brands.manage' },
+    { key: 'variation', label: t('Variations'), icon: Layers, permission: 'product_variations.manage' },
+    { key: 'units', label: t('Units'), icon: Ruler, permission: 'product_units.manage' },
+    { key: 'warranty', label: t('Warranties'), icon: ShieldCheck, permission: 'product_warranties.manage' },
+    { key: 'tax', label: t('Tax Rates'), icon: Percent, permission: 'tax_rates.manage' },
+    { key: 'import', label: t('Import Products'), icon: Upload, permission: 'products.import' },
+    { key: 'import_stock', label: t('Import Opening Stock'), icon: PackageOpen, permission: 'products.import_opening_stock' },
 ];
 
 const canCreateProducts = (permissions) => permissions.includes('products.create');
 
 export default function ProductsPage({ initialTab = 'all', onAdd, onEdit, onView, onOpeningStock, onStockMovement, permissions = [] }) {
+    const t = useT();
     const [activeTab, setActiveTab] = useState(initialTab);
 
     const tabs = useMemo(() => {
@@ -36,8 +38,8 @@ export default function ProductsPage({ initialTab = 'all', onAdd, onEdit, onView
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Products</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Manage your product inventory, categories, brands, and more.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Products')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Manage your product inventory, categories, brands, and more.')}</p>
                 </div>
                 {activeTab === 'all' && onAdd && canCreateProducts(permissions) && (
                     <button
@@ -45,7 +47,7 @@ export default function ProductsPage({ initialTab = 'all', onAdd, onEdit, onView
                         className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700"
                     >
                         <Plus className="w-4 h-4" />
-                        Add Product
+                        {t('Add Product')}
                     </button>
                 )}
             </div>
@@ -67,7 +69,7 @@ export default function ProductsPage({ initialTab = 'all', onAdd, onEdit, onView
                                 }`}
                             >
                                 <Icon className="w-4 h-4" />
-                                {tab.label}
+                                {t(tab.label)}
                             </button>
                         );
                     })}

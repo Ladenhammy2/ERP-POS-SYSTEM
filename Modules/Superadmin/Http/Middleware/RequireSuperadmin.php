@@ -18,12 +18,12 @@ class RequireSuperadmin
         $user = Auth::user();
 
         if (! $user) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return response()->json(['message' => __('Unauthenticated.')], 401);
         }
 
         if (! $user->isSuperadmin()) {
             return response()->json([
-                'message' => 'This area is restricted to platform owners.',
+                'message' => __('This area is restricted to platform owners.'),
             ], 403);
         }
 

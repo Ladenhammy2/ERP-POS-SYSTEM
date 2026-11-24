@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Send, Megaphone } from 'lucide-react';
-import { Button, FormLabel, useToast } from '@shared';
+import { Button, FormLabel, useToast, useT } from '@shared';
 
 /**
  * Bulk mail to business owners, scoped by package / subscription status.
  */
 export default function CommunicatorTab() {
     const toast = useToast();
+    const t = useT();
     const [packages, setPackages] = useState([]);
     const [form, setForm] = useState({ subject: '', body: '', package_id: '', subscription_status: '', active_only: true });
     const [sending, setSending] = useState(false);
@@ -31,7 +32,7 @@ export default function CommunicatorTab() {
             toast.success(res.data.message);
             setForm((f) => ({ ...f, subject: '', body: '' }));
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Send failed');
+            toast.error(e.response?.data?.message || t('Send failed'));
         } finally {
             setSending(false);
         }
@@ -47,48 +48,48 @@ export default function CommunicatorTab() {
                     <Megaphone className="h-4 w-4" />
                 </div>
                 <div>
-                    <h3 className="text-sm font-semibold text-slate-800 dark:text-white">Broadcast to business owners</h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Queued email — recipients filtered by package and subscription status.</p>
+                    <h3 className="text-sm font-semibold text-slate-800 dark:text-white">{t('Broadcast to business owners')}</h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{t('Queued email — recipients filtered by package and subscription status.')}</p>
                 </div>
             </div>
 
             <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                     <div>
-                        <FormLabel>Package (all = every plan)</FormLabel>
+                        <FormLabel>{t('Package (all = every plan)')}</FormLabel>
                         <select className={inputCls} value={form.package_id} onChange={set('package_id')}>
-                            <option value="">All packages</option>
+                            <option value="">{t('All packages')}</option>
                             {packages.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                         </select>
                     </div>
                     <div>
-                        <FormLabel>Subscription status (all = every status)</FormLabel>
+                        <FormLabel>{t('Subscription status (all = every status)')}</FormLabel>
                         <select className={inputCls} value={form.subscription_status} onChange={set('subscription_status')}>
-                            <option value="">All statuses</option>
-                            <option value="trial">Trial</option>
-                            <option value="active">Active</option>
-                            <option value="pending">Pending</option>
-                            <option value="expired">Expired</option>
-                            <option value="cancelled">Cancelled</option>
+                            <option value="">{t('All statuses')}</option>
+                            <option value="trial">{t('Trial')}</option>
+                            <option value="active">{t('Active')}</option>
+                            <option value="pending">{t('Pending')}</option>
+                            <option value="expired">{t('Expired')}</option>
+                            <option value="cancelled">{t('Cancelled')}</option>
                         </select>
                     </div>
                 </div>
                 <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                     <input type="checkbox" checked={form.active_only} onChange={set('active_only')} />
-                    Active businesses only (skip suspended)
+                    {t('Active businesses only (skip suspended)')}
                 </label>
                 <div>
-                    <FormLabel>Subject</FormLabel>
+                    <FormLabel>{t('Subject')}</FormLabel>
                     <input className={inputCls} value={form.subject} onChange={set('subject')} />
                 </div>
                 <div>
-                    <FormLabel>Message</FormLabel>
+                    <FormLabel>{t('Message')}</FormLabel>
                     <textarea rows={6} className={inputCls} value={form.body} onChange={set('body')}
-                        placeholder="Write your announcement…" />
+                        placeholder={t('Write your announcement…')} />
                 </div>
                 <div className="flex justify-end">
                     <Button variant="primary" icon={Send} disabled={sending || !form.subject || !form.body} onClick={send}>
-                        {sending ? 'Queueing…' : 'Send Broadcast'}
+                        {sending ? t('Queueing…') : t('Send Broadcast')}
                     </Button>
                 </div>
             </div>

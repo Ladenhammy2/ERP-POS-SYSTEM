@@ -52,6 +52,6 @@ class SettingController extends Controller
             'Platform billing/support settings updated', $before,
             collect($keys)->mapWithKeys(fn ($k) => [$k => SaSetting::get($k)])->all());
 
-        return response()->json(['message' => 'Settings saved.']);
+        return response()->json(['message' => __('Settings saved.')]);
     }
 }

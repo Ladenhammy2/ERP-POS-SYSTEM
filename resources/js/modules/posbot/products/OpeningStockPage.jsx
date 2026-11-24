@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
-    useToast, Button, CartTable, FormContainer, FormSection, Modal,
+    useToast, Button, CartTable, FormContainer, FormSection, Modal, useT,
     useCurrencyFormatter, useCompanySettings, useDateFormatter, DateChooser, AsyncSelect, sanitizeInteger, blockNonIntegerKeys,
 } from '../../../components/shared';
 import { useIdempotentSubmit } from '../../../components/shared/useIdempotentSubmit';
@@ -44,8 +44,9 @@ export default function OpeningStockPage({ product, onCancel }) {
     const [receiveExpiredConfirmed, setReceiveExpiredConfirmed] = useState(false);
     const [expiredConfirm, setExpiredConfirm] = useState(null); // {status, message}
     const toast = useToast();
+    const t = useT();
     const currencyCode = settings?.default_currency_code || '';
-    const companyName = company?.name || 'Main Company';
+    const companyName = company?.name || t('Main Company');
 
     const fetchInitialData = useCallback(async () => {
         if (!product?.id) {
@@ -81,7 +82,7 @@ export default function OpeningStockPage({ product, onCancel }) {
                 }
             }
         } catch {
-            toast.error('Failed to load opening stock data');
+            toast.error(t('Failed to load opening stock data'));
         } finally {
             setLoading(false);
         }
@@ -117,17 +118,17 @@ export default function OpeningStockPage({ product, onCancel }) {
     const cartColumns = useMemo(() => [
         {
             key: 'line',
-            label: 'Item',
+            label: t('Item'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '4rem',
             render: (row, u, idx) => (
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Line {idx + 1}</span>
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('Line {n}', { n: idx + 1 })}</span>
             ),
         },
         {
             key: 'quantity',
-            label: 'Qty',
+            label: t('Qty'),
             className: 'text-right',
             cellClassName: 'text-right',
             width: '8rem',
@@ -146,7 +147,7 @@ export default function OpeningStockPage({ product, onCancel }) {
         },
         {
             key: 'unit_cost',
-            label: 'Unit Cost',
+            label: t('Unit Cost'),
             className: 'text-right',
             cellClassName: 'text-right',
             width: '9rem',
@@ -164,7 +165,7 @@ export default function OpeningStockPage({ product, onCancel }) {
         },
         {
             key: 'batch_number',
-            label: 'Batch / Lot #',
+            label: t('Batch / Lot #'),
             mobileSpan: 2,
             width: '14rem',
             render: (row, u, idx, cls) => (
@@ -172,7 +173,7 @@ export default function OpeningStockPage({ product, onCancel }) {
                     <input
                         value={row.batch_number}
                         onChange={(e) => u('batch_number', e.target.value)}
-                        placeholder="BATCH-001"
+                        placeholder={t('BATCH-001')}
                         className={cls + ' flex-1 min-w-0'}
                     />
                     <button
@@ -180,42 +181,42 @@ export default function OpeningStockPage({ product, onCancel }) {
                         onClick={() => autoBatch(idx)}
                         className="text-xs px-2 py-1.5 rounded bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-400 whitespace-nowrap"
                     >
-                        Auto
+                        {t('Auto')}
                     </button>
                 </div>
             ),
         },
         {
             key: 'mfg_date',
-            label: 'Mfg Date',
+            label: t('Mfg Date'),
             width: '10rem',
             render: (row, u, idx, cls) => (
                 <DateChooser
                     value={row.mfg_date}
                     onChange={(val) => u('mfg_date', val)}
                     maxDate={row.expiry_date || ''}
-                    placeholder="Select date"
+                    placeholder={t('Select date')}
                     buttonClassName={cls}
                 />
             ),
         },
         {
             key: 'expiry_date',
-            label: 'Exp Date',
+            label: t('Exp Date'),
             width: '10rem',
             render: (row, u, idx, cls) => (
                 <DateChooser
                     value={row.expiry_date}
                     onChange={(val) => u('expiry_date', val)}
                     minDate={row.mfg_date || ''}
-                    placeholder={product?.expiry_tracking ? 'Required' : 'Select date'}
+                    placeholder={product?.expiry_tracking ? t('Required') : t('Select date')}
                     buttonClassName={cls + (product?.expiry_tracking && !row.expiry_date ? ' border-red-400' : '')}
                 />
             ),
         },
         {
             key: 'subtotal',
-            label: 'Subtotal',
+            label: t('Subtotal'),
             className: 'text-right',
             cellClassName: 'text-right',
             mobileSpan: 2,
@@ -231,44 +232,44 @@ export default function OpeningStockPage({ product, onCancel }) {
         },
         {
             key: 'notes',
-            label: 'Notes',
+            label: t('Notes'),
             mobileSpan: 2,
             render: (row, u, idx, cls) => (
                 <input
                     value={row.notes}
                     onChange={(e) => u('notes', e.target.value)}
-                    placeholder="Rack A, Box #2..."
+                    placeholder={t('Rack A, Box #2...')}
                     className={cls}
                 />
             ),
         },
-    ], [product?.expiry_tracking, currencyCode, formatCurrency, toFixed]);
+    ], [product?.expiry_tracking, currencyCode, formatCurrency, toFixed, t]);
 
     const validate = (status) => {
         if (!product?.id) {
-            toast.error('No product selected');
+            toast.error(t('No product selected'));
             return false;
         }
         if (!entryDate) {
-            toast.error('Entry date is required');
+            toast.error(t('Entry date is required'));
             return false;
         }
         for (let i = 0; i < rows.length; i++) {
             const r = rows[i];
             if (!r.quantity || parseFloat(r.quantity) <= 0) {
-                toast.error(`Row ${i + 1}: Quantity must be greater than 0`);
+                toast.error(t('Row {n}: Quantity must be greater than 0', { n: i + 1 }));
                 return false;
             }
             if (!r.unit_cost || parseFloat(r.unit_cost) < 0) {
-                toast.error(`Row ${i + 1}: Unit cost is required`);
+                toast.error(t('Row {n}: Unit cost is required', { n: i + 1 }));
                 return false;
             }
             if (status === 'posted' && product.expiry_tracking && !r.expiry_date) {
-                toast.error(`Row ${i + 1}: Expiry date is required — this product is expiry-tracked`);
+                toast.error(t('Row {n}: Expiry date is required — this product is expiry-tracked', { n: i + 1 }));
                 return false;
             }
             if (r.mfg_date && r.expiry_date && r.expiry_date <= r.mfg_date) {
-                toast.error(`Row ${i + 1}: Expiry date must be after manufacturing date`);
+                toast.error(t('Row {n}: Expiry date must be after manufacturing date', { n: i + 1 }));
                 return false;
             }
         }
@@ -305,8 +306,8 @@ export default function OpeningStockPage({ product, onCancel }) {
                 res = await axios.post('api/opening-stock', payload);
             }
             toast.success(status === 'posted'
-                ? 'Opening stock posted successfully'
-                : 'Opening stock saved as draft');
+                ? t('Opening stock posted successfully')
+                : t('Opening stock saved as draft'));
             rotateRequestId();
             if (status === 'posted') {
                 onCancel?.();
@@ -320,7 +321,7 @@ export default function OpeningStockPage({ product, onCancel }) {
             if (data?.receiving_expired) {
                 setExpiredConfirm({ status, message: data.message });
             } else {
-                toast.error(data?.message || 'Failed to save opening stock');
+                toast.error(data?.message || t('Failed to save opening stock'));
             }
         } finally {
             setSaving(false);
@@ -337,7 +338,7 @@ export default function OpeningStockPage({ product, onCancel }) {
     if (loading) {
         return (
             <div className="flex items-center justify-center py-20">
-                <div className="text-slate-400 text-sm">Loading opening stock...</div>
+                <div className="text-slate-400 text-sm">{t('Loading opening stock...')}</div>
             </div>
         );
     }
@@ -345,20 +346,20 @@ export default function OpeningStockPage({ product, onCancel }) {
     if (!product) {
         return (
             <div className="flex items-center justify-center py-20">
-                <div className="text-slate-400 text-sm">No product selected.</div>
+                <div className="text-slate-400 text-sm">{t('No product selected.')}</div>
             </div>
         );
     }
 
     return (
         <FormContainer
-            title="Opening Stock Entry"
+            title={t('Opening Stock Entry')}
             subtitle={product.name}
             icon={PackageOpen}
             actions={
                 <Button onClick={onCancel} variant="danger_outline">
-                    <ArrowLeft className="w-4 h-4 mr-1" />
-                    Back to Products
+                    <ArrowLeft className="w-4 h-4 mr-1 rtl:rotate-180" />
+                    {t('Back to Products')}
                 </Button>
             }
         >
@@ -367,7 +368,7 @@ export default function OpeningStockPage({ product, onCancel }) {
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Hash className="w-3 h-3" /> Reference #
+                            <Hash className="w-3 h-3" /> {t('Reference #')}
                         </label>
                         <input
                             value={referenceNo}
@@ -377,7 +378,7 @@ export default function OpeningStockPage({ product, onCancel }) {
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Package className="w-3 h-3" /> Product
+                            <Package className="w-3 h-3" /> {t('Product')}
                         </label>
                         <input
                             value={product.name}
@@ -387,7 +388,7 @@ export default function OpeningStockPage({ product, onCancel }) {
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <GitBranch className="w-3 h-3" /> Branch / Location
+                            <GitBranch className="w-3 h-3" /> {t('Branch / Location')}
                         </label>
                         <div className="mt-1.5">
                             <AsyncSelect
@@ -396,40 +397,40 @@ export default function OpeningStockPage({ product, onCancel }) {
                                 endpoint="api/branches/search"
                                 resolveEndpoint={(id) => `api/branches/${id}`}
                                 valueKey="id"
-                                itemLabel={(b) => b.is_head_office ? `${b.name} (HQ)` : b.name || `#${b.id}`}
+                                itemLabel={(b) => b.is_head_office ? t('{name} (HQ)', { name: b.name }) : b.name || `#${b.id}`}
                                 itemSublabel={(b) => b.code || null}
                                 icon={GitBranch}
-                                placeholder={`${companyName} (Main)`}
+                                placeholder={t('{name} (Main)', { name: companyName })}
                             />
                         </div>
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Calendar className="w-3 h-3" /> Entry Date
+                            <Calendar className="w-3 h-3" /> {t('Entry Date')}
                         </label>
                         <DateChooser
                             value={entryDate}
                             onChange={(val) => setEntryDate(val)}
                             name="entry_date"
-                            placeholder="Select date"
+                            placeholder={t('Select date')}
                             buttonClassName={inputCls + ' mt-1.5'}
                         />
                     </div>
                 </div>
                 {product.sku && (
                     <div className="mt-3 text-xs text-slate-400">
-                        SKU: {product.sku} {product.barcode ? `| Barcode: ${product.barcode}` : ''}
+                        {t('SKU: {sku}', { sku: product.sku })} {product.barcode ? t('| Barcode: {barcode}', { barcode: product.barcode }) : ''}
                     </div>
                 )}
                 {existingHeaders.length > 0 && (
                     <div className="mt-3 flex items-center gap-2 flex-wrap">
-                        <span className="text-xs text-slate-400">Existing entries:</span>
+                        <span className="text-xs text-slate-400">{t('Existing entries:')}</span>
                         {existingHeaders.map((h) => (
                             <span
                                 key={h.id}
                                 className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${h.status === 'posted' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'}`}
                             >
-                                {h.reference_no} ({h.status})
+                                {h.reference_no} ({t(h.status)})
                             </span>
                         ))}
                     </div>
@@ -439,7 +440,7 @@ export default function OpeningStockPage({ product, onCancel }) {
             {/* Item Entry — shared CartTable (labeled cards on mobile, table on desktop) */}
             <div className="mb-6">
                 <CartTable
-                    title="Line Items"
+                    title={t('Line Items')}
                     titleIcon={PackageOpen}
                     hideSearch
                     columns={cartColumns}
@@ -450,35 +451,35 @@ export default function OpeningStockPage({ product, onCancel }) {
                 <div className="mt-3">
                     <Button onClick={addRow} variant="secondary">
                         <Plus className="w-4 h-4 mr-1" />
-                        Add Line Item
+                        {t('Add Line Item')}
                     </Button>
                 </div>
             </div>
 
             {/* Summary Footer */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-                <FormSection title="General Notes" icon={FileText}>
+                <FormSection title={t('General Notes')} icon={FileText}>
                     <textarea
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         rows={4}
-                        placeholder="Initial audit balance check, remarks..."
+                        placeholder={t('Initial audit balance check, remarks...')}
                         className={inputCls + ' mt-2 resize-none'}
                     />
                 </FormSection>
 
-                <FormSection title="Summary" icon={DollarSign}>
+                <FormSection title={t('Summary')} icon={DollarSign}>
                     <div className="space-y-3 mt-2">
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Total Line Items</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Total Line Items')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{totals.lineCount}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Total Quantity</span>
-                            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatAmount(totals.totalQty)} Units</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Total Quantity')}</span>
+                            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('{n} Units', { n: formatAmount(totals.totalQty) })}</span>
                         </div>
                         <div className="flex items-center justify-between py-2">
-                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Grand Total Value</span>
+                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{t('Grand Total Value')}</span>
                             <span className="text-lg font-bold text-slate-800 dark:text-white">
                                 {formatCurrency(totals.totalValue, currencyCode)}
                             </span>
@@ -495,7 +496,7 @@ export default function OpeningStockPage({ product, onCancel }) {
                     onClick={onCancel}
                     disabled={saving}
                 >
-                    Cancel
+                    {t('Cancel')}
                 </Button>
                 <Button
                     onClick={() => handleSave('draft')}
@@ -503,7 +504,7 @@ export default function OpeningStockPage({ product, onCancel }) {
                     disabled={saving}
                 >
                     <Save className="w-4 h-4 mr-1" />
-                    Create Draft Opening Stock
+                    {t('Create Draft Opening Stock')}
                 </Button>
                 <Button
                     onClick={() => handleSave('posted')}
@@ -511,20 +512,20 @@ export default function OpeningStockPage({ product, onCancel }) {
                     disabled={saving}
                 >
                     <Rocket className="w-4 h-4 mr-1" />
-                    Create Opening Stock
+                    {t('Create Opening Stock')}
                 </Button>
             </div>
 
             <Modal
                 isOpen={!!expiredConfirm}
                 onClose={() => setExpiredConfirm(null)}
-                title="Receiving expired stock"
+                title={t('Receiving expired stock')}
                 size="md"
                 footer={(
                     <div className="flex justify-end gap-2">
-                        <Button variant="secondary" onClick={() => setExpiredConfirm(null)}>Cancel</Button>
+                        <Button variant="secondary" onClick={() => setExpiredConfirm(null)}>{t('Cancel')}</Button>
                         <Button variant="primary" onClick={confirmExpiredReceipt}>
-                            Receive as expired
+                            {t('Receive as expired')}
                         </Button>
                     </div>
                 )}

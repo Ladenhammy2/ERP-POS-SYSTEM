@@ -51,12 +51,12 @@ class ProductImportController extends Controller
             $summary = $this->service->preview($rows);
         } catch (\Throwable $e) {
             return response()->json([
-                'message' => 'Failed to read the uploaded file: ' . $e->getMessage(),
+                'message' => __('Failed to read the uploaded file: ') . $e->getMessage(),
             ], 422);
         }
 
         return response()->json([
-            'message' => 'Preview completed',
+            'message' => __('Preview completed'),
             'summary' => $summary,
         ]);
     }
@@ -76,7 +76,7 @@ class ProductImportController extends Controller
             $headroom = $gate?->limitHeadroom((int) session('current_company_id'), 'product');
             if ($headroom !== null && count($rows) > $headroom) {
                 return response()->json([
-                    'message' => "Your package allows {$headroom} more product(s); this file has ".count($rows)." row(s). Remove rows or upgrade your subscription.",
+                    'message' => __('Your package allows :p1 more product(s); this file has ', ['p1' => $headroom]).count($rows)." row(s). Remove rows or upgrade your subscription.",
                     'code' => 'package_limit_reached',
                     'resource' => 'product',
                 ], 402);
@@ -85,7 +85,7 @@ class ProductImportController extends Controller
             $summary = $this->service->import($rows, $request->skipErrors());
         } catch (\Throwable $e) {
             return response()->json([
-                'message' => 'Failed to read the uploaded file: ' . $e->getMessage(),
+                'message' => __('Failed to read the uploaded file: ') . $e->getMessage(),
             ], 422);
         }
 

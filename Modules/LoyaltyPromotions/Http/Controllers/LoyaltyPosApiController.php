@@ -81,7 +81,7 @@ class LoyaltyPosApiController extends Controller
         $phone = $request->input('phone');
 
         if (! $customerId && ! $phone) {
-            return response()->json(['message' => 'customer_id or phone is required'], 422);
+            return response()->json(['message' => __('customer_id or phone is required')], 422);
         }
 
         $customer = Customer::query();
@@ -93,7 +93,7 @@ class LoyaltyPosApiController extends Controller
         $cust = $customer->first();
 
         if (! $cust) {
-            return response()->json(['message' => 'Customer not found'], 404);
+            return response()->json(['message' => __('Customer not found')], 404);
         }
 
         return response()->json(['data' => $this->loyaltyService->getCustomerSummary($cust->id)]);

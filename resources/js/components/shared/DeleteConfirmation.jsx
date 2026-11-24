@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { useT } from './LocaleProvider';
 
 export default function DeleteConfirmation({
     isOpen,
@@ -11,6 +12,7 @@ export default function DeleteConfirmation({
     onCancel,
     loading = false,
 }) {
+    const t = useT();
     if (!isOpen) return null;
 
     return (
@@ -21,8 +23,8 @@ export default function DeleteConfirmation({
                         <AlertTriangle className="w-6 h-6" />
                     </div>
                     <div className="flex-1">
-                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{title}</h3>
-                        <p className="text-sm text-gray-500 dark:text-slate-400 mt-2">{message}</p>
+                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{t(title)}</h3>
+                        <p className="text-sm text-gray-500 dark:text-slate-400 mt-2">{t(message)}</p>
                     </div>
                     <button
                         onClick={onCancel}
@@ -39,7 +41,7 @@ export default function DeleteConfirmation({
                         disabled={loading}
                         className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50 transition"
                     >
-                        {cancelText}
+                        {t(cancelText)}
                     </button>
                     <button
                         type="button"
@@ -47,7 +49,7 @@ export default function DeleteConfirmation({
                         disabled={loading}
                         className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 transition"
                     >
-                        {loading ? 'Deleting...' : confirmText}
+                        {loading ? t('Deleting...') : t(confirmText)}
                     </button>
                 </div>
             </div>

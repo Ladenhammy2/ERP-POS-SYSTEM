@@ -89,7 +89,7 @@ class ReportController extends Controller
                 's.name as source_name',
                 DB::raw('COUNT(l.id) as total_contacts'),
                 DB::raw("SUM(CASE WHEN l.type IN ('customer','both') THEN 1 ELSE 0 END) as converted_count"),
-                DB::raw("ROUND(SUM(CASE WHEN l.type IN ('customer','both') THEN 1 ELSE 0 END) / NULLIF(COUNT(l.id),0) * 100, 2) as conversion_rate")
+                DB::raw("ROUND(SUM(CASE WHEN l.type IN ('customer','both') THEN 1 ELSE 0 END) * 100.0 / NULLIF(COUNT(l.id),0), 2) as conversion_rate")
             )
             ->orderByDesc('total_contacts')
             ->get();

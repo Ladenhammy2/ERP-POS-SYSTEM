@@ -1,3 +1,4 @@
+import { t } from '@app/lib/translate';
 import { barcodeSvgMarkup } from './barcodes';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -31,8 +32,8 @@ export function buildLabelsHtml({ items, options, setting, meta, formatPrice }) 
     ${o.show_name ? `<div class="f-name">${esc(p.name)}</div>` : ''}
     ${o.show_brand && p.brand ? `<div class="f-brand">${esc(p.brand)}</div>` : ''}
     ${o.show_price ? `<div class="f-price">${esc(formatPrice(p.selling_price, meta.currency_code))}</div>` : ''}
-    ${o.show_packing && item.packing_date ? `<div class="f-date">PKD: ${esc(item.packing_date)}</div>` : ''}
-    ${o.show_expiry && item.expiry_date ? `<div class="f-date">EXP: ${esc(item.expiry_date)}</div>` : ''}
+    ${o.show_packing && item.packing_date ? `<div class="f-date">${esc(t('PKD: {date}', { date: item.packing_date }))}</div>` : ''}
+    ${o.show_expiry && item.expiry_date ? `<div class="f-date">${esc(t('EXP: {date}', { date: item.expiry_date }))}</div>` : ''}
     ${svg ? `<div class="f-barcode">${svg}</div>` : ''}
     ${!svg && o.show_code ? `<div class="f-code">${esc(code)}</div>` : ''}
 </div>`);
@@ -62,7 +63,7 @@ body { padding: ${s.top_margin}in 0 0 ${s.left_margin}in; }
         : `<div class="sheet">\n${stickers.join('\n')}\n</div>`;
 
     return `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Labels</title>
+<html><head><meta charset="utf-8"><title>${esc(t('Labels'))}</title>
 <style>
 ${css}
 .sticker { box-sizing: border-box; overflow: hidden; text-align: center;

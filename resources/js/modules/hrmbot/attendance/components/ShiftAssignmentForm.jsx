@@ -1,18 +1,19 @@
 import React, { useState } from 'react';
-import { FormContainer, FormLabel, Button, AsyncSelect, DateChooser } from '../../../../components/shared';
+import { FormContainer, FormLabel, Button, AsyncSelect, DateChooser, useT } from '../../../../components/shared';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 
 const WEEKDAYS = [
-    { value: 1, label: 'Mon' },
-    { value: 2, label: 'Tue' },
-    { value: 3, label: 'Wed' },
-    { value: 4, label: 'Thu' },
-    { value: 5, label: 'Fri' },
-    { value: 6, label: 'Sat' },
-    { value: 0, label: 'Sun' },
+    { value: 1, label: t('Mon') },
+    { value: 2, label: t('Tue') },
+    { value: 3, label: t('Wed') },
+    { value: 4, label: t('Thu') },
+    { value: 5, label: t('Fri') },
+    { value: 6, label: t('Sat') },
+    { value: 0, label: t('Sun') },
 ];
 
 export default function ShiftAssignmentForm({ assignment = null, employees = [], onSubmit, onCancel, loading = false }) {
+    const t = useT();
     const { toDateInputValue, formatWallTime } = useDateFormatter();
     const [form, setForm] = useState({
         employee_id: assignment?.employee_id || '',
@@ -51,7 +52,7 @@ export default function ShiftAssignmentForm({ assignment = null, employees = [],
         <form onSubmit={handleSubmit} className="space-y-4">
             <FormContainer>
                 <div>
-                    <FormLabel required>Employee</FormLabel>
+                    <FormLabel required>{t('Employee')}</FormLabel>
                     <AsyncSelect
                         value={form.employee_id}
                         onChange={(val) => handleChange('employee_id', val)}
@@ -60,12 +61,12 @@ export default function ShiftAssignmentForm({ assignment = null, employees = [],
                         valueKey="id"
                         itemLabel={(emp) => `${emp.first_name || ''} ${emp.last_name || ''}`.trim() || `#${emp.id}`}
                         itemSublabel={(emp) => emp.employee_code || emp.email || null}
-                        placeholder="Select employee..."
+                        placeholder={t('Select employee...')}
                     />
                 </div>
 
                 <div>
-                    <FormLabel required>Shift</FormLabel>
+                    <FormLabel required>{t('Shift')}</FormLabel>
                     <AsyncSelect
                         value={form.shift_definition_id}
                         onChange={(val) => handleChange('shift_definition_id', val)}
@@ -74,13 +75,13 @@ export default function ShiftAssignmentForm({ assignment = null, employees = [],
                         valueKey="id"
                         itemLabel={(s) => s.name || `#${s.id}`}
                         itemSublabel={(s) => [formatWallTime(s.start_time), formatWallTime(s.end_time)].filter(Boolean).join(' - ') || null}
-                        placeholder="Select shift"
+                        placeholder={t('Select shift')}
                     />
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                     <div>
-                        <FormLabel required>Effective From</FormLabel>
+                        <FormLabel required>{t('Effective From')}</FormLabel>
                         <DateChooser
                             name="effective_from"
                             value={form.effective_from || ''}
@@ -90,7 +91,7 @@ export default function ShiftAssignmentForm({ assignment = null, employees = [],
                         />
                     </div>
                     <div>
-                        <FormLabel>Effective To</FormLabel>
+                        <FormLabel>{t('Effective To')}</FormLabel>
                         <DateChooser
                             name="effective_to"
                             value={form.effective_to || ''}
@@ -103,7 +104,7 @@ export default function ShiftAssignmentForm({ assignment = null, employees = [],
 
                 <div className="grid grid-cols-2 gap-4">
                     <div>
-                        <FormLabel>Days of Week</FormLabel>
+                        <FormLabel>{t('Days of Week')}</FormLabel>
                         <div className="flex flex-wrap gap-1.5">
                             {WEEKDAYS.map((day) => {
                                 const active = form.days_of_week.includes(day.value);
@@ -118,31 +119,31 @@ export default function ShiftAssignmentForm({ assignment = null, employees = [],
                                                 : 'border-gray-200 dark:border-slate-700 text-gray-600 dark:text-slate-300 hover:border-teal-400'
                                         }`}
                                     >
-                                        {day.label}
+                                        {t(day.label)}
                                     </button>
                                 );
                             })}
                         </div>
-                        <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">None selected = applies every day.</p>
+                        <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">{t('None selected = applies every day.')}</p>
                     </div>
                     <div>
-                        <FormLabel>Recording Method</FormLabel>
+                        <FormLabel>{t('Recording Method')}</FormLabel>
                         <select
                             value={form.recording_method}
                             onChange={(e) => handleChange('recording_method', e.target.value)}
                             className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-700 dark:text-slate-300 focus:ring-2 focus:ring-teal-500"
                         >
-                            <option value="POSITIVE">Positive (all punches)</option>
-                            <option value="NEGATIVE">Negative (exceptions only)</option>
-                            <option value="OVERTIME_ONLY">Overtime Only</option>
+                            <option value="POSITIVE">{t('Positive (all punches)')}</option>
+                            <option value="NEGATIVE">{t('Negative (exceptions only)')}</option>
+                            <option value="OVERTIME_ONLY">{t('Overtime Only')}</option>
                         </select>
                     </div>
                 </div>
             </FormContainer>
 
             <div className="flex justify-end gap-3 pt-2">
-                <Button variant="danger_outline" onClick={onCancel} type="button">Cancel</Button>
-                <Button variant="primary" type="submit" disabled={loading}>{loading ? 'Saving...' : assignment ? 'Update Shift Assignment' : 'Create Shift Assignment'}</Button>
+                <Button variant="danger_outline" onClick={onCancel} type="button">{t('Cancel')}</Button>
+                <Button variant="primary" type="submit" disabled={loading}>{loading ? t('Saving...') : assignment ? t('Update Shift Assignment') : t('Create Shift Assignment')}</Button>
             </div>
         </form>
     );

@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
 import { CheckCircle, XCircle, AlertCircle, Info, X } from 'lucide-react';
+import { translate } from '../../lib/translate';
+import { useLocale } from './LocaleProvider';
 
 const ToastContext = createContext(null);
 
@@ -31,6 +33,9 @@ const iconColors = {
 };
 
 export default function ToastProvider({ children }) {
+    // Subscribing re-renders visible toasts when the dictionary swaps —
+    // translate() reads the live store so nothing else is needed.
+    useLocale();
     const [toasts, setToasts] = useState([]);
 
     const remove = useCallback((id) => {
@@ -57,7 +62,7 @@ export default function ToastProvider({ children }) {
     return (
         <ToastContext.Provider value={toastApi}>
             {children}
-            <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm">
+            <div className="fixed top-4 end-4 z-[9999] flex flex-col gap-2 max-w-sm">
                 {toasts.map((t) => {
                     const Icon = icons[t.type] || Info;
                     return (
@@ -67,10 +72,11 @@ export default function ToastProvider({ children }) {
                             style={{ animation: 'slideIn 0.2s ease-out' }}
                         >
                             <Icon className={`w-5 h-5 flex-shrink-0 mt-0.5 ${iconColors[t.type] || iconColors.info}`} />
-                            <p className="text-sm flex-1">{t.message}</p>
+                            <p className="text-sm flex-1">{typeof t.message === 'string' ? translate(t.message) : t.message}</p>
                             <button
                                 onClick={() => remove(t.id)}
                                 className="text-gray-400 hover:text-gray-600 flex-shrink-0"
+                                aria-label={translate('Dismiss')}
                             >
                                 <X className="w-4 h-4" />
                             </button>

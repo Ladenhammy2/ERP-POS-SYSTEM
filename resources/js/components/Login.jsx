@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { getAppVersion } from '../native/appVersion';
+import { useLocale } from './shared/LocaleProvider';
+import { Globe, Check } from 'lucide-react';
 
 export default function Login({ onLogin, registerComponent: RegisterComponent = null, initialMode = 'login' }) {
     const params = new URLSearchParams(window.location.search);
@@ -18,6 +20,8 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
     const [appVersion, setAppVersion] = useState('');
     const [unverifiedEmail, setUnverifiedEmail] = useState(null);
     const [resendBusy, setResendBusy] = useState(false);
+    const { t, locale, locales, enabled: langEnabled, setLocale } = useLocale();
+    const [showLangMenu, setShowLangMenu] = useState(false);
     // Two-hop activation: the emailed GET link lands here carrying a
     // signed POST URL — only a human clicking the button fires it, so
     // mail-scanner prefetches can't activate the account.
@@ -35,8 +39,8 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
         const verified = p.get('verified');
         const verifyError = p.get('verify_error');
         const activateUrl = p.get('activate_url');
-        if (verified) setInfo('Email verified — you can now sign in.');
-        if (verifyError) setError('That verification link is invalid or has expired.');
+        if (verified) setInfo(t('Email verified — you can now sign in.'));
+        if (verifyError) setError(t('That verification link is invalid or has expired.'));
         if (activateUrl) setActivateUrl(activateUrl);
         if (verified || verifyError || activateUrl) {
             window.history.replaceState(null, '', window.location.pathname);
@@ -74,13 +78,13 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
         setError(''); setInfo(''); setLoading(true);
         try {
             const res = await axios.post('api/forgot-password', { email });
-            setInfo(res.data.message || 'If that email belongs to an account, a reset link is on its way.');
+            setInfo(res.data.message || t('If that email belongs to an account, a reset link is on its way.'));
         } catch (err) {
             if (err.response?.status === 429) {
                 const seconds = err.response.data?.retry_after ?? 60;
                 setRetryAfter(Number(seconds) || 60);
             } else {
-                setError(err.response?.data?.message || 'Could not send the reset link.');
+                setError(err.response?.data?.message || t('Could not send the reset link.'));
             }
         } finally {
             setLoading(false);
@@ -92,7 +96,7 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
         if (isLocked) return;
         setError('');
         if (newPasswordMismatch()) {
-            setError('Passwords do not match.');
+            setError(t('Passwords do not match.'));
             return;
         }
         setLoading(true);
@@ -103,7 +107,7 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                 password,
                 password_confirmation: passwordConfirm,
             });
-            setInfo(res.data.message || 'Password reset. You can sign in with the new password.');
+            setInfo(res.data.message || t('Password reset. You can sign in with the new password.'));
             setResetDone(true);
             // Strip the token from the URL — it's consumed and sensitive.
             const base = window.location.pathname.slice(0, window.location.pathname.lastIndexOf('/') + 1);
@@ -113,7 +117,7 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                 const seconds = err.response.data?.retry_after ?? 60;
                 setRetryAfter(Number(seconds) || 60);
             } else {
-                setError(err.response?.data?.message || 'Reset failed. Request a new link.');
+                setError(err.response?.data?.message || t('Reset failed. Request a new link.'));
             }
         } finally {
             setLoading(false);
@@ -127,12 +131,12 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
         setError(''); setInfo('');
         try {
             const res = await axios.post(activateUrl);
-            setInfo(res.data?.message || 'Account activated — you can now sign in.');
+            setInfo(res.data?.message || t('Account activated — you can now sign in.'));
             setActivateUrl(null);
         } catch (err) {
             setError(err.response?.status === 403
-                ? 'That activation link is invalid or has expired — request a new one from the sign-in page.'
-                : (err.response?.data?.message || 'That activation link is invalid or has expired.'));
+                ? t('That activation link is invalid or has expired — request a new one from the sign-in page.')
+                : (err.response?.data?.message || t('That activation link is invalid or has expired.')));
             setActivateUrl(null);
         } finally {
             setActivateBusy(false);
@@ -143,11 +147,11 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
         setResendBusy(true);
         try {
             const res = await axios.post('superadmin/api/email/resend', { email: unverifiedEmail });
-            setInfo(res.data.message || 'If that account exists and needs verification, a new link is on its way.');
+            setInfo(res.data.message || t('If that account exists and needs verification, a new link is on its way.'));
             setError('');
             setUnverifiedEmail(null);
         } catch (err) {
-            setInfo(err.response?.data?.message || 'If that account exists and needs verification, a new link is on its way.');
+            setInfo(err.response?.data?.message || t('If that account exists and needs verification, a new link is on its way.'));
             setError('');
             setUnverifiedEmail(null);
         } finally {
@@ -177,9 +181,9 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                     ?? err.response.headers['retry-after']
                     ?? 60;
                 setRetryAfter(Number(seconds) || 60);
-                setError(`Too many login attempts. Please try again in ${seconds} seconds.`);
+                setError(t('Too many login attempts. Please try again in {n} seconds.', { n: seconds }));
             } else {
-                setError(err.response?.data?.message || 'Login failed. Please try again.');
+                setError(err.response?.data?.message || t('Login failed. Please try again.'));
                 if (err.response?.data?.code === 'email_unverified') {
                     setUnverifiedEmail(email);
                 }
@@ -202,10 +206,10 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                     }}
                 >
                     <h2 className="text-3xl sm:text-4xl font-extrabold mb-3">
-                        {mode === 'register' ? 'Welcome Back!' : 'Hello, Welcome'}
+                        {mode === 'register' ? t('Welcome Back!') : t('Hello, Welcome')}
                     </h2>
                     <p className="text-sm sm:text-base text-cyan-50 mb-6">
-                        {mode === 'register' ? 'Already have an Account?' : "Don't have an Account?"}
+                        {mode === 'register' ? t('Already have an Account?') : t("Don't have an Account?")}
                     </p>
                     {RegisterComponent && (
                         <button
@@ -213,18 +217,47 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                             onClick={() => setMode(mode === 'register' ? 'login' : 'register')}
                             className="px-10 py-2.5 border-2 border-white/80 rounded-full font-semibold text-white hover:bg-white/10 transition text-sm sm:text-base"
                         >
-                            {mode === 'register' ? 'Login' : 'Register'}
+                            {mode === 'register' ? t('Login') : t('Register')}
                         </button>
                     )}
                 </div>
 
                 {/* Right Panel - Form */}
                 <div className={`${mode === 'register' ? 'md:w-2/3 md:max-h-[92vh] md:overflow-y-auto py-8 sm:py-10' : 'md:w-1/2 py-10 sm:py-14'} relative px-8 sm:px-12 flex flex-col justify-center transition-colors duration-300 ${isDark ? 'bg-slate-800' : 'bg-white'}`}>
-                    {/* Theme Toggle */}
+                    {/* Language + Theme toggles */}
+                    <div className="absolute top-5 end-5 flex items-center gap-2">
+                    {langEnabled && locales.length > 1 && (
+                        <div className="relative">
+                            <button
+                                type="button"
+                                onClick={() => setShowLangMenu((v) => !v)}
+                                className={`p-2 rounded-full transition-colors duration-300 flex items-center gap-1 ${isDark ? 'bg-slate-600 hover:bg-slate-500 text-cyan-300' : 'bg-gray-100 hover:bg-gray-200 text-gray-500'}`}
+                                title={t('Language')}
+                            >
+                                <Globe className="w-4 h-4" />
+                                <span className="text-[11px] font-semibold">{locales.find((l) => l.code === locale)?.native || locale}</span>
+                            </button>
+                            {showLangMenu && (
+                                <div className={`absolute end-0 mt-2 w-36 rounded-xl shadow-lg border overflow-hidden z-50 ${isDark ? 'bg-slate-700 border-slate-600' : 'bg-white border-gray-200'}`}>
+                                    {locales.map((l) => (
+                                        <button
+                                            key={l.code}
+                                            type="button"
+                                            onClick={() => { setShowLangMenu(false); setLocale(l.code); }}
+                                            className={`w-full flex items-center gap-2 px-3 py-2 text-sm text-start ${isDark ? 'text-slate-200 hover:bg-slate-600' : 'text-gray-700 hover:bg-gray-50'}`}
+                                        >
+                                            <span className="flex-1">{l.native}</span>
+                                            {l.code === locale && <Check className="w-3.5 h-3.5 text-cyan-500" />}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
                     <button
                         type="button"
                         onClick={() => setIsDark(!isDark)}
-                        className={`absolute top-5 right-5 p-2 rounded-full transition-colors duration-300 ${isDark ? 'bg-slate-600 hover:bg-slate-500 text-yellow-400' : 'bg-gray-100 hover:bg-gray-200 text-gray-500'}`}
+                        className={`p-2 rounded-full transition-colors duration-300 ${isDark ? 'bg-slate-600 hover:bg-slate-500 text-yellow-400' : 'bg-gray-100 hover:bg-gray-200 text-gray-500'}`}
                     >
                         {isDark ? (
                             <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
@@ -236,6 +269,7 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                             </svg>
                         )}
                     </button>
+                    </div>
 
                     {mode === 'register' && RegisterComponent ? (
                         <RegisterComponent
@@ -244,9 +278,9 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                         />
                     ) : mode === 'forgot' ? (
                         <>
-                            <h1 className={`text-3xl sm:text-4xl font-extrabold mb-3 ${isDark ? 'text-white' : 'text-gray-800'}`}>Reset Password</h1>
+                            <h1 className={`text-3xl sm:text-4xl font-extrabold mb-3 ${isDark ? 'text-white' : 'text-gray-800'}`}>{t('Reset Password')}</h1>
                             <p className={`text-sm mb-7 ${isDark ? 'text-slate-300' : 'text-gray-500'}`}>
-                                Enter your account email — if it exists, we'll send a reset link.
+                                {t("Enter your account email — if it exists, we'll send a reset link.")}
                             </p>
 
                             {error && (
@@ -264,8 +298,8 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                                     required
                                     autoFocus
                                     disabled={isLocked}
-                                    className={`w-full pl-4 pr-11 py-3.5 rounded-lg outline-none transition text-base disabled:opacity-50 ${isDark ? 'bg-slate-600 text-white placeholder-slate-400 focus:ring-2 focus:ring-cyan-400' : 'bg-[#eef2f4] text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-cyan-300'}`}
-                                    placeholder="Email"
+                                    className={`w-full ps-4 pe-11 py-3.5 rounded-lg outline-none transition text-base disabled:opacity-50 ${isDark ? 'bg-slate-600 text-white placeholder-slate-400 focus:ring-2 focus:ring-cyan-400' : 'bg-[#eef2f4] text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-cyan-300'}`}
+                                    placeholder={t('Email')}
                                 />
                                 <div className="pt-2 flex items-center gap-4">
                                     <button
@@ -274,19 +308,19 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                                         className="sm:min-w-[220px] text-white font-semibold py-3 px-10 rounded-full transition duration-200 disabled:opacity-50 shadow-lg hover:opacity-90"
                                         style={{ background: 'linear-gradient(90deg, #0795ad 0%, #14b8cf 100%)' }}
                                     >
-                                        {isLocked ? `Locked (${retryAfter}s)` : (loading ? 'Sending…' : 'Send Reset Link')}
+                                        {isLocked ? t('Locked ({n}s)', { n: retryAfter }) : (loading ? t('Sending…') : t('Send Reset Link'))}
                                     </button>
                                     <button type="button" onClick={() => { setMode('login'); setError(''); setInfo(''); }} className={`text-sm font-medium ${isDark ? 'text-slate-300 hover:text-white' : 'text-gray-500 hover:text-gray-700'}`}>
-                                        Back to Login
+                                        {t('Back to Login')}
                                     </button>
                                 </div>
                             </form>
                         </>
                     ) : mode === 'reset' ? (
                         <>
-                            <h1 className={`text-3xl sm:text-4xl font-extrabold mb-3 ${isDark ? 'text-white' : 'text-gray-800'}`}>Choose New Password</h1>
+                            <h1 className={`text-3xl sm:text-4xl font-extrabold mb-3 ${isDark ? 'text-white' : 'text-gray-800'}`}>{t('Choose New Password')}</h1>
                             <p className={`text-sm mb-7 ${isDark ? 'text-slate-300' : 'text-gray-500'}`}>
-                                Set a new password for <strong>{resetEmail || 'your account'}</strong>.
+                                {t('Set a new password for')} <strong>{resetEmail || t('your account')}</strong>.
                             </p>
 
                             {error && (
@@ -298,7 +332,7 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
 
                             {resetDone ? (
                                 <button type="button" onClick={() => { setMode('login'); setInfo(''); }} className="sm:min-w-[220px] text-white font-semibold py-3 px-10 rounded-full transition duration-200 shadow-lg hover:opacity-90" style={{ background: 'linear-gradient(90deg, #0795ad 0%, #14b8cf 100%)' }}>
-                                    Back to Login
+                                    {t('Back to Login')}
                                 </button>
                             ) : (
                                 <form onSubmit={handleReset} className="space-y-4">
@@ -310,8 +344,8 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                                         minLength={6}
                                         autoFocus
                                         disabled={isLocked}
-                                        className={`w-full pl-4 pr-11 py-3.5 rounded-lg outline-none transition text-base disabled:opacity-50 ${isDark ? 'bg-slate-600 text-white placeholder-slate-400 focus:ring-2 focus:ring-cyan-400' : 'bg-[#eef2f4] text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-cyan-300'}`}
-                                        placeholder="New password (min 6 chars, upper/lowercase, number, symbol)"
+                                        className={`w-full ps-4 pe-11 py-3.5 rounded-lg outline-none transition text-base disabled:opacity-50 ${isDark ? 'bg-slate-600 text-white placeholder-slate-400 focus:ring-2 focus:ring-cyan-400' : 'bg-[#eef2f4] text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-cyan-300'}`}
+                                        placeholder={t('New password (min 6 chars, upper/lowercase, number, symbol)')}
                                     />
                                     <input
                                         type="password"
@@ -320,8 +354,8 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                                         required
                                         minLength={6}
                                         disabled={isLocked}
-                                        className={`w-full pl-4 pr-11 py-3.5 rounded-lg outline-none transition text-base disabled:opacity-50 ${isDark ? 'bg-slate-600 text-white placeholder-slate-400 focus:ring-2 focus:ring-cyan-400' : 'bg-[#eef2f4] text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-cyan-300'}`}
-                                        placeholder="Confirm new password"
+                                        className={`w-full ps-4 pe-11 py-3.5 rounded-lg outline-none transition text-base disabled:opacity-50 ${isDark ? 'bg-slate-600 text-white placeholder-slate-400 focus:ring-2 focus:ring-cyan-400' : 'bg-[#eef2f4] text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-cyan-300'}`}
+                                        placeholder={t('Confirm new password')}
                                     />
                                     <div className="pt-2">
                                         <button
@@ -330,7 +364,7 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                                             className="sm:min-w-[220px] text-white font-semibold py-3 px-10 rounded-full transition duration-200 disabled:opacity-50 shadow-lg hover:opacity-90"
                                             style={{ background: 'linear-gradient(90deg, #0795ad 0%, #14b8cf 100%)' }}
                                         >
-                                            {isLocked ? `Locked (${retryAfter}s)` : (loading ? 'Resetting…' : 'Reset Password')}
+                                            {isLocked ? t('Locked ({n}s)', { n: retryAfter }) : (loading ? t('Resetting…') : t('Reset Password'))}
                                         </button>
                                     </div>
                                 </form>
@@ -338,9 +372,9 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                         </>
                     ) : activateUrl ? (
                         <>
-                            <h1 className={`text-3xl sm:text-4xl font-extrabold mb-3 ${isDark ? 'text-white' : 'text-gray-800'}`}>Activate your account</h1>
+                            <h1 className={`text-3xl sm:text-4xl font-extrabold mb-3 ${isDark ? 'text-white' : 'text-gray-800'}`}>{t('Activate your account')}</h1>
                             <p className={`text-sm mb-7 ${isDark ? 'text-slate-300' : 'text-gray-500'}`}>
-                                One last step — confirm the activation to enable sign-in for your business.
+                                {t('One last step — confirm the activation to enable sign-in for your business.')}
                             </p>
 
                             {error && (
@@ -355,21 +389,21 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                                     className="sm:min-w-[220px] text-white font-semibold py-3 px-10 rounded-full transition duration-200 disabled:opacity-50 shadow-lg hover:opacity-90"
                                     style={{ background: 'linear-gradient(90deg, #0795ad 0%, #14b8cf 100%)' }}
                                 >
-                                    {activateBusy ? 'Activating…' : 'Activate Account'}
+                                    {activateBusy ? t('Activating…') : t('Activate Account')}
                                 </button>
                                 <button type="button" onClick={() => setActivateUrl(null)} className={`text-sm font-medium ${isDark ? 'text-slate-300 hover:text-white' : 'text-gray-500 hover:text-gray-700'}`}>
-                                    Back to Login
+                                    {t('Back to Login')}
                                 </button>
                             </div>
                         </>
                     ) : (
                         <>
-                            <h1 className={`text-3xl sm:text-4xl font-extrabold mb-8 transition-colors duration-300 ${isDark ? 'text-white' : 'text-gray-800'}`}>Login</h1>
+                            <h1 className={`text-3xl sm:text-4xl font-extrabold mb-8 transition-colors duration-300 ${isDark ? 'text-white' : 'text-gray-800'}`}>{t('Login')}</h1>
 
                             {error && (
                                 <div className={`border px-4 py-3 rounded-lg mb-5 text-sm transition-colors duration-300 ${isLocked ? (isDark ? 'bg-orange-900/30 border-orange-800 text-orange-300' : 'bg-orange-50 border-orange-200 text-orange-600') : (isDark ? 'bg-red-900/30 border-red-800 text-red-300' : 'bg-red-50 border-red-200 text-red-600')}`}>
                                     {isLocked
-                                        ? `Too many login attempts. Please try again in ${retryAfter} second${retryAfter === 1 ? '' : 's'}.`
+                                        ? t('Too many login attempts. Please try again in {n} seconds.', { n: retryAfter })
                                         : error}
                                     {unverifiedEmail && (
                                         <button
@@ -378,7 +412,7 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                                             disabled={resendBusy}
                                             className={`mt-2 block font-semibold underline disabled:opacity-50 ${isDark ? 'text-red-200' : 'text-red-700'}`}
                                         >
-                                            {resendBusy ? 'Sending…' : 'Resend verification email'}
+                                            {resendBusy ? t('Sending…') : t('Resend verification email')}
                                         </button>
                                     )}
                                 </div>
@@ -396,10 +430,10 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                                         required
                                         autoFocus
                                         disabled={isLocked}
-                                        className={`w-full pl-4 pr-11 py-3.5 rounded-lg outline-none transition text-base disabled:opacity-50 disabled:cursor-not-allowed ${isDark ? 'bg-slate-600 text-white placeholder-slate-400 focus:ring-2 focus:ring-cyan-400' : 'bg-[#eef2f4] text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-cyan-300'}`}
-                                        placeholder="Username"
+                                        className={`w-full ps-4 pe-11 py-3.5 rounded-lg outline-none transition text-base disabled:opacity-50 disabled:cursor-not-allowed ${isDark ? 'bg-slate-600 text-white placeholder-slate-400 focus:ring-2 focus:ring-cyan-400' : 'bg-[#eef2f4] text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-cyan-300'}`}
+                                        placeholder={t('Username')}
                                     />
-                                    <span className={`absolute right-4 top-1/2 -translate-y-1/2 ${isDark ? 'text-slate-400' : 'text-gray-400'}`}>
+                                    <span className={`absolute end-4 top-1/2 -translate-y-1/2 ${isDark ? 'text-slate-400' : 'text-gray-400'}`}>
                                         <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                                             <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/>
                                         </svg>
@@ -413,10 +447,10 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                                         onChange={(e) => setPassword(e.target.value)}
                                         required
                                         disabled={isLocked}
-                                        className={`w-full pl-4 pr-11 py-3.5 rounded-lg outline-none transition text-base disabled:opacity-50 disabled:cursor-not-allowed ${isDark ? 'bg-slate-600 text-white placeholder-slate-400 focus:ring-2 focus:ring-cyan-400' : 'bg-[#eef2f4] text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-cyan-300'}`}
-                                        placeholder="Password"
+                                        className={`w-full ps-4 pe-11 py-3.5 rounded-lg outline-none transition text-base disabled:opacity-50 disabled:cursor-not-allowed ${isDark ? 'bg-slate-600 text-white placeholder-slate-400 focus:ring-2 focus:ring-cyan-400' : 'bg-[#eef2f4] text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-cyan-300'}`}
+                                        placeholder={t('Password')}
                                     />
-                                    <span className={`absolute right-4 top-1/2 -translate-y-1/2 ${isDark ? 'text-slate-400' : 'text-gray-400'}`}>
+                                    <span className={`absolute end-4 top-1/2 -translate-y-1/2 ${isDark ? 'text-slate-400' : 'text-gray-400'}`}>
                                         <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                                             <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6zm9 14H6V10h12v10zm-6-3c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z"/>
                                         </svg>
@@ -424,7 +458,7 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                                 </div>
 
                                 <div>
-                                    <a href="#" onClick={(e) => { e.preventDefault(); setMode('forgot'); setError(''); }} className={`text-xs sm:text-sm font-medium transition-colors duration-300 ${isDark ? 'text-slate-300 hover:text-white' : 'text-gray-500 hover:text-gray-700'}`}>Forgot Password</a>
+                                    <a href="#" onClick={(e) => { e.preventDefault(); setMode('forgot'); setError(''); }} className={`text-xs sm:text-sm font-medium transition-colors duration-300 ${isDark ? 'text-slate-300 hover:text-white' : 'text-gray-500 hover:text-gray-700'}`}>{t('Forgot Password')}</a>
                                 </div>
 
                                 <div className="pt-2">
@@ -434,7 +468,7 @@ export default function Login({ onLogin, registerComponent: RegisterComponent = 
                                         className="w-full sm:w-auto sm:min-w-[220px] mx-auto flex justify-center text-white font-semibold py-3 px-10 rounded-full transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg hover:opacity-90"
                                         style={{ background: 'linear-gradient(90deg, #0795ad 0%, #14b8cf 100%)' }}
                                     >
-                                        {isLocked ? `Locked (${retryAfter}s)` : (loading ? 'Signing in...' : 'Login')}
+                                        {isLocked ? t('Locked ({n}s)', { n: retryAfter }) : (loading ? t('Signing in...') : t('Login'))}
                                     </button>
                                 </div>
                             </form>

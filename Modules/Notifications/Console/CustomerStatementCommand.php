@@ -43,7 +43,7 @@ class CustomerStatementCommand extends Command
                 ? Carbon::createFromFormat('Y-m', $month)->startOfMonth()
                 : now()->subMonthNoOverflow()->startOfMonth();
         } catch (\Throwable) {
-            $this->error("Invalid --month '{$month}' — expected YYYY-MM.");
+            $this->error(__('Invalid --month \':month\' — expected YYYY-MM.', ['month' => $month]));
 
             return self::FAILURE;
         }
@@ -56,12 +56,12 @@ class CustomerStatementCommand extends Command
             ->get();
 
         if ($companies->isEmpty()) {
-            $this->info('No active companies found.');
+            $this->info(__('No active companies found.'));
 
             return self::SUCCESS;
         }
 
-        $this->info("Statement period: {$from->toDateString()} → {$to->toDateString()}".($dryRun ? ' (dry run)' : ''));
+        $this->info(__('Statement period: :from → :to', ['from' => $from->toDateString(), 'to' => $to->toDateString()]).($dryRun ? ' ' . __('(dry run)') : ''));
 
         $totalDispatched = 0;
 
@@ -69,7 +69,7 @@ class CustomerStatementCommand extends Command
             $template = NtfTemplate::forTrigger($company->id, 'statement_ledger');
 
             if (! $template || ! $template->is_active) {
-                $this->line("{$company->name}: statement_ledger template inactive — skipped");
+                $this->line(__(':name: statement_ledger template inactive — skipped', ['name' => $company->name]));
 
                 continue;
             }
@@ -82,10 +82,10 @@ class CustomerStatementCommand extends Command
                 ->get()
                 ->filter(fn ($customer) => $ledger->hasActivity($customer, $from, $to));
 
-            $this->info("{$company->name}: {$customers->count()} customer(s) with activity");
+            $this->info(__(':name: :count customer(s) with activity', ['name' => $company->name, 'count' => $customers->count()]));
 
             foreach ($customers as $customer) {
-                $this->line("  {$customer->name} <{$customer->email}>");
+                $this->line('  ' . $customer->name . ' <' . $customer->email . '>');
 
                 if (! $dryRun) {
                     $dispatch->trigger('statement_ledger', $customer, [
@@ -123,8 +123,8 @@ class CustomerStatementCommand extends Command
         }
 
         $this->info($dryRun
-            ? "Dry run complete — {$totalDispatched} statement(s) would be sent."
-            : "Dispatched {$totalDispatched} statement notification(s).");
+            ? __('Dry run complete — :count statement(s) would be sent.', ['count' => $totalDispatched])
+            : __('Dispatched :count statement notification(s).', ['count' => $totalDispatched]));
 
         return self::SUCCESS;
     }

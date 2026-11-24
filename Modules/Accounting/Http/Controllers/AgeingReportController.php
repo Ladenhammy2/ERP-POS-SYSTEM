@@ -51,7 +51,7 @@ class AgeingReportController extends Controller
             'balance' => (float) $s->balance_due,
         ]);
 
-        return $this->respond($rows, $asOf, $view, $bucketDays, $request, 'Customer');
+        return $this->respond($rows, $asOf, $view, $bucketDays, $request, __('Customer'));
     }
 
     public function payable(Request $request): JsonResponse|\Symfony\Component\HttpFoundation\Response
@@ -87,7 +87,7 @@ class AgeingReportController extends Controller
             ];
         })->filter()->values();
 
-        return $this->respond($rows, $asOf, $view, $bucketDays, $request, 'Supplier');
+        return $this->respond($rows, $asOf, $view, $bucketDays, $request, __('Supplier'));
     }
 
     // ── internals ────────────────────────────────────────────────────────
@@ -134,9 +134,9 @@ class AgeingReportController extends Controller
     private function bucketDefinitions(int $bucketDays): array
     {
         return collect(range(-1, 3))->map(fn ($i) => match (true) {
-            $i === -1 => ['key' => 'current', 'label' => 'Current'],
-            $i === 3 => ['key' => 'over', 'label' => '> ' . (3 * $bucketDays) . ' Days'],
-            default => ['key' => "range_{$i}", 'label' => ($i * $bucketDays + 1) . ' – ' . (($i + 1) * $bucketDays) . ' Days'],
+            $i === -1 => ['key' => 'current', 'label' => __('Current')],
+            $i === 3 => ['key' => 'over', 'label' => __('> :days Days', ['days' => 3 * $bucketDays])],
+            default => ['key' => "range_{$i}", 'label' => __(':from – :to Days', ['from' => $i * $bucketDays + 1, 'to' => ($i + 1) * $bucketDays])],
         })->values()->all();
     }
 
@@ -188,15 +188,15 @@ class AgeingReportController extends Controller
             }
 
             if ($resp = $this->maybeExport($request, $details->all(), [
-                ['key' => 'doc_date', 'label' => 'Date', 'format' => 'date'],
-                ['key' => 'ref', 'label' => 'Ref'],
+                ['key' => 'doc_date', 'label' => __('Date'), 'format' => 'date'],
+                ['key' => 'ref', 'label' => __('Ref')],
                 ['key' => 'contact_name', 'label' => $contactLabel],
-                ['key' => 'due_date', 'label' => 'Due Date', 'format' => 'date'],
-                ['key' => 'days_overdue', 'label' => 'Days Overdue'],
-                ['key' => 'amount', 'label' => 'Amount', 'format' => 'money'],
-                ['key' => 'paid', 'label' => 'Paid', 'format' => 'money'],
-                ['key' => 'balance', 'label' => 'Balance', 'format' => 'money'],
-                ['key' => 'bucket_label', 'label' => 'Bucket'],
+                ['key' => 'due_date', 'label' => __('Due Date'), 'format' => 'date'],
+                ['key' => 'days_overdue', 'label' => __('Days Overdue')],
+                ['key' => 'amount', 'label' => __('Amount'), 'format' => 'money'],
+                ['key' => 'paid', 'label' => __('Paid'), 'format' => 'money'],
+                ['key' => 'balance', 'label' => __('Balance'), 'format' => 'money'],
+                ['key' => 'bucket_label', 'label' => __('Bucket')],
             ], 'ageing-details', 'Ageing Report')) {
                 return $resp;
             }
@@ -245,7 +245,7 @@ class AgeingReportController extends Controller
         $exportColumns = array_merge(
             [['key' => 'contact_name', 'label' => $contactLabel]],
             array_map(fn ($b) => ['key' => 'buckets.' . $b['key'], 'label' => $b['label'], 'format' => 'money'], $buckets),
-            [['key' => 'total_due', 'label' => 'Total Due', 'format' => 'money']],
+            [['key' => 'total_due', 'label' => __('Total Due'), 'format' => 'money']],
         );
         if ($resp = $this->maybeExport($request, $summary->all(), $exportColumns, 'ageing-summary', 'Ageing Summary')) {
             return $resp;

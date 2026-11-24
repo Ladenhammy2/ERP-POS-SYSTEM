@@ -24,12 +24,12 @@ class BackupController extends Controller
         try {
             $run = $this->service->run('manual');
         } catch (\Throwable $e) {
-            return response()->json(['message' => "Backup failed: {$e->getMessage()}"], 500);
+            return response()->json(['message' => __('Backup failed: :error', ['error' => $e->getMessage()])], 500);
         }
 
         $this->audit('created', "Ran database backup {$run->filename}");
 
-        return response()->json(['message' => 'Backup created.', 'data' => $run], 201);
+        return response()->json(['message' => __('Backup created.'), 'data' => $run], 201);
     }
 
     public function download(Request $request, string $filename)
@@ -75,7 +75,7 @@ class BackupController extends Controller
 
         $this->audit('deleted', "Deleted database backup {$filename}");
 
-        return response()->json(['message' => 'Backup deleted.']);
+        return response()->json(['message' => __('Backup deleted.')]);
     }
 
     public function settingsShow(): JsonResponse
@@ -118,12 +118,12 @@ class BackupController extends Controller
             && ! filter_var($validated['enabled'], FILTER_VALIDATE_BOOLEAN)
             && filter_var($old['enabled'] ?? '1', FILTER_VALIDATE_BOOLEAN)) {
             $this->service->alert(
-                'Automatic backups DISABLED',
-                'Auto backups were switched off by user #'.Auth::id().' from '.$request->ip()
+                __('Automatic backups DISABLED'),
+                __('Auto backups were switched off by user #:id from :ip', ['id' => Auth::id(), 'ip' => $request->ip()])
             );
         }
 
-        return response()->json(['message' => 'Backup settings saved.']);
+        return response()->json(['message' => __('Backup settings saved.')]);
     }
 
     public function status(): JsonResponse

@@ -49,7 +49,7 @@ class EnsureEmailVerified
         }
 
         return response()->json([
-            'message' => 'Please verify your email address to continue. Check your inbox for the verification link.',
+            'message' => __('Please verify your email address to continue. Check your inbox for the verification link.'),
             'code' => 'email_unverified',
         ], 403);
     }

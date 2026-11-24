@@ -302,14 +302,14 @@ class WeeklyPlanReportController extends Controller
         ], 'weekly_plans.week_start_date', 'desc');
 
         if ($response = $this->exportTable($request, clone $query, 'weekly_plan_details', [
-            ['key' => 'employee_name', 'label' => 'Employee', 'accessor' => fn ($row) => trim(($row->employee->first_name ?? '') . ' ' . ($row->employee->last_name ?? ''))],
-            ['key' => 'department', 'label' => 'Department', 'accessor' => fn ($row) => $row->employee->department->name ?? 'Unassigned'],
-            ['key' => 'week_start', 'label' => 'Week Start', 'accessor' => fn ($row) => $row->week_start_date?->format('Y-m-d')],
-            ['key' => 'week_end', 'label' => 'Week End', 'accessor' => fn ($row) => $row->week_end_date?->format('Y-m-d')],
-            ['key' => 'title', 'label' => 'Title', 'accessor' => fn ($row) => $row->title],
-            ['key' => 'status', 'label' => 'Status', 'accessor' => fn ($row) => $row->status],
-            ['key' => 'day_count', 'label' => 'Days', 'accessor' => fn ($row) => $row->days_count],
-            ['key' => 'change_count', 'label' => 'Changes', 'accessor' => fn ($row) => $row->change_logs_count],
+            ['key' => 'employee_name', 'label' => __('Employee'), 'accessor' => fn ($row) => trim(($row->employee->first_name ?? '') . ' ' . ($row->employee->last_name ?? ''))],
+            ['key' => 'department', 'label' => __('Department'), 'accessor' => fn ($row) => $row->employee->department->name ?? 'Unassigned'],
+            ['key' => 'week_start', 'label' => __('Week Start'), 'accessor' => fn ($row) => $row->week_start_date?->format('Y-m-d')],
+            ['key' => 'week_end', 'label' => __('Week End'), 'accessor' => fn ($row) => $row->week_end_date?->format('Y-m-d')],
+            ['key' => 'title', 'label' => __('Title'), 'accessor' => fn ($row) => $row->title],
+            ['key' => 'status', 'label' => __('Status'), 'accessor' => fn ($row) => $row->status],
+            ['key' => 'day_count', 'label' => __('Days'), 'accessor' => fn ($row) => $row->days_count],
+            ['key' => 'change_count', 'label' => __('Changes'), 'accessor' => fn ($row) => $row->change_logs_count],
         ])) {
             return $response;
         }

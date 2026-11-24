@@ -20,18 +20,18 @@ class DeadStockReportController extends Controller
     protected function itemExportColumns(): array
     {
         return [
-            ['key' => 'product_name', 'label' => 'Product'],
+            ['key' => 'product_name', 'label' => __('Product')],
             ['key' => 'sku', 'label' => 'SKU'],
-            ['key' => 'category', 'label' => 'Category'],
-            ['key' => 'brand', 'label' => 'Brand'],
-            ['key' => 'on_hand', 'label' => 'On Hand'],
-            ['key' => 'stock_value_cost', 'label' => 'Value (Cost)', 'format' => 'money'],
-            ['key' => 'stock_value_retail', 'label' => 'Value (Retail)', 'format' => 'money'],
-            ['key' => 'last_sale_date', 'label' => 'Last Sale', 'format' => 'date'],
-            ['key' => 'days_idle', 'label' => 'Days Idle'],
-            ['key' => 'qty_sold_year', 'label' => 'Sold (12 mo)'],
-            ['key' => 'last_purchase_date', 'label' => 'Last Purchase', 'format' => 'date'],
-            ['key' => 'aging_class', 'label' => 'Status'],
+            ['key' => 'category', 'label' => __('Category')],
+            ['key' => 'brand', 'label' => __('Brand')],
+            ['key' => 'on_hand', 'label' => __('On Hand')],
+            ['key' => 'stock_value_cost', 'label' => __('Value (Cost)'), 'format' => 'money'],
+            ['key' => 'stock_value_retail', 'label' => __('Value (Retail)'), 'format' => 'money'],
+            ['key' => 'last_sale_date', 'label' => __('Last Sale'), 'format' => 'date'],
+            ['key' => 'days_idle', 'label' => __('Days Idle')],
+            ['key' => 'qty_sold_year', 'label' => __('Sold (12 mo)')],
+            ['key' => 'last_purchase_date', 'label' => __('Last Purchase'), 'format' => 'date'],
+            ['key' => 'aging_class', 'label' => __('Status')],
         ];
     }
 
@@ -236,12 +236,12 @@ class DeadStockReportController extends Controller
         $salesAgg = $this->salesAggregates($request, $p);
 
         $buckets = [
-            '0-30' => ['label' => '0-30 Days', 'value' => 0.0],
-            '31-60' => ['label' => '31-60 Days', 'value' => 0.0],
-            '61-90' => ['label' => '61-90 Days', 'value' => 0.0],
-            '91-180' => ['label' => '91-180 Days', 'value' => 0.0],
-            '180+' => ['label' => '180+ Days', 'value' => 0.0],
-            'never' => ['label' => 'Never Sold', 'value' => 0.0],
+            '0-30' => ['label' => __('0-30 Days'), 'value' => 0.0],
+            '31-60' => ['label' => __('31-60 Days'), 'value' => 0.0],
+            '61-90' => ['label' => __('61-90 Days'), 'value' => 0.0],
+            '91-180' => ['label' => __('91-180 Days'), 'value' => 0.0],
+            '180+' => ['label' => __('180+ Days'), 'value' => 0.0],
+            'never' => ['label' => __('Never Sold'), 'value' => 0.0],
         ];
 
         foreach ($stockRows as $row) {

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
-import { FormContainer } from '../../../../components/shared';
+import { FormContainer, useT } from '../../../../components/shared';
 import WeeklyPlanForm from '../components/WeeklyPlanForm';
 
 export default function WeeklyPlanFormPage({ planId, onCancel }) {
@@ -9,6 +9,7 @@ export default function WeeklyPlanFormPage({ planId, onCancel }) {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const toast = useToast();
+    const t = useT();
 
     const fetchPlan = async () => {
         if (!planId) return;
@@ -16,7 +17,7 @@ export default function WeeklyPlanFormPage({ planId, onCancel }) {
             const res = await axios.get(`api/weekly-plans/${planId}`);
             setPlan(res.data.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load weekly plan');
+            toast.error(err.response?.data?.message || t('Failed to load weekly plan'));
         }
     };
 
@@ -35,14 +36,14 @@ export default function WeeklyPlanFormPage({ planId, onCancel }) {
         try {
             if (planId) {
                 await axios.put(`api/weekly-plans/${planId}`, formData);
-                toast.success('Weekly plan updated successfully');
+                toast.success(t('Weekly plan updated successfully'));
             } else {
                 await axios.post('api/weekly-plans', formData);
-                toast.success('Weekly plan created as draft — submit it for approval from the list');
+                toast.success(t('Weekly plan created as draft — submit it for approval from the list'));
             }
             onCancel?.();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save');
+            toast.error(err.response?.data?.message || t('Failed to save'));
         } finally {
             setSaving(false);
         }
@@ -50,10 +51,10 @@ export default function WeeklyPlanFormPage({ planId, onCancel }) {
 
     return (
         <FormContainer
-            title={planId ? 'Edit Weekly Plan' : 'New Weekly Plan'}
-            description={planId ? 'Update the weekly plan details.' : 'Create a new weekly visit plan for an employee.'}
+            title={planId ? t('Edit Weekly Plan') : t('New Weekly Plan')}
+            description={planId ? t('Update the weekly plan details.') : t('Create a new weekly visit plan for an employee.')}
             onBack={onCancel}
-            backLabel="Back to Weekly Plans"
+            backLabel={t('Back to Weekly Plans')}
             loading={planId ? (loading || !plan) : loading}
         >
             <WeeklyPlanForm

@@ -23,14 +23,16 @@ use Modules\Repair\Models\RepSetting;
  */
 class AnonymizeClosedJobs extends Command
 {
-    protected $signature = 'repair:anonymize-jobs';
+    protected $signature = 'repair:anonymize-jobs {--company= : Limit the run to one company id}';
 
     protected $description = 'Anonymize serial/IMEI and device credentials on long-closed repair jobs';
 
     public function handle(): int
     {
+        $only = $this->option('company') ? (int) $this->option('company') : null;
         $companies = RepSetting::withoutGlobalScopes()
             ->where('data_retention_days', '>', 0)
+            ->when($only, fn ($q) => $q->where('company_id', $only))
             ->get(['company_id', 'data_retention_days']);
 
         foreach ($companies as $setting) {
@@ -104,7 +106,7 @@ class AnonymizeClosedJobs extends Command
             });
 
             if ($count > 0) {
-                $this->info("Company {$setting->company_id}: anonymized {$count} job sheet(s).");
+                $this->info(__('Company :company: anonymized :count job sheet(s).', ['company' => $setting->company_id, 'count' => $count]));
             }
         }
 

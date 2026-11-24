@@ -44,7 +44,7 @@ class PurgeLogsCommand extends Command
                 'payload' => null,
             ]);
 
-        $this->info("Purged message bodies/payloads from {$stripped} log row(s) older than {$days} days.");
+        $this->info(__('Purged message bodies/payloads from :count log row(s) older than :days days.', ['count' => $stripped, 'days' => $days]));
 
         return self::SUCCESS;
     }

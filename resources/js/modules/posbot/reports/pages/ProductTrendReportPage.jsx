@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
     DataTable, DateRangePicker, FilterDropdown, KpiCard, BarChart, LineChart, PieChart,
-    useCurrencyFormatter, useCompanySettings, useDateFormatter, useToast, useServerTable, useLazyBreakdowns, PRODUCT_FILTER, BRANCH_FILTER,
+    useCurrencyFormatter, useCompanySettings, useDateFormatter, useT, useToast, useServerTable, useLazyBreakdowns, PRODUCT_FILTER, BRANCH_FILTER,
 } from '../../../../components/shared';
 import {
     TrendingUp, TrendingDown, Package, Sparkles, PackageX, Minus,
@@ -10,27 +10,27 @@ import {
 } from 'lucide-react';
 
 const GROUP_BY_OPTIONS = [
-    { value: 'daily', label: 'Daily' },
-    { value: 'weekly', label: 'Weekly' },
-    { value: 'monthly', label: 'Monthly' },
+    { value: 'daily', label: t('Daily') },
+    { value: 'weekly', label: t('Weekly') },
+    { value: 'monthly', label: t('Monthly') },
 ];
 
 const DIRECTION_OPTIONS = [
-    { value: 'RISING', label: 'Rising' },
-    { value: 'STABLE', label: 'Stable' },
-    { value: 'FALLING', label: 'Falling' },
-    { value: 'NEW', label: 'New' },
-    { value: 'LOST', label: 'Lost' },
+    { value: 'RISING', label: t('Rising') },
+    { value: 'STABLE', label: t('Stable') },
+    { value: 'FALLING', label: t('Falling') },
+    { value: 'NEW', label: t('New') },
+    { value: 'LOST', label: t('Lost') },
 ];
 
 const BREAKDOWN_TABS = [
-    { key: 'all', label: 'All Products', icon: Boxes },
-    { key: 'rising', label: 'Rising', icon: TrendingUp },
-    { key: 'falling', label: 'Falling', icon: TrendingDown },
-    { key: 'new', label: 'New', icon: Sparkles },
-    { key: 'lost', label: 'Lost', icon: PackageX },
-    { key: 'category', label: 'By Category', icon: Tag },
-    { key: 'brand', label: 'By Brand', icon: Layers },
+    { key: 'all', label: t('All Products'), icon: Boxes },
+    { key: 'rising', label: t('Rising'), icon: TrendingUp },
+    { key: 'falling', label: t('Falling'), icon: TrendingDown },
+    { key: 'new', label: t('New'), icon: Sparkles },
+    { key: 'lost', label: t('Lost'), icon: PackageX },
+    { key: 'category', label: t('By Category'), icon: Tag },
+    { key: 'brand', label: t('By Brand'), icon: Layers },
 ];
 
 const BREAKDOWN_ENDPOINTS = {
@@ -39,22 +39,24 @@ const BREAKDOWN_ENDPOINTS = {
 };
 
 const DIRECTION_BADGE = {
-    RISING: { label: 'Rising', className: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    FALLING: { label: 'Falling', className: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
-    STABLE: { label: 'Stable', className: 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300' },
-    NEW: { label: 'New', className: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-    LOST: { label: 'Lost', className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    RISING: { label: t('Rising'), className: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    FALLING: { label: t('Falling'), className: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    STABLE: { label: t('Stable'), className: 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300' },
+    NEW: { label: t('New'), className: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+    LOST: { label: t('Lost'), className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
 };
 
 const TAB_DIRECTION = { rising: 'RISING', falling: 'FALLING', new: 'NEW', lost: 'LOST' };
 
 function DirectionBadge({ value }) {
+    const t = useT();
     const cfg = DIRECTION_BADGE[value] || DIRECTION_BADGE.STABLE;
-    return <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${cfg.className}`}>{cfg.label}</span>;
+    return <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${cfg.className}`}>{t(cfg.label)}</span>;
 }
 
 export default function ProductTrendReportPage({ permissions = [] }) {
     const toast = useToast();
+    const t = useT();
     const { formatCurrency, formatAmount } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
     const { formatDate } = useDateFormatter();
@@ -103,13 +105,13 @@ export default function ProductTrendReportPage({ permissions = [] }) {
         setLoadingSummary(true);
         axios.get('api/product-trend-reports/summary', { params })
             .then((res) => setSummary(res.data.data))
-            .catch(() => toast.error('Failed to load trend summary'))
+            .catch(() => toast.error(t('Failed to load trend summary')))
             .finally(() => setLoadingSummary(false));
 
         setLoadingCharts(true);
         axios.get('api/product-trend-reports/charts', { params })
             .then((res) => setCharts(res.data.data))
-            .catch(() => toast.error('Failed to load chart data'))
+            .catch(() => toast.error(t('Failed to load chart data')))
             .finally(() => setLoadingCharts(false));
     }, [buildParams, toast]);
 
@@ -122,10 +124,10 @@ export default function ProductTrendReportPage({ permissions = [] }) {
 
     const filterConfig = useMemo(() => [
         BRANCH_FILTER,
-        { key: 'category_id', label: 'Category', asyncOptions: { endpoint: 'api/product-categories/search', resolveEndpoint: (id) => `api/product-categories/${id}/lookup`, valueKey: 'id', labelKey: 'name', serverSearch: true } },
-        { key: 'brand_id', label: 'Brand', asyncOptions: { endpoint: 'api/product-brands/search', resolveEndpoint: (id) => `api/product-brands/${id}/lookup`, valueKey: 'id', labelKey: 'name', serverSearch: true } },
+        { key: 'category_id', label: t('Category'), asyncOptions: { endpoint: 'api/product-categories/search', resolveEndpoint: (id) => `api/product-categories/${id}/lookup`, valueKey: 'id', labelKey: 'name', serverSearch: true } },
+        { key: 'brand_id', label: t('Brand'), asyncOptions: { endpoint: 'api/product-brands/search', resolveEndpoint: (id) => `api/product-brands/${id}/lookup`, valueKey: 'id', labelKey: 'name', serverSearch: true } },
         PRODUCT_FILTER,
-        { key: 'direction', label: 'Direction', options: DIRECTION_OPTIONS },
+        { key: 'direction', label: t('Direction'), options: DIRECTION_OPTIONS },
     ], []);
 
     const filterValues = useMemo(() => ({
@@ -149,55 +151,55 @@ export default function ProductTrendReportPage({ permissions = [] }) {
 
     // --- Columns ---
     const itemColumns = useMemo(() => [
-        { key: 'product_name', label: 'Product', sortable: true, render: (row) => (
+        { key: 'product_name', label: t('Product'), sortable: true, render: (row) => (
             <div><span className="font-medium whitespace-nowrap">{row.product_name}</span>
             <div className="text-xs text-slate-400 font-mono">{row.sku}</div></div>
         ) },
-        { key: 'category', label: 'Category', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.category}</span> },
-        { key: 'brand', label: 'Brand', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.brand}</span> },
-        { key: 'qty_current', label: 'Qty (Current)', sortable: true, className: 'text-right', render: (row) => <span className="font-medium whitespace-nowrap">{formatAmount(row.qty_current)}</span> },
-        { key: 'qty_prior', label: 'Qty (Prior)', sortable: true, className: 'text-right', render: (row) => <span className="whitespace-nowrap">{formatAmount(row.qty_prior)}</span> },
-        { key: 'qty_change', label: 'Change', sortable: true, className: 'text-right', render: (row) => {
+        { key: 'category', label: t('Category'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.category}</span> },
+        { key: 'brand', label: t('Brand'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.brand}</span> },
+        { key: 'qty_current', label: t('Qty (Current)'), sortable: true, className: 'text-right', render: (row) => <span className="font-medium whitespace-nowrap">{formatAmount(row.qty_current)}</span> },
+        { key: 'qty_prior', label: t('Qty (Prior)'), sortable: true, className: 'text-right', render: (row) => <span className="whitespace-nowrap">{formatAmount(row.qty_prior)}</span> },
+        { key: 'qty_change', label: t('Change'), sortable: true, className: 'text-right', render: (row) => {
             const v = row.qty_change;
             const cls = v > 0 ? 'text-green-600 dark:text-green-400' : v < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400';
             return <span className={`font-medium whitespace-nowrap ${cls}`}>{v > 0 ? '+' : ''}{formatAmount(v)}</span>;
         } },
-        { key: 'trend_pct', label: 'Change %', sortable: true, className: 'text-right', render: (row) => {
+        { key: 'trend_pct', label: t('Change %'), sortable: true, className: 'text-right', render: (row) => {
             if (row.trend_pct === null || row.trend_pct === undefined) return <span className="text-slate-400">—</span>;
             const v = row.trend_pct;
             const cls = v > 0 ? 'text-green-600 dark:text-green-400' : v < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400';
             return <span className={`font-medium whitespace-nowrap ${cls}`}>{v > 0 ? '+' : ''}{v.toFixed(1)}%</span>;
         } },
-        { key: 'velocity', label: 'Units/Day', sortable: true, className: 'text-right', render: (row) => <span className="whitespace-nowrap">{formatAmount(row.velocity)}</span> },
-        { key: 'revenue_current', label: 'Revenue', sortable: true, className: 'text-right', render: (row) => <span className="font-medium whitespace-nowrap">{formatCurrency(row.revenue_current, currencyCode)}</span> },
-        { key: 'on_hand', label: 'On Hand', sortable: true, className: 'text-right', render: (row) => {
+        { key: 'velocity', label: t('Units/Day'), sortable: true, className: 'text-right', render: (row) => <span className="whitespace-nowrap">{formatAmount(row.velocity)}</span> },
+        { key: 'revenue_current', label: t('Revenue'), sortable: true, className: 'text-right', render: (row) => <span className="font-medium whitespace-nowrap">{formatCurrency(row.revenue_current, currencyCode)}</span> },
+        { key: 'on_hand', label: t('On Hand'), sortable: true, className: 'text-right', render: (row) => {
             const low = row.direction === 'RISING' && row.on_hand <= 0;
             return <span className={`whitespace-nowrap ${low ? 'font-medium text-red-600 dark:text-red-400' : ''}`}>{formatAmount(row.on_hand)}</span>;
         } },
-        { key: 'last_sale_date', label: 'Last Sale', sortable: true, render: (row) => <span className="whitespace-nowrap">{row.last_sale_date ? formatDate(row.last_sale_date) : '—'}</span> },
-        { key: 'direction', label: 'Trend', sortable: true, className: 'text-center', render: (row) => <DirectionBadge value={row.direction} /> },
+        { key: 'last_sale_date', label: t('Last Sale'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.last_sale_date ? formatDate(row.last_sale_date) : '—'}</span> },
+        { key: 'direction', label: t('Trend'), sortable: true, className: 'text-center', render: (row) => <DirectionBadge value={row.direction} /> },
     ], [formatCurrency, formatAmount, formatDate, currencyCode]);
 
     const breakdownColumns = useMemo(() => [
-        { key: 'name', label: 'Name', sortable: true, render: (row) => <span className="font-medium whitespace-nowrap">{row.name}</span> },
-        { key: 'products_tracked', label: 'Products', sortable: true, className: 'text-center' },
-        { key: 'rising_count', label: 'Rising', sortable: true, className: 'text-center', render: (row) => <span className={row.rising_count > 0 ? 'font-medium text-green-600 dark:text-green-400' : ''}>{row.rising_count}</span> },
-        { key: 'falling_count', label: 'Falling', sortable: true, className: 'text-center', render: (row) => <span className={row.falling_count > 0 ? 'font-medium text-red-600 dark:text-red-400' : ''}>{row.falling_count}</span> },
-        { key: 'new_count', label: 'New', sortable: true, className: 'text-center', render: (row) => <span className={row.new_count > 0 ? 'font-medium text-blue-600 dark:text-blue-400' : ''}>{row.new_count}</span> },
-        { key: 'qty_current', label: 'Qty (Current)', sortable: true, className: 'text-right', render: (row) => <span className="whitespace-nowrap">{formatAmount(row.qty_current)}</span> },
-        { key: 'qty_prior', label: 'Qty (Prior)', sortable: true, className: 'text-right', render: (row) => <span className="whitespace-nowrap">{formatAmount(row.qty_prior)}</span> },
-        { key: 'qty_change', label: 'Change', sortable: true, className: 'text-right', render: (row) => {
+        { key: 'name', label: t('Name'), sortable: true, render: (row) => <span className="font-medium whitespace-nowrap">{row.name}</span> },
+        { key: 'products_tracked', label: t('Products'), sortable: true, className: 'text-center' },
+        { key: 'rising_count', label: t('Rising'), sortable: true, className: 'text-center', render: (row) => <span className={row.rising_count > 0 ? 'font-medium text-green-600 dark:text-green-400' : ''}>{row.rising_count}</span> },
+        { key: 'falling_count', label: t('Falling'), sortable: true, className: 'text-center', render: (row) => <span className={row.falling_count > 0 ? 'font-medium text-red-600 dark:text-red-400' : ''}>{row.falling_count}</span> },
+        { key: 'new_count', label: t('New'), sortable: true, className: 'text-center', render: (row) => <span className={row.new_count > 0 ? 'font-medium text-blue-600 dark:text-blue-400' : ''}>{row.new_count}</span> },
+        { key: 'qty_current', label: t('Qty (Current)'), sortable: true, className: 'text-right', render: (row) => <span className="whitespace-nowrap">{formatAmount(row.qty_current)}</span> },
+        { key: 'qty_prior', label: t('Qty (Prior)'), sortable: true, className: 'text-right', render: (row) => <span className="whitespace-nowrap">{formatAmount(row.qty_prior)}</span> },
+        { key: 'qty_change', label: t('Change'), sortable: true, className: 'text-right', render: (row) => {
             const v = row.qty_change;
             const cls = v > 0 ? 'text-green-600 dark:text-green-400' : v < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400';
             return <span className={`font-medium whitespace-nowrap ${cls}`}>{v > 0 ? '+' : ''}{formatAmount(v)}</span>;
         } },
-        { key: 'change_pct', label: 'Change %', sortable: true, className: 'text-right', render: (row) => {
+        { key: 'change_pct', label: t('Change %'), sortable: true, className: 'text-right', render: (row) => {
             if (row.change_pct === null || row.change_pct === undefined) return <span className="text-slate-400">—</span>;
             const v = row.change_pct;
             const cls = v > 0 ? 'text-green-600 dark:text-green-400' : v < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400';
             return <span className={`font-medium whitespace-nowrap ${cls}`}>{v > 0 ? '+' : ''}{v.toFixed(1)}%</span>;
         } },
-        { key: 'revenue_current', label: 'Revenue', sortable: true, className: 'text-right', render: (row) => <span className="font-medium whitespace-nowrap">{formatCurrency(row.revenue_current, currencyCode)}</span> },
+        { key: 'revenue_current', label: t('Revenue'), sortable: true, className: 'text-right', render: (row) => <span className="font-medium whitespace-nowrap">{formatCurrency(row.revenue_current, currencyCode)}</span> },
     ], [formatCurrency, formatAmount, currencyCode]);
 
     // --- Totals ---
@@ -229,12 +231,12 @@ export default function ProductTrendReportPage({ permissions = [] }) {
     const renderBreakdownTable = () => {
         switch (activeBreakdownTab) {
             case 'category':
-                return <DataTable card={false} title="Trend by Category" columns={breakdownColumns} data={breakdowns.category || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="product-trend-by-category" emptyMessage="No category data." totals={breakdownTotals} showAddedOn={false} />;
+                return <DataTable card={false} title={t('Trend by Category')} columns={breakdownColumns} data={breakdowns.category || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="product-trend-by-category" emptyMessage={t('No category data.')} totals={breakdownTotals} showAddedOn={false} />;
             case 'brand':
-                return <DataTable card={false} title="Trend by Brand" columns={breakdownColumns} data={breakdowns.brand || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="product-trend-by-brand" emptyMessage="No brand data." totals={breakdownTotals} showAddedOn={false} />;
+                return <DataTable card={false} title={t('Trend by Brand')} columns={breakdownColumns} data={breakdowns.brand || []} loading={loadingBreakdown} searchable exportable permissions={permissions} exportFilename="product-trend-by-brand" emptyMessage={t('No brand data.')} totals={breakdownTotals} showAddedOn={false} />;
             default: {
                 const label = BREAKDOWN_TABS.find((t) => t.key === activeBreakdownTab)?.label || 'Products';
-                return <DataTable card={false} {...itemsTable.tableProps} title={`Trending Products — ${label}`} columns={itemColumns} permissions={permissions} exportFilename={`product-trend-${activeBreakdownTab}`} emptyMessage="No products matched in this period." totals={itemTotals} showAddedOn={false} />;
+                return <DataTable card={false} {...itemsTable.tableProps} title={t('Trending Products — {label}', { label })} columns={itemColumns} permissions={permissions} exportFilename={`product-trend-${activeBreakdownTab}`} emptyMessage={t('No products matched in this period.')} totals={itemTotals} showAddedOn={false} />;
             }
         }
     };
@@ -243,15 +245,15 @@ export default function ProductTrendReportPage({ permissions = [] }) {
         <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-800 dark:text-white mb-1">Trending Products Report</h1>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">Products gaining or losing sales momentum — the selected period is compared against the equal period immediately before it</p>
+                    <h1 className="text-2xl font-bold text-gray-800 dark:text-white mb-1">{t('Trending Products Report')}</h1>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{t('Products gaining or losing sales momentum — the selected period is compared against the equal period immediately before it')}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                     <DateRangePicker startDate={dateRange.start} endDate={dateRange.end} onChange={(start, end) => setDateRange({ start, end })} />
                     <div className="flex items-center gap-2">
-                        <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Group By</label>
+                        <label className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('Group By')}</label>
                         <select value={groupBy} onChange={(e) => setGroupBy(e.target.value)} className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                            {GROUP_BY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                            {GROUP_BY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
                         </select>
                     </div>
                 </div>
@@ -261,12 +263,12 @@ export default function ProductTrendReportPage({ permissions = [] }) {
 
             {/* KPI Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-                <KpiCard title="Products Tracked" value={summary?.products_tracked ?? '—'} icon={Package} color="indigo" loading={loadingSummary} />
-                <KpiCard title="Rising" value={summary?.rising_count ?? '—'} icon={TrendingUp} color="green" loading={loadingSummary} />
-                <KpiCard title="Falling" value={summary?.falling_count ?? '—'} icon={TrendingDown} color="red" loading={loadingSummary} />
-                <KpiCard title="New" value={summary?.new_count ?? '—'} icon={Sparkles} color="blue" loading={loadingSummary} />
-                <KpiCard title="Lost" value={summary?.lost_count ?? '—'} icon={PackageX} color="amber" loading={loadingSummary} />
-                <KpiCard title="Stable" value={summary?.stable_count ?? '—'} icon={Minus} color="slate" loading={loadingSummary} />
+                <KpiCard title={t('Products Tracked')} value={summary?.products_tracked ?? '—'} icon={Package} color="indigo" loading={loadingSummary} />
+                <KpiCard title={t('Rising')} value={summary?.rising_count ?? '—'} icon={TrendingUp} color="green" loading={loadingSummary} />
+                <KpiCard title={t('Falling')} value={summary?.falling_count ?? '—'} icon={TrendingDown} color="red" loading={loadingSummary} />
+                <KpiCard title={t('New')} value={summary?.new_count ?? '—'} icon={Sparkles} color="blue" loading={loadingSummary} />
+                <KpiCard title={t('Lost')} value={summary?.lost_count ?? '—'} icon={PackageX} color="amber" loading={loadingSummary} />
+                <KpiCard title={t('Stable')} value={summary?.stable_count ?? '—'} icon={Minus} color="slate" loading={loadingSummary} />
             </div>
 
             {/* Top gainer banner */}
@@ -274,10 +276,10 @@ export default function ProductTrendReportPage({ permissions = [] }) {
                 <div className="flex items-center gap-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl px-4 py-3">
                     <ArrowUpRight className="w-5 h-5 text-green-600 dark:text-green-400" />
                     <p className="text-sm text-green-800 dark:text-green-300">
-                        <span className="font-semibold">Top gainer:</span> {summary.top_gainer}
-                        <span className="font-medium"> (+{formatAmount(summary.top_gainer_change)} units</span>
+                        <span className="font-semibold">{t('Top gainer:')}</span> {summary.top_gainer}
+                        <span className="font-medium"> (+{formatAmount(summary.top_gainer_change)} {t('units')}</span>
                         {summary.overall_change_pct !== null && summary.overall_change_pct !== undefined && (
-                            <span className="text-green-600 dark:text-green-400"> · overall volume {summary.overall_change_pct >= 0 ? '+' : ''}{summary.overall_change_pct.toFixed(1)}%</span>
+                            <span className="text-green-600 dark:text-green-400"> · {t('overall volume')} {summary.overall_change_pct >= 0 ? '+' : ''}{summary.overall_change_pct.toFixed(1)}%</span>
                         )}
                         <span>)</span>
                     </p>
@@ -287,32 +289,32 @@ export default function ProductTrendReportPage({ permissions = [] }) {
             {/* Charts Row 1: Direction Distribution + Velocity Trend */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
-                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Trend Direction</h3>
-                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Trend Direction')}</h3>
+                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>{t('Loading chart...')}</div>
                         : charts?.direction_distribution?.length > 0 ? <PieChart data={charts.direction_distribution} height={300} />
-                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
+                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>{t('No data available.')}</div>}
                 </div>
                 <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
-                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Sales Velocity — Top 5 Products (Qty over Time)</h3>
-                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Sales Velocity — Top 5 Products (Qty over Time)')}</h3>
+                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>{t('Loading chart...')}</div>
                         : charts?.velocity_trend?.length > 0 ? <LineChart data={charts.velocity_trend} height={300} />
-                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
+                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>{t('No data available.')}</div>}
                 </div>
             </div>
 
             {/* Charts Row 2: Top Gainers + Top Losers */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
-                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Top 10 Gainers (Units Gained)</h3>
-                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
-                        : charts?.top_gainers?.length > 0 ? <BarChart data={charts.top_gainers} color="#22c55e" height={300} seriesName="Units Gained" />
-                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Top 10 Gainers (Units Gained)')}</h3>
+                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>{t('Loading chart...')}</div>
+                        : charts?.top_gainers?.length > 0 ? <BarChart data={charts.top_gainers} color="#22c55e" height={300} seriesName={t('Units Gained')} />
+                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>{t('No data available.')}</div>}
                 </div>
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6"><div aria-hidden="true" className="h-1 bg-blue-500 rounded-t-xl -mt-6 -mx-6 mb-4" />
-                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">Top 10 Losers (Units Lost)</h3>
-                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>Loading chart...</div>
-                        : charts?.top_losers?.length > 0 ? <BarChart data={charts.top_losers} color="#ef4444" height={300} seriesName="Units Lost" />
-                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>No data available.</div>}
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Top 10 Losers (Units Lost)')}</h3>
+                    {loadingCharts ? <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>{t('Loading chart...')}</div>
+                        : charts?.top_losers?.length > 0 ? <BarChart data={charts.top_losers} color="#ef4444" height={300} seriesName={t('Units Lost')} />
+                        : <div className="flex items-center justify-center text-sm text-slate-400" style={{ height: '300px' }}>{t('No data available.')}</div>}
                 </div>
             </div>
 
@@ -326,7 +328,7 @@ export default function ProductTrendReportPage({ permissions = [] }) {
                             return (
                                 <button key={tab.key} onClick={() => setActiveBreakdownTab(tab.key)}
                                     className={`inline-flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${isActive ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}>
-                                    <Icon className="w-4 h-4" />{tab.label}
+                                    <Icon className="w-4 h-4" />{t(tab.label)}
                                 </button>
                             );
                         })}

@@ -828,8 +828,7 @@ class PostingService
 
             if (config('accounting.required')) {
                 throw new HttpResponseException(response()->json([
-                    'message' => 'Accounting posting failed and ACCOUNTING_REQUIRED is enabled — '
-                        . 'the operation was rolled back. ' . $e->getMessage(),
+                    'message' => __('Accounting posting failed and ACCOUNTING_REQUIRED is enabled — the operation was rolled back. :error', ['error' => $e->getMessage()]),
                 ], 422));
             }
 

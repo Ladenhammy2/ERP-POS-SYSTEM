@@ -67,7 +67,7 @@ class RoleController extends Controller
             : session('current_company_id');
 
         if (! $actor->isSuperadmin() && ! $ownerCompanyId) {
-            return response()->json(['message' => 'No company context — cannot create a role.'], 422);
+            return response()->json(['message' => __('No company context — cannot create a role.')], 422);
         }
 
         // Minting a role definition is company-level config — the catalog
@@ -98,7 +98,7 @@ class RoleController extends Controller
         $this->logAudit('created', $role, null, $role->getAttributes());
 
         return response()->json([
-            'message' => 'Role created successfully',
+            'message' => __('Role created successfully'),
             'data' => $role,
         ], 201);
     }
@@ -109,7 +109,7 @@ class RoleController extends Controller
         // reveals nothing (visibleTo hides it → 404, not 403-with-metadata).
         $visible = Role::visibleTo(Auth::user())->whereKey($role->id)->exists();
         if (! $visible) {
-            return response()->json(['message' => 'Not found.'], 404);
+            return response()->json(['message' => __('Not found.')], 404);
         }
 
         $this->logAudit('viewed', $role);
@@ -128,7 +128,7 @@ class RoleController extends Controller
     {
         $visible = Role::visibleTo(Auth::user())->whereKey($role->id)->exists();
         if (! $visible) {
-            return response()->json(['message' => 'Not found.'], 404);
+            return response()->json(['message' => __('Not found.')], 404);
         }
 
         return response()->json(['data' => $role->only(['id', 'name', 'code'])]);
@@ -187,7 +187,7 @@ class RoleController extends Controller
         $this->logAudit('updated', $role, $oldValues, $role->fresh()->getAttributes());
 
         return response()->json([
-            'message' => 'Role updated successfully',
+            'message' => __('Role updated successfully'),
             'data' => $role,
         ]);
     }
@@ -223,7 +223,7 @@ class RoleController extends Controller
         $this->logAudit('deleted', null, $oldValues, null, $roleName);
 
         return response()->json([
-            'message' => 'Role deleted successfully',
+            'message' => __('Role deleted successfully'),
         ]);
     }
 
@@ -321,7 +321,7 @@ class RoleController extends Controller
             'user_agent' => request()->userAgent(),
         ]);
 
-        return response()->json(['message' => 'Forbidden: ' . $reason . '.'], 403);
+        return response()->json(['message' => __('Forbidden: ') . $reason . '.'], 403);
     }
 
     private function logAudit(string $action, ?Role $role, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null): void

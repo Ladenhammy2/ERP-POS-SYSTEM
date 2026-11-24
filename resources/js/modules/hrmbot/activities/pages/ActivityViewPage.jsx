@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
-import { useCurrencyFormatter, useLiveRefresh } from '../../../../components/shared';
+import { useCurrencyFormatter, useLiveRefresh, useT } from '../../../../components/shared';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 import { ArrowLeft, Users, Image as ImageIcon, Star, BarChart3, QrCode, CheckCircle2, XCircle, Clock, Upload, Trash2, Award } from 'lucide-react';
 import { getCategoryMeta, getStatusMeta, getLocationMeta, getRsvpMeta } from '../components/activityConstants';
@@ -28,6 +28,7 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
     const [analytics, setAnalytics] = useState(null);
     const [uploading, setUploading] = useState(false);
     const toast = useToast();
+    const t = useT();
     const { formatAmount } = useCurrencyFormatter();
 
     const fetchActivity = useCallback(async ({ silent = false } = {}) => {
@@ -37,7 +38,7 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
             setMedia(res.data.data.media || []);
             setFeedback(res.data.data.feedback || []);
         } catch (err) {
-            if (!silent) toast.error(err.response?.data?.message || 'Failed to load activity');
+            if (!silent) toast.error(err.response?.data?.message || t('Failed to load activity'));
         } finally {
             if (!silent) setLoading(false);
         }
@@ -48,7 +49,7 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
             const res = await axios.get(`api/activities/${activityId}/participants`);
             setParticipants(res.data.data || []);
         } catch (err) {
-            if (!silent) toast.error('Failed to load participants');
+            if (!silent) toast.error(t('Failed to load participants'));
         }
     }, [activityId, toast]);
 
@@ -110,39 +111,39 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
     const handlePublish = async () => {
         try {
             await axios.post(`api/activities/${activityId}/publish`);
-            toast.success('Activity published successfully');
+            toast.success(t('Activity published successfully'));
             fetchActivity();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to publish');
+            toast.error(err.response?.data?.message || t('Failed to publish'));
         }
     };
 
     const handleCancel = async () => {
-        if (!confirm('Are you sure you want to cancel this activity?')) return;
+        if (!confirm(t('Are you sure you want to cancel this activity?'))) return;
         try {
             await axios.post(`api/activities/${activityId}/cancel`);
-            toast.success('Activity cancelled');
+            toast.success(t('Activity cancelled'));
             fetchActivity();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to cancel');
+            toast.error(err.response?.data?.message || t('Failed to cancel'));
         }
     };
 
     const handlePromoteWaitlist = async () => {
         try {
             const res = await axios.post(`api/activities/${activityId}/promote-waitlist`);
-            toast.success(res.data.message || 'Participant promoted');
+            toast.success(res.data.message || t('Participant promoted'));
             fetchParticipants();
             fetchActivity();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Promotion failed');
+            toast.error(err.response?.data?.message || t('Promotion failed'));
         }
     };
 
     const handleManualCheckIn = async (userId) => {
         try {
             await axios.post(`api/activities/${activityId}/manual-check-in`, { user_id: userId });
-            toast.success('Check-in successful');
+            toast.success(t('Check-in successful'));
             fetchParticipants();
         } catch (err) {
             toast.error(err.response?.data?.message || 'Check-in failed');
@@ -160,10 +161,10 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
             await axios.post(`api/activities/${activityId}/media`, formData, {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
-            toast.success('Media uploaded');
+            toast.success(t('Media uploaded'));
             fetchActivity();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Upload failed');
+            toast.error(err.response?.data?.message || t('Upload failed'));
         } finally {
             setUploading(false);
         }
@@ -172,35 +173,35 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
     const handleMediaApprove = async (mediaId) => {
         try {
             await axios.post(`api/activity-media/${mediaId}/approve`);
-            toast.success('Media approved');
+            toast.success(t('Media approved'));
             fetchActivity();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Approval failed');
+            toast.error(err.response?.data?.message || t('Approval failed'));
         }
     };
 
     const handleMediaDelete = async (mediaId) => {
-        if (!confirm('Delete this media?')) return;
+        if (!confirm(t('Delete this media?'))) return;
         try {
             await axios.delete(`api/activity-media/${mediaId}`);
-            toast.success('Media deleted');
+            toast.success(t('Media deleted'));
             fetchActivity();
         } catch (err) {
-            toast.error('Delete failed');
+            toast.error(t('Delete failed'))
         }
     };
 
     const handleAwardBadge = async (badgeId) => {
         try {
             await axios.post(`api/activities/${activityId}/award-badge`, { badge_id: badgeId });
-            toast.success('Badge awarded to present participants');
+            toast.success(t('Badge awarded to present participants'));
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Award failed');
+            toast.error(err.response?.data?.message || t('Award failed'));
         }
     };
 
-    if (loading) return <div className="flex items-center justify-center py-24 text-gray-400 text-sm">Loading...</div>;
-    if (!activity) return <div className="text-center py-24 text-gray-400">Activity not found</div>;
+    if (loading) return <div className="flex items-center justify-center py-24 text-gray-400 text-sm">{t('Loading...')}</div>;
+    if (!activity) return <div className="text-center py-24 text-gray-400">{t('Activity not found')}</div>;
 
     const cat = getCategoryMeta(activity.category);
     const st = getStatusMeta(activity.status);
@@ -209,13 +210,13 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
     const LocIcon = loc.icon;
 
     const tabs = [
-        { key: 'overview', label: 'Overview', icon: BarChart3 },
-        { key: 'participants', label: 'Participants', icon: Users },
-        { key: 'media', label: 'Media', icon: ImageIcon },
-        { key: 'feedback', label: 'Feedback', icon: Star },
-        { key: 'checkin', label: 'Check-in', icon: QrCode },
-        ...(canManageBadges ? [{ key: 'badges', label: 'Badges', icon: Award }] : []),
-        { key: 'analytics', label: 'Analytics', icon: BarChart3 },
+        { key: 'overview', label: t('Overview'), icon: BarChart3 },
+        { key: 'participants', label: t('Participants'), icon: Users },
+        { key: 'media', label: t('Media'), icon: ImageIcon },
+        { key: 'feedback', label: t('Feedback'), icon: Star },
+        { key: 'checkin', label: t('Check-in'), icon: QrCode },
+        ...(canManageBadges ? [{ key: 'badges', label: t('Badges'), icon: Award }] : []),
+        { key: 'analytics', label: t('Analytics'), icon: BarChart3 },
     ];
 
     return (
@@ -227,25 +228,25 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                 <div className="flex-1">
                     <div className="flex items-center gap-3">
                         <h2 className="text-xl font-bold text-gray-800 dark:text-white">{activity.title}</h2>
-                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${st.color}`}>{st.label}</span>
+                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${st.color}`}>{t(st.label)}</span>
                     </div>
                     <div className="flex items-center gap-3 mt-1 text-sm text-gray-500 dark:text-slate-400">
                         <span className={`inline-flex items-center gap-1 ${cat.color} px-2 py-0.5 rounded-full text-xs`}>
-                            <CatIcon className="w-3 h-3" />{cat.label}
+                            <CatIcon className="w-3 h-3" />{t(cat.label)}
                         </span>
                         <span className="inline-flex items-center gap-1">
-                            <LocIcon className="w-3.5 h-3.5" />{loc.label}
+                            <LocIcon className="w-3.5 h-3.5" />{t(loc.label)}
                         </span>
                     </div>
                 </div>
                 {activity.status === 'Draft' && canEdit && (
                     <button onClick={handlePublish} className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition">
-                        Publish
+                        {t('Publish')}
                     </button>
                 )}
                 {['Draft', 'Published', 'Ongoing'].includes(activity.status) && canManage && (
                     <button onClick={handleCancel} className="px-4 py-2 bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400 rounded-lg text-sm font-medium hover:bg-red-100 dark:hover:bg-red-900/50 transition">
-                        Cancel
+                        {t('Cancel')}
                     </button>
                 )}
             </div>
@@ -264,7 +265,7 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                             }`}
                         >
                             <TabIcon className="w-4 h-4" />
-                            {tab.label}
+                            {t(tab.label)}
                         </button>
                     );
                 })}
@@ -274,34 +275,34 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div className="lg:col-span-2 space-y-4">
                         <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                            <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-3">Description</h3>
-                            <p className="text-gray-700 dark:text-slate-300 whitespace-pre-wrap">{activity.description || 'No description provided.'}</p>
+                            <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-3">{t('Description')}</h3>
+                            <p className="text-gray-700 dark:text-slate-300 whitespace-pre-wrap">{activity.description || t('No description provided.')}</p>
                         </div>
                         <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                            <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-3">Details</h3>
+                            <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-3">{t('Details')}</h3>
                             <div className="grid grid-cols-2 gap-4 text-sm">
                                 <div>
-                                    <span className="text-gray-400 dark:text-slate-500">Start</span>
+                                    <span className="text-gray-400 dark:text-slate-500">{t('Start')}</span>
                                     <p className="text-gray-700 dark:text-slate-300">{formatDateTime(activity.start_datetime) || '—'}</p>
                                 </div>
                                 <div>
-                                    <span className="text-gray-400 dark:text-slate-500">End</span>
+                                    <span className="text-gray-400 dark:text-slate-500">{t('End')}</span>
                                     <p className="text-gray-700 dark:text-slate-300">{formatDateTime(activity.end_datetime) || '—'}</p>
                                 </div>
                                 <div>
-                                    <span className="text-gray-400 dark:text-slate-500">Max Capacity</span>
-                                    <p className="text-gray-700 dark:text-slate-300">{activity.max_capacity || 'Unlimited'}</p>
+                                    <span className="text-gray-400 dark:text-slate-500">{t('Max Capacity')}</span>
+                                    <p className="text-gray-700 dark:text-slate-300">{activity.max_capacity || t('Unlimited')}</p>
                                 </div>
                                 <div>
-                                    <span className="text-gray-400 dark:text-slate-500">RSVP Deadline</span>
-                                    <p className="text-gray-700 dark:text-slate-300">{activity.rsvp_deadline ? formatDateTime(activity.rsvp_deadline) : 'None'}</p>
+                                    <span className="text-gray-400 dark:text-slate-500">{t('RSVP Deadline')}</span>
+                                    <p className="text-gray-700 dark:text-slate-300">{activity.rsvp_deadline ? formatDateTime(activity.rsvp_deadline) : t('None')}</p>
                                 </div>
                                 <div>
-                                    <span className="text-gray-400 dark:text-slate-500">Organizer</span>
+                                    <span className="text-gray-400 dark:text-slate-500">{t('Organizer')}</span>
                                     <p className="text-gray-700 dark:text-slate-300">{activity.organizer?.name || '—'}</p>
                                 </div>
                                 <div>
-                                    <span className="text-gray-400 dark:text-slate-500">Venue / Link</span>
+                                    <span className="text-gray-400 dark:text-slate-500">{t('Venue / Link')}</span>
                                     <p className="text-gray-700 dark:text-slate-300">{activity.venue_address_or_link || '—'}</p>
                                 </div>
                             </div>
@@ -309,27 +310,27 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                     </div>
                     <div className="space-y-4">
                         <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                            <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-3">Budget</h3>
+                            <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-3">{t('Budget')}</h3>
                             <div className="space-y-2 text-sm">
                                 <div className="flex justify-between">
-                                    <span className="text-gray-400 dark:text-slate-500">Primary</span>
+                                    <span className="text-gray-400 dark:text-slate-500">{t('Primary')}</span>
                                     <span className="text-gray-700 dark:text-slate-300 font-medium">{activity.budget ? formatAmount(activity.budget) : '—'}</span>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-gray-400 dark:text-slate-500">Secondary</span>
+                                    <span className="text-gray-400 dark:text-slate-500">{t('Secondary')}</span>
                                     <span className="text-gray-700 dark:text-slate-300 font-medium">{activity.budget_2 ? formatAmount(activity.budget_2) : '—'}</span>
                                 </div>
                                 <div className="border-t border-gray-100 dark:border-slate-800 pt-2 flex justify-between">
-                                    <span className="text-gray-400 dark:text-slate-500">Actual Cost</span>
+                                    <span className="text-gray-400 dark:text-slate-500">{t('Actual Cost')}</span>
                                     <span className="text-gray-700 dark:text-slate-300 font-medium">{activity.actual_cost ? formatAmount(activity.actual_cost) : '—'}</span>
                                 </div>
                             </div>
                         </div>
                         <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                            <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-3">Target Audience</h3>
+                            <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-3">{t('Target Audience')}</h3>
                             <div className="space-y-3 text-sm">
                                 <div>
-                                    <span className="text-gray-400 dark:text-slate-500">Departments</span>
+                                    <span className="text-gray-400 dark:text-slate-500">{t('Departments')}</span>
                                     {(activity.target_departments || []).length > 0 ? (
                                         <div className="flex flex-wrap gap-1.5 mt-1">
                                             {activity.target_departments.map((name) => (
@@ -337,12 +338,12 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                                             ))}
                                         </div>
                                     ) : (
-                                        <p className="text-gray-700 dark:text-slate-300">Everyone in the company</p>
+                                        <p className="text-gray-700 dark:text-slate-300">{t('Everyone in the company')}</p>
                                     )}
                                 </div>
                                 {(activity.target_audience?.locations || []).length > 0 && (
                                     <div>
-                                        <span className="text-gray-400 dark:text-slate-500">Locations (informational)</span>
+                                        <span className="text-gray-400 dark:text-slate-500">{t('Locations (informational)')}</span>
                                         <div className="flex flex-wrap gap-1.5 mt-1">
                                             {activity.target_audience.locations.map((name) => (
                                                 <span key={name} className="px-2 py-0.5 rounded-full text-xs bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">{name}</span>
@@ -353,26 +354,26 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                             </div>
                         </div>
                         <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                            <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-3">Quick Stats</h3>
+                            <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-3">{t('Quick Stats')}</h3>
                             <div className="space-y-2 text-sm">
                                 <div className="flex justify-between">
-                                    <span className="text-gray-400 dark:text-slate-500">Attending</span>
+                                    <span className="text-gray-400 dark:text-slate-500">{t('Attending')}</span>
                                     <span className="text-gray-700 dark:text-slate-300 font-medium">
                                         {(activity.participants || []).filter((p) => p.rsvp_status === 'Attending').length}
                                     </span>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-gray-400 dark:text-slate-500">Waitlisted</span>
+                                    <span className="text-gray-400 dark:text-slate-500">{t('Waitlisted')}</span>
                                     <span className="text-gray-700 dark:text-slate-300 font-medium">
                                         {(activity.participants || []).filter((p) => p.rsvp_status === 'Waitlisted').length}
                                     </span>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-gray-400 dark:text-slate-500">Media Items</span>
+                                    <span className="text-gray-400 dark:text-slate-500">{t('Media Items')}</span>
                                     <span className="text-gray-700 dark:text-slate-300 font-medium">{(activity.media || []).length}</span>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-gray-400 dark:text-slate-500">Feedback</span>
+                                    <span className="text-gray-400 dark:text-slate-500">{t('Feedback')}</span>
                                     <span className="text-gray-700 dark:text-slate-300 font-medium">{(activity.feedback || []).length}</span>
                                 </div>
                             </div>
@@ -386,11 +387,11 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                     {participants.some((p) => p.rsvp_status === 'Waitlisted') && (
                         <div className="px-4 py-3 border-b border-gray-200 dark:border-slate-800 flex items-center justify-between bg-amber-50/50 dark:bg-amber-900/10">
                             <span className="text-sm text-amber-700 dark:text-amber-400">
-                                {participants.filter((p) => p.rsvp_status === 'Waitlisted').length} on the waitlist — seats backfill automatically when an attendee leaves; promote manually when capacity was raised
+                                {t('{n} on the waitlist — seats backfill automatically when an attendee leaves; promote manually when capacity was raised', { n: participants.filter((p) => p.rsvp_status === 'Waitlisted').length })}
                             </span>
                             {canManage && (
                                 <button onClick={handlePromoteWaitlist} className="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-xs font-medium hover:bg-amber-700 transition whitespace-nowrap ml-4">
-                                    Promote next
+                                    {t('Promote next')}
                                 </button>
                             )}
                         </div>
@@ -398,18 +399,18 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                     <table className="w-full text-sm">
                         <thead className="bg-slate-50 dark:bg-slate-800/50">
                             <tr>
-                                <th className="text-left px-4 py-3 font-medium text-gray-500 dark:text-slate-400">Name</th>
-                                <th className="text-left px-4 py-3 font-medium text-gray-500 dark:text-slate-400">Department</th>
-                                <th className="text-left px-4 py-3 font-medium text-gray-500 dark:text-slate-400">RSVP</th>
-                                <th className="text-left px-4 py-3 font-medium text-gray-500 dark:text-slate-400">Attendance</th>
-                                <th className="text-left px-4 py-3 font-medium text-gray-500 dark:text-slate-400">Check-in Time</th>
-                                <th className="text-left px-4 py-3 font-medium text-gray-500 dark:text-slate-400">Plus Ones</th>
-                                <th className="text-left px-4 py-3 font-medium text-gray-500 dark:text-slate-400">Ticket</th>
+                                <th className="text-left px-4 py-3 font-medium text-gray-500 dark:text-slate-400">{t('Name')}</th>
+                                <th className="text-left px-4 py-3 font-medium text-gray-500 dark:text-slate-400">{t('Department')}</th>
+                                <th className="text-left px-4 py-3 font-medium text-gray-500 dark:text-slate-400">{t('RSVP')}</th>
+                                <th className="text-left px-4 py-3 font-medium text-gray-500 dark:text-slate-400">{t('Attendance')}</th>
+                                <th className="text-left px-4 py-3 font-medium text-gray-500 dark:text-slate-400">{t('Check-in Time')}</th>
+                                <th className="text-left px-4 py-3 font-medium text-gray-500 dark:text-slate-400">{t('Plus Ones')}</th>
+                                <th className="text-left px-4 py-3 font-medium text-gray-500 dark:text-slate-400">{t('Ticket')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
                             {participants.length === 0 ? (
-                                <tr><td colSpan={7} className="text-center py-8 text-gray-400 dark:text-slate-500">No participants yet</td></tr>
+                                <tr><td colSpan={7} className="text-center py-8 text-gray-400 dark:text-slate-500">{t('No participants yet')}</td></tr>
                             ) : participants.map((p) => {
                                 const rsvp = getRsvpMeta(p.rsvp_status);
                                 return (
@@ -417,19 +418,19 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                                         <td className="px-4 py-3 text-gray-700 dark:text-slate-300">{p.user?.name || '—'}</td>
                                         <td className="px-4 py-3 text-gray-500 dark:text-slate-400">{p.user?.department?.name || '—'}</td>
                                         <td className="px-4 py-3">
-                                            <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${rsvp.color}`}>{rsvp.label}</span>
+                                            <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${rsvp.color}`}>{t(rsvp.label)}</span>
                                         </td>
                                         <td className="px-4 py-3">
                                             {p.attendance_status === 'Present' ? (
                                                 <span className="inline-flex items-center gap-1 text-green-600 dark:text-green-400 text-xs font-medium">
-                                                    <CheckCircle2 className="w-3.5 h-3.5" />Present
+                                                    <CheckCircle2 className="w-3.5 h-3.5"  />{t('Present')}
                                                 </span>
                                             ) : p.attendance_status === 'Absent' ? (
                                                 <span className="inline-flex items-center gap-1 text-red-600 dark:text-red-400 text-xs font-medium">
-                                                    <XCircle className="w-3.5 h-3.5" />Absent
+                                                    <XCircle className="w-3.5 h-3.5"  />{t('Absent')}
                                                 </span>
                                             ) : (
-                                                <span className="text-gray-400 text-xs">Pending</span>
+                                                <span className="text-gray-400 text-xs">{t('Pending')}</span>
                                             )}
                                         </td>
                                         <td className="px-4 py-3 text-gray-500 dark:text-slate-400 text-xs">
@@ -440,10 +441,10 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                                             {p.ticket_hash ? (
                                                 <button
                                                     type="button"
-                                                    title={`${p.ticket_hash} — click to copy`}
+                                                    title={`${p.ticket_hash} — ${t('click to copy')}`}
                                                     onClick={() => {
                                                         navigator.clipboard?.writeText(p.ticket_hash);
-                                                        toast.success('Ticket code copied');
+                                                        toast.success(t('Ticket code copied'));
                                                     }}
                                                     className="font-mono text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
                                                 >
@@ -462,17 +463,17 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
             {activeTab === 'media' && (
                 <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                        <h3 className="text-lg font-semibold text-gray-800 dark:text-white">Media Gallery</h3>
+                        <h3 className="text-lg font-semibold text-gray-800 dark:text-white">{t('Media Gallery')}</h3>
                         {canManage && (
                             <label className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition cursor-pointer">
                                 <Upload className="w-4 h-4 inline mr-2" />
-                                {uploading ? 'Uploading...' : 'Upload Media'}
+                                {uploading ? t('Uploading...') : t('Upload Media')}
                                 <input type="file" className="hidden" onChange={handleMediaUpload} disabled={uploading} accept="image/*,video/*,.pdf,.doc,.docx" />
                             </label>
                         )}
                     </div>
                     {media.length === 0 ? (
-                        <div className="text-center py-12 text-gray-400 dark:text-slate-500">No media uploaded yet</div>
+                        <div className="text-center py-12 text-gray-400 dark:text-slate-500">{t('No media uploaded yet')}</div>
                     ) : (
                         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                             {media.map((m) => (
@@ -487,10 +488,10 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                                         </div>
                                     )}
                                     <div className="p-2">
-                                        <p className="text-xs text-gray-500 dark:text-slate-400 truncate">{m.caption || m.media_type}</p>
-                                        <p className="text-xs text-gray-400 dark:text-slate-500">by {m.uploader?.name || 'Unknown'}</p>
+                                        <p className="text-xs text-gray-500 dark:text-slate-400 truncate">{m.caption || t(m.media_type)}</p>
+                                        <p className="text-xs text-gray-400 dark:text-slate-500">{t('by {name}', { name: m.uploader?.name || t('Unknown') })}</p>
                                         {!m.is_approved && (
-                                            <span className="inline-block mt-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">Pending review</span>
+                                            <span className="inline-block mt-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">{t('Pending review')}</span>
                                         )}
                                     </div>
                                     {canManage && (
@@ -498,7 +499,7 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                                             {!m.is_approved && (
                                                 <button
                                                     onClick={() => handleMediaApprove(m.id)}
-                                                    title="Approve"
+                                                    title={t('Approve')}
                                                     className="p-1.5 bg-green-600 text-white rounded-lg"
                                                 >
                                                     <CheckCircle2 className="w-3.5 h-3.5" />
@@ -506,7 +507,7 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                                             )}
                                             <button
                                                 onClick={() => handleMediaDelete(m.id)}
-                                                title="Delete"
+                                                title={t('Delete')}
                                                 className="p-1.5 bg-red-600 text-white rounded-lg"
                                             >
                                                 <Trash2 className="w-3.5 h-3.5" />
@@ -526,11 +527,11 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                         <div className="grid grid-cols-3 gap-4">
                             <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-4 text-center">
                                 <p className="text-3xl font-bold text-gray-800 dark:text-white">{feedbackSummary.average_rating}</p>
-                                <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">Average Rating</p>
+                                <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">{t('Average Rating')}</p>
                             </div>
                             <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-4 text-center">
                                 <p className="text-3xl font-bold text-gray-800 dark:text-white">{feedbackSummary.total_responses}</p>
-                                <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">Total Responses</p>
+                                <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">{t('Total Responses')}</p>
                             </div>
                             <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-4">
                                 <div className="space-y-1">
@@ -549,7 +550,7 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                     )}
                     <div className="space-y-3">
                         {feedback.length === 0 ? (
-                            <div className="text-center py-12 text-gray-400 dark:text-slate-500">No feedback submitted yet</div>
+                            <div className="text-center py-12 text-gray-400 dark:text-slate-500">{t('No feedback submitted yet')}</div>
                         ) : feedback.map((f) => (
                             <div key={f.id} className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-4">
                                 <div className="flex items-center justify-between mb-2">
@@ -560,7 +561,7 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                                             ))}
                                         </div>
                                         <span className="text-sm font-medium text-gray-700 dark:text-slate-300">
-                                            {f.is_anonymous ? 'Anonymous' : f.user?.name || 'Unknown'}
+                                            {f.is_anonymous ? t('Anonymous') : f.user?.name || t('Unknown')}
                                         </span>
                                     </div>
                                     <span className="text-xs text-gray-400 dark:text-slate-500">
@@ -586,17 +587,17 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
 
             {activeTab === 'badges' && (
                 <div className="space-y-4">
-                    <h3 className="text-lg font-semibold text-gray-800 dark:text-white">Award Badges</h3>
-                    <p className="text-sm text-gray-500 dark:text-slate-400">Click a badge to award it to all present participants of this activity.</p>
+                    <h3 className="text-lg font-semibold text-gray-800 dark:text-white">{t('Award Badges')}</h3>
+                    <p className="text-sm text-gray-500 dark:text-slate-400">{t('Click a badge to award it to all present participants of this activity.')}</p>
                     <input
                         value={badgeSearch}
                         onChange={(e) => setBadgeSearch(e.target.value)}
                         className="w-full max-w-md px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-gray-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500"
-                        placeholder="Search badges..."
+                        placeholder={t('Search badges...')}
                     />
                     <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
                         {badges.length === 0 ? (
-                            <div className="col-span-full text-center py-8 text-gray-400 dark:text-slate-500">No badges created yet. Create badges from the Badge Management page.</div>
+                            <div className="col-span-full text-center py-8 text-gray-400 dark:text-slate-500">{t('No badges created yet. Create badges from the Badge Management page.')}</div>
                         ) : badges.map((b) => (
                             <button
                                 key={b.id}
@@ -608,7 +609,7 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                                 </div>
                                 <div className="flex-1">
                                     <p className="font-medium text-gray-800 dark:text-white">{b.name}</p>
-                                    <p className="text-xs text-gray-400 dark:text-slate-500">{b.description || 'No description'}</p>
+                                    <p className="text-xs text-gray-400 dark:text-slate-500">{b.description || t('No description')}</p>
                                 </div>
                             </button>
                         ))}
@@ -621,28 +622,28 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                         <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-4 text-center">
                             <p className="text-2xl font-bold text-gray-800 dark:text-white">{analytics.total_activities}</p>
-                            <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">Total Activities</p>
+                            <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">{t('Total Activities')}</p>
                         </div>
                         <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-4 text-center">
                             <p className="text-2xl font-bold text-gray-800 dark:text-white">{analytics.total_participants}</p>
-                            <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">Total Participants</p>
+                            <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">{t('Total Participants')}</p>
                         </div>
                         <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-4 text-center">
                             <p className="text-2xl font-bold text-gray-800 dark:text-white">{analytics.attendance_rate}%</p>
-                            <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">Attendance Rate</p>
+                            <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">{t('Attendance Rate')}</p>
                         </div>
                         <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-4 text-center">
                             <p className="text-2xl font-bold text-gray-800 dark:text-white">{analytics.total_present}</p>
-                            <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">Total Present</p>
+                            <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">{t('Total Present')}</p>
                         </div>
                     </div>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                            <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-4">By Category</h3>
+                            <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-4">{t('By Category')}</h3>
                             <div className="space-y-2">
                                 {Object.entries(analytics.by_category || {}).map(([cat, count]) => (
                                     <div key={cat} className="flex items-center gap-2 text-sm">
-                                        <span className="text-gray-600 dark:text-slate-400 w-32">{cat}</span>
+                                        <span className="text-gray-600 dark:text-slate-400 w-32">{t(cat)}</span>
                                         <div className="flex-1 bg-slate-100 dark:bg-slate-800 rounded-full h-3">
                                             <div className="bg-indigo-500 h-3 rounded-full" style={{ width: `${analytics.total_activities > 0 ? (count / analytics.total_activities) * 100 : 0}%` }} />
                                         </div>
@@ -652,7 +653,7 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                             </div>
                         </div>
                         <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                            <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-4">Participation by Department</h3>
+                            <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400 mb-4">{t('Participation by Department')}</h3>
                             <div className="space-y-2">
                                 {Object.entries(analytics.participation_by_department || {}).map(([dept, count]) => (
                                     <div key={dept} className="flex items-center gap-2 text-sm">
@@ -664,7 +665,7 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                                     </div>
                                 ))}
                                 {Object.keys(analytics.participation_by_department || {}).length === 0 && (
-                                    <p className="text-sm text-gray-400 dark:text-slate-500">No data available</p>
+                                    <p className="text-sm text-gray-400 dark:text-slate-500">{t('No data available')}</p>
                                 )}
                             </div>
                         </div>

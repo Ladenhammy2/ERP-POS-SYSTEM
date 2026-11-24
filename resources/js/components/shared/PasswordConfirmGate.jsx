@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import { resolvePasswordConfirm } from '../../lib/passwordConfirm';
+import { useT } from './LocaleProvider';
 
 const inputClass = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
 
@@ -14,6 +15,7 @@ const inputClass = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-70
  * Cancelling rejects the pending requests with their original 423.
  */
 export default function PasswordConfirmGate() {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const [password, setPassword] = useState('');
     const [show, setShow] = useState(false);
@@ -47,7 +49,7 @@ export default function PasswordConfirmGate() {
             setOpen(false);
             resolvePasswordConfirm(true);
         } catch (err) {
-            setError(err.response?.data?.message || 'Verification failed.');
+            setError(err.response?.data?.message || t('Verification failed.'));
         } finally {
             setLoading(false);
         }
@@ -65,31 +67,31 @@ export default function PasswordConfirmGate() {
                     </div>
                     <div>
                         <h3 className="text-lg font-semibold text-slate-800 dark:text-white">
-                            Confirm your password
+                            {t('Confirm your password')}
                         </h3>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                            This action is sensitive — re-enter your password to continue.
+                            {t('This action is sensitive — re-enter your password to continue.')}
                         </p>
                     </div>
                 </div>
 
                 <form onSubmit={submit} className="px-6 py-5 space-y-4">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Password</label>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Password')}</label>
                         <div className="relative">
                             <input
                                 type={show ? 'text' : 'password'}
                                 value={password}
                                 onChange={(e) => { setPassword(e.target.value); setError(null); }}
-                                className={`${inputClass} pr-10`}
-                                placeholder="Enter your password"
+                                className={`${inputClass} pe-10`}
+                                placeholder={t('Enter your password')}
                                 autoFocus
                                 required
                             />
                             <button
                                 type="button"
                                 onClick={() => setShow((s) => !s)}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-slate-300"
+                                className="absolute end-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-slate-300"
                             >
                                 {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                             </button>
@@ -108,14 +110,14 @@ export default function PasswordConfirmGate() {
                             onClick={cancel}
                             className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition"
                         >
-                            Cancel
+                            {t('Cancel')}
                         </button>
                         <button
                             type="submit"
                             disabled={loading || !password}
                             className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition"
                         >
-                            {loading ? 'Verifying...' : 'Confirm'}
+                            {loading ? t('Verifying...') : t('Confirm')}
                         </button>
                     </div>
                 </form>

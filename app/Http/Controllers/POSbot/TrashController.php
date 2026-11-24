@@ -88,7 +88,7 @@ class TrashController extends Controller
         $perPage = TableParams::perPage($request, 15);
 
         if (!isset(self::TYPE_MAP[$type])) {
-            return response()->json(['message' => 'Invalid trash type.'], 422);
+            return response()->json(['message' => __('Invalid trash type.')], 422);
         }
 
         $modelClass = self::TYPE_MAP[$type];
@@ -183,7 +183,7 @@ class TrashController extends Controller
     public function restore(Request $request, string $type, int $id): JsonResponse
     {
         if (!isset(self::TYPE_MAP[$type])) {
-            return response()->json(['message' => 'Invalid trash type.'], 422);
+            return response()->json(['message' => __('Invalid trash type.')], 422);
         }
 
         $modelClass = self::TYPE_MAP[$type];
@@ -193,19 +193,19 @@ class TrashController extends Controller
             ->find($id);
 
         if (!$record) {
-            return response()->json(['message' => 'Record not found in trash.'], 404);
+            return response()->json(['message' => __('Record not found in trash.')], 404);
         }
 
         // Verify company access — missing session company must also fail.
         $companyId = session('current_company_id');
         if (!$companyId || $record->company_id != $companyId) {
-            return response()->json(['message' => 'Record not found in trash.'], 404);
+            return response()->json(['message' => __('Record not found in trash.')], 404);
         }
 
         // Verify branch access (restricted users may only touch their branches)
         $accessible = BranchScope::accessibleIds();
         if ($accessible !== null && (! $record->branch_id || ! in_array((int) $record->branch_id, $accessible, true))) {
-            return response()->json(['message' => 'Record not found in trash.'], 404);
+            return response()->json(['message' => __('Record not found in trash.')], 404);
         }
 
         try {
@@ -276,7 +276,7 @@ class TrashController extends Controller
             throw $e;
         }
 
-        return response()->json(['message' => 'Record restored successfully.']);
+        return response()->json(['message' => __('Record restored successfully.')]);
     }
 
     /**
@@ -285,7 +285,7 @@ class TrashController extends Controller
     public function forceDelete(Request $request, string $type, int $id): JsonResponse
     {
         if (!isset(self::TYPE_MAP[$type])) {
-            return response()->json(['message' => 'Invalid trash type.'], 422);
+            return response()->json(['message' => __('Invalid trash type.')], 422);
         }
 
         $modelClass = self::TYPE_MAP[$type];
@@ -295,19 +295,19 @@ class TrashController extends Controller
             ->find($id);
 
         if (!$record) {
-            return response()->json(['message' => 'Record not found in trash.'], 404);
+            return response()->json(['message' => __('Record not found in trash.')], 404);
         }
 
         // Verify company access — missing session company must also fail.
         $companyId = session('current_company_id');
         if (!$companyId || $record->company_id != $companyId) {
-            return response()->json(['message' => 'Record not found in trash.'], 404);
+            return response()->json(['message' => __('Record not found in trash.')], 404);
         }
 
         // Verify branch access (restricted users may only touch their branches)
         $accessible = BranchScope::accessibleIds();
         if ($accessible !== null && (! $record->branch_id || ! in_array((int) $record->branch_id, $accessible, true))) {
-            return response()->json(['message' => 'Record not found in trash.'], 404);
+            return response()->json(['message' => __('Record not found in trash.')], 404);
         }
 
         // Snapshot before the child deletes — force-delete leaves the
@@ -324,6 +324,14 @@ class TrashController extends Controller
             // deleting payment rows without it orphans their journals.
             if ($type === 'sales') {
                 app(AccountingPoster::class)->voidSale($record, "Sale {$record->invoice_no} permanently deleted");
+
+                // Loyalty survives the bin (restore reposts it) but not
+                // permanent deletion — claw the earn / restore the redeem.
+                // Net-aware no-op when the sale never posted or was already
+                // reversed by a draft/convert transition.
+                if (app()->bound('loyalty.service')) {
+                    app('loyalty.service')->reverseSale($record, "Sale {$record->invoice_no} permanently deleted");
+                }
             }
 
             // Same for purchase-side sources: a trashed PO/GRN voided its
@@ -352,7 +360,7 @@ class TrashController extends Controller
             // permanent history.
             if ($type === 'sales' && $record->salesReturns()->withTrashed()->exists()) {
                 throw new HttpResponseException(response()->json([
-                    'message' => 'Cannot permanently delete a sale that has recorded returns.',
+                    'message' => __('Cannot permanently delete a sale that has recorded returns.'),
                 ], 422));
             }
 
@@ -370,7 +378,7 @@ class TrashController extends Controller
                 ])->contains(fn ($table) => DB::table($table)->where('product_id', $record->id)->exists());
                 if ($referenced) {
                     throw new HttpResponseException(response()->json([
-                        'message' => 'Cannot permanently delete a product that has transaction history.',
+                        'message' => __('Cannot permanently delete a product that has transaction history.'),
                     ], 422));
                 }
             }
@@ -405,7 +413,7 @@ class TrashController extends Controller
             $record->forceDelete();
         });
 
-        return response()->json(['message' => 'Record permanently deleted.']);
+        return response()->json(['message' => __('Record permanently deleted.')]);
     }
 
     /**
@@ -459,7 +467,7 @@ class TrashController extends Controller
             $masterStock = MasterProductStock::getOrCreateForProduct($item->product_id, $branchId);
             if (! $masterStock->subtractQuantityIfAvailable($qty)) {
                 throw new HttpResponseException(response()->json([
-                    'message' => "Cannot restore sale {$sale->invoice_no}: insufficient stock for product {$product->name}. Available: ".(float) $masterStock->fresh()->available_quantity.", Needed: {$qty}",
+                    'message' => __('Cannot restore sale :p1: insufficient stock for product :p2. Available: ', ['p1' => $sale->invoice_no, 'p2' => $product->name]).(float) $masterStock->fresh()->available_quantity.", Needed: {$qty}",
                 ], 422));
             }
 
@@ -602,7 +610,7 @@ class TrashController extends Controller
                 // cover must fail with a reason, not clamp at zero.
                 if (! $masterStock->subtractQuantityIfAvailable($qty)) {
                     throw new HttpResponseException(response()->json([
-                        'message' => "Cannot restore adjustment {$adjustment->reference_no}: insufficient stock for product {$product->name}. Available: ".(float) $masterStock->fresh()->available_quantity.", Needed: {$qty}",
+                        'message' => __('Cannot restore adjustment :p1: insufficient stock for product :p2. Available: ', ['p1' => $adjustment->reference_no, 'p2' => $product->name]).(float) $masterStock->fresh()->available_quantity.", Needed: {$qty}",
                     ], 422));
                 }
                 $delta = -$qty;

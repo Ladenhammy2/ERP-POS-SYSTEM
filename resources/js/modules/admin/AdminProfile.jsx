@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { User, Mail, Phone, Building2, Briefcase, Shield, Calendar, AlertCircle, Lock, ShieldCheck } from 'lucide-react';
-import { ChangePasswordModal } from '../../components/shared';
+import { ChangePasswordModal, useT } from '../../components/shared';
 
 export default function AdminProfile({ user }) {
+    const t = useT();
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
     const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -41,14 +42,14 @@ export default function AdminProfile({ user }) {
     );
 
     if (loading) {
-        return <div className="text-center py-12 text-gray-400">Loading profile...</div>;
+        return <div className="text-center py-12 text-gray-400">{t('Loading profile...')}</div>;
     }
 
     if (!profile) {
         return (
             <div className="flex flex-col items-center justify-center py-12 text-gray-400">
                 <AlertCircle className="w-12 h-12 mb-3" />
-                <p>Failed to load profile.</p>
+                <p>{t('Failed to load profile.')}</p>
             </div>
         );
     }
@@ -59,14 +60,14 @@ export default function AdminProfile({ user }) {
         <div className="space-y-6">
             <div className="flex items-center justify-between">
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">My Profile</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Your account information and settings.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('My Profile')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Your account information and settings.')}</p>
                 </div>
                 <button
                     onClick={() => setShowPasswordModal(true)}
                     className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition"
                 >
-                    <Lock className="w-4 h-4" /> Change Password
+                    <Lock className="w-4 h-4" /> {t('Change Password')}
                 </button>
             </div>
 
@@ -80,9 +81,9 @@ export default function AdminProfile({ user }) {
                     </div>
                     <div>
                         <h3 className="text-lg font-bold text-gray-800 dark:text-white">{profile.name}</h3>
-                        <p className="text-sm text-gray-500 dark:text-slate-400">{profile.role_name || profile.role} • {profile.department?.name || 'No Department'}</p>
+                        <p className="text-sm text-gray-500 dark:text-slate-400">{profile.role_name || profile.role} • {profile.department?.name || t('No Department')}</p>
                         <span className={`inline-flex mt-1 px-2 py-0.5 text-xs font-medium rounded-full ${profile.status === 'active' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'}`}>
-                            {profile.status || 'active'}
+                            {t(profile.status || 'active')}
                         </span>
                     </div>
                 </div>
@@ -92,19 +93,19 @@ export default function AdminProfile({ user }) {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Account Info */}
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                    <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4">Account Information</h3>
-                    <InfoRow icon={Mail} label="Email" value={profile.email} />
-                    <InfoRow icon={Phone} label="Phone" value={profile.phone} />
-                    <InfoRow icon={Shield} label="Role" value={profile.role_name || profile.role} />
-                    <InfoRow icon={Building2} label="Department" value={profile.department?.name} />
-                    <InfoRow icon={Calendar} label="Member Since" value={profile.created_at ? new Date(profile.created_at).toLocaleDateString() : '-'} />
+                    <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4">{t('Account Information')}</h3>
+                    <InfoRow icon={Mail} label={t('Email')} value={profile.email} />
+                    <InfoRow icon={Phone} label={t('Phone')} value={profile.phone} />
+                    <InfoRow icon={Shield} label={t('Role')} value={profile.role_name || profile.role} />
+                    <InfoRow icon={Building2} label={t('Department')} value={profile.department?.name} />
+                    <InfoRow icon={Calendar} label={t('Member Since')} value={profile.created_at ? new Date(profile.created_at).toLocaleDateString() : '-'} />
                 </div>
 
                 {/* Companies & Branches */}
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                    <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4">Access</h3>
+                    <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4">{t('Access')}</h3>
                     <div className="py-3 border-b border-gray-100 dark:border-slate-800">
-                        <p className="text-xs text-gray-500 dark:text-slate-400 mb-2">Companies</p>
+                        <p className="text-xs text-gray-500 dark:text-slate-400 mb-2">{t('Companies')}</p>
                         {profile.companies && profile.companies.length > 0 ? (
                             <div className="flex flex-wrap gap-2">
                                 {profile.companies.map((c) => (
@@ -114,11 +115,11 @@ export default function AdminProfile({ user }) {
                                 ))}
                             </div>
                         ) : (
-                            <p className="text-sm text-gray-400">No companies assigned</p>
+                            <p className="text-sm text-gray-400">{t('No companies assigned')}</p>
                         )}
                     </div>
                     <div className="py-3">
-                        <p className="text-xs text-gray-500 dark:text-slate-400 mb-2">Branches</p>
+                        <p className="text-xs text-gray-500 dark:text-slate-400 mb-2">{t('Branches')}</p>
                         {profile.branches && profile.branches.length > 0 ? (
                             <div className="flex flex-wrap gap-2">
                                 {profile.branches.map((b) => (
@@ -128,24 +129,24 @@ export default function AdminProfile({ user }) {
                                 ))}
                             </div>
                         ) : (
-                            <p className="text-sm text-gray-400">No branch restrictions (company-level access)</p>
+                            <p className="text-sm text-gray-400">{t('No branch restrictions (company-level access)')}</p>
                         )}
                     </div>
                 </div>
 
                 {/* Permissions */}
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6 lg:col-span-2">
-                    <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4">Permissions</h3>
+                    <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4">{t('Permissions')}</h3>
                     {unrestricted && (
                         <div className="flex items-start gap-3 mb-4 px-4 py-3 rounded-lg bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800">
                             <ShieldCheck className="w-5 h-5 text-indigo-600 dark:text-indigo-400 mt-0.5 shrink-0" />
                             <div className="flex-1 min-w-0">
                                 <p className="text-sm font-semibold text-indigo-800 dark:text-indigo-200">
-                                    {profile.is_superadmin ? 'Platform owner' : 'Administrator'}
+                                    {profile.is_superadmin ? t('Platform owner') : t('Administrator')}
                                 </p>
                                 <p className="text-xs text-indigo-700 dark:text-indigo-300 mt-0.5">
-                                    Unrestricted access — this account bypasses permission checks on every
-                                    module{profile.permissions?.length > 0 && ` (the role carries ${profile.permissions.length} granted codes for completeness)`}.
+                                    {t('Unrestricted access — this account bypasses permission checks on every module.')}
+                                    {profile.permissions?.length > 0 && ` ${t('The role carries {n} granted codes for completeness.', { n: profile.permissions.length })}`}
                                 </p>
                                 {profile.permissions?.length > 0 && (
                                     <button
@@ -153,7 +154,7 @@ export default function AdminProfile({ user }) {
                                         onClick={() => setShowGrantList((v) => !v)}
                                         className="mt-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 underline underline-offset-2 hover:text-indigo-800 dark:hover:text-indigo-200"
                                     >
-                                        {showGrantList ? 'Hide grant list' : `Show all ${profile.permissions.length} granted codes`}
+                                        {showGrantList ? t('Hide grant list') : t('Show all {n} granted codes', { n: profile.permissions.length })}
                                     </button>
                                 )}
                             </div>
@@ -174,7 +175,7 @@ export default function AdminProfile({ user }) {
                         </div>
                     ) : null}
                     {(!profile.permissions || profile.permissions.length === 0) && (
-                        <p className="text-sm text-gray-400">No specific permissions assigned</p>
+                        <p className="text-sm text-gray-400">{t('No specific permissions assigned')}</p>
                     )}
                 </div>
             </div>

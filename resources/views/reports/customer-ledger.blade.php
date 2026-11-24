@@ -222,7 +222,7 @@
                 @if($company?->registration_number)<div class="company-detail">Reg: {{ $company->registration_number }}</div>@endif
             </td>
             <td class="header-right">
-                <div class="doc-title">Customer<br />Statement</div>
+                <div class="doc-title">{{ __('Customer') }}<br />{{ __('Statement') }}</div>
                 <div class="doc-subtitle">Statement Date: {{ $statementDate }}</div>
                 <div class="doc-period">Period: {{ $periodText }}</div>
                 <div class="doc-period">Customer ID: {{ $customer->code }}</div>
@@ -236,7 +236,7 @@
             {{-- Customer Details --}}
             <td>
                 <div class="card">
-                    <div class="card-header customer">Customer Details</div>
+                    <div class="card-header customer">{{ __('Customer Details') }}</div>
                     <div class="card-body">
                         <div class="customer-name">{{ $customer->name }}</div>
                         @if($customer->phone)<div class="customer-line">Phone: {{ $customer->phone }}</div>@endif
@@ -248,30 +248,30 @@
             {{-- Account Summary --}}
             <td>
                 <div class="card">
-                    <div class="card-header summary">Account Summary</div>
+                    <div class="card-header summary">{{ __('Account Summary') }}</div>
                     <div class="card-body">
                         <table class="summary-inner">
                             <tr class="big">
-                                <td class="label">Balance Due</td>
+                                <td class="label">{{ __('Balance Due') }}</td>
                                 <td class="value">{{ $fmtMoney($balanceDue) }}</td>
                             </tr>
                         </table>
                         <div class="summary-divider"></div>
                         <table class="summary-inner">
                             <tr>
-                                <td class="label">Opening Balance</td>
+                                <td class="label">{{ __('Opening Balance') }}</td>
                                 <td class="value">{{ $fmtMoney($openingBalance) }}</td>
                             </tr>
                             <tr>
-                                <td class="label">Total Invoice</td>
+                                <td class="label">{{ __('Total Invoice') }}</td>
                                 <td class="value">{{ $fmtMoney($totalInvoiceAmount) }}</td>
                             </tr>
                             <tr>
-                                <td class="label">Total Paid</td>
+                                <td class="label">{{ __('Total Paid') }}</td>
                                 <td class="value">{{ $fmtMoney($totalPaidAmount) }}</td>
                             </tr>
                             <tr>
-                                <td class="label">Advance Balance</td>
+                                <td class="label">{{ __('Advance Balance') }}</td>
                                 <td class="value">{{ $fmtMoney($advanceBalance) }}</td>
                             </tr>
                         </table>
@@ -284,18 +284,18 @@
     </table>
 
     {{-- ==================== LEDGER TABLE ==================== --}}
-    <div class="table-section-title">Account Activity</div>
+    <div class="table-section-title">{{ __('Account Activity') }}</div>
 
     <table class="ledger-table">
         <thead>
             <tr>
-                <th style="width: 10%;">Date</th>
-                <th style="width: 13%;">Reference</th>
-                <th style="width: 17%;">For A/C (Split)</th>
-                <th style="width: 22%;">Description</th>
-                <th class="num" style="width: 12%;">Debit</th>
-                <th class="num" style="width: 12%;">Credit</th>
-                <th class="num" style="width: 14%;">Balance</th>
+                <th style="width: 10%;">{{ __('Date') }}</th>
+                <th style="width: 13%;">{{ __('Reference') }}</th>
+                <th style="width: 17%;">{{ __('For A/C (Split)') }}</th>
+                <th style="width: 22%;">{{ __('Description') }}</th>
+                <th class="num" style="width: 12%;">{{ __('Debit') }}</th>
+                <th class="num" style="width: 12%;">{{ __('Credit') }}</th>
+                <th class="num" style="width: 14%;">{{ __('Balance') }}</th>
             </tr>
         </thead>
         <tbody>
@@ -304,7 +304,7 @@
                     <td></td>
                     <td></td>
                     <td></td>
-                    <td>Opening Balance</td>
+                    <td>{{ __('Opening Balance') }}</td>
                     <td class="num"></td>
                     <td class="num"></td>
                     <td class="num">{{ $fmtNum($openingBalance) }}</td>
@@ -322,7 +322,7 @@
                 </tr>
             @endforeach
             <tr class="totals">
-                <td colspan="4" style="text-align: right; padding-right: 8px;">TOTALS</td>
+                <td colspan="4" style="text-align: right; padding-right: 8px;">{{ __('TOTALS') }}</td>
                 <td class="num">{{ $fmtNum($totalDebit) }}</td>
                 <td class="num">{{ $fmtNum($totalCredit) }}</td>
                 <td class="num">{{ $fmtNum($closingBalance) }}</td>
@@ -335,11 +335,11 @@
         <tr>
             <td>
                 <div class="signature-line"></div>
-                <div class="signature-label">Authorized Signature</div>
+                <div class="signature-label">{{ __('Authorized Signature') }}</div>
             </td>
             <td class="signature-right">
                 <div class="signature-line"></div>
-                <div class="signature-label">Customer Acknowledgement</div>
+                <div class="signature-label">{{ __('Customer Acknowledgement') }}</div>
             </td>
         </tr>
     </table>

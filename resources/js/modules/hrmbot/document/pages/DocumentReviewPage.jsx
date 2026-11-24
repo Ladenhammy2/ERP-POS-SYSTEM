@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
-import { Button, Modal, useLiveRefresh } from '../../../../components/shared';
+import { Button, Modal, useLiveRefresh, useT } from '../../../../components/shared';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 import DocumentViewer from '../components/DocumentViewer';
 import { StatusBadge } from '../components/DocumentStatusBadge';
@@ -11,11 +11,12 @@ import { ArrowLeft, Check, X, AlertCircle, User, Building2, Calendar, FileText, 
 const inputClass = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 outline-none';
 
 function InfoRow({ icon: Icon, label, value }) {
+    const t = useT();
     return (
         <div className="flex items-start gap-2 py-1.5">
             <Icon className="w-4 h-4 mt-0.5 text-gray-400 dark:text-slate-500 flex-shrink-0" />
             <div>
-                <div className="text-xs text-gray-400 dark:text-slate-500">{label}</div>
+                <div className="text-xs text-gray-400 dark:text-slate-500">{t(label)}</div>
                 <div className="text-sm text-gray-700 dark:text-slate-200">{value || '—'}</div>
             </div>
         </div>
@@ -24,6 +25,7 @@ function InfoRow({ icon: Icon, label, value }) {
 
 export default function DocumentReviewPage({ documentId, onBack, permissions = [] }) {
     const { formatDate, formatDateTime } = useDateFormatter();
+    const t = useT();
     const [doc, setDoc] = useState(null);
     const [loading, setLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState(false);
@@ -39,7 +41,7 @@ export default function DocumentReviewPage({ documentId, onBack, permissions = [
             const res = await axios.get(`api/documents/${documentId}`);
             setDoc(res.data.data);
         } catch (err) {
-            if (!silent) toast.error(err.response?.data?.message || 'Failed to load document');
+            if (!silent) toast.error(err.response?.data?.message || t('Failed to load document'));
         } finally {
             if (!silent) setLoading(false);
         }
@@ -52,42 +54,42 @@ export default function DocumentReviewPage({ documentId, onBack, permissions = [
         setActionLoading(true);
         try {
             await axios.post(`api/documents/${doc.id}/approve`);
-            toast.success('Document approved');
+            toast.success(t('Document approved'));
             fetchDoc();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to approve');
+            toast.error(err.response?.data?.message || t('Failed to approve'));
         } finally {
             setActionLoading(false);
         }
     };
 
     const handleReject = async () => {
-        if (!rejectReason.trim()) { toast.error('Reason is required'); return; }
+        if (!rejectReason.trim()) { toast.error(t('Reason is required')); return; }
         setActionLoading(true);
         try {
             await axios.post(`api/documents/${doc.id}/reject`, { reason: rejectReason });
-            toast.success('Document rejected');
+            toast.success(t('Document rejected'));
             setRejectModal(false);
             setRejectReason('');
             fetchDoc();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to reject');
+            toast.error(err.response?.data?.message || t('Failed to reject'));
         } finally {
             setActionLoading(false);
         }
     };
 
     const handleRequestChanges = async () => {
-        if (!changesReason.trim()) { toast.error('Reason is required'); return; }
+        if (!changesReason.trim()) { toast.error(t('Reason is required')); return; }
         setActionLoading(true);
         try {
             await axios.post(`api/documents/${doc.id}/request-changes`, { reason: changesReason });
-            toast.success('Changes requested');
+            toast.success(t('Changes requested'));
             setChangesModal(false);
             setChangesReason('');
             fetchDoc();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to request changes');
+            toast.error(err.response?.data?.message || t('Failed to request changes'));
         } finally {
             setActionLoading(false);
         }
@@ -96,8 +98,8 @@ export default function DocumentReviewPage({ documentId, onBack, permissions = [
     if (loading) {
         return (
             <div className="space-y-6">
-                <Button onClick={onBack} icon={ArrowLeft} variant="secondary">Back to Documents</Button>
-                <p className="text-slate-500 dark:text-slate-400 text-sm">Loading document...</p>
+                <Button onClick={onBack} icon={ArrowLeft} variant="secondary">{t('Back to Documents')}</Button>
+                <p className="text-slate-500 dark:text-slate-400 text-sm">{t('Loading document...')}</p>
             </div>
         );
     }
@@ -105,8 +107,8 @@ export default function DocumentReviewPage({ documentId, onBack, permissions = [
     if (!doc) {
         return (
             <div className="space-y-6">
-                <Button onClick={onBack} icon={ArrowLeft} variant="secondary">Back to Documents</Button>
-                <p className="text-red-500 text-sm">Document not found.</p>
+                <Button onClick={onBack} icon={ArrowLeft} variant="secondary">{t('Back to Documents')}</Button>
+                <p className="text-red-500 text-sm">{t('Document not found.')}</p>
             </div>
         );
     }
@@ -129,25 +131,25 @@ export default function DocumentReviewPage({ documentId, onBack, permissions = [
                 <div className="flex items-center gap-3">
                     <div>
                         <h2 className="text-xl font-bold text-slate-800 dark:text-white">
-                            {doc.document_type?.name || 'Document Review'}
+                            {doc.document_type?.name || t('Document Review')}
                         </h2>
                         <p className="text-slate-500 dark:text-slate-400 text-sm mt-1 flex items-center gap-2">
                             {doc.employee ? `${doc.employee.first_name} ${doc.employee.last_name}` : '—'} · <StatusBadge status={doc.status} />
                         </p>
                     </div>
                 </div>
-                <Button onClick={onBack} icon={ArrowLeft} variant="secondary">Back to Documents</Button>
+                <Button onClick={onBack} icon={ArrowLeft} variant="secondary">{t('Back to Documents')}</Button>
             </div>
 
             {/* Rejection reason banner */}
             {doc.rejection_reason && (
                 <div className="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900/40 p-3 text-sm text-red-700 dark:text-red-300">
-                    <strong>Rejected:</strong> {doc.rejection_reason}
+                    <strong>{t('Rejected:')}</strong> {doc.rejection_reason}
                 </div>
             )}
             {doc.changes_requested_reason && (
                 <div className="rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-900/40 p-3 text-sm text-blue-700 dark:text-blue-300">
-                    <strong>Changes Requested:</strong> {doc.changes_requested_reason}
+                    <strong>{t('Changes Requested:')}</strong> {doc.changes_requested_reason}
                 </div>
             )}
 
@@ -159,7 +161,7 @@ export default function DocumentReviewPage({ documentId, onBack, permissions = [
                         <DocumentViewer version={pendingVersion} streamUrl={streamUrl} className="h-[600px]" />
                     ) : (
                         <div className="flex items-center justify-center bg-gray-50 dark:bg-slate-800 rounded-lg h-[600px]">
-                            <p className="text-gray-400 dark:text-slate-500 text-sm">No file available</p>
+                            <p className="text-gray-400 dark:text-slate-500 text-sm">{t('No file available')}</p>
                         </div>
                     )}
                 </div>
@@ -168,7 +170,7 @@ export default function DocumentReviewPage({ documentId, onBack, permissions = [
                 <div className="space-y-4">
                     {/* Employee info */}
                     <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-4">
-                        <h4 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-3">Employee Information</h4>
+                        <h4 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-3">{t('Employee Information')}</h4>
                         <InfoRow icon={User} label="Name" value={doc.employee ? `${doc.employee.first_name} ${doc.employee.last_name}` : '—'} />
                         <InfoRow icon={Building2} label="Department" value={doc.employee?.department?.name} />
                         <InfoRow icon={Hash} label="Employee #" value={doc.employee?.employee_number} />
@@ -177,7 +179,7 @@ export default function DocumentReviewPage({ documentId, onBack, permissions = [
 
                     {/* Document info */}
                     <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-4">
-                        <h4 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-3">Document Details</h4>
+                        <h4 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-3">{t('Document Details')}</h4>
                         <div className="flex items-center gap-2 mb-2">
                             <span className="text-sm font-medium text-gray-900 dark:text-slate-100">{doc.document_type?.name}</span>
                             {doc.document_type && <DocumentTypeBadge category={doc.document_type.category} />}
@@ -195,19 +197,19 @@ export default function DocumentReviewPage({ documentId, onBack, permissions = [
                     {/* Actions */}
                     {canAct && (
                         <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-4 space-y-2">
-                            <h4 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">Review Actions</h4>
+                            <h4 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-2">{t('Review Actions')}</h4>
                             {canApprove && (
                                 <Button variant="primary" icon={Check} loading={actionLoading} onClick={handleApprove} className="w-full justify-center">
-                                    Approve
+                                    {t('Approve')}
                                 </Button>
                             )}
                             {canReject && (
                                 <>
                                     <Button variant="secondary" icon={AlertCircle} onClick={() => { setChangesReason(''); setChangesModal(true); }} className="w-full justify-center">
-                                        Request Changes
+                                        {t('Request Changes')}
                                     </Button>
                                     <Button variant="outline" icon={X} onClick={() => { setRejectReason(''); setRejectModal(true); }} className="w-full justify-center !text-red-600 !border-red-300 hover:!bg-red-50">
-                                        Reject
+                                        {t('Reject')}
                                     </Button>
                                 </>
                             )}
@@ -221,36 +223,36 @@ export default function DocumentReviewPage({ documentId, onBack, permissions = [
                             className="inline-flex items-center justify-center gap-2 w-full px-4 py-2 text-sm font-medium text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-gray-300 dark:border-slate-700 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-800 transition"
                         >
                             <Download className="w-4 h-4" />
-                            Download Current Version
+                            {t('Download Current Version')}
                         </a>
                     )}
                 </div>
             </div>
 
             {/* Reject modal */}
-            <Modal isOpen={rejectModal} onClose={() => setRejectModal(false)} title="Reject Document" size="md">
+            <Modal isOpen={rejectModal} onClose={() => setRejectModal(false)} title={t('Reject Document')} size="md">
                 <div className="space-y-4">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Reason *</label>
-                        <textarea value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} rows={3} className={inputClass} placeholder="Explain why this document is being rejected..." autoFocus />
+                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Reason')} *</label>
+                        <textarea value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} rows={3} className={inputClass} placeholder={t('Explain why this document is being rejected...')} autoFocus />
                     </div>
                     <div className="flex justify-end gap-3">
-                        <Button variant="danger_outline" onClick={() => setRejectModal(false)}>Cancel</Button>
-                        <Button variant="primary" loading={actionLoading} onClick={handleReject}>Reject Document</Button>
+                        <Button variant="danger_outline" onClick={() => setRejectModal(false)}>{t('Cancel')}</Button>
+                        <Button variant="primary" loading={actionLoading} onClick={handleReject}>{t('Reject Document')}</Button>
                     </div>
                 </div>
             </Modal>
 
             {/* Request changes modal */}
-            <Modal isOpen={changesModal} onClose={() => setChangesModal(false)} title="Request Changes" size="md">
+            <Modal isOpen={changesModal} onClose={() => setChangesModal(false)} title={t('Request Changes')} size="md">
                 <div className="space-y-4">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">What needs to be changed? *</label>
-                        <textarea value={changesReason} onChange={(e) => setChangesReason(e.target.value)} rows={3} className={inputClass} placeholder="e.g. Please upload a clearer scan. The expiration date is not visible." autoFocus />
+                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('What needs to be changed?')} *</label>
+                        <textarea value={changesReason} onChange={(e) => setChangesReason(e.target.value)} rows={3} className={inputClass} placeholder={t('e.g. Please upload a clearer scan. The expiration date is not visible.')} autoFocus />
                     </div>
                     <div className="flex justify-end gap-3">
-                        <Button variant="danger_outline" onClick={() => setChangesModal(false)}>Cancel</Button>
-                        <Button variant="primary" loading={actionLoading} onClick={handleRequestChanges}>Request Changes</Button>
+                        <Button variant="danger_outline" onClick={() => setChangesModal(false)}>{t('Cancel')}</Button>
+                        <Button variant="primary" loading={actionLoading} onClick={handleRequestChanges}>{t('Request Changes')}</Button>
                     </div>
                 </div>
             </Modal>

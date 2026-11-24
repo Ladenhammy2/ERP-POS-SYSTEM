@@ -142,6 +142,49 @@ class AssistantModuleTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_openai_client_retries_malformed_tool_arguments(): void
+    {
+        config([
+            'assistant.openai.api_key' => 'test-key',
+            'assistant.openai.base_url' => 'https://api.groq.test/openai/v1',
+            'assistant.openai.model' => 'openai/gpt-oss-120b',
+        ]);
+
+        // Groq rejects a turn whose tool-call args aren't valid JSON; a nudged
+        // retry should recover instead of surfacing the raw error.
+        Http::fake([
+            'api.groq.test/*' => Http::sequence()
+                ->push(['error' => [
+                    'message' => 'Failed to parse tool call arguments as JSON',
+                    'code' => 'tool_use_failed',
+                ]], 400)
+                ->push(['choices' => [['message' => [
+                    'role' => 'assistant',
+                    'content' => '',
+                    'tool_calls' => [[
+                        'id' => 'call_abc',
+                        'type' => 'function',
+                        'function' => ['name' => 'sales_summary', 'arguments' => '{"period":"this_month"}'],
+                    ]],
+                ]]]]),
+        ]);
+
+        $client = \Modules\Assistant\Support\OpenAiClient::fromConfig();
+        $reply = $client->chat([['role' => 'user', 'content' => 'sales?']], [
+            ['name' => 'sales_summary', 'description' => 'x', 'parameters' => (object) []],
+        ]);
+
+        $this->assertSame('sales_summary', $reply['tool_calls'][0]['name']);
+        Http::assertSentCount(2);
+
+        // The retried request carries a corrective nudge as the last message.
+        Http::assertSent(function ($request) {
+            $messages = $request['messages'];
+            $last = end($messages);
+            return str_contains($last['content'] ?? '', 'strictly valid JSON');
+        });
+    }
+
     public function test_tool_catalog_scopes_and_validates(): void
     {
         [$admin, $company] = $this->admin();
@@ -1195,7 +1238,7 @@ class AssistantModuleTest extends TestCase
         $r = ToolCatalog::execute('document_types', [], $admin);
         $this->assertSame('identity', $r['table']['rows'][0]['category']);
         $r = ToolCatalog::execute('my_documents', [], $admin);
-        $this->assertSame('pending_review', $r['data']['documents'][0]['status']);
+        $this->assertSame('pending review', $r['data']['documents'][0]['status']);
 
         // Staff detail shows the full number; a permissionless user is refused.
         $r = ToolCatalog::execute('get_employee_document', ['document' => (string) $doc->id], $admin);
@@ -1209,7 +1252,7 @@ class AssistantModuleTest extends TestCase
         $r = ToolCatalog::execute('employee_documents', ['status' => 'pending_review'], $admin);
         $this->assertTrue(collect($r['table']['rows'] ?? [])->contains('id', $doc->id), $r['summary'] ?? 'no summary');
         $r = ToolCatalog::execute('document_compliance', [], $admin);
-        $this->assertSame(1, $r['data']['pending_review']);
+        $this->assertSame(1, $r['data']['awaiting review']);
 
         // Maker-checker: the uploader can never review their own upload.
         $response = app(\App\Http\Controllers\HRMbot\DocumentController::class)
@@ -1335,7 +1378,7 @@ class AssistantModuleTest extends TestCase
         // Policy tool quotes the enforced rules + live type rows.
         $r = ToolCatalog::execute('get_document_policy', [], $admin);
         $this->assertStringContainsString('documents:sweep', $r['data']['expiry']);
-        $this->assertSame('National ID', $r['data']['types'][0]['name']);
+        $this->assertSame('National ID', $r['data']['types'][0]['type']);
     }
 
     public function test_calendar_event_names_and_cancellation_reason(): void
@@ -1420,13 +1463,23 @@ class AssistantModuleTest extends TestCase
         $this->assertSame('away', $r['data']['status']); // Peace Day makes the day away
         $r = ToolCatalog::execute('check_availability', ['date' => $day, 'start_time' => '10:15', 'end_time' => '10:45', 'employee' => 'Ayen'], $admin);
         $this->assertStringContainsString('away', $r['summary']); // others get a word, never a reason
-        $r = ToolCatalog::execute('check_availability', ['date' => now()->addDays(8)->toDateString(), 'start_time' => '10:15', 'end_time' => '10:45'], $admin);
+        $freeDay = now()->addDays(8);
+        while (! $freeDay->isWeekday()) {
+            $freeDay->addDay(); // +8 can land on a weekend — rest days read as "away"
+        }
+        $r = ToolCatalog::execute('check_availability', ['date' => $freeDay->toDateString(), 'start_time' => '10:15', 'end_time' => '10:45'], $admin);
         $this->assertSame('free', $r['data']['status']);
 
         // find_meeting_times skips the busy/holiday day and offers the next.
+        // Extend the window to a working day — +9 can close on a weekend and
+        // leave zero schedulable days in range.
+        $windowEnd = now()->addDays(9);
+        while (! $windowEnd->isWeekday()) {
+            $windowEnd->addDay();
+        }
         $r = ToolCatalog::execute('find_meeting_times', [
             'attendees' => 'Ayen', 'duration_minutes' => 60,
-            'from' => $day, 'to' => now()->addDays(9)->toDateString(),
+            'from' => $day, 'to' => $windowEnd->toDateString(),
         ], $admin);
         $this->assertNotEmpty($r['table']['rows'] ?? []);
         $this->assertFalse(collect($r['table']['rows'] ?? [])->contains('date', $day));
@@ -1503,11 +1556,20 @@ class AssistantModuleTest extends TestCase
         // already gone in the company's zone is rejected even if it would
         // be future on the server's clock.
         $company->update(['timezone' => 'Australia/Sydney']);
+        // Times must sit fully in Sydney's past on ONE date — deriving them
+        // from server now() wraps end_time past midnight and trips the
+        // end>start rule before the timezone past-check runs.
+        $syd = now('Australia/Sydney');
+        $sydStart = $syd->copy()->subMinutes(40);
+        $sydEnd = $sydStart->copy()->addMinutes(30);
+        if ($sydEnd->toDateString() !== $sydStart->toDateString()) {
+            $sydEnd = $sydStart->copy()->setTime(23, 59);
+        }
         $r = app(\App\Http\Controllers\HRMbot\MeetingController::class)->store(
             \Illuminate\Http\Request::create('/api/meetings', 'POST', [
-                'title' => 'TZ trap', 'meeting_date' => now()->toDateString(),
-                'start_time' => now()->addMinutes(30)->format('H:i'),
-                'end_time' => now()->addMinutes(90)->format('H:i'),
+                'title' => 'TZ trap', 'meeting_date' => $sydStart->toDateString(),
+                'start_time' => $sydStart->format('H:i'),
+                'end_time' => $sydEnd->format('H:i'),
                 'type' => 'physical', 'location' => 'Room 1',
                 'organizer_user_id' => $admin->id,
             ])
@@ -1777,10 +1839,10 @@ class AssistantModuleTest extends TestCase
 
         // Own records + backend-counted summary.
         $r = ToolCatalog::execute('my_attendance', ['from' => now()->subDays(3)->toDateString()], $admin);
-        $this->assertSame('LATE', $r['table']['rows'][0]['status']);
+        $this->assertSame('late', $r['table']['rows'][0]['status']);
         $this->assertSame('09:15', $r['table']['rows'][0]['first_in']);
         $r = ToolCatalog::execute('my_attendance_summary', [], $admin);
-        $this->assertSame(1, collect($r['data']['by_status'])->firstWhere('status', 'ABSENT')['days']);
+        $this->assertSame(1, collect($r['data']['by_status'])->firstWhere('status', 'absent')['days']);
         $this->assertSame(15, $r['data']['late_minutes']);
 
         // Policy tool quotes the enforced rules verbatim.
@@ -1818,8 +1880,8 @@ class AssistantModuleTest extends TestCase
 
         // Corrections list shows status + approver fields.
         $r = ToolCatalog::execute('my_corrections', [], $admin);
-        $this->assertSame('MISSING_PUNCH', $r['table']['rows'][0]['type']);
-        $this->assertSame('PENDING', $r['table']['rows'][0]['status']);
+        $this->assertSame('missing punch', $r['table']['rows'][0]['type']);
+        $this->assertSame('awaiting review', $r['table']['rows'][0]['status']);
     }
 
     public function test_weekly_plan_tools(): void
@@ -1906,7 +1968,7 @@ class AssistantModuleTest extends TestCase
         $r = ToolCatalog::execute('get_plan_history', ['plan' => (string) $planId], $admin);
         $this->assertSame('Wau office', $r['data']['diff'][0]['changes'][0]['actual']);
         $r = ToolCatalog::execute('get_weekly_plan_policy', [], $admin);
-        $this->assertStringContainsString('plan_pending', $r['data']['lifecycle']);
+        $this->assertStringContainsString('awaiting plan approval', $r['data']['lifecycle']);
         $this->assertStringContainsString('separation of duties', $r['data']['review']);
 
         // Ordinary employees can never reach other people's plans.
@@ -2189,7 +2251,7 @@ class AssistantModuleTest extends TestCase
 
         // Required fields are enforced before any tool call.
         $r = ToolCatalog::execute('create_delivery', ['pickup_location' => 'Warehouse'], $admin);
-        $this->assertStringContainsString('delivery_location', $r['summary']);
+        $this->assertStringContainsString('delivery location', $r['summary']);
 
         // Preview first, then the token creates a draft.
         $args = ['pickup_location' => 'HQ store', 'delivery_location' => 'Wau branch',
@@ -2323,7 +2385,7 @@ class AssistantModuleTest extends TestCase
         $r = ToolCatalog::execute('get_proof_of_delivery_summary', ['delivery' => $deliveryNo], $approver);
         $this->assertFalse($r['data']['signature_recorded']);
         $r = ToolCatalog::execute('get_delivery_policy', [], $admin);
-        $this->assertStringContainsString('pending_approval', $r['data']['lifecycle']);
+        $this->assertStringContainsString('pending approval', $r['data']['lifecycle']);
         $this->assertStringContainsString('NO items', $r['data']['what']);
         $r = ToolCatalog::execute('get_form_schema', ['entity' => 'delivery'], $admin);
         $this->assertNotEmpty($r['data']);

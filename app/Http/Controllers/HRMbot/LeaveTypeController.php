@@ -75,13 +75,13 @@ class LeaveTypeController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'name', 'label' => 'Name', 'value' => fn($row) => $row->name],
-            ['name' => 'code', 'label' => 'Code', 'value' => fn($row) => $row->code],
-            ['name' => 'default_days', 'label' => 'Default Days', 'value' => fn($row) => $row->default_days],
-            ['name' => 'is_paid', 'label' => 'Paid', 'value' => fn($row) => $row->is_paid ? 'Yes' : 'No'],
-            ['name' => 'is_carry_forward', 'label' => 'Carry Forward', 'value' => fn($row) => $row->is_carry_forward ? 'Yes' : 'No'],
-            ['name' => 'leave_requests_count', 'label' => 'Requests', 'value' => fn($row) => $row->leave_requests_count],
-            ['name' => 'status', 'label' => 'Status', 'value' => fn($row) => $row->status],
+            ['name' => 'name', 'label' => __('Name'), 'value' => fn($row) => $row->name],
+            ['name' => 'code', 'label' => __('Code'), 'value' => fn($row) => $row->code],
+            ['name' => 'default_days', 'label' => __('Default Days'), 'value' => fn($row) => $row->default_days],
+            ['name' => 'is_paid', 'label' => __('Paid'), 'value' => fn($row) => $row->is_paid ? 'Yes' : 'No'],
+            ['name' => 'is_carry_forward', 'label' => __('Carry Forward'), 'value' => fn($row) => $row->is_carry_forward ? 'Yes' : 'No'],
+            ['name' => 'leave_requests_count', 'label' => __('Requests'), 'value' => fn($row) => $row->leave_requests_count],
+            ['name' => 'status', 'label' => __('Status'), 'value' => fn($row) => $row->status],
         ];
     }
 
@@ -149,7 +149,7 @@ class LeaveTypeController extends Controller
         $this->logAudit('created', $leaveType, null, $leaveType->getAttributes());
 
         return response()->json([
-            'message' => 'Leave type created successfully',
+            'message' => __('Leave type created successfully'),
             'data' => $leaveType,
         ], 201);
     }
@@ -197,7 +197,7 @@ class LeaveTypeController extends Controller
         }
 
         return response()->json([
-            'message' => 'Leave type updated successfully',
+            'message' => __('Leave type updated successfully'),
             'data' => $leaveType->fresh(),
         ]);
     }
@@ -229,7 +229,7 @@ class LeaveTypeController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $leaveTypeName);
         });
 
-        return response()->json(['message' => 'Leave type deleted successfully']);
+        return response()->json(['message' => __('Leave type deleted successfully')]);
     }
 
     private function logAudit(string $action, ?LeaveType $leaveType, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null): void

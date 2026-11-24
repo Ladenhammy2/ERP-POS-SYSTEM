@@ -112,15 +112,15 @@ class CustomerController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'name', 'label' => 'Name', 'accessor' => fn($row) => $row->name],
-            ['name' => 'code', 'label' => 'Code', 'accessor' => fn($row) => $row->code],
-            ['name' => 'type', 'label' => 'Type', 'accessor' => fn($row) => $row->type],
-            ['name' => 'phone', 'label' => 'Phone', 'accessor' => fn($row) => $row->phone],
-            ['name' => 'email', 'label' => 'Email', 'accessor' => fn($row) => $row->email],
-            ['name' => 'city', 'label' => 'City', 'accessor' => fn($row) => $row->city],
-            ['name' => 'opening_balance', 'label' => 'Opening Balance', 'accessor' => fn($row) => $row->opening_balance],
-            ['name' => 'is_active', 'label' => 'Status', 'accessor' => fn($row) => $row->is_active ? 'Active' : 'Inactive'],
-            ['name' => 'created_at', 'label' => 'Added On', 'accessor' => fn($row) => $row->created_at],
+            ['name' => 'name', 'label' => __('Name'), 'accessor' => fn($row) => $row->name],
+            ['name' => 'code', 'label' => __('Code'), 'accessor' => fn($row) => $row->code],
+            ['name' => 'type', 'label' => __('Type'), 'accessor' => fn($row) => $row->type],
+            ['name' => 'phone', 'label' => __('Phone'), 'accessor' => fn($row) => $row->phone],
+            ['name' => 'email', 'label' => __('Email'), 'accessor' => fn($row) => $row->email],
+            ['name' => 'city', 'label' => __('City'), 'accessor' => fn($row) => $row->city],
+            ['name' => 'opening_balance', 'label' => __('Opening Balance'), 'accessor' => fn($row) => $row->opening_balance],
+            ['name' => 'is_active', 'label' => __('Status'), 'accessor' => fn($row) => $row->is_active ? 'Active' : 'Inactive'],
+            ['name' => 'created_at', 'label' => __('Added On'), 'accessor' => fn($row) => $row->created_at],
         ];
     }
 
@@ -256,7 +256,7 @@ class CustomerController extends Controller
         });
 
         return response()->json([
-            'message' => 'Customer created successfully',
+            'message' => __('Customer created successfully'),
             'data' => $customer,
         ], 201);
     }
@@ -302,7 +302,7 @@ class CustomerController extends Controller
         });
 
         return response()->json([
-            'message' => 'Customer updated successfully',
+            'message' => __('Customer updated successfully'),
             'data' => $customer->fresh(),
         ]);
     }
@@ -320,7 +320,7 @@ class CustomerController extends Controller
             ->value('id');
         if ($walkInId && (int) $customer->id === (int) $walkInId) {
             return response()->json([
-                'message' => 'The Walk-in customer is required for anonymous sales and reports — it cannot be deleted. Deactivate it instead.',
+                'message' => __('The Walk-in customer is required for anonymous sales and reports — it cannot be deleted. Deactivate it instead.'),
             ], 422);
         }
 
@@ -350,7 +350,7 @@ class CustomerController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $name);
         });
 
-        return response()->json(['message' => 'Customer deleted successfully']);
+        return response()->json(['message' => __('Customer deleted successfully')]);
     }
 
     private function generateCustomerCode(): string

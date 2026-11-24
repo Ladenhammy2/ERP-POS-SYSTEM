@@ -59,13 +59,13 @@ class AlertsController extends Controller
         // NULL-company alerts are platform state — reading them is
         // deliberately open to tenant viewers, mutating them is not.
         if ($row->company_id === null && ! $user->isSuperadmin()) {
-            return response()->json(['message' => 'This is a server-level alert.'], 403);
+            return response()->json(['message' => __('This is a server-level alert.')], 403);
         }
         if ($companies !== null && $row->company_id !== null && ! in_array($row->company_id, $companies)) {
-            return response()->json(['message' => 'This alert belongs to another company.'], 403);
+            return response()->json(['message' => __('This alert belongs to another company.')], 403);
         }
         if ($row->status === SystemAlert::STATUS_RESOLVED) {
-            return response()->json(['message' => 'Alert is already resolved.'], 422);
+            return response()->json(['message' => __('Alert is already resolved.')], 422);
         }
 
         DB::transaction(function () use ($row, $status, $user, $action) {
@@ -91,6 +91,6 @@ class AlertsController extends Controller
             ]);
         });
 
-        return response()->json(['message' => 'Alert updated.', 'status' => $status]);
+        return response()->json(['message' => __('Alert updated.'), 'status' => $status]);
     }
 }

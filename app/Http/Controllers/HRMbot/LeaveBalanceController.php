@@ -107,16 +107,16 @@ class LeaveBalanceController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'employee', 'label' => 'Employee', 'value' => fn($row) => $row->employee?->name],
-            ['name' => 'employee_number', 'label' => 'Employee #', 'value' => fn($row) => $row->employee?->employee_number],
-            ['name' => 'leave_type', 'label' => 'Leave Type', 'value' => fn($row) => $row->leaveType?->name],
-            ['name' => 'year', 'label' => 'Year', 'value' => fn($row) => $row->year],
-            ['name' => 'allocated_days', 'label' => 'Allocated', 'value' => fn($row) => $row->allocated_days],
-            ['name' => 'used_days', 'label' => 'Used', 'value' => fn($row) => $row->used_days],
-            ['name' => 'pending_days', 'label' => 'Pending', 'value' => fn($row) => $row->pending_days],
-            ['name' => 'remaining_days', 'label' => 'Remaining', 'value' => fn($row) => $row->remaining_days],
-            ['name' => 'available_days', 'label' => 'Available', 'value' => fn($row) => $row->available_days],
-            ['name' => 'carried_forward_days', 'label' => 'Carried Forward', 'value' => fn($row) => $row->carried_forward_days],
+            ['name' => 'employee', 'label' => __('Employee'), 'value' => fn($row) => $row->employee?->name],
+            ['name' => 'employee_number', 'label' => __('Employee #'), 'value' => fn($row) => $row->employee?->employee_number],
+            ['name' => 'leave_type', 'label' => __('Leave Type'), 'value' => fn($row) => $row->leaveType?->name],
+            ['name' => 'year', 'label' => __('Year'), 'value' => fn($row) => $row->year],
+            ['name' => 'allocated_days', 'label' => __('Allocated'), 'value' => fn($row) => $row->allocated_days],
+            ['name' => 'used_days', 'label' => __('Used'), 'value' => fn($row) => $row->used_days],
+            ['name' => 'pending_days', 'label' => __('Pending'), 'value' => fn($row) => $row->pending_days],
+            ['name' => 'remaining_days', 'label' => __('Remaining'), 'value' => fn($row) => $row->remaining_days],
+            ['name' => 'available_days', 'label' => __('Available'), 'value' => fn($row) => $row->available_days],
+            ['name' => 'carried_forward_days', 'label' => __('Carried Forward'), 'value' => fn($row) => $row->carried_forward_days],
         ];
     }
 
@@ -170,7 +170,7 @@ class LeaveBalanceController extends Controller
         $leaveType = LeaveType::findOrFail($validated['leave_type_id']);
         if ($leaveType->status !== 'active') {
             return response()->json([
-                'message' => "Leave type \"{$leaveType->name}\" is inactive and cannot be allocated.",
+                'message' => __('Leave type :name is inactive and cannot be allocated.', ['name' => $leaveType->name]),
             ], 422);
         }
 
@@ -181,7 +181,7 @@ class LeaveBalanceController extends Controller
 
         if ($existing) {
             return response()->json([
-                'message' => 'Leave balance already exists for this employee, leave type, and year.',
+                'message' => __('Leave balance already exists for this employee, leave type, and year.'),
             ], 409);
         }
 
@@ -209,7 +209,7 @@ class LeaveBalanceController extends Controller
         $balance->load(['employee.department', 'leaveType']);
 
         return response()->json([
-            'message' => 'Leave balance allocated successfully',
+            'message' => __('Leave balance allocated successfully'),
             'data' => $balance,
         ], 201);
     }
@@ -235,7 +235,7 @@ class LeaveBalanceController extends Controller
             // live on (employee, type, year). Day edits stay free.
             if ($this->liveRequestsCount($leaveBalance) > 0) {
                 return response()->json([
-                    'message' => 'Cannot change the employee, leave type, or year — pending or approved requests rely on this balance. Edit the days only.',
+                    'message' => __('Cannot change the employee, leave type, or year — pending or approved requests rely on this balance. Edit the days only.'),
                 ], 422);
             }
 
@@ -247,7 +247,7 @@ class LeaveBalanceController extends Controller
 
             if ($duplicate) {
                 return response()->json([
-                    'message' => 'Leave balance already exists for this employee, leave type, and year.',
+                    'message' => __('Leave balance already exists for this employee, leave type, and year.'),
                 ], 409);
             }
         }
@@ -259,7 +259,7 @@ class LeaveBalanceController extends Controller
             $leaveType = LeaveType::findOrFail($validated['leave_type_id']);
             if ($leaveType->status !== 'active') {
                 return response()->json([
-                    'message' => "Leave type \"{$leaveType->name}\" is inactive and cannot be allocated.",
+                    'message' => __('Leave type :name is inactive and cannot be allocated.', ['name' => $leaveType->name]),
                 ], 422);
             }
         }
@@ -285,7 +285,7 @@ class LeaveBalanceController extends Controller
         $leaveBalance->load(['employee.department', 'leaveType']);
 
         return response()->json([
-            'message' => 'Leave balance updated successfully',
+            'message' => __('Leave balance updated successfully'),
             'data' => $leaveBalance->fresh(),
         ]);
     }
@@ -315,7 +315,7 @@ class LeaveBalanceController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $balanceName);
         });
 
-        return response()->json(['message' => 'Leave balance removed successfully']);
+        return response()->json(['message' => __('Leave balance removed successfully')]);
     }
 
     /**
@@ -344,7 +344,7 @@ class LeaveBalanceController extends Controller
 
         $companyId = Session::get('current_company_id');
         if (!$companyId) {
-            return response()->json(['message' => 'No company selected.'], 403);
+            return response()->json(['message' => __('No company selected.')], 403);
         }
 
         $year = $validated['year'] ?? now()->year;
@@ -354,7 +354,7 @@ class LeaveBalanceController extends Controller
             ->get();
 
         if ($leaveTypes->isEmpty()) {
-            return response()->json(['message' => 'No active leave types found for this company.'], 422);
+            return response()->json(['message' => __('No active leave types found for this company.')], 422);
         }
 
         $employees = Employee::where('company_id', $companyId)
@@ -362,7 +362,7 @@ class LeaveBalanceController extends Controller
             ->get();
 
         if ($employees->isEmpty()) {
-            return response()->json(['message' => 'No active employees found for this company.'], 422);
+            return response()->json(['message' => __('No active employees found for this company.')], 422);
         }
 
         $created = 0;
@@ -403,7 +403,7 @@ class LeaveBalanceController extends Controller
             DB::commit();
         } catch (\Throwable $e) {
             DB::rollBack();
-            return response()->json(['message' => 'Bulk allocation failed: ' . $e->getMessage()], 500);
+            return response()->json(['message' => __('Bulk allocation failed: ') . $e->getMessage()], 500);
         }
 
         return response()->json([

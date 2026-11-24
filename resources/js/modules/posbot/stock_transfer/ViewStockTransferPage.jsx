@@ -2,18 +2,18 @@ import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
 import { printUrl } from '../../../lib/printDoc';
 import {
-    useToast, useCurrencyFormatter, useCompanySettings, useDateFormatter, Button, Modal, FormSection, sanitizeInteger, blockNonIntegerKeys, useLiveRefresh,
+    useToast, useT, useCurrencyFormatter, useCompanySettings, useDateFormatter, Button, Modal, FormSection, sanitizeInteger, blockNonIntegerKeys, useLiveRefresh,
 } from '../../../components/shared';
 import {
     ArrowLeft, Printer, Pencil, MapPin, Calendar, Hash, Package, Truck, PackageCheck,
 } from 'lucide-react';
 
 const STATUS_META = {
-    DRAFT: { label: 'Draft', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    IN_TRANSIT: { label: 'In Transit', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-    COMPLETED: { label: 'Completed', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    PARTIALLY_RECEIVED: { label: 'Partially Received', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    CANCELLED: { label: 'Cancelled', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    DRAFT: { label: t('Draft'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    IN_TRANSIT: { label: t('In Transit'), cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+    COMPLETED: { label: t('Completed'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    PARTIALLY_RECEIVED: { label: t('Partially Received'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    CANCELLED: { label: t('Cancelled'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
 };
 
 export default function ViewStockTransferPage({ transferId, onCancel, onEdit, permissions = [] }) {
@@ -23,6 +23,7 @@ export default function ViewStockTransferPage({ transferId, onCancel, onEdit, pe
     const [receiveData, setReceiveData] = useState({});
     const [receiving, setReceiving] = useState(false);
     const toast = useToast();
+    const t = useT();
     const { formatCurrency, toFixed } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
     const { formatDate } = useDateFormatter();
@@ -36,11 +37,11 @@ export default function ViewStockTransferPage({ transferId, onCancel, onEdit, pe
     // (plus any unbatched remainder) instead of just the first lot.
     const batchLabel = (item) => {
         const splits = item.batch_splits || [];
-        if (splits.length === 0) return item.batch_number || 'N/A';
+        if (splits.length === 0) return item.batch_number || t('N/A');
         const assigned = splits.reduce((a, s) => a + (parseFloat(s.quantity) || 0), 0);
         const remainder = (parseFloat(item.quantity_transferred) || 0) - assigned;
         const parts = splits.map((s) => `${s.batch_number} × ${toFixed(s.quantity)}`);
-        if (remainder > 0.0001) parts.push(`Unbatched × ${toFixed(remainder)}`);
+        if (remainder > 0.0001) parts.push(t('Unbatched × {qty}', { qty: toFixed(remainder) }));
         return parts.join(' + ');
     };
 
@@ -51,7 +52,7 @@ export default function ViewStockTransferPage({ transferId, onCancel, onEdit, pe
             const res = await axios.get(`api/stock-transfers/${transferId}`);
             setTransfer(res.data.data);
         } catch {
-            if (!silent) toast.error('Failed to load transfer');
+            if (!silent) toast.error(t('Failed to load transfer'));
         } finally {
             if (!silent) setLoading(false);
         }
@@ -85,11 +86,11 @@ export default function ViewStockTransferPage({ transferId, onCancel, onEdit, pe
                 quantity_received: parseFloat(qty) || 0,
             }));
             const res = await axios.post(`api/stock-transfers/${transferId}/receive`, { items });
-            toast.success(res.data.message || 'Transfer received successfully');
+            toast.success(res.data.message || t('Transfer received successfully'));
             setReceiveModalOpen(false);
             fetchTransfer();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to receive transfer');
+            toast.error(err.response?.data?.message || t('Failed to receive transfer'));
         } finally {
             setReceiving(false);
         }
@@ -98,7 +99,7 @@ export default function ViewStockTransferPage({ transferId, onCancel, onEdit, pe
     if (loading) {
         return (
             <div className="flex items-center justify-center py-20">
-                <div className="text-slate-400 text-sm">Loading transfer...</div>
+                <div className="text-slate-400 text-sm">{t('Loading transfer...')}</div>
             </div>
         );
     }
@@ -106,7 +107,7 @@ export default function ViewStockTransferPage({ transferId, onCancel, onEdit, pe
     if (!transfer) {
         return (
             <div className="flex items-center justify-center py-20">
-                <div className="text-slate-400 text-sm">Transfer not found.</div>
+                <div className="text-slate-400 text-sm">{t('Transfer not found.')}</div>
             </div>
         );
     }
@@ -129,29 +130,29 @@ export default function ViewStockTransferPage({ transferId, onCancel, onEdit, pe
                             <Hash className="w-5 h-5 text-indigo-500" />
                             {transfer.transfer_number}
                         </h2>
-                        <p className="text-gray-500 dark:text-slate-400 text-sm mt-0.5">Stock transfer waybill details</p>
+                        <p className="text-gray-500 dark:text-slate-400 text-sm mt-0.5">{t('Stock transfer waybill details')}</p>
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
                     <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${statusMeta.cls}`}>
-                        {statusMeta.label}
+                        {t(statusMeta.label)}
                     </span>
                     {transfer.status === 'DRAFT' && onEdit && canEdit && (
                         <Button onClick={() => onEdit?.(transfer)} variant="secondary">
                             <Pencil className="w-4 h-4 mr-1.5" />
-                            Edit Transfer
+                            {t('Edit Transfer')}
                         </Button>
                     )}
                     {canPrint && (
                         <Button onClick={handlePrint} variant="secondary">
                             <Printer className="w-4 h-4 mr-1.5" />
-                            Print Waybill
+                            {t('Print Waybill')}
                         </Button>
                     )}
                     {transfer.status === 'IN_TRANSIT' && canReceive && (
                         <Button onClick={handleOpenReceive} variant="primary">
                             <PackageCheck className="w-4 h-4 mr-1.5" />
-                            Receive Stock
+                            {t('Receive Stock')}
                         </Button>
                     )}
                 </div>
@@ -159,11 +160,11 @@ export default function ViewStockTransferPage({ transferId, onCancel, onEdit, pe
 
             {/* Transfer Info — 3 FormSection cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <FormSection title="From (Source)" columns={1}>
+                <FormSection title={t('From (Source)')} columns={1}>
                     {transfer.source_branch ? (
                         <div className="space-y-1">
                             <div className="text-sm font-medium text-slate-700 dark:text-slate-200">{transfer.source_branch.name}</div>
-                            {transfer.source_branch.code && <div className="text-xs text-slate-400">Code: {transfer.source_branch.code}</div>}
+                            {transfer.source_branch.code && <div className="text-xs text-slate-400">{t('Code:')} {transfer.source_branch.code}</div>}
                             {transfer.source_branch.phone && <div className="text-xs text-slate-400">{transfer.source_branch.phone}</div>}
                             {transfer.source_branch.address && <div className="text-xs text-slate-400">{transfer.source_branch.address}</div>}
                         </div>
@@ -174,36 +175,36 @@ export default function ViewStockTransferPage({ transferId, onCancel, onEdit, pe
                             {transfer.source_company.address && <div className="text-xs text-slate-400">{transfer.source_company.address}</div>}
                         </div>
                     ) : (
-                        <div className="text-sm text-slate-400">N/A</div>
+                        <div className="text-sm text-slate-400">{t('N/A')}</div>
                     )}
                 </FormSection>
 
-                <FormSection title="Transfer Details" columns={1}>
+                <FormSection title={t('Transfer Details')} columns={1}>
                     <div className="space-y-1.5">
                         <div className="flex justify-between text-sm">
-                            <span className="text-slate-400">Dispatch Date:</span>
+                            <span className="text-slate-400">{t('Dispatch Date:')}</span>
                             <span className="text-slate-700 dark:text-slate-200">{formatDate(transfer.dispatch_date)}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                            <span className="text-slate-400">Carrier:</span>
+                            <span className="text-slate-400">{t('Carrier:')}</span>
                             <span className="text-slate-700 dark:text-slate-200">{transfer.carrier_name || 'N/A'}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                            <span className="text-slate-400">Reference #:</span>
+                            <span className="text-slate-400">{t('Reference #:')}</span>
                             <span className="text-slate-700 dark:text-slate-200">{transfer.reference_no || 'N/A'}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                            <span className="text-slate-400">Dispatched By:</span>
+                            <span className="text-slate-400">{t('Dispatched By:')}</span>
                             <span className="text-slate-700 dark:text-slate-200">{transfer.creator?.name || 'System'}</span>
                         </div>
                     </div>
                 </FormSection>
 
-                <FormSection title="To (Destination)" columns={1}>
+                <FormSection title={t('To (Destination)')} columns={1}>
                     {transfer.destination_branch ? (
                         <div className="space-y-1">
                             <div className="text-sm font-medium text-slate-700 dark:text-slate-200">{transfer.destination_branch.name}</div>
-                            {transfer.destination_branch.code && <div className="text-xs text-slate-400">Code: {transfer.destination_branch.code}</div>}
+                            {transfer.destination_branch.code && <div className="text-xs text-slate-400">{t('Code:')} {transfer.destination_branch.code}</div>}
                             {transfer.destination_branch.phone && <div className="text-xs text-slate-400">{transfer.destination_branch.phone}</div>}
                             {transfer.destination_branch.address && <div className="text-xs text-slate-400">{transfer.destination_branch.address}</div>}
                         </div>
@@ -214,7 +215,7 @@ export default function ViewStockTransferPage({ transferId, onCancel, onEdit, pe
                             {transfer.destination_company.address && <div className="text-xs text-slate-400">{transfer.destination_company.address}</div>}
                         </div>
                     ) : (
-                        <div className="text-sm text-slate-400">N/A</div>
+                        <div className="text-sm text-slate-400">{t('N/A')}</div>
                     )}
                 </FormSection>
             </div>
@@ -232,14 +233,14 @@ export default function ViewStockTransferPage({ transferId, onCancel, onEdit, pe
                         <thead className="bg-slate-50 dark:bg-slate-800/50">
                             <tr>
                                 <th className="px-4 py-2.5 text-left font-medium text-slate-500 dark:text-slate-400">#</th>
-                                <th className="px-4 py-2.5 text-left font-medium text-slate-500 dark:text-slate-400">Product</th>
-                                <th className="px-4 py-2.5 text-left font-medium text-slate-500 dark:text-slate-400">Batch #</th>
-                                <th className="px-4 py-2.5 text-center font-medium text-slate-500 dark:text-slate-400">Expiry</th>
-                                <th className="px-4 py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">Transferred</th>
-                                <th className="px-4 py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">Received</th>
-                                <th className="px-4 py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">Variance</th>
-                                <th className="px-4 py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">Unit Cost</th>
-                                <th className="px-4 py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">Total Value</th>
+                                <th className="px-4 py-2.5 text-left font-medium text-slate-500 dark:text-slate-400">{t('Product')}</th>
+                                <th className="px-4 py-2.5 text-left font-medium text-slate-500 dark:text-slate-400">{t('Batch #')}</th>
+                                <th className="px-4 py-2.5 text-center font-medium text-slate-500 dark:text-slate-400">{t('Expiry')}</th>
+                                <th className="px-4 py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">{t('Transferred')}</th>
+                                <th className="px-4 py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">{t('Received')}</th>
+                                <th className="px-4 py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">{t('Variance')}</th>
+                                <th className="px-4 py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">{t('Unit Cost')}</th>
+                                <th className="px-4 py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">{t('Total Value')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -254,7 +255,7 @@ export default function ViewStockTransferPage({ transferId, onCancel, onEdit, pe
                                             <div className="flex flex-col">
                                                 <span className="font-medium text-slate-700 dark:text-slate-200">{item.product?.name || 'N/A'}</span>
                                                 {item.product?.sku && (
-                                                    <span className="text-xs text-slate-400">SKU: {item.product.sku}</span>
+                                                    <span className="text-xs text-slate-400">{t('SKU: {sku}', { sku: item.product.sku })}</span>
                                                 )}
                                             </div>
                                         </td>
@@ -285,38 +286,38 @@ export default function ViewStockTransferPage({ transferId, onCancel, onEdit, pe
 
             {/* Summary + Receipt Status via FormSection */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <FormSection title="Transfer Summary" columns={1}>
+                <FormSection title={t('Transfer Summary')} columns={1}>
                     <div className="space-y-2.5 mt-1">
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Total Items</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Total Items')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{transfer.total_items}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Total Quantity</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Total Quantity')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{toFixed(transfer.total_quantity)} units</span>
                         </div>
                         <div className="flex items-center justify-between py-2">
-                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Total Transfer Value</span>
+                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{t('Total Transfer Value')}</span>
                             <span className="text-lg font-bold text-indigo-600 dark:text-indigo-400">{formatCurrency(transfer.total_value, currencyCode)}</span>
                         </div>
                     </div>
                 </FormSection>
 
-                <FormSection title="Receipt Status" columns={1}>
+                <FormSection title={t('Receipt Status')} columns={1}>
                     {transfer.status === 'COMPLETED' || transfer.status === 'PARTIALLY_RECEIVED' ? (
                         <div className="space-y-2.5 mt-1">
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Received Date</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('Received Date')}</span>
                                 <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{formatDate(transfer.received_date)}</span>
                             </div>
                             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Received By</span>
-                                <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{transfer.receiver?.name || 'N/A'}</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('Received By')}</span>
+                                <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{transfer.receiver?.name || t('N/A')}</span>
                             </div>
                             <div className="flex items-center justify-between py-2">
-                                <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Receipt Status</span>
+                                <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{t('Receipt Status')}</span>
                                 <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${statusMeta.cls}`}>
-                                    {statusMeta.label}
+                                    {t(statusMeta.label)}
                                 </span>
                             </div>
                         </div>
@@ -324,29 +325,29 @@ export default function ViewStockTransferPage({ transferId, onCancel, onEdit, pe
                         <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 mt-1">
                             <div className="flex items-center gap-2 text-blue-700 dark:text-blue-400">
                                 <Truck className="w-5 h-5" />
-                                <span className="text-sm font-medium">Stock In Transit</span>
+                                <span className="text-sm font-medium">{t('Stock In Transit')}</span>
                             </div>
                             <p className="text-xs text-blue-600 dark:text-blue-500 mt-2">
-                                This transfer has been dispatched and is awaiting receipt at the destination branch. Click "Receive Stock" to confirm arrival.
+                                {t('This transfer has been dispatched and is awaiting receipt at the destination branch. Click "Receive Stock" to confirm arrival.')}
                             </p>
                         </div>
                     ) : transfer.status === 'DRAFT' ? (
                         <div className="p-4 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 mt-1">
                             <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400">
                                 <Calendar className="w-5 h-5" />
-                                <span className="text-sm font-medium">Draft Transfer</span>
+                                <span className="text-sm font-medium">{t('Draft Transfer')}</span>
                             </div>
                             <p className="text-xs text-amber-600 dark:text-amber-500 mt-2">
-                                This transfer has not been dispatched yet. No stock has been moved. Edit and dispatch to move stock to transit.
+                                {t('This transfer has not been dispatched yet. No stock has been moved. Edit and dispatch to move stock to transit.')}
                             </p>
                         </div>
                     ) : (
                         <div className="p-4 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 mt-1">
                             <div className="flex items-center gap-2 text-red-700 dark:text-red-400">
-                                <span className="text-sm font-medium">Transfer Cancelled</span>
+                                <span className="text-sm font-medium">{t('Transfer Cancelled')}</span>
                             </div>
                             <p className="text-xs text-red-600 dark:text-red-500 mt-2">
-                                This transfer was cancelled. No stock movement is active.
+                                {t('This transfer was cancelled. No stock movement is active.')}
                             </p>
                         </div>
                     )}
@@ -356,7 +357,7 @@ export default function ViewStockTransferPage({ transferId, onCancel, onEdit, pe
             {/* Notes */}
             {transfer.notes && (
                 <div className="bg-amber-50 dark:bg-amber-900/20 border-l-4 border-amber-400 p-4 rounded-r-lg">
-                    <h4 className="text-xs font-semibold text-amber-700 dark:text-amber-500 mb-1">Notes</h4>
+                    <h4 className="text-xs font-semibold text-amber-700 dark:text-amber-500 mb-1">{t('Notes')}</h4>
                     <p className="text-sm text-amber-700 dark:text-amber-400">{transfer.notes}</p>
                 </div>
             )}
@@ -365,29 +366,29 @@ export default function ViewStockTransferPage({ transferId, onCancel, onEdit, pe
             <Modal
                 isOpen={receiveModalOpen}
                 onClose={() => setReceiveModalOpen(false)}
-                title={`Receive Stock — ${transfer.transfer_number}`}
+                title={t('Receive Stock — {no}', { no: transfer.transfer_number })}
                 size="lg"
                 footer={
                     <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-                        <Button variant="danger_outline" onClick={() => setReceiveModalOpen(false)}>Cancel</Button>
+                        <Button variant="danger_outline" onClick={() => setReceiveModalOpen(false)}>{t('Cancel')}</Button>
                         <Button variant="primary" onClick={handleReceive} disabled={receiving}>
-                            {receiving ? 'Receiving...' : 'Confirm Receipt'}
+                            {receiving ? t('Receiving...') : t('Confirm Receipt')}
                         </Button>
                     </div>
                 }
             >
                 <div className="space-y-4">
                     <div className="text-sm text-slate-600 dark:text-slate-300 mb-3">
-                        Verify the received quantities for each item. You may adjust quantities if there was transit damage or shortfall.
+                        {t('Verify the received quantities for each item. You may adjust quantities if there was transit damage or shortfall.')}
                     </div>
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm">
                             <thead className="bg-slate-50 dark:bg-slate-800/50">
                                 <tr>
-                                    <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">Product</th>
-                                    <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">Batch</th>
-                                    <th className="px-3 py-2 text-right font-medium text-slate-500 dark:text-slate-400">Transferred</th>
-                                    <th className="px-3 py-2 text-right font-medium text-slate-500 dark:text-slate-400">Received</th>
+                                    <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">{t('Product')}</th>
+                                    <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">{t('Batch')}</th>
+                                    <th className="px-3 py-2 text-right font-medium text-slate-500 dark:text-slate-400">{t('Transferred')}</th>
+                                    <th className="px-3 py-2 text-right font-medium text-slate-500 dark:text-slate-400">{t('Received')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -397,7 +398,7 @@ export default function ViewStockTransferPage({ transferId, onCancel, onEdit, pe
                                             <div className="flex flex-col">
                                                 <span className="font-medium text-slate-700 dark:text-slate-200">{item.product?.name || 'N/A'}</span>
                                                 {item.product?.sku && (
-                                                    <span className="text-xs text-slate-400">SKU: {item.product.sku}</span>
+                                                    <span className="text-xs text-slate-400">{t('SKU: {sku}', { sku: item.product.sku })}</span>
                                                 )}
                                             </div>
                                         </td>

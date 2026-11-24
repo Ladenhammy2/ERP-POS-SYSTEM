@@ -123,7 +123,7 @@ class ProductImportService
             $summary['errors'][] = [
                 'row' => 0,
                 'sku' => '',
-                'message' => 'Import exceeds the ' . self::MAX_IMPORT_ROWS . ' row limit — split the file and retry.',
+                'message' => __('Import exceeds the ') . self::MAX_IMPORT_ROWS . ' row limit — split the file and retry.',
             ];
             return $summary;
         }

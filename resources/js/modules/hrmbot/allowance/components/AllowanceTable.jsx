@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import DataTable from '../../../../components/shared/DataTable';
 import DeleteConfirmation from '../../../../components/shared/DeleteConfirmation';
 import Button from '../../../../components/shared/Button';
-import { useCurrencyFormatter } from '../../../../components/shared';
+import { useCurrencyFormatter, useT } from '../../../../components/shared';
 import { Pencil, Trash2, Plus, Users } from 'lucide-react';
 
 export default function AllowanceTable({ table, onEdit, onDelete, onAdd, onAssign, permissions = [] }) {
     const [deleting, setDeleting] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
+    const t = useT();
     const { toFixed } = useCurrencyFormatter();
 
     const requestDelete = (item) => setItemToDelete(item);
@@ -24,21 +25,21 @@ export default function AllowanceTable({ table, onEdit, onDelete, onAdd, onAssig
 
     const rowActions = (row) => [
         {
-            label: 'Assign to employees',
+            label: t('Assign to employees'),
             icon: Users,
             variant: 'teal',
             show: permissions.includes('allowance.assign'),
             onClick: () => onAssign?.(row),
         },
         {
-            label: 'Edit',
+            label: t('Edit'),
             icon: Pencil,
             variant: 'indigo',
             show: permissions.includes('allowance.edit'),
             onClick: () => onEdit?.(row),
         },
         {
-            label: 'Delete',
+            label: t('Delete'),
             icon: Trash2,
             variant: 'danger',
             show: permissions.includes('allowance.delete'),
@@ -48,11 +49,11 @@ export default function AllowanceTable({ table, onEdit, onDelete, onAdd, onAssig
     ];
 
     const columns = [
-        { key: 'name', label: 'Name', sortable: true },
-        { key: 'code', label: 'Code', sortable: true },
+        { key: 'name', label: t('Name'), sortable: true },
+        { key: 'code', label: t('Code'), sortable: true },
         {
             key: 'type',
-            label: 'Type',
+            label: t('Type'),
             sortable: true,
             render: (row) => (
                 <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
@@ -60,13 +61,13 @@ export default function AllowanceTable({ table, onEdit, onDelete, onAdd, onAssig
                         ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
                         : 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300'
                 }`}>
-                    {row.type === 'fixed' ? 'Fixed' : 'Percentage'}
+                    {row.type === 'fixed' ? t('Fixed') : t('Percentage')}
                 </span>
             ),
         },
         {
             key: 'amount',
-            label: 'Value',
+            label: t('Value'),
             sortable: true,
             render: (row) => (
                 <span className="text-sm font-medium text-gray-700 dark:text-slate-300">
@@ -78,12 +79,12 @@ export default function AllowanceTable({ table, onEdit, onDelete, onAdd, onAssig
         },
         {
             key: 'currency_code',
-            label: 'Currency',
+            label: t('Currency'),
             sortable: true,
         },
         {
             key: 'employee_allowances_count',
-            label: 'Employees',
+            label: t('Employees'),
             sortable: true,
             render: (row) => (
                 <span className="text-sm text-gray-600 dark:text-slate-400">
@@ -93,7 +94,7 @@ export default function AllowanceTable({ table, onEdit, onDelete, onAdd, onAssig
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => (
                 <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
@@ -101,13 +102,13 @@ export default function AllowanceTable({ table, onEdit, onDelete, onAdd, onAssig
                         ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
                         : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
                 }`}>
-                    {row.status}
+                    {t(row.status)}
                 </span>
             ),
         },
         {
             key: 'actions',
-            label: 'Actions',
+            label: t('Actions'),
             sortable: false,
             render: (row) => <DataTable.ActionMenu actions={rowActions} row={row} />,
         },
@@ -116,19 +117,19 @@ export default function AllowanceTable({ table, onEdit, onDelete, onAdd, onAssig
     return (
         <>
             <DataTable
-                title="Allowance Types"
+                title={t('Allowance Types')}
                 columns={columns}
                 {...table.tableProps}
                 searchable
                 exportFilename="allowances"
                 filters={[
-                    { key: 'status', label: 'Status', options: [{ label: 'Active', value: 'active' }, { label: 'Inactive', value: 'inactive' }] },
-                    { key: 'type', label: 'Type', options: [{ label: 'Fixed', value: 'fixed' }, { label: 'Percentage', value: 'percentage' }] },
+                    { key: 'status', label: t('Status'), options: [{ label: t('Active'), value: 'active' }, { label: t('Inactive'), value: 'inactive' }] },
+                    { key: 'type', label: t('Type'), options: [{ label: t('Fixed'), value: 'fixed' }, { label: t('Percentage'), value: 'percentage' }] },
                 ]}
                 actions={
                     permissions.includes('allowance.create') && (
                         <Button onClick={onAdd} icon={Plus} variant="primary">
-                            Add Allowance
+                            {t('Add Allowance')}
                         </Button>
                     )
                 }
@@ -136,7 +137,7 @@ export default function AllowanceTable({ table, onEdit, onDelete, onAdd, onAssig
             {!!itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title={`Delete ${itemToDelete.name}?`}
+                    title={t('Delete {name}?', { name: itemToDelete.name })}
                     message="Are you sure you want to delete this allowance? Employee assignments will also be removed."
                     onConfirm={handleConfirmDelete}
                     onCancel={closeConfirm}

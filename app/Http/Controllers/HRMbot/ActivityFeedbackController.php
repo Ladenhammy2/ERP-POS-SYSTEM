@@ -32,7 +32,7 @@ class ActivityFeedbackController extends Controller
     public function store(Request $request, Activity $activity): JsonResponse
     {
         if ($activity->status !== 'Completed') {
-            return response()->json(['message' => 'Feedback can only be submitted for completed activities.'], 422);
+            return response()->json(['message' => __('Feedback can only be submitted for completed activities.')], 422);
         }
 
         $validated = $request->validate([
@@ -47,7 +47,7 @@ class ActivityFeedbackController extends Controller
 
         $existing = $activity->feedback()->where('user_id', $userId)->first();
         if ($existing) {
-            return response()->json(['message' => 'You have already submitted feedback for this activity.'], 422);
+            return response()->json(['message' => __('You have already submitted feedback for this activity.')], 422);
         }
 
         $feedback = DB::transaction(function () use ($activity, $userId, $validated) {
@@ -82,7 +82,7 @@ class ActivityFeedbackController extends Controller
         });
 
         return response()->json([
-            'message' => 'Feedback submitted successfully',
+            'message' => __('Feedback submitted successfully'),
             'data' => $feedback->fresh(['user']),
         ], 201);
     }

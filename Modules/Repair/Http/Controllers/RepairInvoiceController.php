@@ -33,14 +33,14 @@ class RepairInvoiceController extends Controller
     protected function indexExportColumns(): array
     {
         return [
-            ['key' => 'invoice_no', 'label' => 'Invoice'],
-            ['key' => 'job_sheet_no', 'label' => 'Job Sheet'],
-            ['key' => 'customer.name', 'label' => 'Customer'],
-            ['key' => 'sale_date', 'label' => 'Date', 'format' => 'date'],
-            ['key' => 'grand_total', 'label' => 'Total', 'format' => 'money'],
-            ['key' => 'balance_due', 'label' => 'Balance', 'format' => 'money'],
-            ['key' => 'payment_status', 'label' => 'Payment'],
-            ['key' => 'due_date', 'label' => 'Due Date', 'format' => 'date'],
+            ['key' => 'invoice_no', 'label' => __('Invoice')],
+            ['key' => 'job_sheet_no', 'label' => __('Job Sheet')],
+            ['key' => 'customer.name', 'label' => __('Customer')],
+            ['key' => 'sale_date', 'label' => __('Date'), 'format' => 'date'],
+            ['key' => 'grand_total', 'label' => __('Total'), 'format' => 'money'],
+            ['key' => 'balance_due', 'label' => __('Balance'), 'format' => 'money'],
+            ['key' => 'payment_status', 'label' => __('Payment')],
+            ['key' => 'due_date', 'label' => __('Due Date'), 'format' => 'date'],
         ];
     }
 
@@ -175,7 +175,7 @@ class RepairInvoiceController extends Controller
     private function invoiceResponse(Sale $sale, RepJobSheet $jobSheet, bool $replayed): JsonResponse
     {
         return response()->json([
-            'message' => "Invoice {$sale->invoice_no} ".($replayed ? 'already created' : 'created')." for {$jobSheet->job_sheet_no}.",
+            'message' => __('Invoice :invoice :state for :job.', ['invoice' => $sale->invoice_no, 'state' => $replayed ? __('already created') : __('created'), 'job' => $jobSheet->job_sheet_no]),
             'replayed' => $replayed,
             'data' => $sale->load(['items.product:id,name,sku', 'payments', 'customer:id,name,code']),
         ], $replayed ? 200 : 201);
@@ -191,7 +191,7 @@ class RepairInvoiceController extends Controller
 
         if ($existing = Idempotent::existing(SalePayment::class, $request, ['sale_id' => $sale->id])) {
             return response()->json([
-                'message' => 'Payment already recorded.',
+                'message' => __('Payment already recorded.'),
                 'replayed' => true,
                 'data' => $existing,
                 'sale' => $sale->fresh(),
@@ -226,18 +226,18 @@ class RepairInvoiceController extends Controller
                 ->where('company_id', $sale->company_id)
                 ->whereKey($sale->id)->lockForUpdate()->first();
             if (! $locked || $locked->trashed()) {
-                throw new HttpResponseException(response()->json(['message' => 'This invoice has been voided.'], 422));
+                throw new HttpResponseException(response()->json(['message' => __('This invoice has been voided.')], 422));
             }
 
             $grandTotal = (float) $locked->grand_total;
             $balanceDue = max(0, $grandTotal - (float) $locked->amount_paid);
 
             if ($balanceDue <= 0) {
-                throw new HttpResponseException(response()->json(['message' => 'This sale is already fully paid.'], 422));
+                throw new HttpResponseException(response()->json(['message' => __('This sale is already fully paid.')], 422));
             }
             if (! $isCash && $amount > $balanceDue + 0.0001) {
                 throw new HttpResponseException(response()->json([
-                    'message' => "Payment amount ({$amount}) exceeds remaining balance due ({$balanceDue}). Overpayment is only allowed for cash payments.",
+                    'message' => __('Payment amount (:amount) exceeds remaining balance due (:balance). Overpayment is only allowed for cash payments.', ['amount' => $amount, 'balance' => $balanceDue]),
                 ], 422));
             }
 
@@ -295,13 +295,13 @@ class RepairInvoiceController extends Controller
         }), ['sale_id' => $sale->id]);
 
         if (! $payment->wasRecentlyCreated) {
-            return response()->json(['message' => 'Payment already recorded.', 'replayed' => true, 'data' => $payment, 'sale' => $sale->fresh()], 200);
+            return response()->json(['message' => __('Payment already recorded.'), 'replayed' => true, 'data' => $payment, 'sale' => $sale->fresh()], 200);
         }
 
         app(\App\Support\NotificationDispatcher::class)->trigger('sale_payment_received', $payment->fresh());
 
         return response()->json([
-            'message' => 'Payment recorded.',
+            'message' => __('Payment recorded.'),
             'data' => $payment,
             'sale' => $sale->fresh(),
         ], 201);
@@ -328,7 +328,7 @@ class RepairInvoiceController extends Controller
         $jobSheet = $this->assertRepairSale($sale);
 
         if ((int) $sale->created_by === (int) Auth::id() && ! Auth::user()->hasPermission('repair.manage')) {
-            return response()->json(['message' => 'You cannot void an invoice you created — ask a manager.'], 422);
+            return response()->json(['message' => __('You cannot void an invoice you created — ask a manager.')], 422);
         }
 
         $oldValues = null;
@@ -342,7 +342,7 @@ class RepairInvoiceController extends Controller
                 ->where('company_id', $sale->company_id)
                 ->whereKey($sale->id)->lockForUpdate()->first();
             if (! $locked || $locked->trashed()) {
-                throw new HttpResponseException(response()->json(['message' => 'This invoice has already been voided.'], 422));
+                throw new HttpResponseException(response()->json(['message' => __('This invoice has already been voided.')], 422));
             }
 
             // Unscoped: a session-branch narrow must never hide a payment
@@ -356,7 +356,7 @@ class RepairInvoiceController extends Controller
                 ->sum('amount');
             if ((float) $paid > 0.0001) {
                 throw new HttpResponseException(response()->json([
-                    'message' => 'This invoice has collected payments ('.round((float) $paid, 2).'). Reverse each payment from the sale\'s payment history first so the cash refund is recorded, then void.',
+                    'message' => __('This invoice has collected payments (:amount). Reverse each payment from the sale\'s payment history first so the cash refund is recorded, then void.', ['amount' => round((float) $paid, 2)]),
                     'has_payments' => true,
                 ], 422));
             }
@@ -440,7 +440,7 @@ class RepairInvoiceController extends Controller
             ]);
         });
 
-        return response()->json(['message' => "Invoice {$sale->invoice_no} voided — job sheet is billable again."]);
+        return response()->json(['message' => __('Invoice :invoice voided — job sheet is billable again.', ['invoice' => $sale->invoice_no])]);
     }
 
     /**
@@ -469,7 +469,7 @@ class RepairInvoiceController extends Controller
         ]);
 
         if (! app()->bound('notifications.dispatcher')) {
-            return response()->json(['message' => 'Notifications module is not installed.'], 422);
+            return response()->json(['message' => __('Notifications module is not installed.')], 422);
         }
 
         $sale->loadMissing('customer');
@@ -483,7 +483,7 @@ class RepairInvoiceController extends Controller
             ]
         );
 
-        return response()->json(['message' => 'Notification queued.', 'data' => $result]);
+        return response()->json(['message' => __('Notification queued.'), 'data' => $result]);
     }
 
     private function assertRepairSale(Sale $sale): RepJobSheet

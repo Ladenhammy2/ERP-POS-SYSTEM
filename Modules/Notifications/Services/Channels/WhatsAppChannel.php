@@ -29,7 +29,7 @@ class WhatsAppChannel
         $cfg = $settings->whatsapp_config ?? [];
 
         if (empty($cfg['url'])) {
-            throw new RuntimeException('WhatsApp API URL is not configured.');
+            throw new RuntimeException(__('WhatsApp API URL is not configured.'));
         }
 
         $params = array_merge($cfg['extra_params'] ?? [], [
@@ -50,7 +50,7 @@ class WhatsAppChannel
         $response = $request->post($cfg['url'], $params);
 
         if ($response->failed()) {
-            throw new RuntimeException("WhatsApp API HTTP {$response->status()}: ".self::excerpt($response->body()));
+            throw new RuntimeException(__('WhatsApp API HTTP :status: :body', ['status' => $response->status(), 'body' => self::excerpt($response->body())]));
         }
     }
 

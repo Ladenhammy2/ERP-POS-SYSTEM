@@ -61,7 +61,7 @@ class AccountingRepairCommand extends Command
         $companyId = $this->option('company') ? (int) $this->option('company') : null;
 
         if ($dryRun) {
-            $this->warn('Dry run — nothing will be voided.');
+            $this->warn(__('Dry run — nothing will be voided.'));
         }
 
         // 1. Posted journals whose source record is gone (hard- or
@@ -104,11 +104,11 @@ class AccountingRepairCommand extends Command
         );
 
         if ($this->skippedClosed) {
-            $this->warn("{$this->skippedClosed} orphan(s) sit in closed periods — skipped. "
+            $this->warn(__(':n orphan(s) sit in closed periods — skipped. ', ['n' => $this->skippedClosed])
                 . 'Void them with a correcting entry in the open period instead.');
         }
 
-        $this->info("Done — {$this->voided} journal(s) " . ($dryRun ? 'would be voided' : 'voided')
+        $this->info(__('Done — :n journal(s) ' . ($dryRun ? __('would be voided') : __('voided')), ['n' => $this->voided])
             . ", {$orphanReversals->count()} orphan reversal(s) listed.");
 
         return self::SUCCESS;

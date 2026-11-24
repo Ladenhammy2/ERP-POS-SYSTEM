@@ -106,7 +106,7 @@ class PosHoldController extends Controller
             ->exists();
         if ($hasBranches && $branchId === null && \App\Support\BranchScope::accessibleIds() !== null) {
             return response()->json([
-                'message' => 'Select a branch before parking the sale.',
+                'message' => __('Select a branch before parking the sale.'),
                 'branch_required' => true,
             ], 422);
         }
@@ -140,7 +140,7 @@ class PosHoldController extends Controller
     private function storeResponse(PosHold $hold, bool $replayed): JsonResponse
     {
         return response()->json([
-            'message' => 'Sale held successfully',
+            'message' => __('Sale held successfully'),
             'replayed' => $replayed,
             'data' => $hold->load(['customer:id,name,code,phone', 'creator:id,name']),
         ], 201);
@@ -167,7 +167,7 @@ class PosHoldController extends Controller
         if ((int) $posHold->created_by !== (int) Auth::id()
             && ! Auth::user()->hasPermission('sales.manage')) {
             return response()->json([
-                'message' => 'Only the cashier who created this hold (or a manager) can delete it.',
+                'message' => __('Only the cashier who created this hold (or a manager) can delete it.'),
             ], 403);
         }
 
@@ -176,7 +176,7 @@ class PosHoldController extends Controller
             $posHold->delete();
         });
 
-        return response()->json(['message' => 'Held sale deleted']);
+        return response()->json(['message' => __('Held sale deleted')]);
     }
 
     private function logAudit(string $action, PosHold $hold): void

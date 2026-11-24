@@ -113,6 +113,6 @@ class TemplateController extends Controller
             \Illuminate\Support\Arr::only($template->getAttributes(), $keys)
         );
 
-        return response()->json(['data' => $template, 'message' => 'Template saved.']);
+        return response()->json(['data' => $template, 'message' => __('Template saved.')]);
     }
 }

@@ -10,6 +10,7 @@ import {
     Download,
     FileText,
 } from 'lucide-react';
+import { useT } from '../../../../components/shared';
 // Set up pdf.js worker
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
@@ -21,6 +22,7 @@ export default function DocumentViewer({ version, streamUrl, className = '' }) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const containerRef = useRef(null);
+    const t = useT();
 
     const isPdf = version?.mime_type === 'application/pdf';
     const isImage = version?.is_image || ['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(version?.mime_type);
@@ -41,7 +43,7 @@ export default function DocumentViewer({ version, streamUrl, className = '' }) {
 
     const onDocumentLoadError = useCallback((err) => {
         console.error('PDF load error:', err);
-        setError('Failed to load PDF');
+        setError(t('Failed to load PDF'));
         setLoading(false);
     }, []);
 
@@ -64,7 +66,7 @@ export default function DocumentViewer({ version, streamUrl, className = '' }) {
     if (!version) {
         return (
             <div className={`flex items-center justify-center bg-gray-50 dark:bg-slate-800 rounded-lg ${className}`} style={{ minHeight: '400px' }}>
-                <p className="text-gray-400 dark:text-slate-500 text-sm">No document to display</p>
+                <p className="text-gray-400 dark:text-slate-500 text-sm">{t('No document to display')}</p>
             </div>
         );
     }
@@ -90,20 +92,20 @@ export default function DocumentViewer({ version, streamUrl, className = '' }) {
                     <span className="text-xs text-gray-400 dark:text-slate-500 ml-2 truncate max-w-[200px]">{version.original_filename}</span>
                 </div>
                 <div className="flex items-center gap-1">
-                    <button onClick={zoomOut} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-slate-700" title="Zoom out">
+                    <button onClick={zoomOut} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-slate-700" title={t('Zoom out')}>
                         <ZoomOut className="w-4 h-4 text-gray-600 dark:text-slate-300" />
                     </button>
                     <span className="text-xs text-gray-600 dark:text-slate-300 px-1">{Math.round(scale * 100)}%</span>
-                    <button onClick={zoomIn} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-slate-700" title="Zoom in">
+                    <button onClick={zoomIn} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-slate-700" title={t('Zoom in')}>
                         <ZoomIn className="w-4 h-4 text-gray-600 dark:text-slate-300" />
                     </button>
-                    <button onClick={rotate} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-slate-700" title="Rotate">
+                    <button onClick={rotate} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-slate-700" title={t('Rotate')}>
                         <RotateCw className="w-4 h-4 text-gray-600 dark:text-slate-300" />
                     </button>
-                    <button onClick={fullscreen} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-slate-700" title="Fullscreen">
+                    <button onClick={fullscreen} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-slate-700" title={t('Fullscreen')}>
                         <Maximize className="w-4 h-4 text-gray-600 dark:text-slate-300" />
                     </button>
-                    <a href={streamUrl} download={version.original_filename} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-slate-700" title="Download">
+                    <a href={streamUrl} download={version.original_filename} className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-slate-700" title={t('Download')}>
                         <Download className="w-4 h-4 text-gray-600 dark:text-slate-300" />
                     </a>
                 </div>
@@ -114,7 +116,7 @@ export default function DocumentViewer({ version, streamUrl, className = '' }) {
                 {loading && (
                     <div className="flex flex-col items-center justify-center py-20">
                         <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mb-2" />
-                        <p className="text-sm text-gray-400 dark:text-slate-500">Loading document...</p>
+                        <p className="text-sm text-gray-400 dark:text-slate-500">{t('Loading document...')}</p>
                     </div>
                 )}
                 {error && (
@@ -148,16 +150,16 @@ export default function DocumentViewer({ version, streamUrl, className = '' }) {
                         style={{ transform: `scale(${scale}) rotate(${rotation}deg)`, transformOrigin: 'center', transition: 'transform 0.2s' }}
                         className="max-w-full shadow-lg"
                         onLoad={() => setLoading(false)}
-                        onError={() => { setError('Failed to load image'); setLoading(false); }}
+                        onError={() => { setError(t('Failed to load image')); setLoading(false); }}
                     />
                 )}
                 {!isPdf && !isImage && (
                     <div className="flex flex-col items-center justify-center py-20">
                         <FileText className="w-12 h-12 text-gray-300 dark:text-slate-600 mb-3" />
-                        <p className="text-sm text-gray-500 dark:text-slate-400 mb-3">Preview not available for this file type.</p>
+                        <p className="text-sm text-gray-500 dark:text-slate-400 mb-3">{t('Preview not available for this file type.')}</p>
                         <a href={streamUrl} download={version.original_filename} className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700">
                             <Download className="w-4 h-4" />
-                            Download to view
+                            {t('Download to view')}
                         </a>
                     </div>
                 )}

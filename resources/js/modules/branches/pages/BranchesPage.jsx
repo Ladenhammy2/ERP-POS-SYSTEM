@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { useToast, Button, DataTable, useServerTable } from '../../../components/shared';
+import { useToast, Button, DataTable, useServerTable, useT } from '../../../components/shared';
 import { Plus, Pencil, Trash2, GitBranch, AlertTriangle } from 'lucide-react';
 
 export default function BranchesPage({ onAdd, onEdit, user, permissions = [] }) {
@@ -8,6 +8,7 @@ export default function BranchesPage({ onAdd, onEdit, user, permissions = [] }) 
     const [confirmName, setConfirmName] = useState('');
     const [deleting, setDeleting] = useState(false);
     const toast = useToast();
+    const t = useT();
     const table = useServerTable('api/branches', { defaultSort: 'name', defaultDir: 'asc' });
 
     // Nav lets view/create/edit holders in — gate each control on the verb
@@ -26,43 +27,43 @@ export default function BranchesPage({ onAdd, onEdit, user, permissions = [] }) 
         setDeleting(true);
         try {
             await axios.delete(`api/branches/${itemToDelete.id}`);
-            toast.success('Branch deleted successfully');
+            toast.success(t('Branch deleted successfully'));
             setItemToDelete(null);
             await table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete branch');
+            toast.error(err.response?.data?.message || t('Failed to delete branch'));
         } finally {
             setDeleting(false);
         }
     };
 
     const columns = [
-        { key: 'name', label: 'Name', render: (row) => (
+        { key: 'name', label: t('Name'), render: (row) => (
             <div className="flex items-center gap-2">
                 <span className="font-medium">{row.name}</span>
                 {row.is_head_office && (
                     <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300">
-                        Head Office
+                        {t('Head Office')}
                     </span>
                 )}
             </div>
         )},
-        { key: 'code', label: 'Code', render: (row) => row.code || '—' },
-        { key: 'email', label: 'Email', render: (row) => row.email || '—' },
-        { key: 'phone', label: 'Phone', render: (row) => row.phone || '—' },
-        { key: 'city', label: 'City', render: (row) => row.city || '—' },
-        { key: 'is_active', label: 'Status', render: (row) => (
+        { key: 'code', label: t('Code'), render: (row) => row.code || '—' },
+        { key: 'email', label: t('Email'), render: (row) => row.email || '—' },
+        { key: 'phone', label: t('Phone'), render: (row) => row.phone || '—' },
+        { key: 'city', label: t('City'), render: (row) => row.city || '—' },
+        { key: 'is_active', label: t('Status'), render: (row) => (
             <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${row.is_active ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>
-                {row.is_active ? 'Active' : 'Inactive'}
+                {row.is_active ? t('Active') : t('Inactive')}
             </span>
         )},
     ];
 
     const actions = [
-        { icon: Pencil, label: 'Edit', onClick: (row) => onEdit?.(row), show: canEdit },
+        { icon: Pencil, label: t('Edit'), onClick: (row) => onEdit?.(row), show: canEdit },
         {
             icon: Trash2,
-            label: (row) => (row.is_current ? 'Current branch' : 'Delete'),
+            label: (row) => (row.is_current ? t('Current branch') : t('Delete')),
             onClick: (row) => openDelete(row),
             danger: true,
             // Deleting your own session scope leaves the picker pointing at
@@ -90,7 +91,7 @@ export default function BranchesPage({ onAdd, onEdit, user, permissions = [] }) 
         ['transfers', 'stock transfers'],
         ['grants', 'user branch grants'],
     ].filter(([key]) => refs[key] > 0);
-    const fmt = (list) => list.map(([key, label]) => `${refs[key]} ${label}`).join(', ');
+    const fmt = (list) => list.map(([key, label]) => `${refs[key]} ${t(label)}`).join(', ');
 
     return (
         <div className="space-y-6">
@@ -98,14 +99,14 @@ export default function BranchesPage({ onAdd, onEdit, user, permissions = [] }) 
                 <div>
                     <h2 className="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
                         <GitBranch className="w-5 h-5" />
-                        Branches
+                        {t('Branches')}
                     </h2>
-                    <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Manage branches for your company.</p>
+                    <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">{t('Manage branches for your company.')}</p>
                 </div>
                 {canCreate && (
                     <Button onClick={() => onAdd?.()} variant="primary">
                         <Plus className="w-4 h-4 mr-1" />
-                        Add Branch
+                        {t('Add Branch')}
                     </Button>
                 )}
             </div>
@@ -121,10 +122,10 @@ export default function BranchesPage({ onAdd, onEdit, user, permissions = [] }) 
                 filters={[
                     {
                         key: 'is_active',
-                        label: 'Status',
+                        label: t('Status'),
                         options: [
-                            { value: '1', label: 'Active' },
-                            { value: '0', label: 'Inactive' },
+                            { value: '1', label: t('Active') },
+                            { value: '0', label: t('Inactive') },
                         ],
                     },
                 ]}
@@ -138,20 +139,18 @@ export default function BranchesPage({ onAdd, onEdit, user, permissions = [] }) 
                                 <AlertTriangle className="w-6 h-6" />
                             </div>
                             <div className="flex-1">
-                                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Delete Branch</h3>
+                                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{t('Delete Branch')}</h3>
                                 <p className="text-sm text-gray-500 dark:text-slate-400 mt-2">
-                                    Deleting <span className="font-semibold">"{itemToDelete.name}"</span> keeps its
-                                    records but <span className="font-semibold">relocates them to company level</span> —
-                                    branch-restricted users lose sight of them.
+                                    {t('Deleting "{name}" keeps its records but relocates them to company level — branch-restricted users lose sight of them.', { name: itemToDelete.name })}
                                 </p>
                                 {relocated.length > 0 && (
                                     <p className="text-xs text-amber-600 dark:text-amber-400 mt-2">
-                                        Moved to company level: {fmt(relocated)}.
+                                        {t('Moved to company level: {list}.', { list: fmt(relocated) })}
                                     </p>
                                 )}
                                 {destroyed.length > 0 && (
                                     <p className="text-xs text-red-600 dark:text-red-400 mt-2">
-                                        Permanently deleted: {fmt(destroyed)}.
+                                        {t('Permanently deleted: {list}.', { list: fmt(destroyed) })}
                                     </p>
                                 )}
                             </div>
@@ -159,7 +158,7 @@ export default function BranchesPage({ onAdd, onEdit, user, permissions = [] }) 
 
                         <div className="mt-4">
                             <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
-                                Type <span className="font-mono font-semibold">{itemToDelete.name}</span> to confirm
+                                {t('Type {name} to confirm', { name: itemToDelete.name })}
                             </label>
                             <input
                                 type="text"
@@ -178,7 +177,7 @@ export default function BranchesPage({ onAdd, onEdit, user, permissions = [] }) 
                                 disabled={deleting}
                                 className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50 transition"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 type="button"
@@ -186,7 +185,7 @@ export default function BranchesPage({ onAdd, onEdit, user, permissions = [] }) 
                                 disabled={deleting || confirmName !== itemToDelete.name}
                                 className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 transition"
                             >
-                                {deleting ? 'Deleting...' : 'Delete Branch'}
+                                {deleting ? t('Deleting...') : t('Delete Branch')}
                             </button>
                         </div>
                     </div>

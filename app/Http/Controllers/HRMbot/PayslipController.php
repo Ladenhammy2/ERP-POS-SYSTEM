@@ -90,15 +90,15 @@ class PayslipController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'payslip_number', 'label' => 'Payslip #', 'accessor' => fn($row) => $row->payslip_number],
-            ['name' => 'employee', 'label' => 'Employee', 'accessor' => fn($row) => $row->employee ? trim($row->employee->first_name . ' ' . $row->employee->last_name) : null],
-            ['name' => 'payroll_period', 'label' => 'Period', 'accessor' => fn($row) => $row->payrollPeriod?->name],
-            ['name' => 'gross_pay', 'label' => 'Gross', 'accessor' => fn($row) => trim($row->gross_pay . ' ' . $row->currency_code)],
-            ['name' => 'allowances', 'label' => 'Allowances', 'accessor' => fn($row) => trim($row->total_allowances . ' ' . $row->currency_code)],
-            ['name' => 'deductions', 'label' => 'Deductions', 'accessor' => fn($row) => trim($row->total_deductions . ' ' . $row->currency_code)],
-            ['name' => 'net_pay', 'label' => 'Net Pay', 'accessor' => fn($row) => trim($row->net_pay . ' ' . $row->currency_code)],
-            ['name' => 'status', 'label' => 'Status', 'accessor' => fn($row) => $row->status],
-            ['name' => 'pay_date', 'label' => 'Pay Date', 'accessor' => fn($row) => $row->pay_date],
+            ['name' => 'payslip_number', 'label' => __('Payslip #'), 'accessor' => fn($row) => $row->payslip_number],
+            ['name' => 'employee', 'label' => __('Employee'), 'accessor' => fn($row) => $row->employee ? trim($row->employee->first_name . ' ' . $row->employee->last_name) : null],
+            ['name' => 'payroll_period', 'label' => __('Period'), 'accessor' => fn($row) => $row->payrollPeriod?->name],
+            ['name' => 'gross_pay', 'label' => __('Gross'), 'accessor' => fn($row) => trim($row->gross_pay . ' ' . $row->currency_code)],
+            ['name' => 'allowances', 'label' => __('Allowances'), 'accessor' => fn($row) => trim($row->total_allowances . ' ' . $row->currency_code)],
+            ['name' => 'deductions', 'label' => __('Deductions'), 'accessor' => fn($row) => trim($row->total_deductions . ' ' . $row->currency_code)],
+            ['name' => 'net_pay', 'label' => __('Net Pay'), 'accessor' => fn($row) => trim($row->net_pay . ' ' . $row->currency_code)],
+            ['name' => 'status', 'label' => __('Status'), 'accessor' => fn($row) => $row->status],
+            ['name' => 'pay_date', 'label' => __('Pay Date'), 'accessor' => fn($row) => $row->pay_date],
         ];
     }
 
@@ -117,14 +117,14 @@ class PayslipController extends Controller
 
         if ($existing) {
             return response()->json([
-                'message' => 'A payslip already exists for this employee in the selected payroll period.',
+                'message' => __('A payslip already exists for this employee in the selected payroll period.'),
             ], 409);
         }
 
         // Inactive periods take no new payslips — same gate as generate().
         if (PayrollPeriod::findOrFail($validated['payroll_period_id'])->status !== 'active') {
             return response()->json([
-                'message' => 'Cannot create a payslip in an inactive payroll period.',
+                'message' => __('Cannot create a payslip in an inactive payroll period.'),
             ], 422);
         }
 
@@ -175,7 +175,7 @@ class PayslipController extends Controller
             $this->logAudit('created', $payslip, null, $payslip->fresh()->getAttributes());
 
             return response()->json([
-                'message' => 'Payslip created successfully',
+                'message' => __('Payslip created successfully'),
                 'data' => $payslip->load(['employee.department', 'payrollPeriod', 'items']),
             ], 201);
         });
@@ -206,7 +206,7 @@ class PayslipController extends Controller
     {
         if (in_array($payslip->status, ['paid', 'cancelled'])) {
             return response()->json([
-                'message' => 'Cannot edit a paid or cancelled payslip',
+                'message' => __('Cannot edit a paid or cancelled payslip'),
             ], 403);
         }
 
@@ -245,7 +245,7 @@ class PayslipController extends Controller
 
         if ($existing) {
             return response()->json([
-                'message' => 'A payslip already exists for this employee in the selected payroll period.',
+                'message' => __('A payslip already exists for this employee in the selected payroll period.'),
             ], 409);
         }
 
@@ -254,7 +254,7 @@ class PayslipController extends Controller
         if ((int) $validated['payroll_period_id'] !== (int) $payslip->payroll_period_id
             && PayrollPeriod::findOrFail($validated['payroll_period_id'])->status !== 'active') {
             return response()->json([
-                'message' => 'Cannot move a payslip into an inactive payroll period.',
+                'message' => __('Cannot move a payslip into an inactive payroll period.'),
             ], 422);
         }
 
@@ -315,7 +315,7 @@ class PayslipController extends Controller
         });
 
         return response()->json([
-            'message' => 'Payslip updated successfully',
+            'message' => __('Payslip updated successfully'),
             'data' => $payslip->fresh(['employee.department', 'payrollPeriod', 'items']),
         ]);
     }
@@ -323,7 +323,7 @@ class PayslipController extends Controller
     public function destroy(Payslip $payslip): JsonResponse
     {
         if ($payslip->status === 'paid') {
-            return response()->json(['message' => 'Cannot delete a paid payslip'], 403);
+            return response()->json(['message' => __('Cannot delete a paid payslip')], 403);
         }
 
         $oldValues = $payslip->getAttributes();
@@ -337,13 +337,13 @@ class PayslipController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $payslipNumber);
         });
 
-        return response()->json(['message' => 'Payslip deleted successfully']);
+        return response()->json(['message' => __('Payslip deleted successfully')]);
     }
 
     public function approve(Payslip $payslip): JsonResponse
     {
         if ($payslip->status !== 'draft') {
-            return response()->json(['message' => 'Only draft payslips can be approved'], 403);
+            return response()->json(['message' => __('Only draft payslips can be approved')], 403);
         }
 
         // F5 segregation of duties — the approver must not be the user who
@@ -353,7 +353,7 @@ class PayslipController extends Controller
         if ($payslip->created_by !== null
             && (int) $payslip->created_by === (int) Auth::id()
             && ! Auth::user()->hasPermission('payslip.manage')) {
-            return response()->json(['message' => 'You cannot approve a payslip you generated.'], 422);
+            return response()->json(['message' => __('You cannot approve a payslip you generated.')], 422);
         }
 
         $oldValues = $payslip->getAttributes();
@@ -370,7 +370,7 @@ class PayslipController extends Controller
         });
 
         return response()->json([
-            'message' => 'Payslip approved successfully',
+            'message' => __('Payslip approved successfully'),
             'data' => $payslip->fresh(['employee.department', 'payrollPeriod', 'items']),
         ]);
     }
@@ -378,7 +378,7 @@ class PayslipController extends Controller
     public function markPaid(Request $request, Payslip $payslip): JsonResponse
     {
         if ($payslip->status !== 'approved') {
-            return response()->json(['message' => 'Only approved payslips can be marked as paid'], 403);
+            return response()->json(['message' => __('Only approved payslips can be marked as paid')], 403);
         }
 
         $validated = $request->validate([
@@ -400,7 +400,7 @@ class PayslipController extends Controller
         });
 
         return response()->json([
-            'message' => 'Payslip marked as paid',
+            'message' => __('Payslip marked as paid'),
             'data' => $payslip->fresh(['employee.department', 'payrollPeriod', 'items']),
         ]);
     }
@@ -408,7 +408,7 @@ class PayslipController extends Controller
     public function cancel(Payslip $payslip): JsonResponse
     {
         if ($payslip->status === 'cancelled') {
-            return response()->json(['message' => 'Payslip is already cancelled'], 403);
+            return response()->json(['message' => __('Payslip is already cancelled')], 403);
         }
 
         // Approved/paid cancellations reverse posted journals, so the same
@@ -419,7 +419,7 @@ class PayslipController extends Controller
             && $payslip->created_by !== null
             && (int) $payslip->created_by === (int) Auth::id()
             && ! Auth::user()->hasPermission('payslip.manage')) {
-            return response()->json(['message' => 'You cannot cancel a payslip you generated.'], 422);
+            return response()->json(['message' => __('You cannot cancel a payslip you generated.')], 422);
         }
 
         $oldValues = $payslip->getAttributes();
@@ -441,7 +441,7 @@ class PayslipController extends Controller
         });
 
         return response()->json([
-            'message' => 'Payslip cancelled successfully',
+            'message' => __('Payslip cancelled successfully'),
             'data' => $payslip->fresh(['employee.department', 'payrollPeriod', 'items']),
         ]);
     }
@@ -458,7 +458,7 @@ class PayslipController extends Controller
 
         if ($period->status !== 'active') {
             return response()->json([
-                'message' => 'Cannot generate payslips into an inactive payroll period.',
+                'message' => __('Cannot generate payslips into an inactive payroll period.'),
             ], 422);
         }
 
@@ -514,7 +514,7 @@ class PayslipController extends Controller
         });
 
         return response()->json([
-            'message' => "Generated {$created} payslip(s), skipped {$skipped} existing.",
+            'message' => __('Generated :p1 payslip(s), skipped :p2 existing.', ['p1' => $created, 'p2' => $skipped]),
             'data' => ['created' => $created, 'skipped' => $skipped, 'dropped_items' => $droppedItems],
         ]);
     }
@@ -535,7 +535,7 @@ class PayslipController extends Controller
             $targetPeriod = PayrollPeriod::findOrFail($validated['payroll_period_id']);
             if ($targetPeriod->status !== 'active') {
                 return response()->json([
-                    'message' => 'Cannot regenerate payslips in an inactive payroll period.',
+                    'message' => __('Cannot regenerate payslips in an inactive payroll period.'),
                 ], 422);
             }
         }
@@ -571,7 +571,7 @@ class PayslipController extends Controller
         });
 
         return response()->json([
-            'message' => "Regenerated {$synced} draft payslip(s) from current allowances and deductions.",
+            'message' => __('Regenerated :p1 draft payslip(s) from current allowances and deductions.', ['p1' => $synced]),
             'data' => ['synced' => $synced, 'dropped_items' => $droppedItems],
         ]);
     }

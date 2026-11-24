@@ -51,11 +51,11 @@ class DocumentTypeController extends Controller
         ], 'category');
 
         if ($response = $this->exportTable($request, clone $query, 'document_types', [
-            ['key' => 'name', 'label' => 'Name', 'accessor' => fn ($row) => $row->name],
-            ['key' => 'category', 'label' => 'Category', 'accessor' => fn ($row) => $row->category],
-            ['key' => 'is_required', 'label' => 'Required', 'accessor' => fn ($row) => $row->is_required ? 'Yes' : 'No'],
-            ['key' => 'requires_expiry', 'label' => 'Expiry', 'accessor' => fn ($row) => $row->requires_expiry ? 'Yes' : 'No'],
-            ['key' => 'is_active', 'label' => 'Status', 'accessor' => fn ($row) => $row->is_active ? 'Active' : 'Inactive'],
+            ['key' => 'name', 'label' => __('Name'), 'accessor' => fn ($row) => $row->name],
+            ['key' => 'category', 'label' => __('Category'), 'accessor' => fn ($row) => $row->category],
+            ['key' => 'is_required', 'label' => __('Required'), 'accessor' => fn ($row) => $row->is_required ? 'Yes' : 'No'],
+            ['key' => 'requires_expiry', 'label' => __('Expiry'), 'accessor' => fn ($row) => $row->requires_expiry ? 'Yes' : 'No'],
+            ['key' => 'is_active', 'label' => __('Status'), 'accessor' => fn ($row) => $row->is_active ? 'Active' : 'Inactive'],
         ])) {
             return $response;
         }
@@ -80,7 +80,7 @@ class DocumentTypeController extends Controller
         });
 
         return response()->json([
-            'message' => 'Document type created successfully',
+            'message' => __('Document type created successfully'),
             'data' => $type,
         ], 201);
     }
@@ -133,7 +133,7 @@ class DocumentTypeController extends Controller
         });
 
         return response()->json([
-            'message' => 'Document type updated successfully',
+            'message' => __('Document type updated successfully'),
             'data' => $documentType->fresh(),
         ]);
     }
@@ -159,7 +159,7 @@ class DocumentTypeController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $typeName);
         });
 
-        return response()->json(['message' => 'Document type deleted successfully']);
+        return response()->json(['message' => __('Document type deleted successfully')]);
     }
 
     private function logAudit(string $action, ?DocumentType $documentType, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null): void

@@ -19,24 +19,24 @@ class BatchExpiryReportController extends Controller
     protected function detailExportColumns(): array
     {
         return [
-            ['key' => 'batch_number', 'label' => 'Batch No'],
-            ['key' => 'product.name', 'label' => 'Product'],
+            ['key' => 'batch_number', 'label' => __('Batch No')],
+            ['key' => 'product.name', 'label' => __('Product')],
             ['key' => 'product.sku', 'label' => 'SKU'],
-            ['key' => 'branch.name', 'label' => 'Branch'],
-            ['key' => 'mfg_date', 'label' => 'Mfg Date', 'format' => 'date'],
-            ['key' => 'expiry_date', 'label' => 'Expiry Date', 'format' => 'date'],
-            ['label' => 'Days Left', 'value' => fn ($row) => $row->expiry_date ? \App\Support\BatchExpiryPolicy::today()->diffInDays($row->expiry_date, false) : null],
-            ['label' => 'Expiry Status', 'value' => function ($row) {
+            ['key' => 'branch.name', 'label' => __('Branch')],
+            ['key' => 'mfg_date', 'label' => __('Mfg Date'), 'format' => 'date'],
+            ['key' => 'expiry_date', 'label' => __('Expiry Date'), 'format' => 'date'],
+            ['label' => __('Days Left'), 'value' => fn ($row) => $row->expiry_date ? \App\Support\BatchExpiryPolicy::today()->diffInDays($row->expiry_date, false) : null],
+            ['label' => __('Expiry Status'), 'value' => function ($row) {
                 if (! $row->expiry_date) return 'No Expiry';
                 $diff = \App\Support\BatchExpiryPolicy::today()->diffInDays($row->expiry_date, false);
                 return $diff < 0 ? 'Expired' : ($diff <= 30 ? 'Expiring Soon' : ($diff <= 90 ? 'Expiring Mid' : 'Safe'));
             }],
-            ['key' => 'initial_quantity', 'label' => 'Initial Qty'],
-            ['key' => 'current_quantity', 'label' => 'Current Qty'],
-            ['label' => 'Consumed %', 'value' => fn ($row) => (float) $row->initial_quantity > 0 ? round((((float) $row->initial_quantity - (float) $row->current_quantity) / (float) $row->initial_quantity) * 100, 2) : 0],
-            ['key' => 'unit_cost', 'label' => 'Unit Cost', 'format' => 'money'],
-            ['label' => 'Stock Value', 'value' => fn ($row) => (float) $row->current_quantity * (float) $row->unit_cost, 'format' => 'money'],
-            ['key' => 'status', 'label' => 'Status'],
+            ['key' => 'initial_quantity', 'label' => __('Initial Qty')],
+            ['key' => 'current_quantity', 'label' => __('Current Qty')],
+            ['label' => __('Consumed %'), 'value' => fn ($row) => (float) $row->initial_quantity > 0 ? round((((float) $row->initial_quantity - (float) $row->current_quantity) / (float) $row->initial_quantity) * 100, 2) : 0],
+            ['key' => 'unit_cost', 'label' => __('Unit Cost'), 'format' => 'money'],
+            ['label' => __('Stock Value'), 'value' => fn ($row) => (float) $row->current_quantity * (float) $row->unit_cost, 'format' => 'money'],
+            ['key' => 'status', 'label' => __('Status')],
         ];
     }
     /**
@@ -157,20 +157,20 @@ class BatchExpiryReportController extends Controller
 
         // --- Expiry status distribution (pie) ---
         $statusDistribution = collect([
-            ['label' => 'Expired', 'value' => (clone $query)->where('expiry_date', '<', $today)->count()],
-            ['label' => 'Expiring Soon (≤30d)', 'value' => (clone $query)->whereBetween('expiry_date', [$today, $threshold30])->count()],
-            ['label' => 'Expiring Mid (31-90d)', 'value' => (clone $query)->whereBetween('expiry_date', [$threshold30, $threshold90])->count()],
-            ['label' => 'Safe (>90d)', 'value' => (clone $query)->where('expiry_date', '>', $threshold90)->count()],
-            ['label' => 'No Expiry', 'value' => (clone $query)->whereNull('expiry_date')->count()],
+            ['label' => __('Expired'), 'value' => (clone $query)->where('expiry_date', '<', $today)->count()],
+            ['label' => __('Expiring Soon (≤30d)'), 'value' => (clone $query)->whereBetween('expiry_date', [$today, $threshold30])->count()],
+            ['label' => __('Expiring Mid (31-90d)'), 'value' => (clone $query)->whereBetween('expiry_date', [$threshold30, $threshold90])->count()],
+            ['label' => __('Safe (>90d)'), 'value' => (clone $query)->where('expiry_date', '>', $threshold90)->count()],
+            ['label' => __('No Expiry'), 'value' => (clone $query)->whereNull('expiry_date')->count()],
         ])->filter(fn ($r) => $r['value'] > 0)->values();
 
         // --- Stock value by expiry status (pie) ---
         $valueDistribution = collect([
-            ['label' => 'Expired', 'value' => (float) ((clone $query)->where('expiry_date', '<', $today)->sum(DB::raw('current_quantity * unit_cost')))],
-            ['label' => 'Expiring Soon (≤30d)', 'value' => (float) ((clone $query)->whereBetween('expiry_date', [$today, $threshold30])->sum(DB::raw('current_quantity * unit_cost')))],
-            ['label' => 'Expiring Mid (31-90d)', 'value' => (float) ((clone $query)->whereBetween('expiry_date', [$threshold30, $threshold90])->sum(DB::raw('current_quantity * unit_cost')))],
-            ['label' => 'Safe (>90d)', 'value' => (float) ((clone $query)->where('expiry_date', '>', $threshold90)->sum(DB::raw('current_quantity * unit_cost')))],
-            ['label' => 'No Expiry', 'value' => (float) ((clone $query)->whereNull('expiry_date')->sum(DB::raw('current_quantity * unit_cost')))],
+            ['label' => __('Expired'), 'value' => (float) ((clone $query)->where('expiry_date', '<', $today)->sum(DB::raw('current_quantity * unit_cost')))],
+            ['label' => __('Expiring Soon (≤30d)'), 'value' => (float) ((clone $query)->whereBetween('expiry_date', [$today, $threshold30])->sum(DB::raw('current_quantity * unit_cost')))],
+            ['label' => __('Expiring Mid (31-90d)'), 'value' => (float) ((clone $query)->whereBetween('expiry_date', [$threshold30, $threshold90])->sum(DB::raw('current_quantity * unit_cost')))],
+            ['label' => __('Safe (>90d)'), 'value' => (float) ((clone $query)->where('expiry_date', '>', $threshold90)->sum(DB::raw('current_quantity * unit_cost')))],
+            ['label' => __('No Expiry'), 'value' => (float) ((clone $query)->whereNull('expiry_date')->sum(DB::raw('current_quantity * unit_cost')))],
         ])->filter(fn ($r) => $r['value'] > 0)->values();
 
         // --- Top 5 products by expiring soon quantity (bar) ---
@@ -204,10 +204,13 @@ class BatchExpiryReportController extends Controller
         // --- Monthly expiry forecast (bar) — next 12 months ---
         $forecastStart = \App\Support\BatchExpiryPolicy::today()->startOfMonth();
         $forecastEnd = \App\Support\BatchExpiryPolicy::today()->addMonths(11)->endOfMonth();
+        $monthExpr = DB::connection()->getDriverName() === 'sqlite'
+            ? "strftime('%Y-%m', expiry_date)"
+            : "DATE_FORMAT(expiry_date, '%Y-%m')";
         $monthlyForecast = (clone $query)
             ->whereNotNull('expiry_date')
             ->whereBetween('expiry_date', [$forecastStart->toDateString(), $forecastEnd->toDateString()])
-            ->selectRaw("DATE_FORMAT(expiry_date, '%Y-%m') as period")
+            ->selectRaw("{$monthExpr} as period")
             ->selectRaw('COUNT(*) as batch_count')
             ->selectRaw('SUM(current_quantity) as total_qty')
             ->selectRaw('SUM(current_quantity * unit_cost) as stock_value')

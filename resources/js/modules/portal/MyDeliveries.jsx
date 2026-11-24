@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import { useToast } from '../../components/shared/ToastProvider';
-import { useLiveRefresh } from '../../components/shared';
+import { useLiveRefresh, useT } from '../../components/shared';
 import Modal from '../../components/shared/Modal';
 import { Truck } from 'lucide-react';
 import MyDeliveryTable from './MyDeliveryTable';
@@ -9,6 +9,7 @@ import MyDeliveryTable from './MyDeliveryTable';
 const inputClass = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 outline-none';
 
 export default function MyDeliveries({ onNew, onEdit, onView }) {
+    const t = useT();
     const [deliveries, setDeliveries] = useState([]);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('all');
@@ -23,7 +24,7 @@ export default function MyDeliveries({ onNew, onEdit, onView }) {
             const res = await axios.get('api/self/deliveries');
             setDeliveries(res.data.data);
         } catch (err) {
-            if (!silent) toast.error(err.response?.data?.message || 'Failed to load your deliveries');
+            if (!silent) toast.error(err.response?.data?.message || t('Failed to load your deliveries'));
         } finally {
             if (!silent) setLoading(false);
         }
@@ -35,20 +36,20 @@ export default function MyDeliveries({ onNew, onEdit, onView }) {
     const handleDelete = async (item) => {
         try {
             await axios.delete(`api/self/deliveries/${item.id}`);
-            toast.success('Delivery deleted');
+            toast.success(t('Delivery deleted'));
             fetchDeliveries();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete');
+            toast.error(err.response?.data?.message || t('Failed to delete'));
         }
     };
 
     const handleSubmitApproval = async (item) => {
         try {
             await axios.post(`api/self/deliveries/${item.id}/submit-approval`);
-            toast.success('Delivery submitted for approval');
+            toast.success(t('Delivery submitted for approval'));
             fetchDeliveries();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to submit');
+            toast.error(err.response?.data?.message || t('Failed to submit'));
         }
     };
 
@@ -57,12 +58,12 @@ export default function MyDeliveries({ onNew, onEdit, onView }) {
         setActionLoading(true);
         try {
             await axios.post(`api/self/deliveries/${cancelling.id}/cancel`, { cancellation_reason: cancelReason });
-            toast.success('Delivery cancelled');
+            toast.success(t('Delivery cancelled'));
             setCancelling(null);
             setCancelReason('');
             fetchDeliveries();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to cancel');
+            toast.error(err.response?.data?.message || t('Failed to cancel'));
         } finally {
             setActionLoading(false);
         }
@@ -89,10 +90,10 @@ export default function MyDeliveries({ onNew, onEdit, onView }) {
     }), [deliveries]);
 
     const tabs = [
-        { key: 'all', label: 'All Deliveries', count: counts.all },
-        { key: 'requests', label: 'My Requests', count: counts.requests },
-        { key: 'in_progress', label: 'In Progress', count: counts.in_progress },
-        { key: 'done', label: 'Completed', count: counts.done },
+        { key: 'all', label: t('All Deliveries'), count: counts.all },
+        { key: 'requests', label: t('My Requests'), count: counts.requests },
+        { key: 'in_progress', label: t('In Progress'), count: counts.in_progress },
+        { key: 'done', label: t('Completed'), count: counts.done },
     ];
 
     return (
@@ -102,8 +103,8 @@ export default function MyDeliveries({ onNew, onEdit, onView }) {
                     <Truck className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">My Deliveries</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Request deliveries and track them until completion.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('My Deliveries')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Request deliveries and track them until completion.')}</p>
                 </div>
             </div>
 
@@ -150,21 +151,21 @@ export default function MyDeliveries({ onNew, onEdit, onView }) {
                 <Modal
                     isOpen={!!cancelling}
                     onClose={() => setCancelling(null)}
-                    title="Cancel Delivery"
+                    title={t('Cancel Delivery')}
                     size="md"
                 >
                     <div className="space-y-4">
                         <p className="text-sm text-gray-600 dark:text-slate-400">
-                            Cancelling delivery {cancelling.delivery_number}. This action cannot be undone.
+                            {t('Cancelling delivery {number}. This action cannot be undone.', { number: cancelling.delivery_number })}
                         </p>
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Cancellation Reason (optional)</label>
+                            <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Cancellation Reason (optional)')}</label>
                             <textarea
                                 value={cancelReason}
                                 onChange={(e) => setCancelReason(e.target.value)}
                                 rows={3}
                                 className={inputClass}
-                                placeholder="Reason for cancellation..."
+                                placeholder={t('Reason for cancellation...')}
                             />
                         </div>
                         <div className="flex gap-3">
@@ -173,10 +174,10 @@ export default function MyDeliveries({ onNew, onEdit, onView }) {
                                 disabled={actionLoading}
                                 className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700 disabled:opacity-50"
                             >
-                                {actionLoading ? 'Cancelling...' : 'Cancel Delivery'}
+                                {actionLoading ? t('Cancelling...') : t('Cancel Delivery')}
                             </button>
                             <button onClick={() => setCancelling(null)} className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition">
-                                Close
+                                {t('Close')}
                             </button>
                         </div>
                     </div>

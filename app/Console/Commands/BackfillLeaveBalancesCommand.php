@@ -19,7 +19,7 @@ class BackfillLeaveBalancesCommand extends Command
     {
         $year = (int) ($this->option('year') ?? now()->year);
 
-        $this->info("Backfilling leave balances for year {$year}...");
+        $this->info(__('Backfilling leave balances for year :p1...', ['p1' => $year]));
         $this->newLine();
 
         // ────────────────────────────────────────────────
@@ -29,16 +29,16 @@ class BackfillLeaveBalancesCommand extends Command
         $employees = Employee::where('status', 'active')->get();
 
         if ($leaveTypes->isEmpty()) {
-            $this->warn('No active leave types found. Nothing to backfill.');
+            $this->warn(__('No active leave types found. Nothing to backfill.'));
             return self::SUCCESS;
         }
 
         if ($employees->isEmpty()) {
-            $this->warn('No active employees found. Nothing to backfill.');
+            $this->warn(__('No active employees found. Nothing to backfill.'));
             return self::SUCCESS;
         }
 
-        $this->info("Found {$employees->count()} active employees and {$leaveTypes->count()} active leave types.");
+        $this->info(__('Found :p1 active employees and :p2 active leave types.', ['p1' => $employees->count(), 'p2' => $leaveTypes->count()]));
 
         $created = 0;
         $bar = $this->output->createProgressBar($employees->count());
@@ -73,7 +73,7 @@ class BackfillLeaveBalancesCommand extends Command
         }
         $bar->finish();
         $this->newLine(2);
-        $this->info("Step 1 complete: Created {$created} missing leave balance record(s).");
+        $this->info(__('Step 1 complete: Created :p1 missing leave balance record(s).', ['p1' => $created]));
 
         // ────────────────────────────────────────────────
         // Step 2: Fix 0-allocation records
@@ -95,7 +95,7 @@ class BackfillLeaveBalancesCommand extends Command
             }
         }
 
-        $this->info("Step 2 complete: Fixed {$fixedAllocations} zero-allocation record(s) with leave type default days.");
+        $this->info(__('Step 2 complete: Fixed :p1 zero-allocation record(s) with leave type default days.', ['p1' => $fixedAllocations]));
 
         // ────────────────────────────────────────────────
         // Step 3: Recalculate used_days from approved leave requests
@@ -123,13 +123,13 @@ class BackfillLeaveBalancesCommand extends Command
             }
         }
 
-        $this->info("Step 3 complete: Recalculated used_days on {$recalculated} balance record(s) from {$approvedRequests->count()} approved leave request(s).");
+        $this->info(__('Step 3 complete: Recalculated used_days on :p1 balance record(s) from :p2 approved leave request(s).', ['p1' => $recalculated, 'p2' => $approvedRequests->count()]));
 
         // ────────────────────────────────────────────────
         // Summary
         // ────────────────────────────────────────────────
         $this->newLine();
-        $this->info('Backfill summary:');
+        $this->info(__('Backfill summary:'));
         $this->table(
             ['Step', 'Description', 'Records affected'],
             [

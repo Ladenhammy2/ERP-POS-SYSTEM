@@ -47,7 +47,10 @@ class AccountingVerifyCommand extends Command
                 continue;
             }
 
-            $this->warn("Company {$cid}: " . count($drift) . ' drifted account(s)' . ($fix ? ' — corrected' : ''));
+            $this->warn(__('Company :cid: :n drifted account(s):verb', [
+                'cid' => $cid, 'n' => count($drift),
+                'verb' => $fix ? __(' — corrected') : '',
+            ]));
             $this->table(
                 ['Account', 'Name', 'Expected', 'Actual', 'Drift'],
                 array_map(fn ($r) => [
@@ -61,14 +64,14 @@ class AccountingVerifyCommand extends Command
         }
 
         if ($totalDrift === 0) {
-            $this->info('All account balances tie out to posted journal lines.');
+            $this->info(__('All account balances tie out to posted journal lines.'));
             return self::SUCCESS;
         }
 
         if (! $fix) {
-            $this->warn("{$totalDrift} drifted balance(s) found — run with --fix to correct.");
+            $this->warn(__(':n drifted balance(s) found — run with --fix to correct.', ['n' => $totalDrift]));
         } else {
-            $this->info("{$totalDrift} balance(s) corrected to match posted journal lines.");
+            $this->info(__(':n balance(s) corrected to match posted journal lines.', ['n' => $totalDrift]));
         }
 
         return self::FAILURE;

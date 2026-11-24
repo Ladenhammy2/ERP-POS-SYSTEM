@@ -18,7 +18,7 @@
         <h1>{{ $proposal->subject }}</h1>
         <div class="meta">
             @if($company) {{ $company->name }} &middot; @endif
-            Prepared for {{ $contact->display_name }}
+            {{ __('Prepared for') }} {{ $contact->display_name }}
             @if($contact->company_name) ({{ $contact->company_name }}) @endif
             &middot; {{ now()->toFormattedDateString() }}
         </div>
@@ -27,8 +27,8 @@
     <div class="body">{!! $proposal->body !!}</div>
 
     <div class="footer">
-        Proposal #{{ $proposal->id }} &middot; Status: {{ ucfirst($proposal->status) }}
-        @if($proposal->sent_at) &middot; Sent {{ $proposal->sent_at->toFormattedDateString() }} @endif
+        {{ __('Proposal') }} #{{ $proposal->id }} &middot; {{ __('Status') }}: {{ __(ucfirst($proposal->status)) }}
+        @if($proposal->sent_at) &middot; {{ __('Sent') }} {{ $proposal->sent_at->toFormattedDateString() }} @endif
     </div>
 </body>
 </html>

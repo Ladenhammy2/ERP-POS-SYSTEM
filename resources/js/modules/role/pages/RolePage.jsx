@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useToast } from '../../../components/shared/ToastProvider';
-import { useLiveRefresh } from '../../../components/shared';
+import { useLiveRefresh, useT } from '../../../components/shared';
 import Modal from '../../../components/shared/Modal';
 import RoleTable from '../components/RoleTable';
 import RoleForm from '../components/RoleForm';
@@ -13,6 +13,7 @@ export default function RolePage({ permissions = [], user = null }) {
     const [showForm, setShowForm] = useState(false);
     const [editing, setEditing] = useState(null);
     const toast = useToast();
+    const t = useT();
 
     const fetchRoles = useCallback(async ({ silent = false } = {}) => {
         if (!silent) setLoading(true);
@@ -20,7 +21,7 @@ export default function RolePage({ permissions = [], user = null }) {
             const res = await axios.get('api/roles');
             setRoles(res.data.data);
         } catch (err) {
-            if (!silent) toast.error(err.response?.data?.message || 'Failed to load roles');
+            if (!silent) toast.error(err.response?.data?.message || t('Failed to load roles'));
         } finally {
             if (!silent) setLoading(false);
         }
@@ -49,16 +50,16 @@ export default function RolePage({ permissions = [], user = null }) {
         try {
             if (editing) {
                 await axios.put(`api/roles/${editing.id}`, formData);
-                toast.success('Role updated successfully');
+                toast.success(t('Role updated successfully'));
             } else {
                 await axios.post('api/roles', formData);
-                toast.success('Role created successfully');
+                toast.success(t('Role created successfully'));
             }
             setShowForm(false);
             setEditing(null);
             await fetchRoles();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save role');
+            toast.error(err.response?.data?.message || t('Failed to save role'));
         } finally {
             setSaving(false);
         }
@@ -67,18 +68,18 @@ export default function RolePage({ permissions = [], user = null }) {
     const handleDelete = async (role) => {
         try {
             await axios.delete(`api/roles/${role.id}`);
-            toast.success('Role deleted successfully');
+            toast.success(t('Role deleted successfully'));
             await fetchRoles();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete role');
+            toast.error(err.response?.data?.message || t('Failed to delete role'));
         }
     };
 
     return (
         <div className="space-y-6">
             <div>
-                <h2 className="text-xl font-bold text-gray-800 dark:text-white">Roles</h2>
-                <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Manage system roles and permissions.</p>
+                <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Roles')}</h2>
+                <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Manage system roles and permissions.')}</p>
             </div>
 
             <RoleTable
@@ -93,7 +94,7 @@ export default function RolePage({ permissions = [], user = null }) {
             <Modal
                 isOpen={showForm}
                 onClose={handleCancel}
-                title={editing ? 'Edit Role' : 'Add Role'}
+                title={editing ? t('Edit Role') : t('Add Role')}
                 size="lg"
             >
                 <RoleForm

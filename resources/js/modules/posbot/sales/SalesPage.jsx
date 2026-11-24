@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import { printUrl } from '../../../lib/printDoc';
 import {
-    useToast, DataTable, useCurrencyFormatter, useCompanySettings,
+    useToast, useT, DataTable, useCurrencyFormatter, useCompanySettings,
     useDateFormatter, useColumnPresets, DateRangePicker, DeleteConfirmation, Modal, Button, PaymentViewModal,
     PaymentFormModal, ADDED_BY_FILTER, BRANCH_FILTER, PAYMENT_METHOD_FILTER, SendNotificationModal, useServerTable, ReceiptPrintModal,
 } from '../../../components/shared';
@@ -19,26 +19,26 @@ import {
 
 
 const STATUS_META = {
-    DRAFT: { label: 'Draft', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    COMPLETED: { label: 'Completed', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    PARTIALLY_RETURNED: { label: 'Part Returned', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    FULLY_RETURNED: { label: 'Fully Returned', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
-    CONVERTED: { label: 'Converted', cls: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400' },
-    CANCELLED: { label: 'Cancelled', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    DRAFT: { label: t('Draft'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    COMPLETED: { label: t('Completed'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    PARTIALLY_RETURNED: { label: t('Part Returned'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    FULLY_RETURNED: { label: t('Fully Returned'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    CONVERTED: { label: t('Converted'), cls: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400' },
+    CANCELLED: { label: t('Cancelled'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
 };
 
 const PAYMENT_STATUS_META = {
-    UNPAID: { label: 'Unpaid', cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' },
-    PARTIALLY_PAID: { label: 'Partially Paid', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    PAID: { label: 'Paid', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    UNPAID: { label: t('Unpaid'), cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' },
+    PARTIALLY_PAID: { label: t('Partially Paid'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    PAID: { label: t('Paid'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
 };
 
 const STATUS_OPTIONS = Object.entries(STATUS_META).map(([value, meta]) => ({ value, label: meta.label }));
 const PAYMENT_OPTIONS = Object.entries(PAYMENT_STATUS_META).map(([value, meta]) => ({ value, label: meta.label }));
 
 const PRICE_TYPE_OPTIONS = [
-    { value: 'retail', label: 'Retail' },
-    { value: 'wholesale', label: 'Wholesale' },
+    { value: 'retail', label: t('Retail') },
+    { value: 'wholesale', label: t('Wholesale') },
 ];
 
 const PAYMENT_METHOD_LABELS = {
@@ -51,10 +51,10 @@ const PAYMENT_METHOD_LABELS = {
 };
 
 const TABS = [
-    { key: 'sales', label: 'Sales', icon: ShoppingCart, permission: 'sales.manage' },
-    { key: 'drafts', label: 'Drafts', icon: FileClock, permission: 'sales.drafts.manage' },
-    { key: 'proforma', label: 'Proforma', icon: ProformaIcon, permission: 'proforma.manage' },
-    { key: 'returns', label: 'Sales Returns', icon: RotateCcw, permission: 'sales_returns.manage' },
+    { key: 'sales', label: t('Sales'), icon: ShoppingCart, permission: 'sales.manage' },
+    { key: 'drafts', label: t('Drafts'), icon: FileClock, permission: 'sales.drafts.manage' },
+    { key: 'proforma', label: t('Proforma'), icon: ProformaIcon, permission: 'proforma.manage' },
+    { key: 'returns', label: t('Sales Returns'), icon: RotateCcw, permission: 'sales_returns.manage' },
 ];
 
 export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvertToQuotation, onMakeProforma, onReturn, onReturnView, onReturnCreate, onProformaAdd, onProformaView, onProformaEdit, onProformaConvert, initialTab = 'sales', permissions = [] }) {
@@ -81,6 +81,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
     const [viewPaymentRefunds, setViewPaymentRefunds] = useState([]);
     const [loadingViewPayments, setLoadingViewPayments] = useState(false);
     const toast = useToast();
+    const t = useT();
     const { formatCurrency, toFixed } = useCurrencyFormatter();
     const { settings, timezone, company } = useCompanySettings();
     const thermalReceipt = settings?.receipt_settings?.mode === 'thermal';
@@ -151,11 +152,11 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
         if (!itemToDelete) return;
         try {
             await axios.delete(`api/sales/${itemToDelete.id}`);
-            toast.success('Sale moved to Recycle Bin. Stock reversed.');
+            toast.success(t('Sale moved to Recycle Bin. Stock reversed.'));
             setItemToDelete(null);
             fetchSales();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete sale');
+            toast.error(err.response?.data?.message || t('Failed to delete sale'));
             setItemToDelete(null);
         }
     };
@@ -165,7 +166,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
         setConverting(true);
         try {
             const res = await axios.post(`api/sales/${convertItem.id}/convert-to-quotation`);
-            toast.success(res.data.message || 'Sale converted to quotation successfully');
+            toast.success(res.data.message || t('Sale converted to quotation successfully'));
             const quotationId = res.data.data?.quotation?.id;
             setConvertItem(null);
             if (quotationId && onConvertToQuotation) {
@@ -174,7 +175,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                 fetchSales();
             }
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to convert sale to quotation');
+            toast.error(err.response?.data?.message || t('Failed to convert sale to quotation'));
         } finally {
             setConverting(false);
         }
@@ -185,7 +186,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
         setCompleting(true);
         try {
             const res = await axios.post(`api/sales/${completeItem.id}/complete`, {});
-            toast.success(res.data.message || 'Draft sale completed successfully');
+            toast.success(res.data.message || t('Draft sale completed successfully'));
             const saleId = res.data.data?.id;
             setCompleteItem(null);
             setShortageInfo(null);
@@ -198,7 +199,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
             if (err.response?.status === 422 && err.response?.data?.data?.shortages) {
                 setShortageInfo(err.response.data.data.shortages);
             } else {
-                toast.error(err.response?.data?.message || 'Failed to complete draft sale');
+                toast.error(err.response?.data?.message || t('Failed to complete draft sale'));
             }
         } finally {
             setCompleting(false);
@@ -210,11 +211,11 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
         setMakingDraft(true);
         try {
             const res = await axios.post(`api/sales/${makeDraftItem.id}/make-draft`);
-            toast.success(res.data.message || 'Sale reverted to draft successfully');
+            toast.success(res.data.message || t('Sale reverted to draft successfully'));
             setMakeDraftItem(null);
             fetchSales();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to revert sale to draft');
+            toast.error(err.response?.data?.message || t('Failed to revert sale to draft'));
         } finally {
             setMakingDraft(false);
         }
@@ -225,7 +226,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
         setMakingProforma(true);
         try {
             const res = await axios.post(`api/sales/${makeProformaItem.id}/make-proforma`);
-            toast.success(res.data.message || 'Sale converted to proforma successfully');
+            toast.success(res.data.message || t('Sale converted to proforma successfully'));
             const proformaId = res.data.data?.proforma?.id;
             setMakeProformaItem(null);
             if (proformaId && onMakeProforma) {
@@ -234,7 +235,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                 fetchSales();
             }
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to convert sale to proforma');
+            toast.error(err.response?.data?.message || t('Failed to convert sale to proforma'));
         } finally {
             setMakingProforma(false);
         }
@@ -243,26 +244,26 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
     const tableFilters = useMemo(() => [
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             options: STATUS_OPTIONS,
             accessor: (row) => row.status,
         },
         {
             key: 'payment_status',
-            label: 'Payment',
+            label: t('Payment'),
             options: PAYMENT_OPTIONS,
             accessor: (row) => row.payment_status,
         },
         PAYMENT_METHOD_FILTER,
         {
             key: 'price_type',
-            label: 'Price Type',
+            label: t('Price Type'),
             options: PRICE_TYPE_OPTIONS,
             accessor: (row) => row.price_type || 'retail',
         },
         {
             key: 'customer_id',
-            label: 'Customer',
+            label: t('Customer'),
             asyncOptions: { endpoint: 'api/customers/search', valueKey: 'id', labelKey: 'name' },
             accessor: (row) => String(row.customer_id || ''),
         },
@@ -273,7 +274,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
     const columns = useMemo(() => [
         {
             key: 'invoice_no',
-            label: 'Invoice #',
+            label: t('Invoice #'),
             sortable: true,
             isTitle: true,
             render: (row) => (
@@ -282,7 +283,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                     {parseFloat(row.total_returned_amount) > 0 && (
                         <span
                             className="inline-flex items-center justify-center text-red-600 dark:text-red-400"
-                            title={`This sale has returns — ${formatCurrency(row.total_returned_amount, currencyCode)} returned`}
+                            title={t('This sale has returns — {amount} returned', { amount: formatCurrency(row.total_returned_amount, currencyCode) })}
                         >
                             <Undo2 className="w-3.5 h-3.5" />
                         </span>
@@ -292,12 +293,12 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
         },
         {
             key: 'customer',
-            label: 'Customer',
+            label: t('Customer'),
             sortable: true,
-            exportValue: (row) => row.customer?.name || 'Walk-in Customer',
+            exportValue: (row) => row.customer?.name || t('Walk-in Customer'),
             render: (row) => (
                 <div className="flex flex-col">
-                    <span className="text-sm text-slate-700 dark:text-slate-200">{row.customer?.name || 'Walk-in Customer'}</span>
+                    <span className="text-sm text-slate-700 dark:text-slate-200">{row.customer?.name || t('Walk-in Customer')}</span>
                     {row.customer?.phone && (
                         <span className="text-xs text-slate-400">{row.customer.phone}</span>
                     )}
@@ -306,7 +307,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
         },
         {
             key: 'branch',
-            label: 'Branch',
+            label: t('Branch'),
             sortable: false,
             hideOnMobile: true,
             exportValue: (row) => row.branch?.name || companyName,
@@ -316,14 +317,14 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
         },
         {
             key: 'sale_date',
-            label: 'Sale Date',
+            label: t('Sale Date'),
             sortable: true,
             render: (row) => <span className="text-sm text-slate-600 dark:text-slate-300">{formatDate(row.sale_date)}</span>,
             exportValue: (row) => formatDate(row.sale_date),
         },
         {
             key: 'price_type',
-            label: 'Price Type',
+            label: t('Price Type'),
             sortable: true,
             hideOnMobile: true,
             render: (row) => {
@@ -333,7 +334,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                     : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400';
                 return (
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${cls}`}>
-                        {pt.charAt(0).toUpperCase() + pt.slice(1)}
+                        {t(pt === 'wholesale' ? 'Wholesale' : 'Retail')}
                     </span>
                 );
             },
@@ -341,7 +342,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
         },
         {
             key: 'total_discount',
-            label: 'Discount',
+            label: t('Discount'),
             className: 'text-right',
             hideOnMobile: true,
             render: (row) => {
@@ -359,7 +360,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
         balanceDueColumn(),
         {
             key: 'payment_methods',
-            label: 'Method',
+            label: t('Method'),
             sortable: false,
             hideOnMobile: true,
             render: (row) => {
@@ -371,7 +372,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                     <div className="flex flex-wrap gap-1">
                         {methods.map((m) => (
                             <span key={m} className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 dark:bg-slate-700/40 dark:text-slate-300">
-                                {m.replace('_', ' ')}
+                                {t(PAYMENT_METHOD_LABELS[m] || m)}
                             </span>
                         ))}
                     </div>
@@ -381,26 +382,26 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
         },
         {
             key: 'payment_status',
-            label: 'Payment',
+            label: t('Payment'),
             sortable: true,
             render: (row) => {
                 const meta = PAYMENT_STATUS_META[row.payment_status] || PAYMENT_STATUS_META.UNPAID;
                 return (
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${meta.cls}`}>
-                        {meta.label}
+                        {t(meta.label)}
                     </span>
                 );
             },
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => {
                 const meta = STATUS_META[row.status] || STATUS_META.DRAFT;
                 return (
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${meta.cls}`}>
-                        {meta.label}
+                        {t(meta.label)}
                     </span>
                 );
             },
@@ -419,9 +420,9 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                     {returned > 0 && (
                         <span
                             className="text-xs text-red-500 dark:text-red-400"
-                            title={`Returns this page: ${formatCurrency(returned, currencyCode)}`}
+                            title={t('Returns this page: {amount}', { amount: formatCurrency(returned, currencyCode) })}
                         >
-                            Net {formatCurrency(Math.max(0, gross - returned), currencyCode)}
+                            {t('Net {amount}', { amount: formatCurrency(Math.max(0, gross - returned), currencyCode) })}
                         </span>
                     )}
                 </div>
@@ -456,7 +457,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
             setViewPaymentRecords(res.data.data || []);
             setViewPaymentSummary(res.data.summary || null);
         } catch {
-            toast.error('Failed to load payment records');
+            toast.error(t('Failed to load payment records'));
         } finally {
             setLoadingViewPayments(false);
         }
@@ -483,11 +484,11 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
         if (!viewPaymentSale) return;
         try {
             await axios.put(`api/sales/${viewPaymentSale.id}/payments/${paymentId}`, paymentData);
-            toast.success('Payment updated successfully');
+            toast.success(t('Payment updated successfully'));
             await refreshViewPaymentData(viewPaymentSale.id);
             fetchSales();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to update payment');
+            toast.error(err.response?.data?.message || t('Failed to update payment'));
             throw err;
         }
     }, [viewPaymentSale, toast, refreshViewPaymentData, fetchSales]);
@@ -496,11 +497,11 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
         if (!viewPaymentSale) return;
         try {
             await axios.delete(`api/sales/${viewPaymentSale.id}/payments/${paymentId}`);
-            toast.success('Payment deleted successfully');
+            toast.success(t('Payment deleted successfully'));
             await refreshViewPaymentData(viewPaymentSale.id);
             fetchSales();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete payment');
+            toast.error(err.response?.data?.message || t('Failed to delete payment'));
             throw err;
         }
     }, [viewPaymentSale, toast, refreshViewPaymentData, fetchSales]);
@@ -509,7 +510,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
         if (!paymentSale) return;
         const amount = parseFloat(formData.amount);
         if (!amount || amount <= 0) {
-            toast.error('Please enter a valid payment amount');
+            toast.error(t('Please enter a valid payment amount'));
             return;
         }
         setSavingPayment(true);
@@ -518,12 +519,12 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                 ...formData,
                 client_request_id: paymentRequestId(),
             });
-            toast.success('Payment recorded successfully');
+            toast.success(t('Payment recorded successfully'));
             rotatePaymentRequestId();
             handleClosePayment();
             fetchSales();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to record payment');
+            toast.error(err.response?.data?.message || t('Failed to record payment'));
         } finally {
             setSavingPayment(false);
         }
@@ -542,12 +543,12 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
     // every time a modal opens/closes.
     const rowActions = useMemo(() => [
         {
-            label: 'View',
+            label: t('View'),
             icon: Eye,
             onClick: (row) => onView?.(row),
         },
         {
-            label: 'Edit',
+            label: t('Edit'),
             icon: Pencil,
             variant: 'indigo',
             show: (row) => canEditSales && (row.status === 'DRAFT' || (row.status === 'COMPLETED' && canEditCompletedSales)),
@@ -560,66 +561,66 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
             onClick: (row) => printSaleDoc(row.id),
         },
         {
-            label: 'Print Packing Slip',
+            label: t('Print Packing Slip'),
             icon: Printer,
             show: () => canPrintSales,
             onClick: (row) => printPdf(`api/sales/${row.id}/packing-slip`),
         },
         {
-            label: 'Print Delivery Note',
+            label: t('Print Delivery Note'),
             icon: Printer,
             show: () => canPrintSales,
             onClick: (row) => printPdf(`api/sales/${row.id}/delivery-note`),
         },
         {
-            label: 'View Payment',
+            label: t('View Payment'),
             icon: Receipt,
             show: (row) => canPaymentSales && parseFloat(row.amount_paid) > 0,
             onClick: (row) => handleOpenViewPayment(row),
         },
         {
-            label: 'Payment',
+            label: t('Payment'),
             icon: CreditCard,
             show: (row) => canPaymentSales && ['COMPLETED', 'PARTIALLY_RETURNED'].includes(row.status) && parseFloat(row.balance_due) > 0,
             onClick: (row) => handleOpenPayment(row),
         },
         {
-            label: 'Convert to Quotation',
+            label: t('Convert to Quotation'),
             icon: FileText,
             variant: 'indigo',
             show: (row) => canCreateSales && row.status === 'COMPLETED',
             onClick: (row) => setConvertItem(row),
         },
         {
-            label: 'Make Draft',
+            label: t('Make Draft'),
             icon: FileClock,
             variant: 'amber',
             show: (row) => canEditCompletedSales && row.status === 'COMPLETED',
             onClick: (row) => setMakeDraftItem(row),
         },
         {
-            label: 'Make Proforma',
+            label: t('Make Proforma'),
             icon: ProformaIcon,
             variant: 'indigo',
             show: (row) => canCreateSales && row.status === 'COMPLETED',
             onClick: (row) => setMakeProformaItem(row),
         },
         {
-            label: 'Send Notification',
+            label: t('Send Notification'),
             icon: Bell,
             variant: 'indigo',
             show: (row) => canSendNotification && row.status !== 'CANCELLED',
             onClick: (row) => setNotifySale(row),
         },
         {
-            label: 'Return',
+            label: t('Return'),
             icon: Undo2,
             variant: 'red',
             show: (row) => canReturnSales && (row.status === 'COMPLETED' || row.status === 'PARTIALLY_RETURNED'),
             onClick: (row) => onReturn?.(row),
         },
         {
-            label: 'Delete',
+            label: t('Delete'),
             icon: Trash2,
             danger: true,
             show: () => canDeleteSales,
@@ -631,19 +632,19 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
     // Drafts don't have payments, returns, or convert-to-quotation.
     const draftRowActions = useMemo(() => [
         {
-            label: 'View',
+            label: t('View'),
             icon: Eye,
             onClick: (row) => onView?.(row),
         },
         {
-            label: 'Edit',
+            label: t('Edit'),
             icon: Pencil,
             variant: 'indigo',
             show: () => canEditDrafts,
             onClick: (row) => onEdit?.(row),
         },
         {
-            label: 'Convert to Sale',
+            label: t('Convert to Sale'),
             icon: Rocket,
             variant: 'green',
             show: () => canCreateDrafts,
@@ -659,7 +660,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
             onClick: (row) => printSaleDoc(row.id),
         },
         {
-            label: 'Delete',
+            label: t('Delete'),
             icon: Trash2,
             danger: true,
             show: () => canDeleteDrafts,
@@ -673,9 +674,9 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                 <div>
                     <h2 className="text-xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
                         <ShoppingCart className="w-5 h-5 text-indigo-500" />
-                        Sales
+                        {t('Sales')}
                     </h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Manage your sales transactions, invoices, and returns.</p>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Manage your sales transactions, invoices, and returns.')}</p>
                 </div>
                 {activeTab === 'sales' && canCreateSales && (
                     <button
@@ -683,7 +684,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                         className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition shadow-sm"
                     >
                         <Plus className="w-4 h-4" />
-                        New Sale
+                        {t('New Sale')}
                     </button>
                 )}
                 {activeTab === 'drafts' && canCreateDrafts && (
@@ -692,7 +693,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                         className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition shadow-sm"
                     >
                         <Plus className="w-4 h-4" />
-                        Create Draft
+                        {t('Create Draft')}
                     </button>
                 )}
                 {activeTab === 'proforma' && canCreateProformas && (
@@ -701,7 +702,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                         className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition shadow-sm"
                     >
                         <Plus className="w-4 h-4" />
-                        Create Proforma
+                        {t('Create Proforma')}
                     </button>
                 )}
             </div>
@@ -728,7 +729,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                                 }`}
                             >
                                 <Icon className="w-4 h-4" />
-                                {tab.label}
+                                {t(tab.label)}
                                 {count !== null && count > 0 && (
                                     <span className={`ml-1 inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-medium rounded-full ${
                                         isActive
@@ -747,7 +748,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
             {/* Tab Content */}
             {activeTab === 'sales' && (
                 <DataTable
-                    title="All Sales"
+                    title={t('All Sales')}
                     columns={columns}
                     {...salesTable.tableProps}
                     searchable
@@ -760,13 +761,13 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                     rowActions={rowActions}
                     onRowClick={(row) => setViewSaleId(row.id)}
                     totals={totals}
-                    emptyMessage="No sales found. Click 'New Sale' to create one."
+                    emptyMessage={t("No sales found. Click 'New Sale' to create one.")}
                 />
             )}
 
             {activeTab === 'drafts' && (
                 <DataTable
-                    title="Draft Sales"
+                    title={t('Draft Sales')}
                     columns={columns}
                     {...salesTable.tableProps}
                     searchable
@@ -779,7 +780,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                     rowActions={draftRowActions}
                     onRowClick={(row) => setViewSaleId(row.id)}
                     totals={totals}
-                    emptyMessage="No draft sales found. Click 'Create Draft' to create one."
+                    emptyMessage={t("No draft sales found. Click 'Create Draft' to create one.")}
                 />
             )}
 
@@ -806,8 +807,8 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
             {itemToDelete && (
                 <DeleteConfirmation
                     isOpen={!!itemToDelete}
-                    title="Delete Sale"
-                    message={`Are you sure you want to delete sale "${itemToDelete.invoice_no}"? All stock, batches, and payments will be reversed. The sale will be moved to the Recycle Bin.`}
+                    title={t('Delete Sale')}
+                    message={t('Are you sure you want to delete sale "{no}"? All stock, batches, and payments will be reversed. The sale will be moved to the Recycle Bin.', { no: itemToDelete.invoice_no })}
                     onConfirm={handleDelete}
                     onCancel={() => setItemToDelete(null)}
                 />
@@ -816,32 +817,32 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
             <Modal
                 isOpen={!!convertItem}
                 onClose={() => setConvertItem(null)}
-                title={`Convert Sale — ${convertItem?.invoice_no || ''}`}
+                title={t('Convert Sale — {no}', { no: convertItem?.invoice_no || '' })}
                 size="md"
                 footer={
                     <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-                        <Button variant="danger_outline" onClick={() => setConvertItem(null)}>Cancel</Button>
+                        <Button variant="danger_outline" onClick={() => setConvertItem(null)}>{t('Cancel')}</Button>
                         <Button variant="primary" onClick={handleConvertToQuotation} disabled={converting}>
-                            {converting ? 'Converting...' : 'Convert to Quotation'}
+                            {converting ? t('Converting...') : t('Convert to Quotation')}
                         </Button>
                     </div>
                 }
             >
                 <div className="space-y-4">
                     <div className="text-sm text-slate-600 dark:text-slate-300">
-                        <p>Converting this sale to a quotation will:</p>
+                        <p>{t('Converting this sale to a quotation will:')}</p>
                         <ul className="list-disc list-inside mt-2 space-y-1 text-xs">
-                            <li>Reverse all stock deductions and restore inventory</li>
-                            <li>Delete all stock movement records for this sale</li>
-                            <li>Delete all payment records and line items for this sale</li>
-                            <li>Create a new draft quotation with the same line items</li>
-                            <li>Mark this sale as <strong>CONVERTED</strong> (it will no longer appear in the Sales or Drafts tabs)</li>
-                            <li>Set the quotation validity to 30 days from today</li>
+                            <li>{t('Reverse all stock deductions and restore inventory')}</li>
+                            <li>{t('Delete all stock movement records for this sale')}</li>
+                            <li>{t('Delete all payment records and line items for this sale')}</li>
+                            <li>{t('Create a new draft quotation with the same line items')}</li>
+                            <li>{t('Mark this sale as CONVERTED (it will no longer appear in the Sales or Drafts tabs)')}</li>
+                            <li>{t('Set the quotation validity to 30 days from today')}</li>
                         </ul>
                     </div>
                     <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
                         <p className="text-xs text-amber-700 dark:text-amber-500">
-                            A new quotation will be created with the sale's details. The original sale record is preserved for audit trail but will not appear in the Sales or Drafts tabs.
+                            {t("A new quotation will be created with the sale's details. The original sale record is preserved for audit trail but will not appear in the Sales or Drafts tabs.")}
                         </p>
                     </div>
                 </div>
@@ -851,13 +852,13 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
             <Modal
                 isOpen={!!completeItem}
                 onClose={() => { setCompleteItem(null); setShortageInfo(null); }}
-                title={`Convert Draft to Sale — ${completeItem?.invoice_no || ''}`}
+                title={t('Convert Draft to Sale — {no}', { no: completeItem?.invoice_no || '' })}
                 size="md"
                 footer={
                     <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-                        <Button variant="danger_outline" onClick={() => { setCompleteItem(null); setShortageInfo(null); }}>Cancel</Button>
+                        <Button variant="danger_outline" onClick={() => { setCompleteItem(null); setShortageInfo(null); }}>{t('Cancel')}</Button>
                         <Button variant="primary" onClick={() => handleCompleteDraft()} disabled={completing || !!shortageInfo}>
-                            {completing ? 'Completing...' : 'Complete Sale'}
+                            {completing ? t('Completing...') : t('Complete Sale')}
                         </Button>
                     </div>
                 }
@@ -865,14 +866,14 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                 <div className="space-y-4">
                     {!shortageInfo && (
                         <div className="text-sm text-slate-600 dark:text-slate-300">
-                            <p>Completing this draft sale will:</p>
+                            <p>{t('Completing this draft sale will:')}</p>
                             <ul className="list-disc list-inside mt-2 space-y-1 text-xs">
-                                <li>Check current stock availability for all items</li>
-                                <li>Assign batches using FEFO (First-Expiry-First-Out)</li>
-                                <li>Deduct stock and log stock movements</li>
-                                <li>Generate a final invoice number</li>
-                                <li>Set the sale payment status to <strong>UNPAID</strong></li>
-                                <li>Mark the sale as <strong>COMPLETED</strong></li>
+                                <li>{t('Check current stock availability for all items')}</li>
+                                <li>{t('Assign batches using FEFO (First-Expiry-First-Out)')}</li>
+                                <li>{t('Deduct stock and log stock movements')}</li>
+                                <li>{t('Generate a final invoice number')}</li>
+                                <li>{t('Set the sale payment status to UNPAID')}</li>
+                                <li>{t('Mark the sale as COMPLETED')}</li>
                             </ul>
                         </div>
                     )}
@@ -880,10 +881,10 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                         <div className="space-y-3">
                             <div className="p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
                                 <p className="text-sm font-medium text-red-800 dark:text-red-400">
-                                    Some draft items are out of stock or insufficient.
+                                    {t('Some draft items are out of stock or insufficient.')}
                                 </p>
                                 <p className="text-xs text-red-700 dark:text-red-500 mt-1">
-                                    The sale cannot be completed because the items below do not have enough stock. Please restock them before completing this sale.
+                                    {t('The sale cannot be completed because the items below do not have enough stock. Please restock them before completing this sale.')}
                                 </p>
                             </div>
                             <div className="space-y-2">
@@ -891,12 +892,12 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                                     <div key={i} className="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-800">
                                         <div className="flex flex-col">
                                             <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{s.product_name}</span>
-                                            {s.sku && <span className="text-xs text-slate-400">SKU: {s.sku}</span>}
+                                            {s.sku && <span className="text-xs text-slate-400">{t('SKU: {sku}', { sku: s.sku })}</span>}
                                         </div>
                                         <div className="text-right text-xs">
-                                            <div className="text-slate-600 dark:text-slate-300">Draft: {toFixed(s.draft_qty)}</div>
-                                            <div className="text-red-600 dark:text-red-400">Available: {toFixed(s.available_qty)}</div>
-                                            <div className="text-red-700 dark:text-red-500 font-medium">Short by: {toFixed(s.shortfall)}</div>
+                                            <div className="text-slate-600 dark:text-slate-300">{t('Draft: {qty}', { qty: toFixed(s.draft_qty) })}</div>
+                                            <div className="text-red-600 dark:text-red-400">{t('Available: {qty}', { qty: toFixed(s.available_qty) })}</div>
+                                            <div className="text-red-700 dark:text-red-500 font-medium">{t('Short by: {qty}', { qty: toFixed(s.shortfall) })}</div>
                                         </div>
                                     </div>
                                 ))}
@@ -910,32 +911,32 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
             <Modal
                 isOpen={!!makeDraftItem}
                 onClose={() => setMakeDraftItem(null)}
-                title={`Revert to Draft — ${makeDraftItem?.invoice_no || ''}`}
+                title={t('Revert to Draft — {no}', { no: makeDraftItem?.invoice_no || '' })}
                 size="md"
                 footer={
                     <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-                        <Button variant="danger_outline" onClick={() => setMakeDraftItem(null)}>Cancel</Button>
+                        <Button variant="danger_outline" onClick={() => setMakeDraftItem(null)}>{t('Cancel')}</Button>
                         <Button variant="primary" onClick={handleMakeDraft} disabled={makingDraft}>
-                            {makingDraft ? 'Reverting...' : 'Revert to Draft'}
+                            {makingDraft ? t('Reverting...') : t('Revert to Draft')}
                         </Button>
                     </div>
                 }
             >
                 <div className="space-y-4">
                     <div className="text-sm text-slate-600 dark:text-slate-300">
-                        <p>Reverting this completed sale to a draft will:</p>
+                        <p>{t('Reverting this completed sale to a draft will:')}</p>
                         <ul className="list-disc list-inside mt-2 space-y-1 text-xs">
-                            <li>Reverse all stock deductions and restore inventory</li>
-                            <li>Delete all stock movement records for this sale</li>
-                            <li>Delete all payment records for this sale</li>
-                            <li>Clear batch assignments on line items</li>
-                            <li>Set payment status to <strong>UNPAID</strong></li>
-                            <li>Mark the sale as <strong>DRAFT</strong></li>
+                            <li>{t('Reverse all stock deductions and restore inventory')}</li>
+                            <li>{t('Delete all stock movement records for this sale')}</li>
+                            <li>{t('Delete all payment records for this sale')}</li>
+                            <li>{t('Clear batch assignments on line items')}</li>
+                            <li>{t('Set payment status to UNPAID')}</li>
+                            <li>{t('Mark the sale as DRAFT')}</li>
                         </ul>
                     </div>
                     <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
                         <p className="text-xs text-amber-700 dark:text-amber-500">
-                            The sale will remain in the system as a draft. You can edit it, complete it, or convert it to a proforma/quotation later. The original invoice number will be preserved on the draft.
+                            {t('The sale will remain in the system as a draft. You can edit it, complete it, or convert it to a proforma/quotation later. The original invoice number will be preserved on the draft.')}
                         </p>
                     </div>
                 </div>
@@ -945,31 +946,31 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
             <Modal
                 isOpen={!!makeProformaItem}
                 onClose={() => setMakeProformaItem(null)}
-                title={`Convert to Proforma — ${makeProformaItem?.invoice_no || ''}`}
+                title={t('Convert to Proforma — {no}', { no: makeProformaItem?.invoice_no || '' })}
                 size="md"
                 footer={
                     <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-                        <Button variant="danger_outline" onClick={() => setMakeProformaItem(null)}>Cancel</Button>
+                        <Button variant="danger_outline" onClick={() => setMakeProformaItem(null)}>{t('Cancel')}</Button>
                         <Button variant="primary" onClick={handleMakeProforma} disabled={makingProforma}>
-                            {makingProforma ? 'Converting...' : 'Convert to Proforma'}
+                            {makingProforma ? t('Converting...') : t('Convert to Proforma')}
                         </Button>
                     </div>
                 }
             >
                 <div className="space-y-4">
                     <div className="text-sm text-slate-600 dark:text-slate-300">
-                        <p>Converting this completed sale to a proforma will:</p>
+                        <p>{t('Converting this completed sale to a proforma will:')}</p>
                         <ul className="list-disc list-inside mt-2 space-y-1 text-xs">
-                            <li>Reverse all stock deductions and restore inventory</li>
-                            <li>Delete all stock movement records for this sale</li>
-                            <li>Delete all payment records and line items for this sale</li>
-                            <li>Create a new draft proforma with the same line items and totals</li>
-                            <li>Mark this sale as <strong>CONVERTED</strong> (it will no longer appear in the Sales or Drafts tabs)</li>
+                            <li>{t('Reverse all stock deductions and restore inventory')}</li>
+                            <li>{t('Delete all stock movement records for this sale')}</li>
+                            <li>{t('Delete all payment records and line items for this sale')}</li>
+                            <li>{t('Create a new draft proforma with the same line items and totals')}</li>
+                            <li>{t('Mark this sale as CONVERTED (it will no longer appear in the Sales or Drafts tabs)')}</li>
                         </ul>
                     </div>
                     <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
                         <p className="text-xs text-amber-700 dark:text-amber-500">
-                            A new proforma will be created with the sale's details. The original sale record is preserved for audit trail but will not appear in the Sales or Drafts tabs. The proforma will not deduct stock until it is converted to a sale.
+                            {t("A new proforma will be created with the sale's details. The original sale record is preserved for audit trail but will not appear in the Sales or Drafts tabs. The proforma will not deduct stock until it is converted to a sale.")}
                         </p>
                     </div>
                 </div>
@@ -978,7 +979,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
             <PaymentFormModal
                 isOpen={!!paymentSale}
                 onClose={handleClosePayment}
-                title={`Add Payment — ${paymentSale?.invoice_no || ''}`}
+                title={t('Add Payment — {no}', { no: paymentSale?.invoice_no || '' })}
                 company={company}
                 document={paymentSale}
                 summary={paymentSummary ? {
@@ -1008,7 +1009,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
             <PaymentViewModal
                 isOpen={!!viewPaymentSale}
                 onClose={handleCloseViewPayment}
-                title={`Payment Records — ${viewPaymentSale?.invoice_no || ''}`}
+                title={t('Payment Records — {no}', { no: viewPaymentSale?.invoice_no || '' })}
                 company={company}
                 document={viewPaymentSale}
                 payments={viewPaymentRecords}
@@ -1061,7 +1062,7 @@ export default function SalesPage({ onAdd, onAddDraft, onView, onEdit, onConvert
                     trigger="new_sale"
                     documentType="sale"
                     documentId={notifySale?.id}
-                    title={`Send Notification — ${notifySale?.invoice_no || ''}`}
+                    title={t('Send Notification — {no}', { no: notifySale?.invoice_no || '' })}
                     canOverride={permissions.includes('notifications.override')}
                 />
             )}

@@ -26,7 +26,7 @@ class EmployeeDocumentController extends Controller
         // Inactive (terminated) employees lose ALL portal access even while
         // their user account stays active.
         if ($employee && $employee->status !== 'active') {
-            abort(403, 'Your employee account is inactive.');
+            abort(403, __('Your employee account is inactive.'));
         }
 
         return $employee;
@@ -36,7 +36,7 @@ class EmployeeDocumentController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $base = EmployeeDocument::withoutGlobalScope('branch')->where('employee_id', $employee->id);
@@ -109,7 +109,7 @@ class EmployeeDocumentController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $types = DocumentType::where('is_active', true)
@@ -146,7 +146,7 @@ class EmployeeDocumentController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $doc = EmployeeDocument::withoutGlobalScope('branch')->where('employee_id', $employee->id)
@@ -155,7 +155,7 @@ class EmployeeDocumentController extends Controller
             ->first();
 
         if (!$doc) {
-            return response()->json(['message' => 'Document not found.'], 404);
+            return response()->json(['message' => __('Document not found.')], 404);
         }
 
         $version = $doc->currentVersion;
@@ -179,7 +179,7 @@ class EmployeeDocumentController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $validated = $request->validate([
@@ -198,7 +198,7 @@ class EmployeeDocumentController extends Controller
         ]);
 
         if (isset($validated['metadata']) && !is_array(json_decode($validated['metadata'], true))) {
-            return response()->json(['message' => 'metadata must be a JSON object or array.'], 422);
+            return response()->json(['message' => __('metadata must be a JSON object or array.')], 422);
         }
 
         $type = DocumentType::findOrFail($validated['document_type_id']);
@@ -209,7 +209,7 @@ class EmployeeDocumentController extends Controller
         $allowedExtensions = $type->allowed_extensions ?? ['pdf', 'jpg', 'jpeg', 'png', 'docx'];
         if (!in_array($extension, $allowedExtensions)) {
             return response()->json([
-                'message' => 'File type not allowed. Accepted: ' . implode(', ', $allowedExtensions),
+                'message' => __('File type not allowed. Accepted: ') . implode(', ', $allowedExtensions),
             ], 422);
         }
 
@@ -234,24 +234,24 @@ class EmployeeDocumentController extends Controller
         ];
 
         if (in_array($mime, $dangerousMimes, true)) {
-            return response()->json(['message' => 'This file type is not allowed for security reasons.'], 422);
+            return response()->json(['message' => __('This file type is not allowed for security reasons.')], 422);
         }
         if (isset($extensionMimes[$extension]) && !in_array($mime, $extensionMimes[$extension], true)) {
-            return response()->json(['message' => 'File content does not match its extension.'], 422);
+            return response()->json(['message' => __('File content does not match its extension.')], 422);
         }
 
         // Validate file size
         $fileSizeKb = (int) ceil($file->getSize() / 1024);
         if ($fileSizeKb > $type->max_file_size_kb) {
             return response()->json([
-                'message' => 'File too large. Maximum: ' . $type->max_file_size_kb . ' KB',
+                'message' => __('File too large. Maximum: ') . $type->max_file_size_kb . ' KB',
             ], 422);
         }
 
         // Check if expiry is required but not provided
         if ($type->requires_expiry && empty($validated['expiry_date'])) {
             return response()->json([
-                'message' => 'Expiration date is required for this document type.',
+                'message' => __('Expiration date is required for this document type.'),
             ], 422);
         }
 
@@ -265,7 +265,7 @@ class EmployeeDocumentController extends Controller
             ->first();
         if ($existing) {
             return response()->json([
-                'message' => 'This exact file has already been uploaded for this document type.',
+                'message' => __('This exact file has already been uploaded for this document type.'),
             ], 422);
         }
 
@@ -282,7 +282,7 @@ class EmployeeDocumentController extends Controller
             // reason — it lands on the 'replaced' audit row.
             if ($existingDoc->status === 'approved' && empty($validated['reason'])) {
                 return response()->json([
-                    'message' => 'A reason is required to replace a verified document.',
+                    'message' => __('A reason is required to replace a verified document.'),
                 ], 422);
             }
 
@@ -342,7 +342,7 @@ class EmployeeDocumentController extends Controller
             $existingDoc->load(['documentType', 'currentVersion', 'versions', 'auditLogs.user']);
 
             return response()->json([
-                'message' => 'New version uploaded successfully. Awaiting HR review.',
+                'message' => __('New version uploaded successfully. Awaiting HR review.'),
                 'data' => $existingDoc,
             ], 201);
         }
@@ -407,7 +407,7 @@ class EmployeeDocumentController extends Controller
         $doc->load(['documentType', 'currentVersion', 'versions', 'auditLogs.user']);
 
         return response()->json([
-            'message' => 'Document uploaded successfully' . ($type->requires_approval ? '. Awaiting HR review.' : ' and approved.'),
+            'message' => __('Document uploaded successfully') . ($type->requires_approval ? '. Awaiting HR review.' : ' and approved.'),
             'data' => $doc,
         ], 201);
     }
@@ -416,16 +416,16 @@ class EmployeeDocumentController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $doc = EmployeeDocument::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$doc) {
-            return response()->json(['message' => 'Document not found.'], 404);
+            return response()->json(['message' => __('Document not found.')], 404);
         }
 
         if (!$doc->documentType->allow_replacement) {
-            return response()->json(['message' => 'Replacement is not allowed for this document type.'], 403);
+            return response()->json(['message' => __('Replacement is not allowed for this document type.')], 403);
         }
 
         // Re-use store's validation/upload pipeline, but pin the target so
@@ -440,17 +440,17 @@ class EmployeeDocumentController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $doc = EmployeeDocument::withoutGlobalScope('branch')->where('employee_id', $employee->id)->where('id', $id)->first();
         if (!$doc) {
-            return response()->json(['message' => 'Document not found.'], 404);
+            return response()->json(['message' => __('Document not found.')], 404);
         }
 
         if (!in_array($doc->status, ['pending_review', 'changes_requested', 'rejected'])) {
             return response()->json([
-                'message' => 'Only pending, changes-requested, or rejected documents can be withdrawn.',
+                'message' => __('Only pending, changes-requested, or rejected documents can be withdrawn.'),
             ], 403);
         }
 
@@ -469,14 +469,14 @@ class EmployeeDocumentController extends Controller
             ]);
         });
 
-        return response()->json(['message' => 'Document withdrawn']);
+        return response()->json(['message' => __('Document withdrawn')]);
     }
 
     public function download(Request $request, $versionId): StreamedResponse
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            abort(404, 'Employee record not found.');
+            abort(404, __('Employee record not found.'));
         }
 
         $version = DocumentVersion::withoutGlobalScope('branch')
@@ -484,11 +484,11 @@ class EmployeeDocumentController extends Controller
             ->findOrFail($versionId);
 
         if ($version->employeeDocument->employee_id !== $employee->id) {
-            abort(403, 'Unauthorized.');
+            abort(403, __('Unauthorized.'));
         }
 
         if (!$version->fileExists()) {
-            abort(404, 'File not found.');
+            abort(404, __('File not found.'));
         }
 
         DocumentAuditLog::create([

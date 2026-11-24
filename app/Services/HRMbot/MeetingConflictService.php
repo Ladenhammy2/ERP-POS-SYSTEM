@@ -39,16 +39,16 @@ class MeetingConflictService
                 ->whereDay('holiday_date', $day->day)
                 ->first();
         if ($holiday) {
-            $conflicts[] = ['kind' => 'holiday', 'message' => "{$date} is a holiday: {$holiday->name}"];
+            $conflicts[] = ['kind' => 'holiday', 'message' => __(':p1 is a holiday: :p2', ['p1' => $date, 'p2' => $holiday->name])];
         }
 
         // Culture limits from the policy store — warnings, never blocks.
         $policy = CalendarPolicy::for();
         if (in_array($day->dayOfWeekIso, $policy['no_meeting_weekdays'] ?? [], true)) {
-            $conflicts[] = ['kind' => 'no_meeting_day', 'message' => "{$day->format('l')} is a company no-meeting day"];
+            $conflicts[] = ['kind' => 'no_meeting_day', 'message' => __(':p1 is a company no-meeting day', ['p1' => $day->format('l')])];
         }
         if ($start < $policy['work_start'] || $end > $policy['work_end']) {
-            $conflicts[] = ['kind' => 'outside_hours', 'message' => "Outside working hours ({$policy['work_start']}–{$policy['work_end']})"];
+            $conflicts[] = ['kind' => 'outside_hours', 'message' => __('Outside working hours (:p1–:p2)', ['p1' => $policy['work_start'], 'p2' => $policy['work_end']])];
         }
 
         $userIds = array_values(array_unique(array_merge([$organizerUserId], $attendeeIds)));
@@ -67,20 +67,20 @@ class MeetingConflictService
                 ->where('start_time', '<', $end)->where('end_time', '>', $start)
                 ->count();
             if ($overlaps) {
-                $conflicts[] = ['kind' => 'overlap', 'message' => "{$name} has {$overlaps} overlapping meeting(s)"];
+                $conflicts[] = ['kind' => 'overlap', 'message' => __(':p1 has :p2 overlapping meeting(s)', ['p1' => $name, 'p2' => $overlaps])];
             }
 
             $emp = $empByUser->get($uid);
             if ($emp) {
                 if (! $holiday && ! $this->workingDays->isWorkingDay($emp, $day)) {
-                    $conflicts[] = ['kind' => 'rest_day', 'message' => "{$name} is not scheduled to work that day"];
+                    $conflicts[] = ['kind' => 'rest_day', 'message' => __(':p1 is not scheduled to work that day', ['p1' => $name])];
                 }
                 $onLeave = LeaveRequest::withoutGlobalScope('branch')
                     ->where('employee_id', $emp->id)->where('status', 'approved')
                     ->where('start_date', '<=', $date)->where('end_date', '>=', $date)
                     ->exists();
                 if ($onLeave) {
-                    $conflicts[] = ['kind' => 'leave', 'message' => "{$name} is on approved leave that day"];
+                    $conflicts[] = ['kind' => 'leave', 'message' => __(':p1 is on approved leave that day', ['p1' => $name])];
                 }
             }
         }

@@ -63,7 +63,7 @@ class RepairSettingController extends Controller
             return $settings;
         });
 
-        return response()->json(['message' => 'Repair settings saved.', 'data' => $settings->fresh()]);
+        return response()->json(['message' => __('Repair settings saved.'), 'data' => $settings->fresh()]);
     }
 
     // ---- Statuses ----
@@ -95,7 +95,7 @@ class RepairSettingController extends Controller
             return $status;
         });
 
-        return response()->json(['message' => 'Status created.', 'data' => $status], 201);
+        return response()->json(['message' => __('Status created.'), 'data' => $status], 201);
     }
 
     public function updateStatus(Request $request, RepStatus $status): JsonResponse
@@ -115,7 +115,7 @@ class RepairSettingController extends Controller
             if ($inUse && (($validated['is_terminal'] ?? false) !== (bool) $locked->is_terminal
                     || ($validated['releases_device'] ?? false) !== (bool) $locked->releases_device)) {
                 throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
-                    'message' => "Status '{$locked->name}' is used by job sheets — its terminal/release behaviour can't be changed. Create a new status instead.",
+                    'message' => __('Status \':name\' is used by job sheets — its terminal/release behaviour can\'t be changed. Create a new status instead.', ['name' => $locked->name]),
                 ], 422));
             }
 
@@ -127,7 +127,7 @@ class RepairSettingController extends Controller
             return $locked;
         });
 
-        return response()->json(['message' => 'Status updated.', 'data' => $status]);
+        return response()->json(['message' => __('Status updated.'), 'data' => $status]);
     }
 
     public function destroyStatus(RepStatus $status): JsonResponse
@@ -139,17 +139,17 @@ class RepairSettingController extends Controller
             if (RepJobSheet::withoutGlobalScopes()->where('company_id', $locked->company_id)
                 ->where('status_id', $locked->id)->exists()) {
                 throw new \Illuminate\Http\Exceptions\HttpResponseException(
-                    response()->json(['message' => 'Status is in use by job sheets — reassign them first.'], 422));
+                    response()->json(['message' => __('Status is in use by job sheets — reassign them first.')], 422));
             }
             if ($locked->is_default) {
                 throw new \Illuminate\Http\Exceptions\HttpResponseException(
-                    response()->json(['message' => "The default status can't be deleted — set another status as default first."], 422));
+                    response()->json(['message' => __('The default status can\'t be deleted — set another status as default first.')], 422));
             }
             RepairAudit::log('status_deleted', $locked, "Status '{$locked->name}' deleted", $locked->getAttributes(), null, 'Status', $locked->name);
             $locked->delete();
         });
 
-        return response()->json(['message' => 'Status deleted.']);
+        return response()->json(['message' => __('Status deleted.')]);
     }
 
     // ---- Checklists ----
@@ -171,7 +171,7 @@ class RepairSettingController extends Controller
             return $checklist;
         });
 
-        return response()->json(['message' => 'Checklist created.', 'data' => $checklist], 201);
+        return response()->json(['message' => __('Checklist created.'), 'data' => $checklist], 201);
     }
 
     public function updateChecklist(Request $request, RepChecklist $checklist): JsonResponse
@@ -185,7 +185,7 @@ class RepairSettingController extends Controller
             return $checklist;
         });
 
-        return response()->json(['message' => 'Checklist updated.', 'data' => $checklist]);
+        return response()->json(['message' => __('Checklist updated.'), 'data' => $checklist]);
     }
 
     public function destroyChecklist(RepChecklist $checklist): JsonResponse
@@ -193,14 +193,14 @@ class RepairSettingController extends Controller
         BranchScope::assertCanViewCompanyLevel();
         if (RepJobSheet::withoutGlobalScopes()->where('company_id', $checklist->company_id)
             ->where('checklist_id', $checklist->id)->exists()) {
-            return response()->json(['message' => 'Checklist is used by job sheets — deactivate it instead.'], 422);
+            return response()->json(['message' => __('Checklist is used by job sheets — deactivate it instead.')], 422);
         }
         \Illuminate\Support\Facades\DB::transaction(function () use ($checklist) {
             RepairAudit::log('checklist_deleted', $checklist, "Checklist '{$checklist->name}' deleted", $checklist->getAttributes(), null, 'Checklist', $checklist->name);
             $checklist->delete();
         });
 
-        return response()->json(['message' => 'Checklist deleted.']);
+        return response()->json(['message' => __('Checklist deleted.')]);
     }
 
     /** A status that hands the device back always closes the job. */

@@ -41,7 +41,7 @@ class RepairDepositController extends Controller
     public function store(Request $request, RepJobSheet $jobSheet): JsonResponse
     {
         if ($existing = Idempotent::existing(RepDeposit::class, $request)) {
-            return response()->json(['message' => "Deposit {$existing->deposit_no} already recorded.", 'replayed' => true, 'data' => $existing], 200);
+            return response()->json(['message' => __('Deposit :no already recorded.', ['no' => $existing->deposit_no]), 'replayed' => true, 'data' => $existing], 200);
         }
 
         $validated = $request->validate([
@@ -58,7 +58,7 @@ class RepairDepositController extends Controller
             fn () => DB::transaction(fn () => RepairDepositService::receive($jobSheet, $validated)));
 
         return response()->json([
-            'message' => "Deposit {$deposit->deposit_no} recorded.",
+            'message' => __('Deposit :no recorded.', ['no' => $deposit->deposit_no]),
             'replayed' => ! $deposit->wasRecentlyCreated,
             'data' => $deposit->fresh(),
         ], $deposit->wasRecentlyCreated ? 201 : 200);
@@ -67,7 +67,7 @@ class RepairDepositController extends Controller
     public function refund(Request $request, RepDeposit $deposit): JsonResponse
     {
         if ($existing = Idempotent::existing(RepDepositRefund::class, $request, ['deposit_id' => $deposit->id])) {
-            return response()->json(['message' => 'Refund already recorded.', 'replayed' => true, 'data' => $existing], 200);
+            return response()->json(['message' => __('Refund already recorded.'), 'replayed' => true, 'data' => $existing], 200);
         }
 
         $validated = $request->validate([
@@ -85,7 +85,7 @@ class RepairDepositController extends Controller
             ['deposit_id' => $deposit->id]);
 
         return response()->json([
-            'message' => 'Deposit refund recorded.',
+            'message' => __('Deposit refund recorded.'),
             'replayed' => ! $refund->wasRecentlyCreated,
             'data' => $refund,
             'deposit' => $deposit->fresh(),

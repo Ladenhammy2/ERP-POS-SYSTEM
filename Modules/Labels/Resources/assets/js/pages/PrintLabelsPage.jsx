@@ -1,22 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { Search, Loader2, X, Trash2, Printer, Eye, PackageOpen } from 'lucide-react';
-import { Button, FormLabel, FormSection, useCurrencyFormatter, useToast } from '@shared';
+import { Button, FormLabel, FormSection, useCurrencyFormatter, useToast, useT } from '@shared';
 import { BARCODE_TYPES } from '../lib/barcodes';
 import { buildLabelsHtml, printLabels } from '../lib/printDocument';
 
 const inputCls = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-sm text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
-
-const SHOW_OPTIONS = [
-    { key: 'show_name', label: 'Product name' },
-    { key: 'show_price', label: 'Product price' },
-    { key: 'show_business', label: 'Business name' },
-    { key: 'show_barcode', label: 'Barcode graphic' },
-    { key: 'show_code', label: 'Barcode number' },
-    { key: 'show_brand', label: 'Brand' },
-    { key: 'show_packing', label: 'Packing date' },
-    { key: 'show_expiry', label: 'Expiry date' },
-];
 
 const DEFAULT_OPTIONS = {
     show_name: true,
@@ -31,6 +20,17 @@ const DEFAULT_OPTIONS = {
 
 export default function PrintLabelsPage({ permissions = [] }) {
     const toast = useToast();
+    const t = useT();
+    const SHOW_OPTIONS = [
+        { key: 'show_name', label: t('Product name') },
+        { key: 'show_price', label: t('Product price') },
+        { key: 'show_business', label: t('Business name') },
+        { key: 'show_barcode', label: t('Barcode graphic') },
+        { key: 'show_code', label: t('Barcode number') },
+        { key: 'show_brand', label: t('Brand') },
+        { key: 'show_packing', label: t('Packing date') },
+        { key: 'show_expiry', label: t('Expiry date') },
+    ];
     const { formatCurrency } = useCurrencyFormatter();
 
     const [settings, setSettings] = useState([]);
@@ -61,7 +61,7 @@ export default function PrintLabelsPage({ permissions = [] }) {
             setSettings(list);
             const def = list.find((s) => s.is_default) || list[0];
             if (def) setSettingId(def.id);
-        }).catch(() => toast.error('Failed to load label settings'));
+        }).catch(() => toast.error(t('Failed to load label settings')));
         axios.get('labels/api/meta').then((res) => setMeta(res.data.data || {})).catch(() => {});
     }, [toast]);
 
@@ -90,15 +90,15 @@ export default function PrintLabelsPage({ permissions = [] }) {
         if (raw.purchase_id) {
             axios.get(`labels/api/purchases/${raw.purchase_id}/items`)
                 .then((res) => pushItems(res.data.data?.items || []))
-                .catch(() => toast.error('Failed to load purchase items'));
+                .catch(() => toast.error(t('Failed to load purchase items')));
         } else if (raw.grn_id) {
             axios.get(`labels/api/grns/${raw.grn_id}/items`)
                 .then((res) => pushItems(res.data.data?.items || []))
-                .catch(() => toast.error('Failed to load GRN items'));
+                .catch(() => toast.error(t('Failed to load GRN items')));
         } else if (Array.isArray(raw.product_ids) && raw.product_ids.length) {
             axios.get('labels/api/products/search', { params: { 'ids[]': raw.product_ids } })
                 .then((res) => pushItems((res.data.data || []).map((p) => ({ product: p, qty: 1 }))))
-                .catch(() => toast.error('Failed to load queued products'));
+                .catch(() => toast.error(t('Failed to load queued products')));
         }
     }, [toast]);
 
@@ -169,11 +169,11 @@ export default function PrintLabelsPage({ permissions = [] }) {
 
     const doPrint = () => {
         if (!payload || totalLabels === 0) {
-            toast.error('Add at least one product with a label quantity first.');
+            toast.error(t('Add at least one product with a label quantity first.'));
             return;
         }
         const win = printLabels(payload);
-        if (!win) toast.error('Popup blocked — allow popups for this site to print labels.');
+        if (!win) toast.error(t('Popup blocked — allow popups for this site to print labels.'));
     };
 
     const canManage = permissions.includes('label.manage');
@@ -181,28 +181,28 @@ export default function PrintLabelsPage({ permissions = [] }) {
     return (
         <div className="space-y-6">
             {/* ── Section A: product selection & quantities ─────────────── */}
-            <FormSection title="Products" icon={PackageOpen} columns={1}>
+            <FormSection title={t('Products')} icon={PackageOpen} columns={1}>
                 <div className="relative" ref={searchBoxRef}>
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                     <input
                         type="text"
                         value={query}
                         onChange={(e) => handleSearch(e.target.value)}
                         onFocus={() => { if (results.length) setShowDropdown(true); }}
-                        placeholder="Search products by name, SKU, or barcode..."
-                        className={`${inputCls} pl-9 pr-8`}
+                        placeholder={t('Search products by name, SKU, or barcode...')}
+                        className={`${inputCls} ps-9 pe-8`}
                     />
-                    {searching && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-indigo-500 animate-spin" />}
+                    {searching && <Loader2 className="absolute end-3 top-1/2 -translate-y-1/2 w-4 h-4 text-indigo-500 animate-spin" />}
                     {showDropdown && (
                         <div className="absolute z-30 left-0 right-0 mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl max-h-72 overflow-y-auto">
                             {results.length === 0 && !searching ? (
-                                <div className="py-5 text-center text-sm text-slate-400">No products found for "{query}"</div>
+                                <div className="py-5 text-center text-sm text-slate-400">{t('No products found for "{query}"', { query })}</div>
                             ) : results.map((p) => (
                                 <button
                                     key={p.id}
                                     type="button"
                                     onClick={() => addProduct(p)}
-                                    className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-700/50 flex items-center justify-between gap-3"
+                                    className="w-full text-start px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-700/50 flex items-center justify-between gap-3"
                                 >
                                     <span className="text-sm text-slate-700 dark:text-slate-200">{p.name}</span>
                                     <span className="text-xs text-slate-400 font-mono">{p.barcode || p.sku}</span>
@@ -216,17 +216,17 @@ export default function PrintLabelsPage({ permissions = [] }) {
                     <table className="w-full text-sm border border-slate-200 dark:border-slate-700 rounded-lg">
                         <thead className="bg-slate-50 dark:bg-slate-800/50">
                             <tr>
-                                <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">Product</th>
-                                <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">Barcode</th>
-                                <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400 w-28">No. of Labels</th>
-                                <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400 w-36">Packing Date</th>
-                                <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400 w-36">Expiry Date</th>
+                                <th className="px-3 py-2 text-start font-medium text-slate-500 dark:text-slate-400">{t('Product')}</th>
+                                <th className="px-3 py-2 text-start font-medium text-slate-500 dark:text-slate-400">{t('Barcode')}</th>
+                                <th className="px-3 py-2 text-start font-medium text-slate-500 dark:text-slate-400 w-28">{t('No. of Labels')}</th>
+                                <th className="px-3 py-2 text-start font-medium text-slate-500 dark:text-slate-400 w-36">{t('Packing Date')}</th>
+                                <th className="px-3 py-2 text-start font-medium text-slate-500 dark:text-slate-400 w-36">{t('Expiry Date')}</th>
                                 <th className="px-3 py-2 w-10"></th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                             {items.length === 0 ? (
-                                <tr><td colSpan={6} className="px-3 py-8 text-center text-slate-400">No products queued — search above, or send items from Products / a Purchase.</td></tr>
+                                <tr><td colSpan={6} className="px-3 py-8 text-center text-slate-400">{t('No products queued — search above, or send items from Products / a Purchase.')}</td></tr>
                             ) : items.map((item) => (
                                 <tr key={item.product.id}>
                                     <td className="px-3 py-2 text-slate-700 dark:text-slate-200">
@@ -258,7 +258,7 @@ export default function PrintLabelsPage({ permissions = [] }) {
                                             className={inputCls}
                                         />
                                     </td>
-                                    <td className="px-3 py-2 text-right">
+                                    <td className="px-3 py-2 text-end">
                                         <button type="button" onClick={() => removeItem(item.product.id)} className="text-slate-400 hover:text-red-500">
                                             <Trash2 className="w-4 h-4" />
                                         </button>
@@ -271,7 +271,7 @@ export default function PrintLabelsPage({ permissions = [] }) {
             </FormSection>
 
             {/* ── Section B: information toggles ────────────────────────── */}
-            <FormSection title="Information to show in labels" icon={Eye} columns={4}>
+            <FormSection title={t('Information to show in labels')} icon={Eye} columns={4}>
                 {SHOW_OPTIONS.map((opt) => (
                     <label key={opt.key} className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
                         <input
@@ -286,9 +286,9 @@ export default function PrintLabelsPage({ permissions = [] }) {
             </FormSection>
 
             {/* ── Section C: layout + actions ───────────────────────────── */}
-            <FormSection title="Paper layout" icon={Printer} columns={3}>
+            <FormSection title={t('Paper layout')} icon={Printer} columns={3}>
                 <div>
-                    <FormLabel>Barcode setting</FormLabel>
+                    <FormLabel>{t('Barcode setting')}</FormLabel>
                     <select
                         value={settingId ?? ''}
                         onChange={(e) => setSettingId(Number(e.target.value))}
@@ -296,32 +296,32 @@ export default function PrintLabelsPage({ permissions = [] }) {
                     >
                         {settings.map((s) => (
                             <option key={s.id} value={s.id}>
-                                {s.name}{s.is_continuous ? ' (roll)' : ''}{s.is_default ? ' — default' : ''}
+                                {s.name}{s.is_continuous ? ` (${t('roll')})` : ''}{s.is_default ? ` — ${t('default')}` : ''}
                             </option>
                         ))}
-                        {settings.length === 0 && <option value="">No presets — create one in Barcode Settings</option>}
+                        {settings.length === 0 && <option value="">{t('No presets — create one in Barcode Settings')}</option>}
                     </select>
                 </div>
                 <div>
-                    <FormLabel>Barcode type</FormLabel>
+                    <FormLabel>{t('Barcode type')}</FormLabel>
                     <select value={barcodeType} onChange={(e) => setBarcodeType(e.target.value)} className={`${inputCls} mt-1.5`}>
-                        <option value="AUTO">Auto (per product / preset)</option>
-                        {BARCODE_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                        <option value="AUTO">{t('Auto (per product / preset)')}</option>
+                        {BARCODE_TYPES.map((bt) => <option key={bt.value} value={bt.value}>{t(bt.label)}</option>)}
                     </select>
                 </div>
                 <div className="flex items-end justify-end gap-2">
                     <Button variant="secondary" size="sm" onClick={() => setPreview((v) => !v)} disabled={!payload || totalLabels === 0}>
-                        <Eye className="w-4 h-4 mr-1" /> {preview ? 'Hide Preview' : 'Preview'}
+                        <Eye className="w-4 h-4 mr-1" /> {preview ? t('Hide Preview') : t('Preview')}
                     </Button>
                     <Button variant="primary" size="sm" onClick={doPrint} disabled={!payload || totalLabels === 0}>
-                        <Printer className="w-4 h-4 mr-1" /> Print {totalLabels > 0 ? `(${totalLabels})` : ''}
+                        <Printer className="w-4 h-4 mr-1" /> {t('Print')} {totalLabels > 0 ? `(${totalLabels})` : ''}
                     </Button>
                 </div>
             </FormSection>
 
             {preview && previewHtml && (
-                <FormSection title="Preview" icon={Eye} columns={1}>
-                    <p className="text-xs text-slate-500 mb-2">Exact print output — {totalLabels} sticker{totalLabels === 1 ? '' : 's'}.</p>
+                <FormSection title={t('Preview')} icon={Eye} columns={1}>
+                    <p className="text-xs text-slate-500 mb-2">{t('Exact print output — {n} sticker(s).', { n: totalLabels })}</p>
                     <iframe
                         title="label-preview"
                         srcDoc={previewHtml}

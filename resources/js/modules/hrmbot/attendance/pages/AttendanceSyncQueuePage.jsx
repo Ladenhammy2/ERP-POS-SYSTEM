@@ -1,5 +1,5 @@
 import React from 'react';
-import { DataTable, EMPLOYEE_FILTER, useServerTable } from '../../../../components/shared';
+import { DataTable, EMPLOYEE_FILTER, useServerTable, useT } from '../../../../components/shared';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 import { ShieldCheck, ShieldX } from 'lucide-react';
 
@@ -10,29 +10,30 @@ const statusColors = {
 };
 
 export default function AttendanceSyncQueuePage({ permissions = [] }) {
+    const t = useT();
     const { formatDateTime } = useDateFormatter();
     const table = useServerTable('api/attendance/offline-queue', { defaultSort: 'created_at', defaultDir: 'desc' });
 
     const columns = [
         {
             key: 'employee',
-            label: 'Employee',
+            label: t('Employee'),
             isTitle: true,
             render: (row) => `${row.employee?.first_name || ''} ${row.employee?.last_name || ''}`,
         },
         {
             key: 'event_type',
-            label: 'Event',
-            render: (row) => row.payload?.event_type?.replace(/_/g, ' ') || '—',
+            label: t('Event'),
+            render: (row) => row.payload?.event_type ? t(row.payload.event_type.replace(/_/g, ' ')) : '—',
         },
         {
             key: 'client_timestamp',
-            label: 'Client Time',
+            label: t('Client Time'),
             render: (row) => row.client_timestamp ? formatDateTime(row.client_timestamp) : '—',
         },
         {
             key: 'signature_verified',
-            label: 'Signature',
+            label: t('Signature'),
             render: (row) => (
                 <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${
                     row.signature_verified
@@ -40,22 +41,22 @@ export default function AttendanceSyncQueuePage({ permissions = [] }) {
                         : 'bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-slate-400'
                 }`}>
                     {row.signature_verified ? <ShieldCheck className="w-3 h-3" /> : <ShieldX className="w-3 h-3" />}
-                    {row.signature_verified ? 'Verified' : 'Unverified'}
+                    {row.signature_verified ? t('Verified') : t('Unverified')}
                 </span>
             ),
         },
         {
             key: 'sync_status',
-            label: 'Status',
+            label: t('Status'),
             render: (row) => (
                 <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${statusColors[row.sync_status] || ''}`}>
-                    {row.sync_status}
+                    {t(row.sync_status)}
                 </span>
             ),
         },
         {
             key: 'rejection_reason',
-            label: 'Rejection Reason',
+            label: t('Rejection Reason'),
             hideOnMobile: true,
             render: (row) => row.rejection_reason?.length > 60
                 ? <span title={row.rejection_reason}>{row.rejection_reason.substring(0, 60)}…</span>
@@ -63,7 +64,7 @@ export default function AttendanceSyncQueuePage({ permissions = [] }) {
         },
         {
             key: 'created_at',
-            label: 'Received',
+            label: t('Received'),
             render: (row) => row.created_at ? formatDateTime(row.created_at) : '—',
         },
     ];
@@ -72,19 +73,19 @@ export default function AttendanceSyncQueuePage({ permissions = [] }) {
         EMPLOYEE_FILTER,
         {
             key: 'sync_status',
-            label: 'Status',
+            label: t('Status'),
             options: [
-                { label: 'Pending', value: 'PENDING' },
-                { label: 'Synced', value: 'SYNCED' },
-                { label: 'Rejected', value: 'REJECTED' },
+                { label: t('Pending'), value: 'PENDING' },
+                { label: t('Synced'), value: 'SYNCED' },
+                { label: t('Rejected'), value: 'REJECTED' },
             ],
         },
         {
             key: 'signature_verified',
-            label: 'Signature',
+            label: t('Signature'),
             options: [
-                { label: 'Verified', value: '1' },
-                { label: 'Unverified', value: '0' },
+                { label: t('Verified'), value: '1' },
+                { label: t('Unverified'), value: '0' },
             ],
         },
     ];
@@ -92,8 +93,8 @@ export default function AttendanceSyncQueuePage({ permissions = [] }) {
     return (
         <div className="space-y-6">
             <div>
-                <h2 className="text-xl font-bold text-gray-800 dark:text-white">Sync Queue</h2>
-                <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Mobile offline punches — every synced event lands here before writing to the event log.</p>
+                <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Sync Queue')}</h2>
+                <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Mobile offline punches — every synced event lands here before writing to the event log.')}</p>
             </div>
 
             <DataTable

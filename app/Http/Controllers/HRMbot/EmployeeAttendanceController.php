@@ -25,7 +25,7 @@ class EmployeeAttendanceController extends Controller
         // Inactive (terminated) employees lose ALL portal access even while
         // their user account stays active.
         if ($employee && $employee->status !== 'active') {
-            abort(403, 'Your employee account is inactive.');
+            abort(403, __('Your employee account is inactive.'));
         }
 
         return $employee;
@@ -110,7 +110,7 @@ class EmployeeAttendanceController extends Controller
                 'user_agent' => $request->userAgent(),
             ]);
 
-            abort(422, 'Punch refused — your reported location is outside every configured work site.');
+            abort(422, __('Punch refused — your reported location is outside every configured work site.'));
         }
     }
 
@@ -216,7 +216,7 @@ class EmployeeAttendanceController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $validated = $request->validate([
@@ -235,7 +235,7 @@ class EmployeeAttendanceController extends Controller
         ]);
 
         return response()->json([
-            'message' => 'Clocked in successfully',
+            'message' => __('Clocked in successfully'),
             'data' => $event,
         ], 201);
     }
@@ -244,7 +244,7 @@ class EmployeeAttendanceController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $validated = $request->validate([
@@ -261,7 +261,7 @@ class EmployeeAttendanceController extends Controller
         ]);
 
         return response()->json([
-            'message' => 'Clocked out successfully',
+            'message' => __('Clocked out successfully'),
             'data' => $event,
         ], 201);
     }
@@ -270,7 +270,7 @@ class EmployeeAttendanceController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $request->validate(['timezone' => ['required', 'string', 'max:50']]);
@@ -278,7 +278,7 @@ class EmployeeAttendanceController extends Controller
         $event = $this->recordPunch($request, $employee, 'BREAK_START');
 
         return response()->json([
-            'message' => 'Break started successfully',
+            'message' => __('Break started successfully'),
             'data' => $event,
         ], 201);
     }
@@ -287,7 +287,7 @@ class EmployeeAttendanceController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $request->validate(['timezone' => ['required', 'string', 'max:50']]);
@@ -295,7 +295,7 @@ class EmployeeAttendanceController extends Controller
         $event = $this->recordPunch($request, $employee, 'BREAK_END');
 
         return response()->json([
-            'message' => 'Break ended successfully',
+            'message' => __('Break ended successfully'),
             'data' => $event,
         ], 201);
     }
@@ -304,7 +304,7 @@ class EmployeeAttendanceController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         // "Today" is the company-local day — the employee's punches land on
@@ -332,7 +332,7 @@ class EmployeeAttendanceController extends Controller
     {
         $employee = $this->getEmployee();
         if (!$employee) {
-            return response()->json(['message' => 'Employee record not found.'], 404);
+            return response()->json(['message' => __('Employee record not found.')], 404);
         }
 
         $request->validate([

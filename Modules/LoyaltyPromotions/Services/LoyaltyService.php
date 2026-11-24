@@ -185,6 +185,122 @@ class LoyaltyService
     }
 
     /**
+     * Reverse everything a sale posted — used when the document is consumed:
+     * reverted to draft, converted to another document, or permanently
+     * deleted. Net-aware: only the still-credited earn is clawed back and
+     * only the still-consumed redeem is restored, so partial-return
+     * reversals already applied are not counted twice. Idempotency keys are
+     * sequence-suffixed so a complete→void→complete→void chain stays legal.
+     */
+    public function reverseSale(Sale $sale, string $memo): void
+    {
+        $customerId = $sale->customer_id;
+        if (! $customerId) {
+            return;
+        }
+
+        $companyId = (int) $sale->company_id;
+        $account = LpLoyaltyAccount::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->where('customer_id', $customerId)
+            ->first();
+        if (! $account) {
+            return;
+        }
+
+        DB::transaction(function () use ($sale, $companyId, $account, $memo) {
+            $posted = LpLoyaltyLedger::withoutGlobalScopes()
+                ->where('company_id', $companyId)
+                ->where('order_id', $sale->id)
+                ->whereIn('reason', [
+                    'EARN', 'REFUND_EARN_REVERSAL', 'VOID_EARN',
+                    'REDEEM', 'REFUND_REDEEM_RESTORAL', 'VOID_REDEEM',
+                ])
+                ->selectRaw("
+                    SUM(CASE WHEN reason IN ('EARN','REFUND_EARN_REVERSAL','VOID_EARN') THEN delta ELSE 0 END) as net_earn,
+                    SUM(CASE WHEN reason IN ('REDEEM','REFUND_REDEEM_RESTORAL','VOID_REDEEM') THEN delta ELSE 0 END) as net_redeem
+                ")->first();
+
+            // Earn rows are +delta, reversal rows −delta → net_earn is what
+            // is still credited. Redeem rows are −delta, restorals +delta →
+            // net_redeem ≤ 0; -net_redeem is what is still consumed.
+            $clawback = max(0, (int) round((float) ($posted->net_earn ?? 0)));
+            $unredeem = max(0, (int) round(-(float) ($posted->net_redeem ?? 0)));
+            if ($clawback <= 0 && $unredeem <= 0) {
+                return;
+            }
+
+            $seq = LpLoyaltyLedger::withoutGlobalScopes()
+                ->where('company_id', $companyId)
+                ->where('order_id', $sale->id)
+                ->where('reason', 'VOID_EARN')
+                ->count() + 1;
+
+            if ($clawback > 0) {
+                LpLoyaltyLedger::withoutGlobalScopes()->create([
+                    'company_id' => $companyId,
+                    'account_id' => $account->id,
+                    'delta' => -$clawback,
+                    'reason' => 'VOID_EARN',
+                    'order_id' => $sale->id,
+                    'idempotency_key' => "sale:{$sale->id}:void_earn:{$seq}",
+                    'notes' => "{$memo} — clawed back {$clawback} points from {$sale->invoice_no}",
+                    'created_by' => auth()->id(),
+                    'created_at' => now(),
+                ]);
+
+                $account->decrement('current_balance', $clawback);
+                $account->decrement('lifetime_points', $clawback);
+
+                // Consume the sale's earn rows' `remaining` so FIFO
+                // redemptions never draw from points that no longer exist.
+                $toConsume = $clawback;
+                foreach (LpLoyaltyLedger::withoutGlobalScopes()
+                    ->where('company_id', $companyId)
+                    ->where('order_id', $sale->id)
+                    ->where('reason', 'EARN')
+                    ->where('remaining', '>', 0)
+                    ->orderBy('created_at')
+                    ->lockForUpdate()
+                    ->get() as $earnRow) {
+                    if ($toConsume <= 0) {
+                        break;
+                    }
+                    $deduct = min((int) $earnRow->remaining, $toConsume);
+                    $earnRow->decrement('remaining', $deduct);
+                    $toConsume -= $deduct;
+                }
+            }
+
+            if ($unredeem > 0) {
+                $program = LpLoyaltyProgram::withoutGlobalScopes()->where('company_id', $companyId)->first();
+                $expiryMonths = $program?->expiry_months ?? 12;
+                LpLoyaltyLedger::withoutGlobalScopes()->create([
+                    'company_id' => $companyId,
+                    'account_id' => $account->id,
+                    'delta' => $unredeem,
+                    'reason' => 'VOID_REDEEM',
+                    'order_id' => $sale->id,
+                    'idempotency_key' => "sale:{$sale->id}:void_redeem:{$seq}",
+                    'remaining' => $unredeem,
+                    'expires_at' => $expiryMonths > 0 ? now()->addMonths($expiryMonths) : null,
+                    'notes' => "{$memo} — restored {$unredeem} redeemed points from {$sale->invoice_no}",
+                    'created_by' => auth()->id(),
+                    'created_at' => now(),
+                ]);
+
+                $account->increment('current_balance', $unredeem);
+            }
+
+            // commitSale credits qualifying spend too — the voided sale no
+            // longer counts toward it (a recommit re-adds it).
+            $account->decrement('lifetime_spent', (float) ($sale->net_subtotal ?? 0));
+
+            $this->evaluateCustomerTier($account);
+        });
+    }
+
+    /**
      * Manually adjust points on an account.
      */
     public function manualAdjust(int $customerId, int $delta, string $reasonText, ?int $createdBy = null): LpLoyaltyLedger
@@ -315,7 +431,7 @@ class LoyaltyService
         $customer = Customer::withoutGlobalScopes()->where('id', $customerId)->first();
 
         if (! $customer) {
-            return ['error' => 'Customer not found'];
+            return ['error' => __('Customer not found')];
         }
 
         $account = LpLoyaltyAccount::getOrCreateForCustomer($customerId, (int) $companyId);

@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
-    useToast, Button, FormContainer, FormSection, FormLabel, CartTable, useCurrencyFormatter, useCompanySettings, useDateFormatter, DateChooser, AsyncSelect, sanitizeInteger, blockNonIntegerKeys,
+    useToast, useT, Button, FormContainer, FormSection, FormLabel, CartTable, useCurrencyFormatter, useCompanySettings, useDateFormatter, DateChooser, AsyncSelect, sanitizeInteger, blockNonIntegerKeys,
 } from '../../../components/shared';
 import { useIdempotentSubmit } from '../../../components/shared/useIdempotentSubmit';
 import { toastLoadError } from '../../../lib/loadError';
@@ -42,6 +42,7 @@ function calcLine(row) {
 
 export default function CreateStockTransferPage({ transferId, onCancel }) {
     const toast = useToast();
+    const t = useT();
     const { formatCurrency, toFixed } = useCurrencyFormatter();
     const { settings, timezone } = useCompanySettings();
     const { formatDate, toDateInputValue } = useDateFormatter();
@@ -72,7 +73,7 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
                 const noRes = await axios.get('api/stock-transfers/next-transfer-no');
                 if (!transferId) setTransferNo(noRes.data.data?.transfer_number || '');
             } catch (err) {
-                toastLoadError(toast, err, 'Failed to load initial data');
+                toastLoadError(toast, err, t('Failed to load initial data'));
             }
         };
         fetchInitial();
@@ -136,7 +137,7 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
                     };
                 }));
             } catch {
-                toast.error('Failed to load transfer');
+                toast.error(t('Failed to load transfer'));
             } finally {
                 setLoading(false);
             }
@@ -174,7 +175,7 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
     const cartColumns = useMemo(() => [
         {
             key: 'product',
-            label: 'Product',
+            label: t('Product'),
             className: 'text-left',
             cellClassName: 'text-left',
             width: '240px',
@@ -182,14 +183,14 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
                 <div className="flex flex-col">
                     <span className="font-medium text-slate-700 dark:text-slate-200">{row.product_name || '—'}</span>
                     {row.product_sku && (
-                        <span className="text-xs text-slate-400">SKU: {row.product_sku}</span>
+                        <span className="text-xs text-slate-400">{t('SKU: {sku}', { sku: row.product_sku })}</span>
                     )}
                 </div>
             ),
         },
         {
             key: 'batch',
-            label: 'Batch # (Exp)',
+            label: t('Batch # (Exp)'),
             className: 'text-left',
             cellClassName: 'text-left',
             width: '180px',
@@ -219,10 +220,10 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
                             }}
                             className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                         >
-                            <option value="">Auto (FEFO)</option>
+                            <option value="">{t('Auto (FEFO)')}</option>
                             {row.batches.map((b) => (
                                 <option key={b.id} value={b.id}>
-                                    {b.batch_number} ({b.expiry_date || 'N/A'}) — {b.current_quantity} avail
+                                    {b.batch_number} ({b.expiry_date || t('N/A')}) — {b.current_quantity} {t('avail')}
                                 </option>
                             ))}
                         </select>
@@ -233,7 +234,7 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
         },
         {
             key: 'available_qty',
-            label: 'Avail',
+            label: t('Avail'),
             className: 'text-right',
             cellClassName: 'text-right',
             width: '60px',
@@ -243,7 +244,7 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
         },
         {
             key: 'quantity',
-            label: 'Transfer Qty',
+            label: t('Transfer Qty'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '90px',
@@ -262,7 +263,7 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
         },
         {
             key: 'unit_cost',
-            label: 'Unit Cost',
+            label: t('Unit Cost'),
             className: 'text-center',
             cellClassName: 'text-center',
             width: '110px',
@@ -280,7 +281,7 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
         },
         {
             key: 'total_value',
-            label: 'Total Value',
+            label: t('Total Value'),
             className: 'text-right',
             cellClassName: 'text-right',
             width: '120px',
@@ -309,20 +310,20 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
 
     const validate = () => {
         if (!sourceBranchId) {
-            toast.error('Please select a source location');
+            toast.error(t('Please select a source location'));
             return false;
         }
         if (!destinationBranchId) {
-            toast.error('Please select a destination location');
+            toast.error(t('Please select a destination location'));
             return false;
         }
         if (String(sourceBranchId) === String(destinationBranchId)) {
-            toast.error('Source and destination cannot be the same');
+            toast.error(t('Source and destination cannot be the same'));
             return false;
         }
         const validRows = rows.filter((r) => r.product_id);
         if (validRows.length === 0) {
-            toast.error('Please add at least one item');
+            toast.error(t('Please add at least one item'));
             return false;
         }
         for (let i = 0; i < rows.length; i++) {
@@ -330,11 +331,11 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
             if (!row.product_id) continue;
             const qty = parseFloat(row.quantity);
             if (!qty || qty <= 0) {
-                toast.error(`Row ${i + 1}: Enter a valid quantity`);
+                toast.error(t('Row {n}: Enter a valid quantity', { n: i + 1 }));
                 return false;
             }
             if (row.track_stock && qty > row.available_qty) {
-                toast.error(`Row ${i + 1}: Quantity exceeds available stock (${row.available_qty})`);
+                toast.error(t('Row {n}: Quantity exceeds available stock ({qty})', { n: i + 1, qty: row.available_qty }));
                 return false;
             }
         }
@@ -368,15 +369,15 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
             const payload = buildPayload('DRAFT');
             if (transferId) {
                 await axios.put(`api/stock-transfers/${transferId}`, payload);
-                toast.success('Transfer draft updated successfully');
+                toast.success(t('Transfer draft updated successfully'));
             } else {
                 await axios.post('api/stock-transfers', payload);
-                toast.success('Transfer draft saved successfully');
+                toast.success(t('Transfer draft saved successfully'));
             }
             rotateRequestId();
             onCancel?.();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save transfer');
+            toast.error(err.response?.data?.message || t('Failed to save transfer'));
         } finally {
             setSaving(false);
         }
@@ -389,15 +390,15 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
             const payload = buildPayload('IN_TRANSIT');
             if (transferId) {
                 await axios.put(`api/stock-transfers/${transferId}`, payload);
-                toast.success('Transfer dispatched. Stock moved to transit.');
+                toast.success(t('Transfer dispatched. Stock moved to transit.'));
             } else {
                 await axios.post('api/stock-transfers', payload);
-                toast.success('Transfer created and dispatched. Stock moved to transit.');
+                toast.success(t('Transfer created and dispatched. Stock moved to transit.'));
             }
             rotateRequestId();
             onCancel?.();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to dispatch transfer');
+            toast.error(err.response?.data?.message || t('Failed to dispatch transfer'));
         } finally {
             setSaving(false);
         }
@@ -405,17 +406,17 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
 
     return (
         <FormContainer
-            title={isEditMode ? `Edit Stock Transfer — ${transferNo}` : 'Create Inter-Branch Stock Transfer'}
-            description="Transfer physical stock between internal company locations. Validates source balances and requires destination acceptance."
+            title={isEditMode ? t('Edit Stock Transfer — {no}', { no: transferNo }) : t('Create Inter-Branch Stock Transfer')}
+            description={t('Transfer physical stock between internal company locations. Validates source balances and requires destination acceptance.')}
             onBack={onCancel}
-            backLabel="Back to Stock Transfers"
+            backLabel={t('Back to Stock Transfers')}
             loading={loading}
         >
             {/* Header Meta */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
                 <div>
                     <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                        <Hash className="w-3 h-3" /> Transfer Number
+                        <Hash className="w-3 h-3" /> {t('Transfer Number')}
                     </label>
                     <input
                         value={transferNo}
@@ -425,19 +426,19 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
                 </div>
                 <div>
                     <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                        <Calendar className="w-3 h-3" /> Transfer Date
+                        <Calendar className="w-3 h-3" /> {t('Transfer Date')}
                     </label>
                     <DateChooser
                         value={dispatchDate}
                         onChange={(val) => setDispatchDate(val)}
                         name="dispatch_date"
-                        placeholder="Select date"
+                        placeholder={t('Select date')}
                         buttonClassName={inputCls + ' mt-1.5'}
                     />
                 </div>
                 <div>
                     <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                        <MapPin className="w-3 h-3" /> Source Location
+                        <MapPin className="w-3 h-3" /> {t('Source Location')}
                     </label>
                     <div className="mt-1.5">
                         <AsyncSelect
@@ -449,14 +450,14 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
                             itemLabel={(b) => b.name || `#${b.id}`}
                             itemSublabel={(b) => b.code || null}
                             icon={GitBranch}
-                            placeholder="Select source branch..."
+                            placeholder={t('Select source branch...')}
                             disabled={!!transferId && existingStatus !== 'DRAFT'}
                         />
                     </div>
                 </div>
                 <div>
                     <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                        <MapPin className="w-3 h-3" /> Destination Branch
+                        <MapPin className="w-3 h-3" /> {t('Destination Branch')}
                     </label>
                     <div className="mt-1.5">
                         <AsyncSelect
@@ -468,7 +469,7 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
                             itemLabel={(b) => b.name || `#${b.id}`}
                             itemSublabel={(b) => b.code || null}
                             icon={GitBranch}
-                            placeholder="Select destination branch..."
+                            placeholder={t('Select destination branch...')}
                             searchParams={sourceBranchId ? { exclude_id: sourceBranchId } : {}}
                         />
                     </div>
@@ -478,22 +479,22 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
             {/* Line Items via CartTable */}
             <div className="mb-6">
                 <CartTable
-                    title="Item & Batch Selection"
+                    title={t('Item & Batch Selection')}
                     titleIcon={Package}
                     columns={cartColumns}
                     rows={rows}
                     onRowsChange={setRows}
                     searchEndpoint="api/stock-transfers/search-products"
                     searchParams={sourceBranchId ? { source_branch_id: sourceBranchId } : {}}
-                    searchPlaceholder={sourceBranchId ? 'Search product by name, SKU, or barcode...' : 'Select a source branch first...'}
+                    searchPlaceholder={sourceBranchId ? t('Search product by name, SKU, or barcode...') : t('Select a source branch first...')}
                     resultLabel={(p) => p.name}
                     resultSublabel={(p) => [
                         p.sku ? `SKU: ${p.sku}` : '',
-                        `Stock: ${p.available_qty}`,
+                        t('Stock: {v}', { v: p.available_qty }),
                     ].filter(Boolean).join(' • ')}
                     onProductSelect={handleProductSelect}
                     emptyRow={emptyRow}
-                    addRowLabel="Add Blank Row"
+                    addRowLabel={t('Add Blank Row')}
                     minRows={0}
                     mergeDuplicates={false}
                 />
@@ -501,36 +502,36 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
 
             {/* Dispatch Details + Notes */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-                <FormSection title="Dispatch Details" columns={2}>
+                <FormSection title={t('Dispatch Details')} columns={2}>
                     <div>
-                        <FormLabel>Driver / Carrier Name</FormLabel>
+                        <FormLabel>{t('Driver / Carrier Name')}</FormLabel>
                         <input
                             type="text"
                             value={carrierName}
                             onChange={(e) => setCarrierName(e.target.value)}
-                            placeholder="e.g. John Mulei (Internal Van)"
+                            placeholder={t('e.g. John Mulei (Internal Van)')}
                             className={inputCls + ' mt-1.5'}
                         />
                     </div>
                     <div>
-                        <FormLabel>Reference / Waybill No.</FormLabel>
+                        <FormLabel>{t('Reference / Waybill No.')}</FormLabel>
                         <input
                             type="text"
                             value={referenceNo}
                             onChange={(e) => setReferenceNo(e.target.value)}
-                            placeholder="External waybill or gate pass number"
+                            placeholder={t('External waybill or gate pass number')}
                             className={inputCls + ' mt-1.5'}
                         />
                     </div>
                 </FormSection>
 
-                <FormSection title="Notes / Reason" columns={1}>
+                <FormSection title={t('Notes / Reason')} columns={1}>
                     <div>
                         <textarea
                             value={notes}
                             onChange={(e) => setNotes(e.target.value)}
                             rows={3}
-                            placeholder="e.g. Monthly stock replenishment"
+                            placeholder={t('e.g. Monthly stock replenishment')}
                             className={inputCls}
                         />
                     </div>
@@ -539,43 +540,43 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
 
             {/* Transfer Summary */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-                <FormSection title="Transfer Summary" columns={1}>
+                <FormSection title={t('Transfer Summary')} columns={1}>
                     <div className="space-y-2.5 mt-1">
                         <div className="flex justify-between text-sm">
-                            <span className="text-slate-500 dark:text-slate-400">Total Items Selected:</span>
+                            <span className="text-slate-500 dark:text-slate-400">{t('Total Items Selected:')}</span>
                             <span className="font-medium text-slate-700 dark:text-slate-200">{summary.totalItems} items</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                            <span className="text-slate-500 dark:text-slate-400">Total Units Transferred:</span>
+                            <span className="text-slate-500 dark:text-slate-400">{t('Total Units Transferred:')}</span>
                             <span className="font-medium text-slate-700 dark:text-slate-200">{toFixed(summary.totalQuantity)} units</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                            <span className="text-slate-500 dark:text-slate-400">Source Location:</span>
+                            <span className="text-slate-500 dark:text-slate-400">{t('Source Location:')}</span>
                             <span className="font-medium text-slate-700 dark:text-slate-200">{sourceBranch?.name || '—'}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                            <span className="text-slate-500 dark:text-slate-400">Destination Branch:</span>
+                            <span className="text-slate-500 dark:text-slate-400">{t('Destination Branch:')}</span>
                             <span className="font-medium text-slate-700 dark:text-slate-200">{destinationBranch?.name || '—'}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                            <span className="text-slate-500 dark:text-slate-400">Transfer Status:</span>
-                            <span className="font-medium text-blue-600 dark:text-blue-400">{existingStatus || 'DRAFT'}</span>
+                            <span className="text-slate-500 dark:text-slate-400">{t('Transfer Status:')}</span>
+                            <span className="font-medium text-blue-600 dark:text-blue-400">{t(existingStatus || 'DRAFT')}</span>
                         </div>
                     </div>
                 </FormSection>
 
-                <FormSection title="Total Transfer Value" columns={1}>
+                <FormSection title={t('Total Transfer Value')} columns={1}>
                     <div className="space-y-3 mt-1">
                         <div className="flex justify-between text-sm">
-                            <span className="text-slate-500 dark:text-slate-400">Total Items:</span>
+                            <span className="text-slate-500 dark:text-slate-400">{t('Total Items:')}</span>
                             <span className="font-medium text-slate-700 dark:text-slate-200">{summary.totalItems}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                            <span className="text-slate-500 dark:text-slate-400">Total Quantity:</span>
+                            <span className="text-slate-500 dark:text-slate-400">{t('Total Quantity:')}</span>
                             <span className="font-medium text-slate-700 dark:text-slate-200">{toFixed(summary.totalQuantity)}</span>
                         </div>
                         <div className="flex justify-between py-2 border-t border-slate-100 dark:border-slate-800">
-                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Total Transfer Inventory Value</span>
+                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{t('Total Transfer Inventory Value')}</span>
                             <span className="text-lg font-bold text-indigo-600 dark:text-indigo-400">{formatCurrency(summary.totalValue, currencyCode)}</span>
                         </div>
                     </div>
@@ -584,14 +585,14 @@ export default function CreateStockTransferPage({ transferId, onCancel }) {
 
             {/* Action Buttons */}
             <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-                <Button variant="danger_outline" onClick={onCancel}>Cancel</Button>
+                <Button variant="danger_outline" onClick={onCancel}>{t('Cancel')}</Button>
                 <Button variant="secondary" onClick={handleSaveDraft} disabled={saving}>
                     <Save className="w-4 h-4 mr-1.5" />
-                    {saving ? 'Saving...' : isEditMode ? 'Update Draft Stock Transfer' : 'Create Draft Stock Transfer'}
+                    {saving ? t('Saving...') : isEditMode ? t('Update Draft Stock Transfer') : t('Create Draft Stock Transfer')}
                 </Button>
                 <Button variant="primary" onClick={handleDispatch} disabled={saving}>
                     <Rocket className="w-4 h-4 mr-1.5" />
-                    {saving ? 'Dispatching...' : isEditMode ? 'Update Stock Transfer' : 'Create Stock Transfer'}
+                    {saving ? t('Dispatching...') : isEditMode ? t('Update Stock Transfer') : t('Create Stock Transfer')}
                 </Button>
             </div>
         </FormContainer>

@@ -56,12 +56,12 @@ class TransferController extends Controller
         // branch would mint a NULL draft they cannot see or approve.
         $branchId = \App\Support\BranchScope::writableBranchId($request, session('current_branch_id'));
         if (\App\Support\BranchScope::accessibleIds() !== null && $branchId === null) {
-            return response()->json(['message' => 'Select a branch before creating a transfer.'], 422);
+            return response()->json(['message' => __('Select a branch before creating a transfer.')], 422);
         }
 
         if ($existing = Idempotent::existing(Journal::class, $request)) {
             return response()->json([
-                'message' => 'Transfer already saved as draft — it posts to the ledger once approved',
+                'message' => __('Transfer already saved as draft — it posts to the ledger once approved'),
                 'data' => $existing->load('lines.account:id,account_number,name'),
                 'deduplicated' => true,
             ], 200);
@@ -120,7 +120,7 @@ class TransferController extends Controller
         ]);
 
         return response()->json([
-            'message' => 'Transfer saved as draft — it posts to the ledger once approved',
+            'message' => __('Transfer saved as draft — it posts to the ledger once approved'),
             'data' => $journal->load('lines.account:id,account_number,name'),
         ], 201);
     }

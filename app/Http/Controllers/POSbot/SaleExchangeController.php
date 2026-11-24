@@ -111,7 +111,7 @@ class SaleExchangeController extends Controller
         $leftoverCredit = $newSale ? round($refund - $applied, 4) : 0;
 
         return response()->json([
-            'message' => 'Exchange processed successfully.',
+            'message' => __('Exchange processed successfully.'),
             'replayed' => $replayed,
             'data' => [
                 'sales_return' => $salesReturn,

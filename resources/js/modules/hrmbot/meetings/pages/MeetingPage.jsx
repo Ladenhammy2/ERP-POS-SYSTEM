@@ -4,6 +4,7 @@ import axios from 'axios';
 import { useToast } from '../../../../components/shared/ToastProvider';
 import { Video } from 'lucide-react';
 import MeetingTable from '../components/MeetingTable';
+import { useT } from '../../../../components/shared';
 
 export default function MeetingPage({ permissions = [], onAdd, onEdit, onView }) {
     const [activeTab, setActiveTab] = useState('all');
@@ -14,32 +15,33 @@ export default function MeetingPage({ permissions = [], onAdd, onEdit, onView })
     });
     const counts = table.extra.counts || {};
     const toast = useToast();
+    const t = useT();
 
     const handleDelete = async (item) => {
         try {
             await axios.delete(`api/meetings/${item.id}`);
-            toast.success('Meeting deleted successfully');
+            toast.success(t('Meeting deleted successfully'));
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete meeting');
+            toast.error(err.response?.data?.message || t('Failed to delete meeting'));
         }
     };
 
     const handleTransition = async (item, action) => {
         try {
             const res = await axios.post(`api/meetings/${item.id}/${action}`);
-            toast.success(res.data?.message || 'Meeting updated');
+            toast.success(res.data?.message || t('Meeting updated'));
             table.refresh();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to update meeting');
+            toast.error(err.response?.data?.message || t('Failed to update meeting'));
         }
     };
 
     const tabs = [
-        { key: 'all', label: 'All Meetings', count: counts.all },
-        { key: 'upcoming', label: 'Upcoming', count: counts.upcoming },
-        { key: 'completed', label: 'Completed', count: counts.completed },
-        { key: 'cancelled', label: 'Cancelled', count: counts.cancelled },
+        { key: 'all', label: t('All Meetings'), count: counts.all },
+        { key: 'upcoming', label: t('Upcoming'), count: counts.upcoming },
+        { key: 'completed', label: t('Completed'), count: counts.completed },
+        { key: 'cancelled', label: t('Cancelled'), count: counts.cancelled },
     ];
 
     return (
@@ -49,8 +51,8 @@ export default function MeetingPage({ permissions = [], onAdd, onEdit, onView })
                     <Video className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Meeting Management</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Schedule, track, and manage company meetings.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Meeting Management')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Schedule, track, and manage company meetings.')}</p>
                 </div>
             </div>
 

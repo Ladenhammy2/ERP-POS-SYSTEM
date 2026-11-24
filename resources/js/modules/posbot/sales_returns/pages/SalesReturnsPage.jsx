@@ -8,9 +8,9 @@ import {
 import { Eye, Printer, Undo2, Ban, ArrowLeft } from 'lucide-react';
 
 const STATUS_META = {
-    DRAFT: { label: 'Draft', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    COMPLETED: { label: 'Completed', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    CANCELLED: { label: 'Cancelled', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    DRAFT: { label: t('Draft'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    COMPLETED: { label: t('Completed'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    CANCELLED: { label: t('Cancelled'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
 };
 
 const STATUS_OPTIONS = Object.entries(STATUS_META).map(([value, meta]) => ({ value, label: meta.label }));
@@ -28,6 +28,7 @@ export default function SalesReturnsPage({ permissions = [], onView, onCreate, e
     const [cancelItem, setCancelItem] = useState(null);
     const [cancelling, setCancelling] = useState(false);
     const toast = useToast();
+    const t = useT();
     const { formatCurrency, toFixed } = useCurrencyFormatter();
     const { settings, timezone, company } = useCompanySettings();
     const { formatDate } = useDateFormatter();
@@ -67,11 +68,11 @@ export default function SalesReturnsPage({ permissions = [], onView, onCreate, e
         setCancelling(true);
         try {
             await axios.post(`api/sales-returns/${cancelItem.id}/cancel`);
-            toast.success('Sales return cancelled successfully. Stock and refund reversed.');
+            toast.success(t('Sales return cancelled successfully. Stock and refund reversed.'));
             setCancelItem(null);
             fetchReturns();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to cancel return');
+            toast.error(err.response?.data?.message || t('Failed to cancel return'));
             setCancelItem(null);
         } finally {
             setCancelling(false);
@@ -79,7 +80,7 @@ export default function SalesReturnsPage({ permissions = [], onView, onCreate, e
     };
 
     const tableFilters = useMemo(() => [
-        { key: 'status', label: 'Status', options: STATUS_OPTIONS, accessor: (row) => row.status },
+        { key: 'status', label: t('Status'), options: STATUS_OPTIONS, accessor: (row) => row.status },
         BRANCH_FILTER,
         ADDED_BY_FILTER,
     ], []);
@@ -95,7 +96,7 @@ export default function SalesReturnsPage({ permissions = [], onView, onCreate, e
     const columns = useMemo(() => [
         {
             key: 'return_number',
-            label: 'Return No.',
+            label: t('Return No.'),
             sortable: true,
             render: (row) => (
                 <span className="font-medium text-gray-800 dark:text-slate-200">{row.return_number}</span>
@@ -103,7 +104,7 @@ export default function SalesReturnsPage({ permissions = [], onView, onCreate, e
         },
         {
             key: 'original_sale',
-            label: 'Original Invoice',
+            label: t('Original Invoice'),
             render: (row) => (
                 <span className="text-gray-600 dark:text-slate-400">
                     {row.original_sale?.invoice_no || '—'}
@@ -112,7 +113,7 @@ export default function SalesReturnsPage({ permissions = [], onView, onCreate, e
         },
         {
             key: 'customer',
-            label: 'Customer',
+            label: t('Customer'),
             render: (row) => (
                 <span className="text-gray-600 dark:text-slate-400">
                     {row.customer?.name || 'Walk-in Customer'}
@@ -121,7 +122,7 @@ export default function SalesReturnsPage({ permissions = [], onView, onCreate, e
         },
         {
             key: 'branch',
-            label: 'Branch',
+            label: t('Branch'),
             sortable: false,
             exportValue: (row) => row.branch?.name || companyName,
             render: (row) => (
@@ -132,7 +133,7 @@ export default function SalesReturnsPage({ permissions = [], onView, onCreate, e
         },
         {
             key: 'return_date',
-            label: 'Return Date',
+            label: t('Return Date'),
             sortable: true,
             render: (row) => (
                 <span className="text-gray-600 dark:text-slate-400">{formatDate(row.return_date)}</span>
@@ -140,7 +141,7 @@ export default function SalesReturnsPage({ permissions = [], onView, onCreate, e
         },
         {
             key: 'return_total',
-            label: 'Return Total',
+            label: t('Return Total'),
             sortable: true,
             align: 'right',
             render: (row) => (
@@ -151,7 +152,7 @@ export default function SalesReturnsPage({ permissions = [], onView, onCreate, e
         },
         {
             key: 'refund_amount',
-            label: 'Refund',
+            label: t('Refund'),
             sortable: true,
             align: 'right',
             render: (row) => (
@@ -162,21 +163,21 @@ export default function SalesReturnsPage({ permissions = [], onView, onCreate, e
         },
         {
             key: 'refund_method',
-            label: 'Refund Method',
+            label: t('Refund Method'),
             render: (row) => {
                 if (!row.refund_method) {
                     return <span className="text-xs text-slate-400">—</span>;
                 }
                 return (
                     <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 dark:bg-slate-700/40 dark:text-slate-300">
-                        {row.refund_method.replace('_', ' ')}
+                        {t(row.refund_method.replace(/_/g, ' '))}
                     </span>
                 );
             },
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             render: (row) => {
                 const meta = STATUS_META[row.status] || STATUS_META.COMPLETED;
                 return (
@@ -188,7 +189,7 @@ export default function SalesReturnsPage({ permissions = [], onView, onCreate, e
         },
         {
             key: 'actions',
-            label: 'Actions',
+            label: t('Actions'),
             align: 'right',
             render: (row) => (
                 <div className="flex items-center justify-end gap-1">
@@ -196,7 +197,7 @@ export default function SalesReturnsPage({ permissions = [], onView, onCreate, e
                         <button
                             onClick={() => onView(row)}
                             className="p-1.5 text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition"
-                            title="View"
+                            title={t('View')}
                         >
                             <Eye className="w-4 h-4" />
                         </button>
@@ -205,7 +206,7 @@ export default function SalesReturnsPage({ permissions = [], onView, onCreate, e
                         <button
                             onClick={() => printPdf(`api/sales-returns/${row.id}/pdf`)}
                             className="p-1.5 text-gray-500 hover:text-violet-600 dark:hover:text-violet-400 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-900/20 transition"
-                            title="Print PDF"
+                            title={t('Print PDF')}
                         >
                             <Printer className="w-4 h-4" />
                         </button>
@@ -214,7 +215,7 @@ export default function SalesReturnsPage({ permissions = [], onView, onCreate, e
                         <button
                             onClick={() => setCancelItem(row)}
                             className="p-1.5 text-gray-500 hover:text-red-600 dark:hover:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition"
-                            title="Cancel Return"
+                            title={t('Cancel Return')}
                         >
                             <Ban className="w-4 h-4" />
                         </button>
@@ -233,8 +234,8 @@ export default function SalesReturnsPage({ permissions = [], onView, onCreate, e
                             <Undo2 className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                         </div>
                         <div>
-                            <h2 className="text-xl font-bold text-gray-800 dark:text-white">Sales Returns</h2>
-                            <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Process and manage customer returns.</p>
+                            <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Sales Returns')}</h2>
+                            <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Process and manage customer returns.')}</p>
                         </div>
                     </div>
                     {canCreate && (
@@ -243,7 +244,7 @@ export default function SalesReturnsPage({ permissions = [], onView, onCreate, e
                             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-red-700 dark:text-red-300 bg-red-100 dark:bg-red-900/30 rounded-lg hover:bg-red-200 dark:hover:bg-red-900/50 transition"
                         >
                             <Undo2 className="w-4 h-4" />
-                            New Return
+                            {t('New Return')}
                         </button>
                     )}
                 </div>
@@ -267,16 +268,16 @@ export default function SalesReturnsPage({ permissions = [], onView, onCreate, e
                 filters={tableFilters}
                 actions={dataTableActions}
                 permissions={permissions}
-                emptyMessage="No sales returns found"
+                emptyMessage={t('No sales returns found')}
             />
 
             <DeleteConfirmation
                 isOpen={!!cancelItem}
                 onClose={() => setCancelItem(null)}
                 onConfirm={handleCancel}
-                title="Cancel Sales Return"
-                message={`Are you sure you want to cancel return ${cancelItem?.return_number}? This will reverse the stock, refund, and WAC. The original sale's balance will be restored.`}
-                confirmLabel={cancelling ? 'Cancelling...' : 'Cancel Return'}
+                title={t('Cancel Sales Return')}
+                message={t('Are you sure you want to cancel return {no}? This will reverse the stock, refund, and WAC. The original sale balance will be restored.', { no: cancelItem?.return_number })}
+                confirmLabel={cancelling ? t('Cancelling...') : t('Cancel Return')}
                 confirmButtonClass="bg-red-600 hover:bg-red-700"
             />
         </div>

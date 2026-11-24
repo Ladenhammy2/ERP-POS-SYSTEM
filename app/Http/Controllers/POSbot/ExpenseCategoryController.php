@@ -91,12 +91,12 @@ class ExpenseCategoryController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'name', 'label' => 'Name', 'accessor' => fn ($row) => $row->name],
-            ['name' => 'code', 'label' => 'Code', 'accessor' => fn ($row) => $row->code],
-            ['name' => 'parent', 'label' => 'Parent', 'accessor' => fn ($row) => $row->parent?->name ?? ''],
-            ['name' => 'description', 'label' => 'Description', 'accessor' => fn ($row) => $row->description],
-            ['name' => 'status', 'label' => 'Status', 'accessor' => fn ($row) => $row->status],
-            ['name' => 'created_at', 'label' => 'Created', 'accessor' => fn ($row) => $row->created_at?->toDateTimeString()],
+            ['name' => 'name', 'label' => __('Name'), 'accessor' => fn ($row) => $row->name],
+            ['name' => 'code', 'label' => __('Code'), 'accessor' => fn ($row) => $row->code],
+            ['name' => 'parent', 'label' => __('Parent'), 'accessor' => fn ($row) => $row->parent?->name ?? ''],
+            ['name' => 'description', 'label' => __('Description'), 'accessor' => fn ($row) => $row->description],
+            ['name' => 'status', 'label' => __('Status'), 'accessor' => fn ($row) => $row->status],
+            ['name' => 'created_at', 'label' => __('Created'), 'accessor' => fn ($row) => $row->created_at?->toDateTimeString()],
         ];
     }
 
@@ -147,7 +147,7 @@ class ExpenseCategoryController extends Controller
         });
 
         return response()->json([
-            'message' => 'Expense category created successfully',
+            'message' => __('Expense category created successfully'),
             'data' => $category->load('parent:id,name,code'),
         ], 201);
     }
@@ -166,7 +166,7 @@ class ExpenseCategoryController extends Controller
 
         // Prevent setting parent to self
         if (!empty($validated['parent_id']) && (int) $validated['parent_id'] === $expenseCategory->id) {
-            return response()->json(['message' => 'A category cannot be its own parent'], 422);
+            return response()->json(['message' => __('A category cannot be its own parent')], 422);
         }
 
         $oldAttributes = $expenseCategory->getAttributes();
@@ -178,7 +178,7 @@ class ExpenseCategoryController extends Controller
         });
 
         return response()->json([
-            'message' => 'Expense category updated successfully',
+            'message' => __('Expense category updated successfully'),
             'data' => $expenseCategory->fresh()->load('parent:id,name,code'),
         ]);
     }
@@ -191,11 +191,11 @@ class ExpenseCategoryController extends Controller
         // pin would hide foreign-branch rows still filed under this category.
         if ($expenseCategory->expenses()->withoutGlobalScopes()
             ->where('company_id', $expenseCategory->company_id)->exists()) {
-            return response()->json(['message' => 'Cannot delete a category that is in use by expenses'], 422);
+            return response()->json(['message' => __('Cannot delete a category that is in use by expenses')], 422);
         }
 
         if ($expenseCategory->children()->exists()) {
-            return response()->json(['message' => 'Cannot delete a category that has child categories'], 422);
+            return response()->json(['message' => __('Cannot delete a category that has child categories')], 422);
         }
 
         DB::transaction(function () use ($expenseCategory) {
@@ -204,7 +204,7 @@ class ExpenseCategoryController extends Controller
             $this->logAudit('deleted', $expenseCategory);
         });
 
-        return response()->json(['message' => 'Expense category deleted successfully']);
+        return response()->json(['message' => __('Expense category deleted successfully')]);
     }
 
     private function logAudit(string $action, ExpenseCategory $category, ?array $oldValues = null): void
@@ -220,7 +220,7 @@ class ExpenseCategoryController extends Controller
             'subject_name' => $category->name,
             'description' => "Expense category {$category->name} {$action}",
             'old_values' => $oldValues,
-            'new_values' => $category->fresh()->getAttributes(),
+            'new_values' => $category->fresh()?->getAttributes() ?? $category->getAttributes(),
             'ip_address' => request()->ip(),
             'user_agent' => request()->userAgent(),
         ]);

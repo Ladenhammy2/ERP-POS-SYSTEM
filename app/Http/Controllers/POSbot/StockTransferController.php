@@ -169,17 +169,17 @@ class StockTransferController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'transfer_number', 'label' => 'Transfer #', 'accessor' => fn($row) => $row->transfer_number],
-            ['name' => 'branch', 'label' => 'Branch', 'accessor' => fn($row) => $row->branch->name ?? 'Company-level'],
-            ['name' => 'source_branch', 'label' => 'From', 'accessor' => fn($row) => $row->sourceBranch->name ?? 'Head Office'],
+            ['name' => 'transfer_number', 'label' => __('Transfer #'), 'accessor' => fn($row) => $row->transfer_number],
+            ['name' => 'branch', 'label' => __('Branch'), 'accessor' => fn($row) => $row->branch->name ?? 'Company-level'],
+            ['name' => 'source_branch', 'label' => __('From'), 'accessor' => fn($row) => $row->sourceBranch->name ?? 'Head Office'],
             ['name' => 'destination_branch', 'label' => 'To', 'accessor' => fn($row) => $row->destinationBranch->name ?? 'Head Office'],
-            ['name' => 'dispatch_date', 'label' => 'Dispatch Date', 'accessor' => fn($row) => $row->dispatch_date],
-            ['name' => 'received_date', 'label' => 'Received Date', 'accessor' => fn($row) => $row->received_date],
-            ['name' => 'total_quantity', 'label' => 'Total Qty', 'accessor' => fn($row) => $row->total_quantity],
-            ['name' => 'total_value', 'label' => 'Total Value', 'accessor' => fn($row) => $row->total_value],
-            ['name' => 'status', 'label' => 'Status', 'accessor' => fn($row) => $row->status],
-            ['name' => 'created_by', 'label' => 'Added By', 'accessor' => fn($row) => $row->creator->name ?? ''],
-            ['name' => 'created_at', 'label' => 'Added On', 'accessor' => fn($row) => $row->created_at],
+            ['name' => 'dispatch_date', 'label' => __('Dispatch Date'), 'accessor' => fn($row) => $row->dispatch_date],
+            ['name' => 'received_date', 'label' => __('Received Date'), 'accessor' => fn($row) => $row->received_date],
+            ['name' => 'total_quantity', 'label' => __('Total Qty'), 'accessor' => fn($row) => $row->total_quantity],
+            ['name' => 'total_value', 'label' => __('Total Value'), 'accessor' => fn($row) => $row->total_value],
+            ['name' => 'status', 'label' => __('Status'), 'accessor' => fn($row) => $row->status],
+            ['name' => 'created_by', 'label' => __('Added By'), 'accessor' => fn($row) => $row->creator->name ?? ''],
+            ['name' => 'created_at', 'label' => __('Added On'), 'accessor' => fn($row) => $row->created_at],
         ];
     }
 
@@ -238,7 +238,7 @@ class StockTransferController extends Controller
 
         $sourceBranchIdRaw = $request->get('source_branch_id');
         if ($sourceBranchIdRaw === null || $sourceBranchIdRaw === '') {
-            return response()->json(['data' => [], 'message' => 'Source location is required'], 422);
+            return response()->json(['data' => [], 'message' => __('Source location is required')], 422);
         }
 
         // 0 means company-level (branch_id = null)
@@ -354,7 +354,7 @@ class StockTransferController extends Controller
     private function batchRequiredError(Product $product): JsonResponse
     {
         return response()->json([
-            'message' => "Select a source batch for {$product->name} — batch-tracked stock must ship from a named lot.",
+            'message' => __('Select a source batch for :p1 — batch-tracked stock must ship from a named lot.', ['p1' => $product->name]),
         ], 422);
     }
 
@@ -429,17 +429,17 @@ class StockTransferController extends Controller
                 $batch = $batchQuery->first();
                 if (!$batch || (float) $batch->current_quantity < $qty) {
                     return response()->json([
-                        'message' => "Insufficient stock in batch for {$product->name}. Available: " . ($batch?->current_quantity ?? 0),
+                        'message' => __('Insufficient stock in batch for :p1. Available: ', ['p1' => $product->name]) . ($batch?->current_quantity ?? 0),
                     ], 422);
                 }
                 if ((int) $batch->product_id !== (int) $item['product_id']) {
                     return response()->json([
-                        'message' => "Batch {$batch->batch_number} does not belong to {$product->name}.",
+                        'message' => __('Batch :p1 does not belong to :p2.', ['p1' => $batch->batch_number, 'p2' => $product->name]),
                     ], 422);
                 }
                 if (BatchExpiryPolicy::isExpired($batch)) {
                     return response()->json([
-                        'message' => "Batch {$batch->batch_number} is expired and cannot be transferred.",
+                        'message' => __('Batch :p1 is expired and cannot be transferred.', ['p1' => $batch->batch_number]),
                     ], 422);
                 }
                 // Provenance comes from the source batch, never the request —
@@ -471,7 +471,7 @@ class StockTransferController extends Controller
                 $masterStock = MasterProductStock::getOrCreateForLocation($item['product_id'], $sourceLocationId, $companyId);
                 if ((float) $masterStock->available_quantity < $qty) {
                     return response()->json([
-                        'message' => "Insufficient stock for {$product->name}. Available: {$masterStock->available_quantity}",
+                        'message' => __('Insufficient stock for :p1. Available: :p2', ['p1' => $product->name, 'p2' => $masterStock->available_quantity]),
                     ], 422);
                 }
             }
@@ -533,7 +533,7 @@ class StockTransferController extends Controller
 
         if ((int) $validated['source_branch_id'] === (int) $validated['destination_branch_id']) {
             return response()->json([
-                'message' => 'Source and destination locations cannot be the same.',
+                'message' => __('Source and destination locations cannot be the same.'),
             ], 422);
         }
 
@@ -550,13 +550,13 @@ class StockTransferController extends Controller
             BranchScope::assertCanAccess($sourceLocationId);
             $sourceBranch = Branch::where('company_id', $companyId)->where('id', $sourceLocationId)->first();
             if (!$sourceBranch) {
-                return response()->json(['message' => 'Invalid source branch for this company.'], 422);
+                return response()->json(['message' => __('Invalid source branch for this company.')], 422);
             }
         }
         if ($destLocationId > 0) {
             $destBranch = Branch::where('company_id', $companyId)->where('id', $destLocationId)->first();
             if (!$destBranch) {
-                return response()->json(['message' => 'Invalid destination branch for this company.'], 422);
+                return response()->json(['message' => __('Invalid destination branch for this company.')], 422);
             }
         }
 
@@ -722,7 +722,7 @@ class StockTransferController extends Controller
             $destBatch = $lookupDest($number);
             if ($destBatch && $datesConflict($destBatch)) {
                 throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
-                    'message' => "Batch {$number} already exists at destination with different dates.",
+                    'message' => __('Batch :p1 already exists at destination with different dates.', ['p1' => $number]),
                 ], 422));
             }
         }
@@ -770,7 +770,7 @@ class StockTransferController extends Controller
             $touches = in_array($transfer->branch_id, $accessible)
                 || in_array($transfer->source_branch_id, $accessible)
                 || in_array($transfer->destination_branch_id, $accessible);
-            abort_if(!$touches, 403, 'You do not have access to this transfer.');
+            abort_if(!$touches, 403, __('You do not have access to this transfer.'));
         }
 
         return $transfer;
@@ -803,7 +803,7 @@ class StockTransferController extends Controller
     {
         if ($stockTransfer->status !== 'DRAFT') {
             return response()->json([
-                'message' => 'Only draft transfers can be edited.',
+                'message' => __('Only draft transfers can be edited.'),
             ], 422);
         }
 
@@ -827,7 +827,7 @@ class StockTransferController extends Controller
 
         if ((int) $validated['source_branch_id'] === (int) $validated['destination_branch_id']) {
             return response()->json([
-                'message' => 'Source and destination locations cannot be the same.',
+                'message' => __('Source and destination locations cannot be the same.'),
             ], 422);
         }
 
@@ -845,7 +845,7 @@ class StockTransferController extends Controller
 
         if ($destLocationId > 0
             && ! Branch::where('company_id', $companyId)->where('id', $destLocationId)->exists()) {
-            return response()->json(['message' => 'Invalid destination branch for this company.'], 422);
+            return response()->json(['message' => __('Invalid destination branch for this company.')], 422);
         }
 
         // Validate source stock availability, pin batch provenance (or
@@ -929,7 +929,7 @@ class StockTransferController extends Controller
     {
         if ($stockTransfer->status !== 'DRAFT') {
             return response()->json([
-                'message' => 'Only draft transfers can be dispatched.',
+                'message' => __('Only draft transfers can be dispatched.'),
             ], 422);
         }
 
@@ -964,7 +964,7 @@ class StockTransferController extends Controller
         });
 
         return response()->json([
-            'message' => 'Stock transfer dispatched. Stock moved to transit.',
+            'message' => __('Stock transfer dispatched. Stock moved to transit.'),
             'data' => $stockTransfer->fresh()->load(['items.product:id,name,sku']),
         ]);
     }
@@ -975,7 +975,7 @@ class StockTransferController extends Controller
 
         if (!in_array($stockTransfer->status, ['IN_TRANSIT', 'PARTIALLY_RECEIVED'], true)) {
             return response()->json([
-                'message' => 'Only in-transit or partially received transfers can be received.',
+                'message' => __('Only in-transit or partially received transfers can be received.'),
             ], 422);
         }
 
@@ -993,7 +993,7 @@ class StockTransferController extends Controller
         if ((int) $stockTransfer->created_by === (int) Auth::id()
             && ! Auth::user()->hasPermission('stock_transfer.manage')) {
             return response()->json([
-                'message' => 'The creator of a transfer cannot confirm its receipt.',
+                'message' => __('The creator of a transfer cannot confirm its receipt.'),
             ], 422);
         }
 
@@ -1016,7 +1016,7 @@ class StockTransferController extends Controller
                 $item = $itemsById->get((int) $receivedItem['id']);
                 if (!$item) {
                     throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
-                        'message' => 'Each received line must belong to this transfer.',
+                        'message' => __('Each received line must belong to this transfer.'),
                     ], 422));
                 }
 
@@ -1027,7 +1027,7 @@ class StockTransferController extends Controller
 
                 if ($qtyReceived > $qtyRemaining + 0.0001) {
                     throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
-                        'message' => "Received quantity cannot exceed remaining {$qtyRemaining} for {$item->product?->name}",
+                        'message' => __('Received quantity cannot exceed remaining :p1 for :p2', ['p1' => $qtyRemaining, 'p2' => $item->product?->name]),
                     ], 422));
                 }
 
@@ -1140,7 +1140,7 @@ class StockTransferController extends Controller
     {
         if (!in_array($stockTransfer->status, ['DRAFT', 'IN_TRANSIT', 'PARTIALLY_RECEIVED'], true)) {
             return response()->json([
-                'message' => 'Only draft, in-transit, or partially received transfers can be cancelled.',
+                'message' => __('Only draft, in-transit, or partially received transfers can be cancelled.'),
             ], 422);
         }
 
@@ -1235,7 +1235,7 @@ class StockTransferController extends Controller
         });
 
         return response()->json([
-            'message' => 'Stock transfer cancelled.',
+            'message' => __('Stock transfer cancelled.'),
             'data' => $stockTransfer->fresh(),
         ]);
     }
@@ -1244,7 +1244,7 @@ class StockTransferController extends Controller
     {
         if ($stockTransfer->status !== 'DRAFT') {
             return response()->json([
-                'message' => 'Only draft transfers can be deleted.',
+                'message' => __('Only draft transfers can be deleted.'),
             ], 422);
         }
 
@@ -1256,7 +1256,7 @@ class StockTransferController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $transferNumber);
         });
 
-        return response()->json(['message' => 'Stock transfer deleted successfully.']);
+        return response()->json(['message' => __('Stock transfer deleted successfully.')]);
     }
 
     public function pdf($stockTransfer)
@@ -1370,17 +1370,17 @@ class StockTransferController extends Controller
                 if ($batch && ((int) $batch->product_id !== (int) $item['product_id']
                     || (int) ($batch->branch_id ?? 0) !== $sourceLocationId)) {
                     throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
-                        'message' => "Batch {$batch->batch_number} does not belong to this product at the source location.",
+                        'message' => __('Batch :p1 does not belong to this product at the source location.', ['p1' => $batch->batch_number]),
                     ], 422));
                 }
                 if ($batch && BatchExpiryPolicy::isExpired($batch)) {
                     throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
-                        'message' => "Batch {$batch->batch_number} is expired and cannot be transferred.",
+                        'message' => __('Batch :p1 is expired and cannot be transferred.', ['p1' => $batch->batch_number]),
                     ], 422));
                 }
                 if ($batch && ! $batch->subtractQuantityIfAvailable($portion['qty'])) {
                     throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
-                        'message' => "Insufficient stock in batch {$batch->batch_number}. Available: {$batch->current_quantity}",
+                        'message' => __('Insufficient stock in batch :p1. Available: :p2', ['p1' => $batch->batch_number, 'p2' => $batch->current_quantity]),
                     ], 422));
                 }
             }
@@ -1391,7 +1391,7 @@ class StockTransferController extends Controller
             $originalQty = (float) $masterStock->quantity;
             if (! $masterStock->subtractQuantityIfAvailable($portion['qty'])) {
                 throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
-                    'message' => "Insufficient stock for {$product->name} at source. Available: {$masterStock->available_quantity}",
+                    'message' => __('Insufficient stock for :p1 at source. Available: :p2', ['p1' => $product->name, 'p2' => $masterStock->available_quantity]),
                 ], 422));
             }
 

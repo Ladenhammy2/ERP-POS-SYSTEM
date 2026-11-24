@@ -66,16 +66,16 @@ class WarrantyPolicyController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'name', 'label' => 'Name', 'accessor' => fn ($row) => $row->name],
-            ['name' => 'display_name', 'label' => 'Display Name', 'accessor' => fn ($row) => $row->display_name],
-            ['name' => 'type', 'label' => 'Type', 'accessor' => fn ($row) => $row->type],
-            ['name' => 'duration', 'label' => 'Duration', 'accessor' => fn ($row) => "{$row->duration_value} {$row->duration_unit}"],
-            ['name' => 'coverage_scope', 'label' => 'Coverage', 'accessor' => fn ($row) => implode(', ', $row->coverage_scope ?: [])],
-            ['name' => 'pricing_type', 'label' => 'Pricing Type', 'accessor' => fn ($row) => $row->pricing_type],
-            ['name' => 'pricing_value', 'label' => 'Pricing Value', 'accessor' => fn ($row) => $row->pricing_value],
-            ['name' => 'requires_serial', 'label' => 'Requires Serial', 'accessor' => fn ($row) => $row->requires_serial ? 'Yes' : 'No'],
-            ['name' => 'sort_order', 'label' => 'Order', 'accessor' => fn ($row) => $row->sort_order],
-            ['name' => 'is_active', 'label' => 'Status', 'accessor' => fn ($row) => $row->is_active ? 'Active' : 'Inactive'],
+            ['name' => 'name', 'label' => __('Name'), 'accessor' => fn ($row) => $row->name],
+            ['name' => 'display_name', 'label' => __('Display Name'), 'accessor' => fn ($row) => $row->display_name],
+            ['name' => 'type', 'label' => __('Type'), 'accessor' => fn ($row) => $row->type],
+            ['name' => 'duration', 'label' => __('Duration'), 'accessor' => fn ($row) => "{$row->duration_value} {$row->duration_unit}"],
+            ['name' => 'coverage_scope', 'label' => __('Coverage'), 'accessor' => fn ($row) => implode(', ', $row->coverage_scope ?: [])],
+            ['name' => 'pricing_type', 'label' => __('Pricing Type'), 'accessor' => fn ($row) => $row->pricing_type],
+            ['name' => 'pricing_value', 'label' => __('Pricing Value'), 'accessor' => fn ($row) => $row->pricing_value],
+            ['name' => 'requires_serial', 'label' => __('Requires Serial'), 'accessor' => fn ($row) => $row->requires_serial ? 'Yes' : 'No'],
+            ['name' => 'sort_order', 'label' => __('Order'), 'accessor' => fn ($row) => $row->sort_order],
+            ['name' => 'is_active', 'label' => __('Status'), 'accessor' => fn ($row) => $row->is_active ? 'Active' : 'Inactive'],
         ];
     }
 
@@ -145,7 +145,7 @@ class WarrantyPolicyController extends Controller
         });
 
         return response()->json([
-            'message' => 'Warranty policy created successfully',
+            'message' => __('Warranty policy created successfully'),
             'data' => $policy,
         ], 201);
     }
@@ -184,7 +184,7 @@ class WarrantyPolicyController extends Controller
         });
 
         return response()->json([
-            'message' => 'Warranty policy updated successfully',
+            'message' => __('Warranty policy updated successfully'),
             'data' => $warrantyPolicy->fresh(),
         ]);
     }
@@ -199,7 +199,7 @@ class WarrantyPolicyController extends Controller
         if (Product::withTrashed()->withoutGlobalScopes()
             ->where('company_id', $warrantyPolicy->company_id)
             ->where('warranty_policy_id', $warrantyPolicy->id)->exists()) {
-            return response()->json(['message' => 'Cannot delete a warranty policy that is in use by products'], 422);
+            return response()->json(['message' => __('Cannot delete a warranty policy that is in use by products')], 422);
         }
 
         $oldValues = $warrantyPolicy->getAttributes();
@@ -211,7 +211,7 @@ class WarrantyPolicyController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $name);
         });
 
-        return response()->json(['message' => 'Warranty policy deleted successfully']);
+        return response()->json(['message' => __('Warranty policy deleted successfully')]);
     }
 
     private function logAudit(string $action, ?WarrantyPolicy $policy, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null): void

@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
-    useToast, DataTable, useCurrencyFormatter, useCompanySettings,
+    useToast, useT, DataTable, useCurrencyFormatter, useCompanySettings,
     useDateFormatter, useColumnPresets, DateRangePicker, DeleteConfirmation, PaymentViewModal,
     PaymentFormModal, ADDED_BY_FILTER, BRANCH_FILTER, PAYMENT_METHOD_FILTER, SUPPLIER_FILTER, useServerTable,
 } from '../../../components/shared';
@@ -16,25 +16,25 @@ import {
 
 
 const STATUS_META = {
-    PENDING: { label: 'Pending', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    ORDERED: { label: 'Ordered', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-    PARTIALLY_RECEIVED: { label: 'Partially Received', cls: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400' },
-    FULLY_RECEIVED: { label: 'Fully Received', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    CANCELLED: { label: 'Cancelled', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    PENDING: { label: t('Pending'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    ORDERED: { label: t('Ordered'), cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+    PARTIALLY_RECEIVED: { label: t('Partially Received'), cls: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400' },
+    FULLY_RECEIVED: { label: t('Fully Received'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    CANCELLED: { label: t('Cancelled'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
 };
 
 const PAYMENT_STATUS_META = {
-    UNPAID: { label: 'Unpaid', cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' },
-    PARTIALLY_PAID: { label: 'Partially Paid', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    PAID: { label: 'Paid', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    UNPAID: { label: t('Unpaid'), cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' },
+    PARTIALLY_PAID: { label: t('Partially Paid'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    PAID: { label: t('Paid'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
 };
 
 const STATUS_OPTIONS = Object.entries(STATUS_META).map(([value, meta]) => ({ value, label: meta.label }));
 
 const TABS = [
-    { key: 'orders', label: 'Purchase Orders', icon: ClipboardList, permission: 'purchases.order.manage' },
-    { key: 'receive', label: 'Receive Purchase', icon: Truck, permission: 'purchases.receive.manage' },
-    { key: 'completed', label: 'Completed Purchases', icon: PackageCheck, permission: 'purchases.completed.manage' },
+    { key: 'orders', label: t('Purchase Orders'), icon: ClipboardList, permission: 'purchases.order.manage' },
+    { key: 'receive', label: t('Receive Purchase'), icon: Truck, permission: 'purchases.receive.manage' },
+    { key: 'completed', label: t('Completed Purchases'), icon: PackageCheck, permission: 'purchases.completed.manage' },
 ];
 
 export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, initialTab = 'orders', permissions = [] }) {
@@ -72,12 +72,13 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
     const [viewPaymentSummary, setViewPaymentSummary] = useState(null);
     const [loadingViewPayments, setLoadingViewPayments] = useState(false);
     const toast = useToast();
+    const t = useT();
     const { formatCurrency, formatAmount } = useCurrencyFormatter();
     const { settings, timezone, company } = useCompanySettings();
     const { formatDate, toDateInputValue } = useDateFormatter();
     const { grandTotalColumn, cashPaidColumn, balanceDueColumn } = useColumnPresets();
     const currencyCode = settings?.default_currency_code || '';
-    const companyName = company?.name || 'Main Company';
+    const companyName = company?.name || t('Main Company');
 
     const todayInTimezone = useCallback(() => toDateInputValue(new Date()), [toDateInputValue]);
 
@@ -105,11 +106,11 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
         if (!itemToDelete) return;
         try {
             await axios.delete(`api/purchase-orders/${itemToDelete.id}`);
-            toast.success('Purchase order deleted');
+            toast.success(t('Purchase order deleted'));
             setItemToDelete(null);
             fetchOrders();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete purchase order');
+            toast.error(err.response?.data?.message || t('Failed to delete purchase order'));
             setItemToDelete(null);
         }
     };
@@ -135,7 +136,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
     const tableFilters = useMemo(() => [
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             options: STATUS_OPTIONS,
             accessor: (row) => row.status,
         },
@@ -148,7 +149,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
     const completedFilters = useMemo(() => [
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             options: STATUS_OPTIONS.filter((o) =>
                 o.value === 'FULLY_RECEIVED' ||
                 o.value === 'PARTIALLY_RECEIVED' ||
@@ -165,7 +166,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
     const columns = useMemo(() => [
         {
             key: 'po_number',
-            label: 'PO Number',
+            label: t('PO Number'),
             sortable: true,
             isTitle: true,
             render: (row) => (
@@ -175,7 +176,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
         },
         {
             key: 'supplier',
-            label: 'Supplier',
+            label: t('Supplier'),
             sortable: true,
             render: (row) => (
                 <div className="flex flex-col">
@@ -187,7 +188,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
         },
         {
             key: 'branch',
-            label: 'Branch',
+            label: t('Branch'),
             sortable: false,
             hideOnMobile: true,
             exportValue: (row) => row.branch?.name || companyName,
@@ -197,7 +198,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
         },
         {
             key: 'order_date',
-            label: 'Order Date',
+            label: t('Order Date'),
             sortable: true,
             render: (row) => (
                 <span className="text-xs text-slate-600 dark:text-slate-400">{formatDate(row.order_date)}</span>
@@ -206,7 +207,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
         },
         {
             key: 'expected_date',
-            label: 'Expected',
+            label: t('Expected'),
             sortable: true,
             hideOnMobile: true,
             render: (row) => (
@@ -216,13 +217,13 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
         },
         {
             key: 'status',
-            label: 'Status',
+            label: t('Status'),
             sortable: true,
             render: (row) => {
                 const meta = STATUS_META[row.status] || { label: row.status, cls: 'bg-slate-100 text-slate-600' };
                 return (
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${meta.cls}`}>
-                        {meta.label}
+                        {t(meta.label)}
                     </span>
                 );
             },
@@ -230,7 +231,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
         },
         {
             key: 'payment_methods',
-            label: 'Method',
+            label: t('Method'),
             sortable: false,
             hideOnMobile: true,
             render: (row) => {
@@ -252,13 +253,13 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
         },
         {
             key: 'payment_status',
-            label: 'Payment',
+            label: t('Payment'),
             sortable: true,
             render: (row) => {
                 const meta = PAYMENT_STATUS_META[row.payment_status] || { label: row.payment_status, cls: 'bg-slate-100 text-slate-600' };
                 return (
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${meta.cls}`}>
-                        {meta.label}
+                        {t(meta.label)}
                     </span>
                 );
             },
@@ -266,7 +267,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
         },
         {
             key: 'items_count',
-            label: 'Items',
+            label: t('Items'),
             sortable: false,
             className: 'text-center',
             hideOnMobile: true,
@@ -275,7 +276,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
         },
         {
             key: 'remaining_qty',
-            label: 'Remaining Qty',
+            label: t('Remaining Qty'),
             sortable: false,
             className: 'text-right',
             hideOnMobile: true,
@@ -301,7 +302,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
         },
         {
             key: 'grand_total',
-            label: 'Grand Total',
+            label: t('Grand Total'),
             sortable: true,
             className: 'text-right',
             render: (row) => {
@@ -330,7 +331,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
         return [
             {
                 ...baseByKey.po_number,
-                label: 'GRN / PO',
+                label: t('GRN / PO'),
                 exportValue: (row) => {
                     const grns = (row.grns || []).map((g) => g.grn_number);
                     return grns.length > 0 ? `${grns.join(', ')} (PO ${row.po_number})` : row.po_number;
@@ -347,7 +348,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
                                     {g.grn_number}
                                 </span>
                             ))}
-                            <span className="text-[11px] text-slate-400" title="Purchase Order this GRN was received against">
+                            <span className="text-[11px] text-slate-400" title={t('Purchase Order this GRN was received against')}>
                                 {row.po_number}
                             </span>
                         </div>
@@ -358,7 +359,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
             baseByKey.branch,
             {
                 key: 'grand_total',
-                label: 'Grand Total',
+                label: t('Grand Total'),
                 sortable: true,
                 className: 'text-right whitespace-nowrap',
                 exportValue: (row) => row.status === 'PARTIALLY_RECEIVED'
@@ -383,7 +384,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
             cashPaidColumn({ key: 'total_paid' }),
             {
                 key: 'balance_due',
-                label: 'Balance Due',
+                label: t('Balance Due'),
                 sortable: true,
                 className: 'text-right whitespace-nowrap',
                 exportValue: (row) => row.status === 'PARTIALLY_RECEIVED'
@@ -404,7 +405,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
             baseByKey.items_count,
             {
                 key: 'created_at',
-                label: 'Added On',
+                label: t('Added On'),
                 sortable: true,
                 hideOnMobile: true,
                 render: (row) => (
@@ -416,10 +417,10 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
     }, [columns, formatCurrency, currencyCode, formatDate, cashPaidColumn]);
 
     const activeRowActions = useMemo(() => [
-        { icon: Eye, label: 'View', onClick: (row) => onView?.(row), show: () => canViewOrders },
-        ...(onEdit ? [{ icon: Pencil, label: 'Edit', variant: 'indigo', onClick: (row) => onEdit?.(row), show: (row) => canEditOrders && (row.status === 'PENDING' || row.status === 'ORDERED') }] : []),
-        { icon: Truck, label: 'Receive', onClick: (row) => handleReceiveFromList(row), show: (row) => canReceiveStock && (row.status === 'ORDERED' || row.status === 'PARTIALLY_RECEIVED') },
-        { icon: Trash2, label: 'Delete', danger: true, onClick: (row) => setItemToDelete(row), show: () => canDeleteOrders },
+        { icon: Eye, label: t('View'), onClick: (row) => onView?.(row), show: () => canViewOrders },
+        ...(onEdit ? [{ icon: Pencil, label: t('Edit'), variant: 'indigo', onClick: (row) => onEdit?.(row), show: (row) => canEditOrders && (row.status === 'PENDING' || row.status === 'ORDERED') }] : []),
+        { icon: Truck, label: t('Receive'), onClick: (row) => handleReceiveFromList(row), show: (row) => canReceiveStock && (row.status === 'ORDERED' || row.status === 'PARTIALLY_RECEIVED') },
+        { icon: Trash2, label: t('Delete'), danger: true, onClick: (row) => setItemToDelete(row), show: () => canDeleteOrders },
     ], [onView, onEdit, canViewOrders, canEditOrders, canReceiveStock, canDeleteOrders]);
 
     const handleOpenPayment = useCallback(async (po) => {
@@ -447,7 +448,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
             setViewPaymentRecords(res.data.data || []);
             setViewPaymentSummary(res.data.summary || null);
         } catch {
-            toast.error('Failed to load payment records');
+            toast.error(t('Failed to load payment records'));
         } finally {
             setLoadingViewPayments(false);
         }
@@ -473,11 +474,11 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
         if (!viewPaymentPO) return;
         try {
             await axios.put(`api/purchase-orders/${viewPaymentPO.id}/payments/${paymentId}`, paymentData);
-            toast.success('Payment updated successfully');
+            toast.success(t('Payment updated successfully'));
             await refreshViewPaymentData(viewPaymentPO.id);
             fetchOrders();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to update payment');
+            toast.error(err.response?.data?.message || t('Failed to update payment'));
             throw err;
         }
     }, [viewPaymentPO, toast, refreshViewPaymentData, fetchOrders]);
@@ -486,11 +487,11 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
         if (!viewPaymentPO) return;
         try {
             await axios.delete(`api/purchase-orders/${viewPaymentPO.id}/payments/${paymentId}`);
-            toast.success('Payment deleted successfully');
+            toast.success(t('Payment deleted successfully'));
             await refreshViewPaymentData(viewPaymentPO.id);
             fetchOrders();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete payment');
+            toast.error(err.response?.data?.message || t('Failed to delete payment'));
             throw err;
         }
     }, [viewPaymentPO, toast, refreshViewPaymentData, fetchOrders]);
@@ -499,7 +500,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
         if (!paymentPO) return;
         const amount = parseFloat(formData.amount);
         if (!amount || amount <= 0) {
-            toast.error('Please enter a valid payment amount');
+            toast.error(t('Please enter a valid payment amount'));
             return;
         }
         setSavingPayment(true);
@@ -508,29 +509,29 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
                 ...formData,
                 client_request_id: paymentRequestId(),
             });
-            toast.success('Payment recorded successfully');
+            toast.success(t('Payment recorded successfully'));
             rotatePaymentRequestId();
             handleClosePayment();
             fetchOrders();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to record payment');
+            toast.error(err.response?.data?.message || t('Failed to record payment'));
         } finally {
             setSavingPayment(false);
         }
     }), [paymentPO, toast, handleClosePayment, fetchOrders, paymentGuard, paymentRequestId, rotatePaymentRequestId]);
 
     const completedRowActions = useMemo(() => [
-        { icon: Eye, label: 'View', onClick: (row) => onViewCompleted?.(row), show: () => canViewCompleted },
-        ...(onEdit ? [{ icon: Pencil, label: 'Edit', variant: 'indigo', onClick: (row) => onEdit?.(row), show: (row) => canEditCompleted && (row.status === 'PENDING' || row.status === 'ORDERED') }] : []),
-        { icon: Truck, label: 'Receive More', onClick: (row) => handleReceiveFromList(row), show: (row) => canReceiveStock && row.status === 'PARTIALLY_RECEIVED' },
-        { icon: Receipt, label: 'View Payment', onClick: (row) => handleOpenViewPayment(row), show: (row) => canPaymentOrders && parseFloat(row.total_paid) > 0 },
+        { icon: Eye, label: t('View'), onClick: (row) => onViewCompleted?.(row), show: () => canViewCompleted },
+        ...(onEdit ? [{ icon: Pencil, label: t('Edit'), variant: 'indigo', onClick: (row) => onEdit?.(row), show: (row) => canEditCompleted && (row.status === 'PENDING' || row.status === 'ORDERED') }] : []),
+        { icon: Truck, label: t('Receive More'), onClick: (row) => handleReceiveFromList(row), show: (row) => canReceiveStock && row.status === 'PARTIALLY_RECEIVED' },
+        { icon: Receipt, label: t('View Payment'), onClick: (row) => handleOpenViewPayment(row), show: (row) => canPaymentOrders && parseFloat(row.total_paid) > 0 },
         {
             icon: CreditCard,
-            label: 'Payment',
+            label: t('Payment'),
             onClick: (row) => handleOpenPayment(row),
             show: (row) => canPaymentOrders && parseFloat(row.status === 'PARTIALLY_RECEIVED' ? row.received_balance_due : row.balance_due) > 0,
         },
-        { icon: Trash2, label: 'Delete', danger: true, onClick: (row) => setItemToDelete(row), show: () => canDeleteCompleted },
+        { icon: Trash2, label: t('Delete'), danger: true, onClick: (row) => setItemToDelete(row), show: () => canDeleteCompleted },
     ], [onViewCompleted, onEdit, canViewCompleted, canEditCompleted, canReceiveStock, canPaymentOrders, canDeleteCompleted, handleOpenPayment, handleOpenViewPayment, handleReceiveFromList]);
 
     const dataTableActions = useMemo(() => (
@@ -565,8 +566,8 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Purchases</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Manage purchase orders, receive inventory, and track completed purchases.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Purchases')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Manage purchase orders, receive inventory, and track completed purchases.')}</p>
                 </div>
                 {onAdd && activeTab === 'orders' && canCreateOrders && (
                     <button
@@ -574,7 +575,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
                         className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700"
                     >
                         <Plus className="w-4 h-4" />
-                        Create Purchase Order
+                        {t('Create Purchase Order')}
                     </button>
                 )}
             </div>
@@ -604,7 +605,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
                                 }`}
                             >
                                 <Icon className="w-4 h-4" />
-                                {tab.label}
+                                {t(tab.label)}
                                 {count !== null && (
                                     <span className={`ml-1 inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-medium rounded-full ${
                                         isActive
@@ -623,7 +624,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
             {/* Tab Content */}
             {activeTab === 'orders' && (
                 <DataTable
-                    title="All Purchase Orders"
+                    title={t('All Purchase Orders')}
                     columns={columns}
                     {...ordersTable.tableProps}
                     searchable
@@ -637,7 +638,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
                     actions={dataTableActions}
                     totals={activeTotals}
                     showAddedOn={false}
-                    emptyMessage="No purchase orders found. Create one to get started."
+                    emptyMessage={t('No purchase orders found. Create one to get started.')}
                 />
             )}
 
@@ -655,7 +656,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
 
             {activeTab === 'completed' && (
                 <DataTable
-                    title="Completed Purchases"
+                    title={t('Completed Purchases')}
                     columns={completedColumns}
                     {...ordersTable.tableProps}
                     searchable
@@ -669,7 +670,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
                     actions={dataTableActions}
                     totals={completedTotals}
                     showAddedOn={false}
-                    emptyMessage="No completed purchases yet. Receive stock against an order to see it here."
+                    emptyMessage={t('No completed purchases yet. Receive stock against an order to see it here.')}
                 />
             )}
 
@@ -677,15 +678,15 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
                 isOpen={!!itemToDelete}
                 onCancel={() => setItemToDelete(null)}
                 onConfirm={handleDelete}
-                title="Delete Purchase Order"
-                message={`Are you sure you want to delete "${itemToDelete?.po_number}"? If this purchase has received stock, all received records and stock will be reversed. This action cannot be undone.`}
+                title={t('Delete Purchase Order')}
+                message={t('Are you sure you want to delete "{no}"? If this purchase has received stock, all received records and stock will be reversed. This action cannot be undone.', { no: itemToDelete?.po_number })}
                 confirmText="Delete"
             />
 
             <PaymentFormModal
                 isOpen={!!paymentPO}
                 onClose={handleClosePayment}
-                title={`Add Payment — ${paymentPO?.po_number || ''}`}
+                title={t('Add Payment — {no}', { no: paymentPO?.po_number || '' })}
                 company={company}
                 document={paymentPO}
                 summary={paymentSummary ? {
@@ -713,7 +714,7 @@ export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, 
             <PaymentViewModal
                 isOpen={!!viewPaymentPO}
                 onClose={handleCloseViewPayment}
-                title={`Payment Records — ${viewPaymentPO?.po_number || ''}`}
+                title={t('Payment Records — {no}', { no: viewPaymentPO?.po_number || '' })}
                 company={company}
                 document={viewPaymentPO}
                 payments={viewPaymentRecords}

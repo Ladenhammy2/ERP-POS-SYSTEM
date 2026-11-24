@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { FormSection, FormLabel, useCurrencyFormatter, useCompanySettings, AsyncSelect, DateChooser } from '../../../../components/shared';
+import { FormSection, FormLabel, useCurrencyFormatter, useCompanySettings, AsyncSelect, DateChooser, useT } from '../../../../components/shared';
 import { useEnabledModules } from '../../../../navigation/enabledModules';
 import { Plus, Trash2 } from 'lucide-react';
 
 export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
+    const t = useT();
     const { toFixed } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
     const defaultCurrencyCode = settings?.default_currency_code || 'USD';
@@ -181,7 +182,7 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
                     const currency = ea.currency_code || ea.allowance?.currency_code;
                     if (!validCurrencies.includes(currency)) {
                         if (filterByPeriod(ea)) {
-                            skippedItems.push({ kind: 'allowance', name: ea.allowance?.name || 'Allowance', currency_code: currency });
+                            skippedItems.push({ kind: 'allowance', name: ea.allowance?.name || t('Allowance'), currency_code: currency });
                         }
                         return false;
                     }
@@ -198,7 +199,7 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
                     if (currency === cur1) grossBase += parseFloat(amount) || 0;
                     allowanceItems.push({
                         type: 'allowance',
-                        name: item?.name || 'Allowance',
+                        name: item?.name || t('Allowance'),
                         amount: toFixed(amount),
                         currency_code: currency,
                         is_manual: false,
@@ -207,7 +208,7 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
             deferredGross.forEach(({ item, currency }) => {
                 allowanceItems.push({
                     type: 'allowance',
-                    name: item?.name || 'Allowance',
+                    name: item?.name || t('Allowance'),
                     amount: toFixed(grossBase * (parseFloat(item.percentage) / 100)),
                     currency_code: currency,
                     is_manual: false,
@@ -219,7 +220,7 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
                     const currency = ed.currency_code || ed.deduction?.currency_code;
                     if (!validCurrencies.includes(currency)) {
                         if (filterByPeriod(ed)) {
-                            skippedItems.push({ kind: 'deduction', name: ed.deduction?.name || 'Deduction', currency_code: currency });
+                            skippedItems.push({ kind: 'deduction', name: ed.deduction?.name || t('Deduction'), currency_code: currency });
                         }
                         return false;
                     }
@@ -230,7 +231,7 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
                     const base = item?.calculation_base === 'gross_salary' ? grossBase : basic;
                     return {
                         type: 'deduction',
-                        name: item?.name || 'Deduction',
+                        name: item?.name || t('Deduction'),
                         amount: toFixed(calcAmount(ed, item, base)),
                         currency_code: ed.currency_code || item?.currency_code || cur1,
                         is_manual: false,
@@ -351,7 +352,7 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
             {/* Employee & Period */}
-            <FormSection title="Employee & Period">
+            <FormSection title={t('Employee & Period')}>
                 <div>
                     <FormLabel className={labelClass}>Employee *</FormLabel>
                     <AsyncSelect
@@ -362,7 +363,7 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
                         valueKey="id"
                         itemLabel={(emp) => `${emp.first_name || ''} ${emp.last_name || ''}`.trim() || `#${emp.id}`}
                         itemSublabel={(emp) => emp.employee_code || emp.employee_number || emp.email || null}
-                        placeholder="Select an employee"
+                        placeholder={t('Select an employee')}
                     />
                 </div>
                 <div>
@@ -381,12 +382,12 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
                         valueKey="id"
                         itemLabel={(p) => p.name || `#${p.id}`}
                         itemSublabel={(p) => [p.start_date, p.end_date].filter(Boolean).join(' → ') || null}
-                        placeholder="Select a period"
+                        placeholder={t('Select a period')}
                         required
                     />
                     {duplicateWarning && (
                         <p className="mt-1.5 text-xs text-red-600 dark:text-red-400 font-medium">
-                            A payslip already exists for this employee in the selected period. You cannot create a duplicate.
+                            {t('A payslip already exists for this employee in the selected period. You cannot create a duplicate.')}
                         </p>
                     )}
                 </div>
@@ -394,7 +395,7 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
 
             {/* Primary & Secondary Salary — side by side */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <FormSection title={`Primary Salary (${cur1})`}>
+                <FormSection title={t('Primary Salary ({cur})', { cur: cur1 })}>
                     <div>
                         <FormLabel className={labelClass}>Basic Salary *</FormLabel>
                         <input
@@ -422,7 +423,7 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
                         />
                     </div>
                     <div className="sm:col-span-2">
-                        <FormLabel className={labelClass}>Tax Amount</FormLabel>
+                        <FormLabel className={labelClass}>{t('Tax Amount')}</FormLabel>
                         <input
                             name="tax_amount"
                             type="number"
@@ -434,7 +435,7 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
                     </div>
                 </FormSection>
 
-                <FormSection title="Secondary Salary (optional)">
+                <FormSection title={t('Secondary Salary (optional)')}>
                     <div>
                         <FormLabel className={labelClass}>Basic Salary (2)</FormLabel>
                         <input
@@ -455,7 +456,7 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
                             maxLength={3}
                             value={form.currency_code_2}
                             onChange={handleChange}
-                            placeholder="e.g. EUR"
+                            placeholder={t('e.g. EUR')}
                             readOnly
                             className={`${inputClass} bg-slate-100 dark:bg-slate-800 cursor-not-allowed`}
                         />
@@ -478,24 +479,24 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
 
             {/* Allowances & Deductions — side by side */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <FormSection title="Allowances" columns={1}>
+                <FormSection title={t('Allowances')} columns={1}>
                     <div className="sm:col-span-full">
                         <div className="flex items-center justify-between mb-3">
-                            <p className="text-xs text-slate-500 dark:text-slate-400">Add allowance line items. Rows marked manual survive Regenerate.</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">{t('Add allowance line items. Rows marked manual survive Regenerate.')}</p>
                             <button
                                 type="button"
                                 onClick={() => addItem('allowance')}
                                 className="inline-flex items-center gap-1 text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
                             >
-                                <Plus className="w-3 h-3" /> Add Allowance
+                                <Plus className="w-3 h-3" /> {t('Add Allowance')}
                             </button>
                         </div>
                         {items.filter((it) => it.type === 'allowance').length === 0 && (
-                            <p className="text-xs text-slate-400 dark:text-slate-500">No allowances added.</p>
+                            <p className="text-xs text-slate-400 dark:text-slate-500">{t('No allowances added.')}</p>
                         )}
                         {skippedCurrency.some((s) => s.kind === 'allowance') && (
                             <p className="mb-2 text-xs text-amber-600 dark:text-amber-400 font-medium">
-                                Skipped — currency doesn't match the payslip currencies ({[cur1, cur2].filter(Boolean).join(' / ')}): {skippedCurrency.filter((s) => s.kind === 'allowance').map((s) => `${s.name} (${s.currency_code})`).join(', ')}. Check the employee's secondary currency or the assignment's currency override.
+                                {t("Skipped — currency doesn't match the payslip currencies ({cur})", { cur: [cur1, cur2].filter(Boolean).join(' / ') })}: {skippedCurrency.filter((s) => s.kind === 'allowance').map((s) => `${s.name} (${s.currency_code})`).join(', ')}. {t("Check the employee's secondary currency or the assignment's currency override.")}
                             </p>
                         )}
                         <div className="space-y-2">
@@ -503,7 +504,7 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
                                 <div key={index} className="flex items-center gap-2">
                                     <input
                                         type="text"
-                                        placeholder="Name (e.g. Housing)"
+                                        placeholder={t('Name (e.g. Housing)')}
                                         value={item.name}
                                         onChange={(e) => updateItem(index, 'name', e.target.value)}
                                         className="flex-1 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500"
@@ -520,13 +521,13 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
                                     <input
                                         type="number"
                                         step="0.01"
-                                        placeholder="Amount"
+                                        placeholder={t('Amount')}
                                         value={item.amount}
                                         onChange={(e) => updateItem(index, 'amount', e.target.value)}
                                         className="w-24 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500"
                                     />
                                     {item.is_manual && (
-                                        <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 whitespace-nowrap" title="Manually added — survives Regenerate">manual</span>
+                                        <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 whitespace-nowrap" title={t('Manually added — survives Regenerate')}>{t('manual')}</span>
                                     )}
                                     <button
                                         type="button"
@@ -541,24 +542,24 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
                     </div>
                 </FormSection>
 
-                <FormSection title="Deductions" columns={1}>
+                <FormSection title={t('Deductions')} columns={1}>
                     <div className="sm:col-span-full">
                         <div className="flex items-center justify-between mb-3">
-                            <p className="text-xs text-slate-500 dark:text-slate-400">Add deduction line items. Rows marked manual survive Regenerate.</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">{t('Add deduction line items. Rows marked manual survive Regenerate.')}</p>
                             <button
                                 type="button"
                                 onClick={() => addItem('deduction')}
                                 className="inline-flex items-center gap-1 text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
                             >
-                                <Plus className="w-3 h-3" /> Add Deduction
+                                <Plus className="w-3 h-3" /> {t('Add Deduction')}
                             </button>
                         </div>
                         {items.filter((it) => it.type === 'deduction').length === 0 && (
-                            <p className="text-xs text-slate-400 dark:text-slate-500">No deductions added.</p>
+                            <p className="text-xs text-slate-400 dark:text-slate-500">{t('No deductions added.')}</p>
                         )}
                         {skippedCurrency.some((s) => s.kind === 'deduction') && (
                             <p className="mb-2 text-xs text-amber-600 dark:text-amber-400 font-medium">
-                                Skipped — currency doesn't match the payslip currencies ({[cur1, cur2].filter(Boolean).join(' / ')}): {skippedCurrency.filter((s) => s.kind === 'deduction').map((s) => `${s.name} (${s.currency_code})`).join(', ')}. Check the employee's secondary currency or the assignment's currency override.
+                                {t("Skipped — currency doesn't match the payslip currencies ({cur})", { cur: [cur1, cur2].filter(Boolean).join(' / ') })}: {skippedCurrency.filter((s) => s.kind === 'deduction').map((s) => `${s.name} (${s.currency_code})`).join(', ')}. {t("Check the employee's secondary currency or the assignment's currency override.")}
                             </p>
                         )}
                         <div className="space-y-2">
@@ -566,7 +567,7 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
                                 <div key={index} className="flex items-center gap-2">
                                     <input
                                         type="text"
-                                        placeholder="Name (e.g. Pension)"
+                                        placeholder={t('Name (e.g. Pension)')}
                                         value={item.name}
                                         onChange={(e) => updateItem(index, 'name', e.target.value)}
                                         className="flex-1 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500"
@@ -583,13 +584,13 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
                                     <input
                                         type="number"
                                         step="0.01"
-                                        placeholder="Amount"
+                                        placeholder={t('Amount')}
                                         value={item.amount}
                                         onChange={(e) => updateItem(index, 'amount', e.target.value)}
                                         className="w-24 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500"
                                     />
                                     {item.is_manual && (
-                                        <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 whitespace-nowrap" title="Manually added — survives Regenerate">manual</span>
+                                        <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 whitespace-nowrap" title={t('Manually added — survives Regenerate')}>{t('manual')}</span>
                                     )}
                                     <button
                                         type="button"
@@ -606,9 +607,9 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
             </div>
 
             {/* Payment Details */}
-            <FormSection title="Payment Details">
+            <FormSection title={t('Payment Details')}>
                 <div>
-                    <FormLabel className={labelClass}>Pay Date</FormLabel>
+                    <FormLabel className={labelClass}>{t('Pay Date')}</FormLabel>
                     <DateChooser
                         name="pay_date"
                         value={form.pay_date}
@@ -617,29 +618,29 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
                     />
                 </div>
                 <div>
-                    <FormLabel className={labelClass}>Payment Method</FormLabel>
+                    <FormLabel className={labelClass}>{t('Payment Method')}</FormLabel>
                     <select
                         name="payment_method"
                         value={form.payment_method}
                         onChange={handleChange}
                         className={inputClass}
                     >
-                        <option value="bank_transfer">Bank Transfer</option>
-                        <option value="cash">Cash</option>
-                        <option value="cheque">Cheque</option>
-                        <option value="mobile_money">Mobile Money</option>
+                        <option value="bank_transfer">{t('Bank Transfer')}</option>
+                        <option value="cash">{t('Cash')}</option>
+                        <option value="cheque">{t('Cheque')}</option>
+                        <option value="mobile_money">{t('Mobile Money')}</option>
                     </select>
                 </div>
                 {paymentAccounts.length > 0 && (
                     <div>
-                        <FormLabel className={labelClass}>Pay From Account</FormLabel>
+                        <FormLabel className={labelClass}>{t('Pay From Account')}</FormLabel>
                         <select
                             name="payment_account_id"
                             value={form.payment_account_id}
                             onChange={handleChange}
                             className={inputClass}
                         >
-                            <option value="">Auto — from payment method</option>
+                            <option value="">{t('Auto — from payment method')}</option>
                             {paymentAccounts.map((a) => (
                                 <option key={a.id} value={a.id}>{a.account_number} — {a.name}</option>
                             ))}
@@ -647,7 +648,7 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
                     </div>
                 )}
                 <div className="sm:col-span-2">
-                    <FormLabel className={labelClass}>Notes</FormLabel>
+                    <FormLabel className={labelClass}>{t('Notes')}</FormLabel>
                     <textarea
                         name="notes"
                         value={form.notes}
@@ -659,32 +660,32 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
             </FormSection>
 
             {/* Summary */}
-            <FormSection title="Summary" columns={hasCur2 ? 2 : 1}>
+            <FormSection title={t('Summary')} columns={hasCur2 ? 2 : 1}>
                 <div className={hasCur2 ? 'border-r border-slate-200 dark:border-slate-700 pr-4' : ''}>
                     <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{cur1}</h4>
                     <div className="space-y-1.5">
                         <div className="flex justify-between text-sm">
-                            <span className="text-slate-600 dark:text-slate-400">Basic Salary</span>
+                            <span className="text-slate-600 dark:text-slate-400">{t('Basic Salary')}</span>
                             <span className="font-medium text-slate-900 dark:text-slate-100">{toFixed(basicSalary1)}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                            <span className="text-slate-600 dark:text-slate-400">Allowances</span>
+                            <span className="text-slate-600 dark:text-slate-400">{t('Allowances')}</span>
                             <span className="font-medium text-green-600 dark:text-green-400">+{toFixed(totalAllowances1)}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                            <span className="text-slate-600 dark:text-slate-400">Gross Pay</span>
+                            <span className="text-slate-600 dark:text-slate-400">{t('Gross Pay')}</span>
                             <span className="font-semibold text-slate-900 dark:text-slate-100">{toFixed(grossPay1)}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                            <span className="text-slate-600 dark:text-slate-400">Deductions</span>
+                            <span className="text-slate-600 dark:text-slate-400">{t('Deductions')}</span>
                             <span className="font-medium text-red-600 dark:text-red-400">-{toFixed(totalDeductions1)}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                            <span className="text-slate-600 dark:text-slate-400">Tax</span>
+                            <span className="text-slate-600 dark:text-slate-400">{t('Tax')}</span>
                             <span className="font-medium text-red-600 dark:text-red-400">-{toFixed(taxAmount1)}</span>
                         </div>
                         <div className="border-t border-slate-200 dark:border-slate-700 pt-1.5 flex justify-between text-base">
-                            <span className="font-bold text-slate-900 dark:text-white">Net Pay</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{t('Net Pay')}</span>
                             <span className="font-bold text-indigo-600 dark:text-indigo-400">{toFixed(netPay1)} {cur1}</span>
                         </div>
                     </div>
@@ -695,27 +696,27 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
                         <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{cur2}</h4>
                         <div className="space-y-1.5">
                             <div className="flex justify-between text-sm">
-                                <span className="text-slate-600 dark:text-slate-400">Basic Salary</span>
+                                <span className="text-slate-600 dark:text-slate-400">{t('Basic Salary')}</span>
                                 <span className="font-medium text-slate-900 dark:text-slate-100">{toFixed(basicSalary2)}</span>
                             </div>
                             <div className="flex justify-between text-sm">
-                                <span className="text-slate-600 dark:text-slate-400">Allowances</span>
+                                <span className="text-slate-600 dark:text-slate-400">{t('Allowances')}</span>
                                 <span className="font-medium text-green-600 dark:text-green-400">+{toFixed(totalAllowances2)}</span>
                             </div>
                             <div className="flex justify-between text-sm">
-                                <span className="text-slate-600 dark:text-slate-400">Gross Pay</span>
+                                <span className="text-slate-600 dark:text-slate-400">{t('Gross Pay')}</span>
                                 <span className="font-semibold text-slate-900 dark:text-slate-100">{toFixed(grossPay2)}</span>
                             </div>
                             <div className="flex justify-between text-sm">
-                                <span className="text-slate-600 dark:text-slate-400">Deductions</span>
+                                <span className="text-slate-600 dark:text-slate-400">{t('Deductions')}</span>
                                 <span className="font-medium text-red-600 dark:text-red-400">-{toFixed(totalDeductions2)}</span>
                             </div>
                             <div className="flex justify-between text-sm">
-                                <span className="text-slate-600 dark:text-slate-400">Tax</span>
+                                <span className="text-slate-600 dark:text-slate-400">{t('Tax')}</span>
                                 <span className="font-medium text-red-600 dark:text-red-400">-{toFixed(taxAmount2)}</span>
                             </div>
                             <div className="border-t border-slate-200 dark:border-slate-700 pt-1.5 flex justify-between text-base">
-                                <span className="font-bold text-slate-900 dark:text-white">Net Pay</span>
+                                <span className="font-bold text-slate-900 dark:text-white">{t('Net Pay')}</span>
                                 <span className="font-bold text-indigo-600 dark:text-indigo-400">{toFixed(netPay2)} {cur2}</span>
                             </div>
                         </div>
@@ -730,14 +731,14 @@ export default function PayslipForm({ payslip, onSubmit, onCancel, loading }) {
                     onClick={onCancel}
                     className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition"
                 >
-                    Cancel
+                    {t('Cancel')}
                 </button>
                 <button
                     type="submit"
                     disabled={loading}
                     className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition"
                 >
-                    {loading ? 'Saving...' : payslip ? 'Update Payslip' : 'Create Payslip'}
+                    {loading ? t('Saving...') : payslip ? t('Update Payslip') : t('Create Payslip')}
                 </button>
             </div>
         </form>

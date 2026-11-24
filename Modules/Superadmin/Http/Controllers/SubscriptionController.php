@@ -73,7 +73,7 @@ class SubscriptionController extends Controller
         $subscription = DB::transaction(function () use ($payment, $request) {
             $locked = SaPayment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== SaPayment::STATUS_PENDING) {
-                abort(422, 'Payment already reviewed.');
+                abort(422, __('Payment already reviewed.'));
             }
 
             $this->service->approvePayment($locked, Auth::id(), $request->input('note'));
@@ -90,13 +90,16 @@ class SubscriptionController extends Controller
             return $subscription;
         });
 
-        $this->notifyOwner($payment->company_id, "Subscription activated",
-            "Hi,\n\nYour offline payment of ".SaSetting::billingCurrency()." {$payment->amount} has been approved. "
-            ."Your {$subscription?->package?->name} subscription is now active"
-            .($subscription?->ends_at ? " until {$subscription->ends_at->toDateTimeString()}" : '')
-            .".\n\nAll features are unlocked — welcome aboard.");
+        $this->notifyOwner($payment->company_id, __('Subscription activated'),
+            __('Hi,')."\n\n"
+            .__('Your offline payment of :amount has been approved.', ['amount' => SaSetting::billingCurrency().' '.$payment->amount]).' '
+            .__('Your :package subscription is now active:until.', [
+                'package' => $subscription?->package?->name,
+                'until' => $subscription?->ends_at ? __(' until :date', ['date' => $subscription->ends_at->toDateTimeString()]) : '',
+            ])
+            ."\n\n".__('All features are unlocked — welcome aboard.'));
 
-        return response()->json(['message' => 'Payment approved — subscription activated.']);
+        return response()->json(['message' => __('Payment approved — subscription activated.')]);
     }
 
     public function reject(Request $request, SaPayment $payment): JsonResponse
@@ -106,7 +109,7 @@ class SubscriptionController extends Controller
         DB::transaction(function () use ($payment, $validated) {
             $locked = SaPayment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== SaPayment::STATUS_PENDING) {
-                abort(422, 'Payment already reviewed.');
+                abort(422, __('Payment already reviewed.'));
             }
 
             $this->service->rejectPayment($locked, Auth::id(), $validated['note']);
@@ -118,13 +121,14 @@ class SubscriptionController extends Controller
                 $locked->company_id);
         });
 
-        $packageName = $payment->subscription()->with('package:id,name')->first()?->package?->name ?? 'your package';
-        $this->notifyOwner($payment->company_id, "Payment declined",
-            "Hi,\n\nYour offline payment of ".SaSetting::billingCurrency()." {$payment->amount} for {$packageName} was declined.\n\n"
-            ."Reason: {$validated['note']}\n\n"
-            ."Please correct the issue and resubmit your proof of payment from the Subscription page.");
+        $packageName = $payment->subscription()->with('package:id,name')->first()?->package?->name ?? __('your package');
+        $this->notifyOwner($payment->company_id, __('Payment declined'),
+            __('Hi,')."\n\n"
+            .__('Your offline payment of :amount for :package was declined.', ['amount' => SaSetting::billingCurrency().' '.$payment->amount, 'package' => $packageName])."\n\n"
+            .__('Reason: :note', ['note' => $validated['note']])."\n\n"
+            .__('Please correct the issue and resubmit your proof of payment from the Subscription page.'));
 
-        return response()->json(['message' => 'Payment rejected.']);
+        return response()->json(['message' => __('Payment rejected.')]);
     }
 
     /** Mail the company's registered owner (if known). */

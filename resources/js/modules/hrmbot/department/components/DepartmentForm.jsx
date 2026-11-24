@@ -1,10 +1,11 @@
 import React from 'react';
 import axios from 'axios';
-import { FormLabel, AsyncSelect } from '../../../../components/shared';
+import { FormLabel, AsyncSelect, useT } from '../../../../components/shared';
 
 const inputClass = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
 
 export default function DepartmentForm({ department, onSubmit, onCancel, loading }) {
+    const t = useT();
     const [form, setForm] = React.useState({
         name: '',
         code: '',
@@ -61,7 +62,7 @@ export default function DepartmentForm({ department, onSubmit, onCancel, loading
     return (
         <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-                <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Name</FormLabel>
+                <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Name')}</FormLabel>
                 <input
                     name="name"
                     type="text"
@@ -73,7 +74,7 @@ export default function DepartmentForm({ department, onSubmit, onCancel, loading
             </div>
 
             <div>
-                <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Code</FormLabel>
+                <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Code')}</FormLabel>
                 <input
                     name="code"
                     type="text"
@@ -85,7 +86,7 @@ export default function DepartmentForm({ department, onSubmit, onCancel, loading
             </div>
 
             <div>
-                <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Description</FormLabel>
+                <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Description')}</FormLabel>
                 <textarea
                     name="description"
                     value={form.description}
@@ -96,7 +97,7 @@ export default function DepartmentForm({ department, onSubmit, onCancel, loading
             </div>
 
             <div>
-                <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Head of Department</FormLabel>
+                <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Head of Department')}</FormLabel>
                 <AsyncSelect
                     value={form.head_of_department_id}
                     onChange={(val) => setForm((prev) => ({ ...prev, head_of_department_id: val }))}
@@ -105,13 +106,13 @@ export default function DepartmentForm({ department, onSubmit, onCancel, loading
                     valueKey="id"
                     itemLabel={(e) => e.name || `#${e.id}`}
                     itemSublabel={(e) => e.employee_number || null}
-                    placeholder="Select an employee"
+                    placeholder={t('Select an employee')}
                 />
             </div>
 
             {branches.length > 0 && (
                 <div>
-                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Branch</FormLabel>
+                    <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Branch')}</FormLabel>
                     <AsyncSelect
                         value={form.branch_id}
                         onChange={(val) => setForm((prev) => ({ ...prev, branch_id: val }))}
@@ -120,21 +121,21 @@ export default function DepartmentForm({ department, onSubmit, onCancel, loading
                         valueKey="id"
                         itemLabel={(b) => b.name || `#${b.id}`}
                         itemSublabel={(b) => b.code || null}
-                        placeholder="Select branch"
+                        placeholder={t('Select branch')}
                     />
                 </div>
             )}
 
             <div>
-                <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Status</FormLabel>
+                <FormLabel className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Status')}</FormLabel>
                 <select
                     name="status"
                     value={form.status}
                     onChange={handleChange}
                     className="w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
                 >
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
+                    <option value="active">{t('Active')}</option>
+                    <option value="inactive">{t('Inactive')}</option>
                 </select>
             </div>
 
@@ -144,14 +145,14 @@ export default function DepartmentForm({ department, onSubmit, onCancel, loading
                     onClick={onCancel}
                     className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition"
                 >
-                    Cancel
+                    {t('Cancel')}
                 </button>
                 <button
                     type="submit"
                     disabled={loading}
                     className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition"
                 >
-                    {loading ? 'Saving...' : department ? 'Update Department' : 'Create Department'}
+                    {loading ? t('Saving...') : department ? t('Update Department') : t('Create Department')}
                 </button>
             </div>
         </form>

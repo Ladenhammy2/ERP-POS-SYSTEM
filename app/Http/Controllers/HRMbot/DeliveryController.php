@@ -102,16 +102,16 @@ class DeliveryController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'delivery_number', 'label' => 'Delivery #', 'accessor' => fn($row) => $row->delivery_number],
-            ['name' => 'employee', 'label' => 'Employee', 'accessor' => fn($row) => $row->employee ? trim($row->employee->first_name . ' ' . $row->employee->last_name) : null],
-            ['name' => 'title', 'label' => 'Title', 'accessor' => fn($row) => $row->title],
-            ['name' => 'customer', 'label' => 'Customer', 'accessor' => fn($row) => $row->delivery_contact_name],
-            ['name' => 'pickup_location', 'label' => 'Pickup', 'accessor' => fn($row) => $row->pickup_location],
-            ['name' => 'delivery_location', 'label' => 'Delivery Location', 'accessor' => fn($row) => $row->delivery_location],
-            ['name' => 'priority', 'label' => 'Priority', 'accessor' => fn($row) => $row->priority],
-            ['name' => 'cost', 'label' => 'Cost', 'accessor' => fn($row) => trim(($row->cost ?? '') . ' ' . ($row->cost_currency ?? ''))],
-            ['name' => 'status', 'label' => 'Status', 'accessor' => fn($row) => $row->status],
-            ['name' => 'requested_date', 'label' => 'Requested Date', 'accessor' => fn($row) => $row->requested_date],
+            ['name' => 'delivery_number', 'label' => __('Delivery #'), 'accessor' => fn($row) => $row->delivery_number],
+            ['name' => 'employee', 'label' => __('Employee'), 'accessor' => fn($row) => $row->employee ? trim($row->employee->first_name . ' ' . $row->employee->last_name) : null],
+            ['name' => 'title', 'label' => __('Title'), 'accessor' => fn($row) => $row->title],
+            ['name' => 'customer', 'label' => __('Customer'), 'accessor' => fn($row) => $row->delivery_contact_name],
+            ['name' => 'pickup_location', 'label' => __('Pickup'), 'accessor' => fn($row) => $row->pickup_location],
+            ['name' => 'delivery_location', 'label' => __('Delivery Location'), 'accessor' => fn($row) => $row->delivery_location],
+            ['name' => 'priority', 'label' => __('Priority'), 'accessor' => fn($row) => $row->priority],
+            ['name' => 'cost', 'label' => __('Cost'), 'accessor' => fn($row) => trim(($row->cost ?? '') . ' ' . ($row->cost_currency ?? ''))],
+            ['name' => 'status', 'label' => __('Status'), 'accessor' => fn($row) => $row->status],
+            ['name' => 'requested_date', 'label' => __('Requested Date'), 'accessor' => fn($row) => $row->requested_date],
         ];
     }
 
@@ -152,7 +152,7 @@ class DeliveryController extends Controller
             $existing = Delivery::where('client_request_id', $validated['client_request_id'])->first();
             if ($existing) {
                 return response()->json([
-                    'message' => 'Delivery already created',
+                    'message' => __('Delivery already created'),
                     'data' => $existing->load(['employee.department', 'approver', 'trackings.changer']),
                     'idempotent_replay' => true,
                 ]);
@@ -173,7 +173,7 @@ class DeliveryController extends Controller
             ?? \App\Services\HRMbot\DeliveryPolicy::noGoArea($policy, $validated['delivery_location']);
         if ($noGo) {
             return response()->json([
-                'message' => "Delivery refused — '{$noGo['area']}' is a no-go area" . ($noGo['reason'] ? " ({$noGo['reason']})" : '') . '.',
+                'message' => __('Delivery refused — \':p1\' is a no-go area', ['p1' => $noGo['area']]) . ($noGo['reason'] ? " ({$noGo['reason']})" : '') . '.',
             ], 422);
         }
 
@@ -228,7 +228,7 @@ class DeliveryController extends Controller
         $delivery->load(['employee.department', 'approver', 'trackings.changer']);
 
         return response()->json([
-            'message' => 'Delivery created successfully' . ($blocked ? " — WARNING: area '{$blocked['area']}' is flagged as disrupted by dispatch" . ($blocked['reason'] ? " ({$blocked['reason']})" : '') : ''),
+            'message' => __('Delivery created successfully') . ($blocked ? " — WARNING: area '{$blocked['area']}' is flagged as disrupted by dispatch" . ($blocked['reason'] ? " ({$blocked['reason']})" : '') : ''),
             'data' => $delivery,
             'blocked_area' => $blocked['area'] ?? null,
             'blocked_reason' => $blocked['reason'] ?? null,
@@ -248,7 +248,7 @@ class DeliveryController extends Controller
     {
         if (!in_array($delivery->status, ['draft', 'rejected'])) {
             return response()->json([
-                'message' => 'Only draft or rejected deliveries can be edited.',
+                'message' => __('Only draft or rejected deliveries can be edited.'),
             ], 403);
         }
 
@@ -313,7 +313,7 @@ class DeliveryController extends Controller
         $delivery->load(['employee.department', 'approver', 'trackings.changer']);
 
         return response()->json([
-            'message' => 'Delivery updated successfully',
+            'message' => __('Delivery updated successfully'),
             'data' => $delivery->fresh(),
         ]);
     }
@@ -322,7 +322,7 @@ class DeliveryController extends Controller
     {
         if (!in_array($delivery->status, ['draft', 'rejected', 'cancelled'])) {
             return response()->json([
-                'message' => 'Only draft, rejected, or cancelled deliveries can be deleted.',
+                'message' => __('Only draft, rejected, or cancelled deliveries can be deleted.'),
             ], 403);
         }
 
@@ -335,14 +335,14 @@ class DeliveryController extends Controller
             $this->logAudit('deleted', null, $oldValues, null, $deliveryTitle);
         });
 
-        return response()->json(['message' => 'Delivery deleted successfully']);
+        return response()->json(['message' => __('Delivery deleted successfully')]);
     }
 
     public function submitForApproval(Delivery $delivery): JsonResponse
     {
         if (!in_array($delivery->status, ['draft', 'rejected'])) {
             return response()->json([
-                'message' => 'Only draft or rejected deliveries can be submitted for approval.',
+                'message' => __('Only draft or rejected deliveries can be submitted for approval.'),
             ], 403);
         }
 
@@ -371,7 +371,7 @@ class DeliveryController extends Controller
         $delivery->load(['employee.department', 'approver', 'trackings.changer']);
 
         return response()->json([
-            'message' => 'Delivery request submitted for approval',
+            'message' => __('Delivery request submitted for approval'),
             'data' => $delivery->fresh(),
         ]);
     }
@@ -383,7 +383,7 @@ class DeliveryController extends Controller
         }
         if ($delivery->status !== 'pending_approval') {
             return response()->json([
-                'message' => 'Only deliveries pending approval can be approved.',
+                'message' => __('Only deliveries pending approval can be approved.'),
             ], 403);
         }
 
@@ -414,7 +414,7 @@ class DeliveryController extends Controller
         $delivery->load(['employee.department', 'approver', 'trackings.changer']);
 
         return response()->json([
-            'message' => 'Delivery approved successfully',
+            'message' => __('Delivery approved successfully'),
             'data' => $delivery->fresh(),
         ]);
     }
@@ -426,7 +426,7 @@ class DeliveryController extends Controller
         }
         if ($delivery->status !== 'pending_approval') {
             return response()->json([
-                'message' => 'Only deliveries pending approval can be rejected.',
+                'message' => __('Only deliveries pending approval can be rejected.'),
             ], 403);
         }
 
@@ -459,7 +459,7 @@ class DeliveryController extends Controller
         $delivery->load(['employee.department', 'approver', 'trackings.changer']);
 
         return response()->json([
-            'message' => 'Delivery rejected',
+            'message' => __('Delivery rejected'),
             'data' => $delivery->fresh(),
         ]);
     }
@@ -468,7 +468,7 @@ class DeliveryController extends Controller
     {
         if ($delivery->status !== 'approved') {
             return response()->json([
-                'message' => 'Only approved deliveries can be dispatched.',
+                'message' => __('Only approved deliveries can be dispatched.'),
             ], 403);
         }
 
@@ -482,7 +482,7 @@ class DeliveryController extends Controller
         $policy = \App\Services\HRMbot\DeliveryPolicy::for(\App\Models\Company::find((int) session('current_company_id')));
         if (($policy['require_phone_confirmation'] ?? false) && empty($delivery->contact_confirmed_at)) {
             return response()->json([
-                'message' => 'Dispatch requires a recorded contact confirmation — call the recipient first, then confirm via confirm-contact.',
+                'message' => __('Dispatch requires a recorded contact confirmation — call the recipient first, then confirm via confirm-contact.'),
             ], 422);
         }
 
@@ -513,7 +513,7 @@ class DeliveryController extends Controller
         $delivery->load(['employee.department', 'approver', 'trackings.changer']);
 
         return response()->json([
-            'message' => 'Delivery dispatched successfully',
+            'message' => __('Delivery dispatched successfully'),
             'data' => $delivery->fresh(),
         ]);
     }
@@ -523,13 +523,13 @@ class DeliveryController extends Controller
     {
         if ($delivery->status !== 'approved') {
             return response()->json([
-                'message' => 'Contact confirmation applies to approved deliveries awaiting dispatch.',
+                'message' => __('Contact confirmation applies to approved deliveries awaiting dispatch.'),
             ], 403);
         }
         $request->validate(['notes' => ['nullable', 'string', 'max:2000']]);
         if ($delivery->contact_confirmed_at) {
             return response()->json([
-                'message' => 'Contact already confirmed',
+                'message' => __('Contact already confirmed'),
                 'data' => $delivery,
                 'idempotent_replay' => true,
             ]);
@@ -553,7 +553,7 @@ class DeliveryController extends Controller
         });
 
         return response()->json([
-            'message' => 'Contact confirmation recorded',
+            'message' => __('Contact confirmation recorded'),
             'data' => $delivery->fresh(['employee.department', 'approver', 'trackings.changer']),
         ]);
     }
@@ -562,7 +562,7 @@ class DeliveryController extends Controller
     {
         if ($delivery->status !== 'out_for_delivery') {
             return response()->json([
-                'message' => 'Only deliveries that are out for delivery can be marked as delivered.',
+                'message' => __('Only deliveries that are out for delivery can be marked as delivered.'),
             ], 403);
         }
 
@@ -580,7 +580,7 @@ class DeliveryController extends Controller
         }
         if (! $hasPod) {
             return response()->json([
-                'message' => 'Delivered requires proof — capture a signature or record the recipient\'s name first.',
+                'message' => __("Delivered requires proof — capture a signature or record the recipient's name first."),
             ], 422);
         }
 
@@ -610,7 +610,7 @@ class DeliveryController extends Controller
         $delivery->load(['employee.department', 'approver', 'trackings.changer']);
 
         return response()->json([
-            'message' => 'Delivery marked as delivered',
+            'message' => __('Delivery marked as delivered'),
             'data' => $delivery->fresh(),
         ]);
     }
@@ -619,7 +619,7 @@ class DeliveryController extends Controller
     {
         if ($delivery->status !== 'delivered') {
             return response()->json([
-                'message' => 'Only delivered deliveries can be completed.',
+                'message' => __('Only delivered deliveries can be completed.'),
             ], 403);
         }
 
@@ -652,7 +652,7 @@ class DeliveryController extends Controller
         $delivery->load(['employee.department', 'approver', 'trackings.changer']);
 
         return response()->json([
-            'message' => 'Delivery completed successfully',
+            'message' => __('Delivery completed successfully'),
             'data' => $delivery->fresh(),
         ]);
     }
@@ -661,7 +661,7 @@ class DeliveryController extends Controller
     {
         if (in_array($delivery->status, ['delivered', 'completed', 'cancelled'])) {
             return response()->json([
-                'message' => 'Cannot cancel a delivered, completed, or already cancelled delivery.',
+                'message' => __('Cannot cancel a delivered, completed, or already cancelled delivery.'),
             ], 403);
         }
 
@@ -694,7 +694,7 @@ class DeliveryController extends Controller
         $delivery->load(['employee.department', 'approver', 'trackings.changer']);
 
         return response()->json([
-            'message' => 'Delivery cancelled',
+            'message' => __('Delivery cancelled'),
             'data' => $delivery->fresh(),
         ]);
     }
@@ -736,7 +736,7 @@ class DeliveryController extends Controller
         $delivery->loadMissing('employee');
         if ((int) ($delivery->employee?->user_id ?? 0) === (int) Auth::id()) {
             return response()->json([
-                'message' => 'You cannot approve or reject your own delivery request — it routes to another approver.',
+                'message' => __('You cannot approve or reject your own delivery request — it routes to another approver.'),
             ], 403);
         }
         return null;

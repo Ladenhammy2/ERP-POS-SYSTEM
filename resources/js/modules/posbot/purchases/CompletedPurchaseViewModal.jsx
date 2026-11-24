@@ -1,6 +1,7 @@
 import React from 'react';
 import { Modal } from '../../../components/shared';
 import ViewCompletedPurchasePage from './ViewCompletedPurchasePage';
+import { t } from '@app/lib/translate';
 
 /**
  * Read-only completed purchase view inside a shared Modal — reuses

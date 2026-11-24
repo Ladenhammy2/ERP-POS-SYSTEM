@@ -495,7 +495,7 @@ class CheckPermission
                 'user_id' => $user->id,
             ]);
 
-            return response()->json(['message' => 'Forbidden.'], 403);
+            return response()->json(['message' => __('Forbidden.')], 403);
         }
 
         if ($user->hasPermission($required)) {
@@ -505,7 +505,7 @@ class CheckPermission
         // F9 — the 403 body intentionally omits which codes were required;
         // echoing them back maps the permission topology for an attacker.
         return response()->json([
-            'message' => 'You do not have permission to perform this action.',
+            'message' => __('You do not have permission to perform this action.'),
         ], 403);
     }
 

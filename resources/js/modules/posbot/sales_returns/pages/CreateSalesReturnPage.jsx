@@ -18,37 +18,37 @@ const inputCls = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:borde
 const inputClsRo = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed';
 
 const CONDITION_OPTIONS = [
-    { value: 'RESALABLE', label: 'Resalable' },
-    { value: 'DAMAGED', label: 'Damaged' },
-    { value: 'DEFECTIVE', label: 'Defective' },
-    { value: 'EXPIRED', label: 'Expired' },
-    { value: 'OTHER', label: 'Other' },
+    { value: 'RESALABLE', label: t('Resalable') },
+    { value: 'DAMAGED', label: t('Damaged') },
+    { value: 'DEFECTIVE', label: t('Defective') },
+    { value: 'EXPIRED', label: t('Expired') },
+    { value: 'OTHER', label: t('Other') },
 ];
 
 const REASON_OPTIONS = [
-    { value: 'CUSTOMER_RETURN', label: 'Customer Return' },
-    { value: 'DAMAGED', label: 'Damaged' },
-    { value: 'WRONG_PRODUCT', label: 'Wrong Product' },
-    { value: 'DEFECTIVE', label: 'Defective' },
-    { value: 'WRONG_SIZE', label: 'Wrong Size' },
-    { value: 'OTHER', label: 'Other' },
+    { value: 'CUSTOMER_RETURN', label: t('Customer Return') },
+    { value: 'DAMAGED', label: t('Damaged') },
+    { value: 'WRONG_PRODUCT', label: t('Wrong Product') },
+    { value: 'DEFECTIVE', label: t('Defective') },
+    { value: 'WRONG_SIZE', label: t('Wrong Size') },
+    { value: 'OTHER', label: t('Other') },
 ];
 
 const REFUND_METHOD_OPTIONS = [
-    { value: 'CASH', label: 'Cash' },
-    { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
-    { value: 'CHEQUE', label: 'Cheque' },
-    { value: 'MOBILE_MONEY', label: 'Mobile Money' },
-    { value: 'CASH_UNLINKED', label: 'Cash (Unlinked)' },
-    { value: 'STORE_CREDIT', label: 'Store Credit' },
+    { value: 'CASH', label: t('Cash') },
+    { value: 'BANK_TRANSFER', label: t('Bank Transfer') },
+    { value: 'CHEQUE', label: t('Cheque') },
+    { value: 'MOBILE_MONEY', label: t('Mobile Money') },
+    { value: 'CASH_UNLINKED', label: t('Cash (Unlinked)') },
+    { value: 'STORE_CREDIT', label: t('Store Credit') },
 ];
 
 const SETTLEMENT_METHOD_OPTIONS = [
-    { value: 'CASH', label: 'Cash' },
-    { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
-    { value: 'CHEQUE', label: 'Cheque' },
-    { value: 'MOBILE_MONEY', label: 'Mobile Money' },
-    { value: 'STORE_CREDIT', label: 'Store Credit' },
+    { value: 'CASH', label: t('Cash') },
+    { value: 'BANK_TRANSFER', label: t('Bank Transfer') },
+    { value: 'CHEQUE', label: t('Cheque') },
+    { value: 'MOBILE_MONEY', label: t('Mobile Money') },
+    { value: 'STORE_CREDIT', label: t('Store Credit') },
 ];
 
 /**
@@ -99,6 +99,7 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
     const [refundReferenceNo, setRefundReferenceNo] = useState('');
     const [resultModal, setResultModal] = useState(null);
     const toast = useToast();
+    const t = useT();
     const { formatCurrency, toFixed } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
     const currencyCode = settings?.default_currency_code || '';
@@ -124,7 +125,7 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
             setReturnQtys({});
             setReturnConditions({});
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load sale');
+            toast.error(err.response?.data?.message || t('Failed to load sale'));
             setSaleData(null);
             setReturnableItems([]);
         } finally {
@@ -134,7 +135,7 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
 
     const handleSearch = async () => {
         if (!searchTerm.trim()) {
-            toast.error('Please enter an invoice number');
+            toast.error(t('Please enter an invoice number'));
             return;
         }
         setLoading(true);
@@ -143,13 +144,13 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
             const sales = res.data.data || [];
             const found = sales.find((s) => s.invoice_no === searchTerm.trim());
             if (!found) {
-                toast.error('Invoice not found');
+                toast.error(t('Invoice not found'));
                 setLoading(false);
                 return;
             }
             await loadSale(found.id);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to search sales');
+            toast.error(err.response?.data?.message || t('Failed to search sales'));
             setLoading(false);
         }
     };
@@ -186,7 +187,7 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
 
     const exchangeColumns = useMemo(() => [
         {
-            key: 'product', label: 'Product', width: '240px',
+            key: 'product', label: t('Product'), width: '240px',
             render: (row) => (
                 <div className="flex flex-col">
                     <span className="font-medium text-slate-700 dark:text-slate-200">{row.product_name || '—'}</span>
@@ -195,7 +196,7 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
             ),
         },
         {
-            key: 'batch', label: 'Batch', width: '110px',
+            key: 'batch', label: t('Batch'), width: '110px',
             render: (row, updateRow) => row.batches?.length ? (
                 <select
                     value={row.batch_id}
@@ -213,7 +214,7 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
             ) : <span className="text-xs text-slate-400">—</span>,
         },
         {
-            key: 'quantity', label: 'Qty', width: '80px',
+            key: 'quantity', label: t('Qty'), width: '80px',
             render: (row, updateRow) => (
                 <input
                     type="number" min="0.01" step="1"
@@ -225,7 +226,7 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
             ),
         },
         {
-            key: 'unit_price', label: 'Unit Price', width: '110px',
+            key: 'unit_price', label: t('Unit Price'), width: '110px',
             render: (row, updateRow) => (
                 <input
                     type="number" min="0" step="0.01"
@@ -236,7 +237,7 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
             ),
         },
         {
-            key: 'line_total', label: 'Total', width: '110px', className: 'text-right', cellClassName: 'text-right',
+            key: 'line_total', label: t('Total'), width: '110px', className: 'text-right', cellClassName: 'text-right',
             render: (row) => {
                 const qty = parseFloat(row.quantity) || 0;
                 const price = parseFloat(row.unit_price) || 0;
@@ -388,15 +389,15 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
 
     const handleProcessReturn = () => guard(async () => {
         if (!returnCalc.hasItems) {
-            toast.error('Please enter at least one return quantity');
+            toast.error(t('Please enter at least one return quantity'));
             return;
         }
         if (isExchange && exchangeCalc.validRows.length === 0) {
-            toast.error('Add at least one replacement item, or turn off exchange');
+            toast.error(t('Add at least one replacement item, or turn off exchange'));
             return;
         }
         if (!isExchange && returnCalc.refund > 0 && !refundMethod) {
-            toast.error('Please select a refund method');
+            toast.error(t('Please select a refund method'));
             return;
         }
 
@@ -442,10 +443,10 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                 new_sale_invoice: d.new_sale?.invoice_no ?? null,
                 exchange: d.exchange,
             } : d);
-            toast.success(isExchange ? 'Exchange processed successfully' : 'Sales return processed successfully');
+            toast.success(isExchange ? t('Exchange processed successfully') : t('Sales return processed successfully'));
             rotateRequestId();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to process return');
+            toast.error(err.response?.data?.message || t('Failed to process return'));
         } finally {
             setProcessing(false);
         }
@@ -464,15 +465,15 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
     if (!saleData && !loading) {
         return (
             <FormContainer
-                title="New Sales Return"
-                description="Process a customer return against an original sale"
+                title={t('New Sales Return')}
+                description={t('Process a customer return against an original sale')}
                 onBack={onCancel}
-                backLabel="Back to Sales Returns"
+                backLabel={t('Back to Sales Returns')}
             >
                 <fieldset className="border border-slate-300 dark:border-slate-700 rounded-lg p-6 bg-slate-50/50 dark:bg-slate-800/30">
                     <legend className="px-2 text-sm font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
                         <Search className="w-4 h-4" />
-                        Search Original Invoice
+                        {t('Search Original Invoice')}
                     </legend>
                     <div className="flex gap-3 mt-2">
                         <input
@@ -480,17 +481,17 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                            placeholder="Enter invoice number (e.g. INV-2026-00001)"
+                            placeholder={t('Enter invoice number (e.g. INV-2026-00001)')}
                             className={inputCls + ' flex-1'}
                         />
                         <Button onClick={handleSearch} disabled={loading}>
                             <Search className="w-4 h-4 mr-1" />
-                            Search
+                            {t('Search')}
                         </Button>
                     </div>
                     <p className="mt-3 text-xs text-slate-400 flex items-center gap-1.5">
                         <AlertCircle className="w-3.5 h-3.5" />
-                        Only completed sales can be returned. Enter the invoice number exactly as it appears on the invoice.
+                        {t('Only completed sales can be returned. Enter the invoice number exactly as it appears on the invoice.')}
                     </p>
                 </fieldset>
             </FormContainer>
@@ -500,24 +501,24 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
     if (loading) {
         return (
             <div className="flex items-center justify-center py-20">
-                <div className="text-slate-400 text-sm">Loading sale details...</div>
+                <div className="text-slate-400 text-sm">{t('Loading sale details...')}</div>
             </div>
         );
     }
 
     return (
         <FormContainer
-            title="New Sales Return"
-            description={`Process a customer return against invoice ${saleData?.invoice_no || ''}`}
+            title={t('New Sales Return')}
+            description={t('Process a customer return against invoice {no}', { no: saleData?.invoice_no || '' })}
             onBack={onCancel}
-            backLabel="Back to Sales Returns"
+            backLabel={t('Back to Sales Returns')}
         >
             {/* ─── Header Meta ─────────────────────────────────────── */}
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
                 <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Hash className="w-3 h-3" /> Invoice Number
+                            <Hash className="w-3 h-3" /> {t('Invoice Number')}
                         </label>
                         <input
                             value={saleData?.invoice_no || ''}
@@ -527,29 +528,29 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Users className="w-3 h-3" /> Customer
+                            <Users className="w-3 h-3" /> {t('Customer')}
                         </label>
                         <input
-                            value={saleData?.customer?.name || 'Walk-in Customer'}
+                            value={saleData?.customer?.name || t('Walk-in Customer')}
                             readOnly
                             className={inputClsRo + ' mt-1.5'}
                         />
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <Calendar className="w-3 h-3" /> Return Date
+                            <Calendar className="w-3 h-3" /> {t('Return Date')}
                         </label>
                         <DateChooser
                             value={returnDate}
                             onChange={(val) => setReturnDate(val)}
                             name="return_date"
-                            placeholder="Select date"
+                            placeholder={t('Select date')}
                             buttonClassName={inputCls + ' mt-1.5'}
                         />
                     </div>
                     <div>
                         <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                            <RotateCcw className="w-3 h-3" /> Reason
+                            <RotateCcw className="w-3 h-3" /> {t('Reason')}
                         </label>
                         <select
                             value={reason}
@@ -557,7 +558,7 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                             className={inputCls + ' mt-1.5'}
                         >
                             {REASON_OPTIONS.map((o) => (
-                                <option key={o.value} value={o.value}>{o.label}</option>
+                                <option key={o.value} value={o.value}>{t(o.label)}</option>
                             ))}
                         </select>
                     </div>
@@ -566,7 +567,7 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                             Items
                         </label>
                         <input
-                            value={`${returnCalc.lineCount} item(s)`}
+                            value={t('{count} item(s)', { count: returnCalc.lineCount })}
                             readOnly
                             className={inputClsRo + ' mt-1.5'}
                         />
@@ -578,25 +579,25 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div>
-                        <div className="text-xs text-slate-400 dark:text-slate-500">Sale Date</div>
+                        <div className="text-xs text-slate-400 dark:text-slate-500">{t('Sale Date')}</div>
                         <div className="text-sm font-medium text-slate-700 dark:text-slate-200 mt-0.5">
                             {saleData?.sale_date || '—'}
                         </div>
                     </div>
                     <div>
-                        <div className="text-xs text-slate-400 dark:text-slate-500">Original Total</div>
+                        <div className="text-xs text-slate-400 dark:text-slate-500">{t('Original Total')}</div>
                         <div className="text-sm font-medium text-slate-700 dark:text-slate-200 mt-0.5">
                             {formatCurrency(saleData?.grand_total || 0, currencyCode)}
                         </div>
                     </div>
                     <div>
-                        <div className="text-xs text-slate-400 dark:text-slate-500">Amount Paid</div>
+                        <div className="text-xs text-slate-400 dark:text-slate-500">{t('Amount Paid')}</div>
                         <div className="text-sm font-medium text-slate-700 dark:text-slate-200 mt-0.5">
                             {formatCurrency(saleData?.amount_paid || 0, currencyCode)}
                         </div>
                     </div>
                     <div>
-                        <div className="text-xs text-slate-400 dark:text-slate-500">Balance Due</div>
+                        <div className="text-xs text-slate-400 dark:text-slate-500">{t('Balance Due')}</div>
                         <div className="text-sm font-medium text-slate-700 dark:text-slate-200 mt-0.5">
                             {formatCurrency(saleData?.balance_due || 0, currencyCode)}
                         </div>
@@ -609,20 +610,20 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                 <fieldset className="border border-slate-300 dark:border-slate-700 rounded-lg p-4 bg-slate-50/50 dark:bg-slate-800/30">
                     <legend className="px-2 text-sm font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
                         <Package className="w-4 h-4" />
-                        Returned Items
+                        {t('Returned Items')}
                     </legend>
                     <div className="overflow-x-auto mt-2">
                         <table className="w-full">
                             <thead>
                                 <tr className="border-b border-slate-200 dark:border-slate-700">
-                                    <th className="text-left py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400">Product</th>
-                                    <th className="text-right py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400">Sold</th>
-                                    <th className="text-right py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400">Returned</th>
-                                    <th className="text-right py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400">Returnable</th>
-                                    <th className="text-center py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400">Unit Price</th>
-                                    <th className="text-center py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400">Return Qty</th>
-                                    <th className="text-left py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400">Condition</th>
-                                    <th className="text-right py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400">Line Total</th>
+                                    <th className="text-left py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400">{t('Product')}</th>
+                                    <th className="text-right py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400">{t('Sold')}</th>
+                                    <th className="text-right py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400">{t('Returned')}</th>
+                                    <th className="text-right py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400">{t('Returnable')}</th>
+                                    <th className="text-center py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400">{t('Unit Price')}</th>
+                                    <th className="text-center py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400">{t('Return Qty')}</th>
+                                    <th className="text-left py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400">{t('Condition')}</th>
+                                    <th className="text-right py-2 px-3 text-xs font-medium text-slate-500 dark:text-slate-400">{t('Line Total')}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -662,7 +663,7 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                                                     className={inputCls + ' text-xs'}
                                                 >
                                                     {CONDITION_OPTIONS.map((o) => (
-                                                        <option key={o.value} value={o.value}>{o.label}</option>
+                                                        <option key={o.value} value={o.value}>{t(o.label)}</option>
                                                     ))}
                                                 </select>
                                             </td>
@@ -678,7 +679,7 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                     <div className="mt-3 flex items-center gap-2 text-xs text-slate-400">
                         <AlertCircle className="w-3.5 h-3.5" />
                         <span>
-                            Resalable items restore stock &amp; reverse COGS. Damaged/Defective/Expired items are written off (no stock restored).
+                            {t('Resalable items restore stock & reverse COGS. Damaged/Defective/Expired items are written off (no stock restored).')}
                         </span>
                     </div>
                 </fieldset>
@@ -698,12 +699,12 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                     />
                     <span className="text-sm font-medium text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                         <Repeat className="w-4 h-4 text-indigo-500" />
-                        Exchange — take replacement items in the same transaction
+                        {t('Exchange — take replacement items in the same transaction')}
                     </span>
                 </label>
                 {isExchange && (
                     <span className="text-xs text-slate-400">
-                        Return credit applies to the new sale first; any difference is collected or kept as store credit.
+                        {t('Return credit applies to the new sale first; any difference is collected or kept as store credit.')}
                     </span>
                 )}
             </div>
@@ -712,19 +713,19 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
             {isExchange && (
                 <div className="space-y-4">
                     <CartTable
-                        title="Replacement Items"
+                        title={t('Replacement Items')}
                         titleIcon={Package}
                         columns={exchangeColumns}
                         rows={exchangeRows}
                         onRowsChange={setExchangeRows}
                         searchEndpoint="api/sales/search-products"
                         searchParams={{ branch_id: saleData?.branch_id ?? undefined }}
-                        searchPlaceholder="Search product by name, SKU, or barcode to add..."
+                        searchPlaceholder={t('Search product by name, SKU, or barcode to add...')}
                         resultLabel={(p) => p.name}
                         resultSublabel={(p) => [
-                            p.sku ? `SKU: ${p.sku}` : '',
-                            p.track_stock ? `Stock: ${p.available_qty}` : 'Stock: N/A',
-                            `Retail: ${formatCurrency(p.selling_price, currencyCode)}`,
+                            p.sku ? `${t('SKU')}: ${p.sku}` : '',
+                            p.track_stock ? `${t('Stock')}: ${p.available_qty}` : `${t('Stock')}: ${t('N/A')}`,
+                            `${t('Retail')}: ${formatCurrency(p.selling_price, currencyCode)}`,
                         ].filter(Boolean).join(' • ')}
                         onProductSelect={handleExchangeProductSelect}
                         isItemDisabled={(p) => p.track_stock && p.available_qty <= 0}
@@ -734,23 +735,23 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                     {exchangeCalc.validRows.length > 0 && (
                         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-3">
                             <div className="flex items-center justify-between py-1">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">Return Credit</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('Return Credit')}</span>
                                 <span className="text-sm font-medium text-amber-600 dark:text-amber-400">
                                     {formatCurrency(returnCalc.refund, currencyCode)}
                                     {returnCalc.refund > 0 && (
                                         <span className="text-xs text-slate-400 ml-2">
-                                            ({saleData?.customer_id ? 'store credit' : 'cash'})
+                                            ({saleData?.customer_id ? t('store credit') : t('cash')})
                                         </span>
                                     )}
                                 </span>
                             </div>
                             <div className="flex items-center justify-between py-1 border-t border-slate-100 dark:border-slate-800">
-                                <span className="text-sm text-slate-500 dark:text-slate-400">New Items Total</span>
+                                <span className="text-sm text-slate-500 dark:text-slate-400">{t('New Items Total')}</span>
                                 <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(exchangeCalc.newTotal, currencyCode)}</span>
                             </div>
                             <div className="flex items-center justify-between py-1 border-t border-slate-100 dark:border-slate-800">
                                 <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
-                                    {exchangeCalc.difference > 0.0001 ? 'Customer Pays Difference' : (returnCalc.refund - exchangeCalc.newTotal) > 0.0001 ? 'Credit Left on Account' : 'Even Exchange'}
+                                    {exchangeCalc.difference > 0.0001 ? t('Customer Pays Difference') : (returnCalc.refund - exchangeCalc.newTotal) > 0.0001 ? t('Credit Left on Account') : t('Even Exchange')}
                                 </span>
                                 <span className={`text-lg font-bold ${exchangeCalc.difference > 0.0001 ? 'text-indigo-600 dark:text-indigo-400' : 'text-green-600 dark:text-green-400'}`}>
                                     {exchangeCalc.difference > 0.0001
@@ -761,7 +762,7 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                             {exchangeCalc.difference > 0.0001 && (
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
                                     <div>
-                                        <label className="text-xs text-slate-500">Payment Method</label>
+                                        <label className="text-xs text-slate-500">{t('Payment Method')}</label>
                                         <select
                                             value={settlementMethod}
                                             onChange={(e) => setSettlementMethod(e.target.value)}
@@ -770,19 +771,19 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                                             {SETTLEMENT_METHOD_OPTIONS
                                                 .filter((o) => o.value !== 'STORE_CREDIT' || saleData?.customer_id)
                                                 .map((o) => (
-                                                    <option key={o.value} value={o.value}>{o.label}</option>
+                                                    <option key={o.value} value={o.value}>{t(o.label)}</option>
                                                 ))}
                                         </select>
                                     </div>
                                     {paymentAccounts.length > 0 && settlementMethod !== 'STORE_CREDIT' && (
                                         <div>
-                                            <label className="text-xs text-slate-500">Account</label>
+                                            <label className="text-xs text-slate-500">{t('Account')}</label>
                                             <select
                                                 value={settlementAccountId}
                                                 onChange={(e) => setSettlementAccountId(e.target.value)}
                                                 className={inputCls + ' mt-1'}
                                             >
-                                                <option value="">Auto — from method</option>
+                                                <option value="">{t('Auto — from method')}</option>
                                                 {paymentAccounts.map((a) => (
                                                     <option key={a.id} value={a.id}>{a.account_number} — {a.name}</option>
                                                 ))}
@@ -790,13 +791,13 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                                         </div>
                                     )}
                                     <div>
-                                        <label className="text-xs text-slate-500">Reference No</label>
+                                        <label className="text-xs text-slate-500">{t('Reference No')}</label>
                                         <input
                                             type="text"
                                             value={refundReferenceNo}
                                             onChange={(e) => setRefundReferenceNo(e.target.value)}
                                             className={inputCls + ' mt-1'}
-                                            placeholder="Cheque # / Transaction ID"
+                                            placeholder={t('Cheque # / Transaction ID')}
                                         />
                                     </div>
                                 </div>
@@ -809,36 +810,36 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
             {/* ─── Refund Details (only if refund required) ────────── */}
             {returnCalc.refund > 0 && !isExchange && (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <FormSection title="Refund Method" icon={CreditCard}>
+                    <FormSection title={t('Refund Method')} icon={CreditCard}>
                         <div>
-                            <label className="text-xs text-slate-500">Refund Method</label>
+                            <label className="text-xs text-slate-500">{t('Refund Method')}</label>
                             <select
                                 value={refundMethod}
                                 onChange={(e) => setRefundMethod(e.target.value)}
                                 className={inputCls + ' mt-1'}
                             >
                                 {REFUND_METHOD_OPTIONS.map((o) => (
-                                    <option key={o.value} value={o.value}>{o.label}</option>
+                                    <option key={o.value} value={o.value}>{t(o.label)}</option>
                                 ))}
                             </select>
                         </div>
                         {refundMethod === 'STORE_CREDIT' && (
                             <div className="sm:col-span-2 flex items-center justify-between p-3 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg">
-                                <span className="text-sm text-indigo-700 dark:text-indigo-300">Refund issues as store credit on the customer's balance</span>
+                                <span className="text-sm text-indigo-700 dark:text-indigo-300">{t("Refund issues as store credit on the customer's balance")}</span>
                                 <span className="text-sm font-bold text-indigo-700 dark:text-indigo-300">
-                                    {formatCurrency(saleData?.customer?.credit_balance ?? 0, currencyCode)} held
+                                    {formatCurrency(saleData?.customer?.credit_balance ?? 0, currencyCode)} {t('held')}
                                 </span>
                             </div>
                         )}
                         {paymentAccounts.length > 0 && refundMethod !== 'STORE_CREDIT' && (
                             <div>
-                                <label className="text-xs text-slate-500">Pay From Account</label>
+                                <label className="text-xs text-slate-500">{t('Pay From Account')}</label>
                                 <select
                                     value={paymentAccountId}
                                     onChange={(e) => setPaymentAccountId(e.target.value)}
                                     className={inputCls + ' mt-1'}
                                 >
-                                    <option value="">Auto — from refund method</option>
+                                    <option value="">{t('Auto — from refund method')}</option>
                                     {paymentAccounts.map((a) => (
                                         <option key={a.id} value={a.id}>{a.account_number} — {a.name}</option>
                                     ))}
@@ -846,18 +847,18 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                             </div>
                         )}
                         <div>
-                            <label className="text-xs text-slate-500">Reference No</label>
+                            <label className="text-xs text-slate-500">{t('Reference No')}</label>
                             <input
                                 type="text"
                                 value={refundReferenceNo}
                                 onChange={(e) => setRefundReferenceNo(e.target.value)}
                                 className={inputCls + ' mt-1'}
-                                placeholder="Cheque # / Transaction ID"
+                                placeholder={t('Cheque # / Transaction ID')}
                             />
                         </div>
                         {returnCalc.refund > 0 && (
                             <div className="sm:col-span-2 flex items-center justify-between p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg">
-                                <span className="text-sm text-amber-700 dark:text-amber-400">Refund Amount</span>
+                                <span className="text-sm text-amber-700 dark:text-amber-400">{t('Refund Amount')}</span>
                                 <span className="text-sm font-bold text-amber-700 dark:text-amber-400">
                                     {formatCurrency(returnCalc.refund, currencyCode)}
                                 </span>
@@ -865,12 +866,12 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                         )}
                     </FormSection>
 
-                    <FormSection title="Notes" icon={FileText} columns={1}>
+                    <FormSection title={t('Notes')} icon={FileText} columns={1}>
                         <textarea
                             value={notes}
                             onChange={(e) => setNotes(e.target.value)}
                             rows={4}
-                            placeholder="Any additional notes about this return..."
+                            placeholder={t('Any additional notes about this return...')}
                             className={inputCls + ' mt-1 resize-none'}
                         />
                     </FormSection>
@@ -879,12 +880,12 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
 
             {/* ─── Notes (when no refund required) ─────────────────── */}
             {returnCalc.refund <= 0 && (
-                <FormSection title="Notes" icon={FileText} columns={1}>
+                <FormSection title={t('Notes')} icon={FileText} columns={1}>
                     <textarea
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         rows={3}
-                        placeholder="Any additional notes about this return..."
+                        placeholder={t('Any additional notes about this return...')}
                         className={inputCls + ' mt-1 resize-none'}
                     />
                 </FormSection>
@@ -893,26 +894,26 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
             {/* ─── Summary Footer ──────────────────────────────────── */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Left: Return Impact on Sale */}
-                <FormSection title="Return Impact on Original Sale" icon={Calculator}>
+                <FormSection title={t('Return Impact on Original Sale')} icon={Calculator}>
                     <div className="space-y-3 sm:col-span-2">
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Original Sale Total</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Original Sale Total')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(returnCalc.originalSaleTotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Less: Return Total</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Less: Return Total')}</span>
                             <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatCurrency(returnCalc.returnTotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Net Sale After Return</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Net Sale After Return')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(returnCalc.netSale, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Previously Paid</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Previously Paid')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(returnCalc.originalPaid, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2">
-                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">New Customer Due</span>
+                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{t('New Customer Due')}</span>
                             <span className={`text-lg font-bold ${returnCalc.newDue > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
                                 {formatCurrency(returnCalc.newDue, currencyCode)}
                             </span>
@@ -921,36 +922,36 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                 </FormSection>
 
                 {/* Right: Financial Summary */}
-                <FormSection title="Financial Summary" icon={Calculator}>
+                <FormSection title={t('Financial Summary')} icon={Calculator}>
                     <div className="space-y-3 sm:col-span-2">
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Gross Subtotal</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Gross Subtotal')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(returnCalc.grossSubtotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Line Discount</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Line Discount')}</span>
                             <span className="text-sm font-medium text-red-600 dark:text-red-400">-{formatCurrency(returnCalc.discountTotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Net Subtotal</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Net Subtotal')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatCurrency(returnCalc.netSubtotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-                            <span className="text-sm text-slate-500 dark:text-slate-400">Line Tax</span>
+                            <span className="text-sm text-slate-500 dark:text-slate-400">{t('Line Tax')}</span>
                             <span className="text-sm font-medium text-slate-700 dark:text-slate-300">+{formatCurrency(returnCalc.taxTotal, currencyCode)}</span>
                         </div>
                         <div className="flex items-center justify-between py-2">
-                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Return Total</span>
+                            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{t('Return Total')}</span>
                             <span className="text-xl font-bold text-red-600 dark:text-red-400">{formatCurrency(returnCalc.returnTotal, currencyCode)}</span>
                         </div>
                         {returnCalc.refund > 0 && (
                             <>
                                 <div className="flex items-center justify-between py-2 border-t border-slate-100 dark:border-slate-800">
-                                    <span className="text-sm text-slate-500 dark:text-slate-400">Refund to Customer</span>
+                                    <span className="text-sm text-slate-500 dark:text-slate-400">{t('Refund to Customer')}</span>
                                     <span className="text-sm font-medium text-amber-600 dark:text-amber-400">{formatCurrency(returnCalc.refund, currencyCode)}</span>
                                 </div>
                                 <div className="flex items-center justify-between py-2">
-                                    <span className="text-sm font-medium text-slate-600 dark:text-slate-300">New Customer Due</span>
+                                    <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{t('New Customer Due')}</span>
                                     <span className={`text-lg font-bold ${returnCalc.newDue > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
                                         {formatCurrency(returnCalc.newDue, currencyCode)}
                                     </span>
@@ -959,7 +960,7 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                         )}
                         <div className="flex items-center gap-2 pt-2 text-xs text-slate-400">
                             <AlertCircle className="w-3.5 h-3.5" />
-                            <span>{returnCalc.lineCount} item(s) • {toFixed(returnCalc.returnQtyCount)} units being returned</span>
+                            <span>{t('{lines} item(s) • {units} units being returned', { lines: returnCalc.lineCount, units: toFixed(returnCalc.returnQtyCount) })}</span>
                         </div>
                     </div>
                 </FormSection>
@@ -968,7 +969,7 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
             {/* ─── Action Buttons ──────────────────────────────────── */}
             <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
                 <Button onClick={onCancel} variant="danger_outline" disabled={processing}>
-                    Cancel
+                    {t('Cancel')}
                 </Button>
                 <Button
                     onClick={handleProcessReturn}
@@ -977,7 +978,7 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                     className={isExchange ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-red-600 hover:bg-red-700'}
                 >
                     {isExchange ? <Repeat className="w-4 h-4 mr-1" /> : <Undo2 className="w-4 h-4 mr-1" />}
-                    {processing ? 'Processing...' : (isExchange ? 'Process Exchange' : 'Create Sales Return')}
+                    {processing ? t('Processing...') : (isExchange ? t('Process Exchange') : t('Create Sales Return'))}
                 </Button>
             </div>
 
@@ -985,7 +986,7 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
             <Modal
                 isOpen={!!resultModal}
                 onClose={handleResultClose}
-                title="Return Completed"
+                title={t('Return Completed')}
                 size="md"
             >
                 {resultModal && (
@@ -996,56 +997,56 @@ export default function CreateSalesReturnPage({ saleId, onCancel }) {
                             </div>
                         </div>
                         <div className="text-center">
-                            <h3 className="text-lg font-bold text-slate-800 dark:text-white">Return Processed Successfully</h3>
-                            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Return No: {resultModal.return_number}</p>
+                            <h3 className="text-lg font-bold text-slate-800 dark:text-white">{t('Return Processed Successfully')}</h3>
+                            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t('Return No')}: {resultModal.return_number}</p>
                         </div>
                         <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-4 space-y-2">
                             <div className="flex justify-between text-sm">
-                                <span className="text-slate-500 dark:text-slate-400">Invoice</span>
+                                <span className="text-slate-500 dark:text-slate-400">{t('Invoice')}</span>
                                 <span className="font-medium text-slate-700 dark:text-slate-200">{resultModal.original_sale_invoice}</span>
                             </div>
                             <div className="flex justify-between text-sm">
-                                <span className="text-slate-500 dark:text-slate-400">Returned</span>
+                                <span className="text-slate-500 dark:text-slate-400">{t('Returned')}</span>
                                 <span className="font-medium text-slate-700 dark:text-slate-200">{formatCurrency(resultModal.return_total, currencyCode)}</span>
                             </div>
                             <div className="flex justify-between text-sm">
-                                <span className="text-slate-500 dark:text-slate-400">New Sale Total</span>
+                                <span className="text-slate-500 dark:text-slate-400">{t('New Sale Total')}</span>
                                 <span className="font-medium text-slate-700 dark:text-slate-200">{formatCurrency(resultModal.net_sale_total, currencyCode)}</span>
                             </div>
                             <div className="flex justify-between text-sm">
-                                <span className="text-slate-500 dark:text-slate-400">Previously Paid</span>
+                                <span className="text-slate-500 dark:text-slate-400">{t('Previously Paid')}</span>
                                 <span className="font-medium text-slate-700 dark:text-slate-200">{formatCurrency(resultModal.original_paid, currencyCode)}</span>
                             </div>
                             {resultModal.new_sale_invoice && (
                                 <div className="flex justify-between text-sm pt-2 border-t border-slate-200 dark:border-slate-700">
-                                    <span className="text-slate-500 dark:text-slate-400">New Sale</span>
+                                    <span className="text-slate-500 dark:text-slate-400">{t('New Sale')}</span>
                                     <span className="font-medium text-indigo-600 dark:text-indigo-400">{resultModal.new_sale_invoice}</span>
                                 </div>
                             )}
                             {resultModal.exchange && (
                                 <div className="flex justify-between text-sm">
-                                    <span className="text-slate-500 dark:text-slate-400">Exchange Outcome</span>
-                                    <span className="font-medium text-slate-700 dark:text-slate-200 capitalize">{resultModal.exchange.outcome}</span>
+                                    <span className="text-slate-500 dark:text-slate-400">{t('Exchange Outcome')}</span>
+                                    <span className="font-medium text-slate-700 dark:text-slate-200 capitalize">{t(resultModal.exchange.outcome)}</span>
                                 </div>
                             )}
                             {resultModal.refund_required > 0 ? (
                                 <div className="flex justify-between text-sm pt-2 border-t border-slate-200 dark:border-slate-700">
-                                    <span className="font-bold text-slate-700 dark:text-slate-200">Refund</span>
+                                    <span className="font-bold text-slate-700 dark:text-slate-200">{t('Refund')}</span>
                                     <span className="font-bold text-amber-600 dark:text-amber-400">{formatCurrency(resultModal.refund_required, currencyCode)}</span>
                                 </div>
                             ) : (
                                 <div className="flex justify-between text-sm pt-2 border-t border-slate-200 dark:border-slate-700">
-                                    <span className="font-bold text-slate-700 dark:text-slate-200">New Due</span>
+                                    <span className="font-bold text-slate-700 dark:text-slate-200">{t('New Due')}</span>
                                     <span className="font-bold text-slate-700 dark:text-slate-200">{formatCurrency(resultModal.new_due, currencyCode)}</span>
                                 </div>
                             )}
                         </div>
                         <div className="flex justify-end gap-3 pt-2">
                             <Button variant="danger_outline" onClick={handleResultClose}>
-                                Close
+                                {t('Close')}
                             </Button>
                             <Button onClick={() => printPdf(resultModal.id)}>
-                                Print Return Receipt
+                                {t('Print Return Receipt')}
                             </Button>
                         </div>
                     </div>

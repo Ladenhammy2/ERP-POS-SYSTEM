@@ -8,16 +8,17 @@ import BrandsPage from './BrandsPage';
 import ModelsPage from './ModelsPage';
 import RepairSettingsPage from './RepairSettingsPage';
 import { canImplied } from '../permissions';
-
-const TABS = [
-    { key: 'jobs', label: 'Job Sheets', icon: Wrench, permission: 'repair.job_sheets.view' },
-    { key: 'invoices', label: 'Invoices', icon: Receipt, permission: 'repair.invoices.view' },
-    { key: 'brands', label: 'Brands', icon: Tags, permission: 'repair.brands.manage' },
-    { key: 'models', label: 'Models', icon: Smartphone, permission: 'repair.brands.manage' },
-    { key: 'settings', label: 'Settings', icon: Settings, permission: 'repair.settings.manage' },
-];
+import { useT } from '@shared';
 
 export default function RepairTabbedPage({ permissions = [] }) {
+    const t = useT();
+    const TABS = [
+        { key: 'jobs', label: t('Job Sheets'), icon: Wrench, permission: 'repair.job_sheets.view' },
+        { key: 'invoices', label: t('Invoices'), icon: Receipt, permission: 'repair.invoices.view' },
+        { key: 'brands', label: t('Brands'), icon: Tags, permission: 'repair.brands.manage' },
+        { key: 'models', label: t('Models'), icon: Smartphone, permission: 'repair.brands.manage' },
+        { key: 'settings', label: t('Settings'), icon: Settings, permission: 'repair.settings.manage' },
+    ];
     const visibleTabs = useMemo(() => {
         // {ns}.manage implication — a repair.manage holder sees every tab.
         return TABS.filter((tab) => !tab.permission || canImplied(permissions, tab.permission));
@@ -57,8 +58,8 @@ export default function RepairTabbedPage({ permissions = [] }) {
                     <Wrench className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Repair &amp; Service</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Device repair job sheets, technician tracking, and billing.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Repair & Service')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Device repair job sheets, technician tracking, and billing.')}</p>
                 </div>
             </div>
 

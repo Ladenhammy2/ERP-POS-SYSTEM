@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import { Building2, CreditCard, Receipt, Handshake, Clock, TrendingUp } from 'lucide-react';
-import { useToast, useLiveRefresh } from '@shared';
+import { useToast, useLiveRefresh, useT } from '@shared';
 import useBillingFormatter from '../useBillingFormatter';
 
 function KpiCard({ icon: Icon, label, value, sub, tone = 'indigo' }) {
@@ -29,6 +29,7 @@ function KpiCard({ icon: Icon, label, value, sub, tone = 'indigo' }) {
 
 export default function DashboardTab() {
     const toast = useToast();
+    const t = useT();
     const { bill } = useBillingFormatter();
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -37,9 +38,9 @@ export default function DashboardTab() {
         if (!silent) setLoading(true);
         axios.get('superadmin/api/dashboard')
             .then((res) => setData(res.data.data))
-            .catch(() => { if (!silent) toast.error('Failed to load dashboard'); })
+            .catch(() => { if (!silent) toast.error(t('Failed to load dashboard')); })
             .finally(() => { if (!silent) setLoading(false); });
-    }, [toast]);
+    }, [toast, t]);
 
     useEffect(() => { load(); }, [load]);
     useLiveRefresh(() => load({ silent: true }));
@@ -50,7 +51,7 @@ export default function DashboardTab() {
         return entries.map(([month, total]) => ({ month, total: Number(total) || 0, pct: (Number(total) || 0) / max * 100 }));
     }, [data]);
 
-    if (loading) return <div className="py-16 text-center text-sm text-slate-400">Loading…</div>;
+    if (loading) return <div className="py-16 text-center text-sm text-slate-400">{t('Loading…')}</div>;
     if (!data) return null;
 
     const subs = data.subscriptions || {};
@@ -58,32 +59,32 @@ export default function DashboardTab() {
     return (
         <div className="space-y-6">
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <KpiCard icon={Building2} label="Businesses" value={data.businesses_total}
-                    sub={`${data.businesses_active} active · ${data.businesses_suspended} suspended`} />
-                <KpiCard icon={Receipt} label="Subscriptions" value={(subs.active || 0) + (subs.trial || 0)}
-                    sub={`${subs.trial || 0} trial · ${subs.expired || 0} expired · ${subs.pending || 0} pending`} />
-                <KpiCard icon={TrendingUp} label="Revenue (month)" value={bill(data.revenue_this_month)}
-                    sub={`${bill(data.revenue_total)} all time`} tone="green" />
-                <KpiCard icon={CreditCard} label="Pending Payments" value={data.payments_pending}
-                    sub={`${data.expiring_in_7_days} subscription(s) expire in 7 days`} tone="amber" />
+                <KpiCard icon={Building2} label={t('Businesses')} value={data.businesses_total}
+                    sub={t('{active} active · {suspended} suspended', { active: data.businesses_active, suspended: data.businesses_suspended })} />
+                <KpiCard icon={Receipt} label={t('Subscriptions')} value={(subs.active || 0) + (subs.trial || 0)}
+                    sub={t('{trial} trial · {expired} expired · {pending} pending', { trial: subs.trial || 0, expired: subs.expired || 0, pending: subs.pending || 0 })} />
+                <KpiCard icon={TrendingUp} label={t('Revenue (month)')} value={bill(data.revenue_this_month)}
+                    sub={t('{total} all time', { total: bill(data.revenue_total) })} tone="green" />
+                <KpiCard icon={CreditCard} label={t('Pending Payments')} value={data.payments_pending}
+                    sub={t('{n} subscription(s) expire in 7 days', { n: data.expiring_in_7_days })} tone="amber" />
             </div>
 
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <KpiCard icon={Clock} label="New This Month" value={data.registrations_this_month} sub="registrations" />
-                <KpiCard icon={Handshake} label="Affiliates" value={data.affiliates}
-                    sub={`${bill(data.commissions_pending)} commissions pending`} />
+                <KpiCard icon={Clock} label={t('New This Month')} value={data.registrations_this_month} sub={t('registrations')} />
+                <KpiCard icon={Handshake} label={t('Affiliates')} value={data.affiliates}
+                    sub={t('{amount} commissions pending', { amount: bill(data.commissions_pending) })} />
             </div>
 
             {trend.length > 0 && (
                 <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
-                    <h3 className="mb-4 text-sm font-semibold text-slate-700 dark:text-slate-200">Revenue — last 12 months</h3>
+                    <h3 className="mb-4 text-sm font-semibold text-slate-700 dark:text-slate-200">{t('Revenue — last 12 months')}</h3>
                     <div className="flex h-32 items-end gap-2">
-                        {trend.map((t) => (
-                            <div key={t.month} className="flex flex-1 flex-col items-center gap-1">
+                        {trend.map((mo) => (
+                            <div key={mo.month} className="flex flex-1 flex-col items-center gap-1">
                                 <div className="w-full rounded-t bg-indigo-500/80 dark:bg-indigo-400/70"
-                                    style={{ height: `${Math.max(t.pct, 2)}%` }}
-                                    title={`${t.month}: ${bill(t.total)}`} />
-                                <span className="text-[10px] text-slate-400">{t.month.slice(5)}</span>
+                                    style={{ height: `${Math.max(mo.pct, 2)}%` }}
+                                    title={`${mo.month}: ${bill(mo.total)}`} />
+                                <span className="text-[10px] text-slate-400">{mo.month.slice(5)}</span>
                             </div>
                         ))}
                     </div>

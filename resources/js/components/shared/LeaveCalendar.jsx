@@ -6,6 +6,7 @@ import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
 import { CalendarX, Video, AlertTriangle } from 'lucide-react';
 import { useDateFormatter } from './useDateFormatter';
+import { useT } from './LocaleProvider';
 import { fetchAllPages } from './fetchAllPages';
 
 // Color palette for leave statuses
@@ -39,6 +40,7 @@ export default function LeaveCalendar({
     subtitle = 'View your leave days on the calendar.',
 }) {
     const { toDateInputValue, formatDate, formatWallTime } = useDateFormatter();
+    const t = useT();
     const [requests, setRequests] = useState([]);
     const [meetings, setMeetings] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -129,8 +131,8 @@ export default function LeaveCalendar({
                 const end = toDateInputValue(endDate);
 
                 const title = showEmployee && r.employee
-                    ? `${r.employee.first_name} ${r.employee.last_name} - ${r.leave_type?.name || 'Leave'}`
-                    : r.leave_type?.name || 'Leave';
+                    ? `${r.employee.first_name} ${r.employee.last_name} - ${r.leave_type?.name || t('Leave')}`
+                    : r.leave_type?.name || t('Leave');
 
                 return {
                     id: `leave-${r.id}`,
@@ -150,7 +152,7 @@ export default function LeaveCalendar({
                     },
                 };
             });
-    }, [requests, showEmployee]);
+    }, [requests, showEmployee, t]);
 
     // Map meetings to FullCalendar events (timed)
     const meetingEvents = useMemo(() => {
@@ -229,22 +231,22 @@ export default function LeaveCalendar({
 
     const feedError = leaveError || meetingError;
     const feedErrorText = [
-        leaveError && `Leave: ${leaveError}`,
-        meetingError && `Meetings: ${meetingError}`,
+        leaveError && `${t('Leave')}: ${leaveError}`,
+        meetingError && `${t('Meetings')}: ${meetingError}`,
     ].filter(Boolean).join('  ·  ');
 
     return (
         <div className="space-y-6">
             <div>
-                <h2 className="text-xl font-bold text-gray-800 dark:text-white">{title}</h2>
-                <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{subtitle}</p>
+                <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t(title)}</h2>
+                <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t(subtitle)}</p>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
                 {/* FullCalendar */}
                 <div className="lg:col-span-3 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-4 shadow-sm">
                     {loading ? (
-                        <div className="h-[600px] flex items-center justify-center text-gray-400">Loading calendar...</div>
+                        <div className="h-[600px] flex items-center justify-center text-gray-400">{t('Loading calendar...')}</div>
                     ) : (
                         <div className="h-[620px]">
                             <FullCalendar
@@ -258,14 +260,14 @@ export default function LeaveCalendar({
                                     right: 'dayGridMonth,timeGridWeek,timeGridDay',
                                 }}
                                 buttonText={{
-                                    today: 'Today',
-                                    month: 'Month',
-                                    week: 'Week',
-                                    day: 'Day',
+                                    today: t('Today'),
+                                    month: t('Month'),
+                                    week: t('Week'),
+                                    day: t('Day'),
                                 }}
                                 firstDay={0}
                                 dayMaxEvents={4}
-                                moreLinkText="more"
+                                moreLinkText={t('more')}
                                 eventDisplay="block"
                                 slotMinTime="00:00:00"
                                 slotMaxTime="24:00:00"
@@ -294,41 +296,41 @@ export default function LeaveCalendar({
                     <div className="flex flex-wrap items-center gap-4 mt-4 pt-4 border-t border-gray-100 dark:border-slate-800">
                         <div className="flex items-center gap-2">
                             <span className="w-3 h-3 rounded-sm bg-purple-500" />
-                            <span className="text-xs text-gray-600 dark:text-slate-400">Approved Leave</span>
+                            <span className="text-xs text-gray-600 dark:text-slate-400">{t('Approved Leave')}</span>
                         </div>
                         <div className="flex items-center gap-2">
                             <span className="w-3 h-3 rounded-sm bg-amber-500" />
-                            <span className="text-xs text-gray-600 dark:text-slate-400">Pending Leave</span>
+                            <span className="text-xs text-gray-600 dark:text-slate-400">{t('Pending Leave')}</span>
                         </div>
                         <div className="flex items-center gap-2">
                             <span className="w-3 h-3 rounded-sm bg-red-500" />
-                            <span className="text-xs text-gray-600 dark:text-slate-400">Rejected Leave</span>
+                            <span className="text-xs text-gray-600 dark:text-slate-400">{t('Rejected Leave')}</span>
                         </div>
                         <div className="flex items-center gap-2">
                             <span className="w-3 h-3 rounded-sm bg-slate-500" />
-                            <span className="text-xs text-gray-600 dark:text-slate-400">Cancelled Leave</span>
+                            <span className="text-xs text-gray-600 dark:text-slate-400">{t('Cancelled Leave')}</span>
                         </div>
                         {meetingFetchUrl && (
                             <>
                                 <div className="flex items-center gap-2">
                                     <span className="w-3 h-3 rounded-sm bg-blue-500" />
-                                    <span className="text-xs text-gray-600 dark:text-slate-400">Scheduled Meeting</span>
+                                    <span className="text-xs text-gray-600 dark:text-slate-400">{t('Scheduled Meeting')}</span>
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <span className="w-3 h-3 rounded-sm bg-cyan-500" />
-                                    <span className="text-xs text-gray-600 dark:text-slate-400">Started Meeting</span>
+                                    <span className="text-xs text-gray-600 dark:text-slate-400">{t('Started Meeting')}</span>
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <span className="w-3 h-3 rounded-sm bg-green-500" />
-                                    <span className="text-xs text-gray-600 dark:text-slate-400">Completed Meeting</span>
+                                    <span className="text-xs text-gray-600 dark:text-slate-400">{t('Completed Meeting')}</span>
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <span className="w-3 h-3 rounded-sm bg-amber-500" />
-                                    <span className="text-xs text-gray-600 dark:text-slate-400">Postponed Meeting</span>
+                                    <span className="text-xs text-gray-600 dark:text-slate-400">{t('Postponed Meeting')}</span>
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <span className="w-3 h-3 rounded-sm bg-red-500" />
-                                    <span className="text-xs text-gray-600 dark:text-slate-400">Cancelled Meeting</span>
+                                    <span className="text-xs text-gray-600 dark:text-slate-400">{t('Cancelled Meeting')}</span>
                                 </div>
                             </>
                         )}
@@ -339,9 +341,9 @@ export default function LeaveCalendar({
                 <div className="space-y-4">
                     {/* Upcoming Leave */}
                     <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-5 h-fit">
-                        <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4">Upcoming Leave</h3>
+                        <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4">{t('Upcoming Leave')}</h3>
                         {loading ? (
-                            <p className="text-sm text-gray-400">Loading...</p>
+                            <p className="text-sm text-gray-400">{t('Loading...')}</p>
                         ) : leaveError ? (
                             <div className="flex items-start gap-2 py-4 text-xs text-amber-700 dark:text-amber-400">
                                 <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
@@ -350,7 +352,7 @@ export default function LeaveCalendar({
                         ) : upcomingLeaves.length === 0 ? (
                             <div className="text-center py-6">
                                 <CalendarX className="w-8 h-8 mx-auto text-gray-300 dark:text-slate-700 mb-2" />
-                                <p className="text-sm text-gray-400 dark:text-slate-500">No upcoming leave.</p>
+                                <p className="text-sm text-gray-400 dark:text-slate-500">{t('No upcoming leave.')}</p>
                             </div>
                         ) : (
                             <div className="space-y-3 max-h-[260px] overflow-y-auto pr-1">
@@ -363,7 +365,7 @@ export default function LeaveCalendar({
                                         <div className="flex items-center justify-between mb-1">
                                             <span className="text-sm font-medium text-gray-700 dark:text-slate-300">{r.leave_type?.name}</span>
                                             <span className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full ${statusBadgeClasses[r.status] || statusBadgeClasses.pending}`}>
-                                                {r.status}
+                                                {t(r.status)}
                                             </span>
                                         </div>
                                         {showEmployee && r.employee && (
@@ -375,7 +377,7 @@ export default function LeaveCalendar({
                                             {formatDate(r.start_date)} → {formatDate(r.end_date)}
                                         </p>
                                         <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">
-                                            {parseFloat(r.total_days).toFixed(1)} day(s)
+                                            {t('{n} day(s)', { n: parseFloat(r.total_days).toFixed(1) })}
                                         </p>
                                     </div>
                                 ))}
@@ -388,10 +390,10 @@ export default function LeaveCalendar({
                         <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-5 h-fit">
                             <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300 mb-4 flex items-center gap-2">
                                 <Video className="w-4 h-4 text-blue-500" />
-                                Upcoming Meetings
+                                {t('Upcoming Meetings')}
                             </h3>
                             {loading ? (
-                                <p className="text-sm text-gray-400">Loading...</p>
+                                <p className="text-sm text-gray-400">{t('Loading...')}</p>
                             ) : meetingError ? (
                                 <div className="flex items-start gap-2 py-4 text-xs text-amber-700 dark:text-amber-400">
                                     <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
@@ -400,7 +402,7 @@ export default function LeaveCalendar({
                             ) : upcomingMeetings.length === 0 ? (
                                 <div className="text-center py-6">
                                     <Video className="w-8 h-8 mx-auto text-gray-300 dark:text-slate-700 mb-2" />
-                                    <p className="text-sm text-gray-400 dark:text-slate-500">No upcoming meetings.</p>
+                                    <p className="text-sm text-gray-400 dark:text-slate-500">{t('No upcoming meetings.')}</p>
                                 </div>
                             ) : (
                                 <div className="space-y-3 max-h-[260px] overflow-y-auto pr-1">
@@ -414,7 +416,7 @@ export default function LeaveCalendar({
                                                 <div className="flex items-center justify-between mb-1">
                                                     <span className="text-sm font-medium text-gray-700 dark:text-slate-300 truncate">{m.title}</span>
                                                     <span className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full ${meetingStatusBadgeClasses[m.status] || meetingStatusBadgeClasses.scheduled}`}>
-                                                        {m.status}
+                                                        {t(m.status)}
                                                     </span>
                                                 </div>
                                                 {m.organizer && (
@@ -427,7 +429,7 @@ export default function LeaveCalendar({
                                                 </p>
                                                 {m.type === 'virtual' && m.meeting_link && (
                                                     <a href={m.meeting_link} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 dark:text-blue-400 hover:underline mt-1 inline-block truncate max-w-full">
-                                                        Join meeting
+                                                        {t('Join meeting')}
                                                     </a>
                                                 )}
                                             </div>

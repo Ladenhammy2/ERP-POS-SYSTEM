@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Package, UserCheck, Undo2, Wrench, Tags, Settings } from 'lucide-react';
+import { useT } from '@shared';
 import AssetsPage from './AssetsPage';
 import AllocationsPage from './AllocationsPage';
 import RevokedPage from './RevokedPage';
@@ -7,16 +8,16 @@ import MaintenancePage from './MaintenancePage';
 import CategoriesPage from './CategoriesPage';
 import AssetSettingsPage from './AssetSettingsPage';
 
-const TABS = [
-    { key: 'assets', label: 'All Assets', icon: Package, permission: 'asset.view' },
-    { key: 'allocated', label: 'Allocated', icon: UserCheck, permission: 'asset.view' },
-    { key: 'revoked', label: 'Revoked', icon: Undo2, permission: 'asset.view' },
-    { key: 'maintenance', label: 'Maintenance', icon: Wrench, permission: 'asset.view' },
-    { key: 'categories', label: 'Categories', icon: Tags, permission: 'asset.view' },
-    { key: 'settings', label: 'Settings', icon: Settings, permission: 'asset.manage' },
-];
-
 export default function AssetsTabbedPage({ permissions = [] }) {
+    const t = useT();
+    const TABS = [
+        { key: 'assets', label: t('All Assets'), icon: Package, permission: 'asset.view' },
+        { key: 'allocated', label: t('Allocated'), icon: UserCheck, permission: 'asset.view' },
+        { key: 'revoked', label: t('Revoked'), icon: Undo2, permission: 'asset.view' },
+        { key: 'maintenance', label: t('Maintenance'), icon: Wrench, permission: 'asset.view' },
+        { key: 'categories', label: t('Categories'), icon: Tags, permission: 'asset.view' },
+        { key: 'settings', label: t('Settings'), icon: Settings, permission: 'asset.manage' },
+    ];
     const visibleTabs = useMemo(() => {
         return TABS.filter((tab) => !tab.permission || permissions.includes(tab.permission));
     }, [permissions]);
@@ -49,8 +50,8 @@ export default function AssetsTabbedPage({ permissions = [] }) {
                     <Package className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Asset Management</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">Track company assets, allocations, revocations and maintenance.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Asset Management')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('Track company assets, allocations, revocations and maintenance.')}</p>
                 </div>
             </div>
 

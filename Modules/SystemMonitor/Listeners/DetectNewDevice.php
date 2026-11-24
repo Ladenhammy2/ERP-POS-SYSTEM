@@ -118,7 +118,7 @@ class DetectNewDevice
                 if (! $deviceKnown) {
                     $this->flag($user, $companyId, $req,
                         'login_new_device', 'new_device', 'warning',
-                        "Sign-in for \"{$user->name}\" from a new device ({$label})",
+                        __('Sign-in for ":name" from a new device (:device)', ['name' => $user->name, 'device' => $label]),
                         "u{$user->id}:d:{$hash}",
                         ['user_id' => $user->id, 'device' => $label, 'ip' => $ip]);
                 }
@@ -130,7 +130,7 @@ class DetectNewDevice
                 if ($network !== null && $hadAnyNetwork && ! $networkKnown && $networkAlerts) {
                     $this->flag($user, $companyId, $req,
                         'login_new_ip', 'new_ip', 'info',
-                        "Sign-in for \"{$user->name}\" from a new network ({$ip}, {$network})",
+                        __('Sign-in for ":name" from a new network (:ip, :network)', ['name' => $user->name, 'ip' => $ip, 'network' => $network]),
                         "u{$user->id}:net:{$network}",
                         ['user_id' => $user->id, 'ip' => $ip, 'network' => $network, 'device' => $label]);
                 }

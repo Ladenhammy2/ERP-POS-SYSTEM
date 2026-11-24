@@ -25,7 +25,7 @@ class PushChannel
     {
         $tokens = NtfPushToken::where('user_id', (int) $log->recipient_address)->get();
         if ($tokens->isEmpty()) {
-            throw new \RuntimeException('Recipient has no registered devices.');
+            throw new \RuntimeException(__('Recipient has no registered devices.'));
         }
 
         $payload = is_array($log->payload) ? $log->payload : [];
@@ -62,7 +62,7 @@ class PushChannel
         }
 
         if ($delivered === 0) {
-            throw new \RuntimeException('Push not delivered to any device: ' . ($lastError?->getMessage() ?? 'unknown error'));
+            throw new \RuntimeException(__('Push not delivered to any device: :error', ['error' => $lastError?->getMessage() ?? 'unknown error']));
         }
     }
 }

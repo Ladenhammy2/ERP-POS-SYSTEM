@@ -92,16 +92,16 @@ class AttendanceDailyController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'employee', 'label' => 'Employee', 'value' => fn($row) => $row->employee?->name],
-            ['name' => 'employee_number', 'label' => 'Employee #', 'value' => fn($row) => $row->employee?->employee_number],
-            ['name' => 'work_date', 'label' => 'Date', 'value' => fn($row) => $row->work_date, 'format' => 'date'],
-            ['name' => 'status', 'label' => 'Status', 'value' => fn($row) => $row->status],
-            ['name' => 'first_in', 'label' => 'First In', 'value' => fn($row) => $row->first_in, 'format' => 'datetime'],
-            ['name' => 'last_out', 'label' => 'Last Out', 'value' => fn($row) => $row->last_out, 'format' => 'datetime'],
-            ['name' => 'worked_minutes', 'label' => 'Worked Minutes', 'value' => fn($row) => $row->worked_minutes],
-            ['name' => 'late_minutes', 'label' => 'Late Minutes', 'value' => fn($row) => $row->late_minutes],
-            ['name' => 'overtime_minutes', 'label' => 'Overtime Minutes', 'value' => fn($row) => $row->overtime_minutes],
-            ['name' => 'approval_status', 'label' => 'Approval', 'value' => fn($row) => $row->approval_status],
+            ['name' => 'employee', 'label' => __('Employee'), 'value' => fn($row) => $row->employee?->name],
+            ['name' => 'employee_number', 'label' => __('Employee #'), 'value' => fn($row) => $row->employee?->employee_number],
+            ['name' => 'work_date', 'label' => __('Date'), 'value' => fn($row) => $row->work_date, 'format' => 'date'],
+            ['name' => 'status', 'label' => __('Status'), 'value' => fn($row) => $row->status],
+            ['name' => 'first_in', 'label' => __('First In'), 'value' => fn($row) => $row->first_in, 'format' => 'datetime'],
+            ['name' => 'last_out', 'label' => __('Last Out'), 'value' => fn($row) => $row->last_out, 'format' => 'datetime'],
+            ['name' => 'worked_minutes', 'label' => __('Worked Minutes'), 'value' => fn($row) => $row->worked_minutes],
+            ['name' => 'late_minutes', 'label' => __('Late Minutes'), 'value' => fn($row) => $row->late_minutes],
+            ['name' => 'overtime_minutes', 'label' => __('Overtime Minutes'), 'value' => fn($row) => $row->overtime_minutes],
+            ['name' => 'approval_status', 'label' => __('Approval'), 'value' => fn($row) => $row->approval_status],
         ];
     }
 
@@ -181,7 +181,7 @@ class AttendanceDailyController extends Controller
         });
 
         return response()->json([
-            'message' => "Daily summary marked {$validated['approval_status']}",
+            'message' => __('Daily summary marked :p1', ['p1' => $validated['approval_status']]),
             'data' => $attendanceDaily->fresh(['employee.department', 'approver']),
         ]);
     }
@@ -207,7 +207,7 @@ class AttendanceDailyController extends Controller
         $engine->calculateForDateRange($employees, $startDate, $endDate);
 
         return response()->json([
-            'message' => "Recalculation completed for {$employees->count()} employee(s).",
+            'message' => __('Recalculation completed for :p1 employee(s).', ['p1' => $employees->count()]),
         ]);
     }
 }

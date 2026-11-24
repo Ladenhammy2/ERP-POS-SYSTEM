@@ -211,14 +211,14 @@
         <table class="header-table">
             <tr>
                 <td class="header-left">
-                    <div class="payslip-title">Payslip</div>
+                    <div class="payslip-title">{{ __('Payslip') }}</div>
                     <div class="payslip-number">#{{ $payslip->payslip_number }}</div>
                 </td>
                 <td class="header-center">
                     @if($logoBase64)
                         <img src="data:{{ $logoMime ?? 'image/png' }};base64,{{ $logoBase64 }}" alt="Company Logo" class="logo">
                     @else
-                        <div style="width: 80px; height: 40px; background: #e2e8f0; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 9px;">LOGO</div>
+                        <div style="width: 80px; height: 40px; background: #e2e8f0; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 9px;">{{ __('LOGO') }}</div>
                     @endif
                 </td>
                 <td class="header-right">
@@ -246,7 +246,7 @@
                 <td>
                     <table class="info-table">
                         <tr>
-                            <td class="info-label">Employee Name</td>
+                            <td class="info-label">{{ __('Employee Name') }}</td>
                             <td class="info-value">{{ $payslip->employee->name }}</td>
                         </tr>
                         <tr>
@@ -254,11 +254,11 @@
                             <td class="info-value">{{ $payslip->employee->employee_number }}</td>
                         </tr>
                         <tr>
-                            <td class="info-label">Department</td>
+                            <td class="info-label">{{ __('Department') }}</td>
                             <td class="info-value">{{ $payslip->employee->department->name ?? '-' }}</td>
                         </tr>
                         <tr>
-                            <td class="info-label">Job Title</td>
+                            <td class="info-label">{{ __('Job Title') }}</td>
                             <td class="info-value">{{ $payslip->employee->job_title ?? '-' }}</td>
                         </tr>
                     </table>
@@ -266,19 +266,19 @@
                 <td>
                     <table class="info-table" style="margin-left: auto;">
                         <tr>
-                            <td class="info-label">Payroll Period</td>
+                            <td class="info-label">{{ __('Payroll Period') }}</td>
                             <td class="info-value">{{ $payslip->payrollPeriod->name ?? '-' }}</td>
                         </tr>
                         <tr>
-                            <td class="info-label">Pay Date</td>
+                            <td class="info-label">{{ __('Pay Date') }}</td>
                             <td class="info-value">{{ $payslip->pay_date ?? '-' }}</td>
                         </tr>
                         <tr>
-                            <td class="info-label">Payment Method</td>
+                            <td class="info-label">{{ __('Payment Method') }}</td>
                             <td class="info-value" style="text-transform: capitalize;">{{ str_replace('_', ' ', $payslip->payment_method) }}</td>
                         </tr>
                         <tr>
-                            <td class="info-label">Status</td>
+                            <td class="info-label">{{ __('Status') }}</td>
                             <td class="info-value" style="text-transform: capitalize;">{{ $payslip->status }}</td>
                         </tr>
                     </table>
@@ -309,12 +309,12 @@
             <thead>
                 <tr>
                     <th>Earnings ({{ $cur1 }})</th>
-                    <th class="right">Amount</th>
+                    <th class="right">{{ __('Amount') }}</th>
                 </tr>
             </thead>
             <tbody>
                 <tr>
-                    <td>Basic Salary</td>
+                    <td>{{ __('Basic Salary') }}</td>
                     <td class="right">{{ number_format($payslip->basic_salary, $precision) }} {{ $cur1 }}</td>
                 </tr>
                 <tr class="total">
@@ -328,12 +328,12 @@
             <thead>
                 <tr>
                     <th>Allowances ({{ $cur1 }})</th>
-                    <th class="right">Amount</th>
+                    <th class="right">{{ __('Amount') }}</th>
                 </tr>
             </thead>
             <tbody>
                 @if($allowances1->isEmpty())
-                    <tr><td colspan="2" style="text-align: center; color: #94a3b8;">No allowances</td></tr>
+                    <tr><td colspan="2" style="text-align: center; color: #94a3b8;">{{ __('No allowances') }}</td></tr>
                 @endif
                 @foreach($allowances1 as $item)
                     <tr>
@@ -352,12 +352,12 @@
             <thead>
                 <tr>
                     <th>Deductions ({{ $cur1 }})</th>
-                    <th class="right">Amount</th>
+                    <th class="right">{{ __('Amount') }}</th>
                 </tr>
             </thead>
             <tbody>
                 @if($deductions1->isEmpty())
-                    <tr><td colspan="2" style="text-align: center; color: #94a3b8;">No deductions</td></tr>
+                    <tr><td colspan="2" style="text-align: center; color: #94a3b8;">{{ __('No deductions') }}</td></tr>
                 @endif
                 @foreach($deductions1 as $item)
                     <tr>
@@ -390,12 +390,12 @@
                 <thead>
                     <tr>
                         <th>Earnings ({{ $cur2 }})</th>
-                        <th class="right">Amount</th>
+                        <th class="right">{{ __('Amount') }}</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td>Basic Salary</td>
+                        <td>{{ __('Basic Salary') }}</td>
                         <td class="right">{{ number_format($payslip->basic_salary_2, $precision) }} {{ $cur2 }}</td>
                     </tr>
                     <tr class="total">
@@ -409,12 +409,12 @@
                 <thead>
                     <tr>
                         <th>Allowances ({{ $cur2 }})</th>
-                        <th class="right">Amount</th>
+                        <th class="right">{{ __('Amount') }}</th>
                     </tr>
                 </thead>
                 <tbody>
                     @if($allowances2->isEmpty())
-                        <tr><td colspan="2" style="text-align: center; color: #94a3b8;">No allowances</td></tr>
+                        <tr><td colspan="2" style="text-align: center; color: #94a3b8;">{{ __('No allowances') }}</td></tr>
                     @endif
                     @foreach($allowances2 as $item)
                         <tr>
@@ -433,12 +433,12 @@
                 <thead>
                     <tr>
                         <th>Deductions ({{ $cur2 }})</th>
-                        <th class="right">Amount</th>
+                        <th class="right">{{ __('Amount') }}</th>
                     </tr>
                 </thead>
                 <tbody>
                     @if($deductions2->isEmpty())
-                        <tr><td colspan="2" style="text-align: center; color: #94a3b8;">No deductions</td></tr>
+                        <tr><td colspan="2" style="text-align: center; color: #94a3b8;">{{ __('No deductions') }}</td></tr>
                     @endif
                     @foreach($deductions2 as $item)
                         <tr>
@@ -474,14 +474,14 @@
         <table class="signatures-table">
             <tr>
                 <td>
-                    <div class="signature-title">Accountant / Authorized Signatory</div>
+                    <div class="signature-title">{{ __('Accountant / Authorized Signatory') }}</div>
                     <div class="signature-box">Name: _________________________</div>
-                    <div style="font-size: 10px; color: #64748b; margin-top: 4px;">Signature & Date</div>
+                    <div style="font-size: 10px; color: #64748b; margin-top: 4px;">{{ __('Signature & Date') }}</div>
                 </td>
                 <td style="text-align: right;">
-                    <div class="signature-title">Employee</div>
+                    <div class="signature-title">{{ __('Employee') }}</div>
                     <div class="signature-box" style="text-align: right;">Name: _________________________</div>
-                    <div style="font-size: 10px; color: #64748b; margin-top: 4px; text-align: right;">Signature & Date</div>
+                    <div style="font-size: 10px; color: #64748b; margin-top: 4px; text-align: right;">{{ __('Signature & Date') }}</div>
                 </td>
             </tr>
         </table>

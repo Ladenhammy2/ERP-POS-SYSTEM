@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import { useToast } from './ToastProvider';
 import { Lock, Eye, EyeOff } from 'lucide-react';
+import { useT } from './LocaleProvider';
 
 const inputClass = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
 
 export default function ChangePasswordModal({ isOpen, onClose }) {
+    const t = useT();
     const toast = useToast();
     const [form, setForm] = useState({ current_password: '', new_password: '', new_password_confirmation: '' });
     const [showPasswords, setShowPasswords] = useState({ current: false, new: false, confirm: false });
@@ -27,14 +29,14 @@ export default function ChangePasswordModal({ isOpen, onClose }) {
         setErrors({});
         try {
             await axios.post('api/auth/change-password', form);
-            toast.success('Password changed successfully');
+            toast.success(t('Password changed successfully'));
             setForm({ current_password: '', new_password: '', new_password_confirmation: '' });
             onClose?.();
         } catch (err) {
             if (err.response?.status === 422 && err.response?.data?.errors) {
                 setErrors(err.response.data.errors);
             } else {
-                toast.error(err.response?.data?.message || 'Failed to change password');
+                toast.error(err.response?.data?.message || t('Failed to change password'));
             }
         } finally {
             setLoading(false);
@@ -58,10 +60,10 @@ export default function ChangePasswordModal({ isOpen, onClose }) {
                     </div>
                     <div>
                         <h3 className="text-lg font-semibold text-slate-800 dark:text-white">
-                            Change Password
+                            {t('Change Password')}
                         </h3>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Enter your current password and a new one.
+                            {t('Enter your current password and a new one.')}
                         </p>
                     </div>
                 </div>
@@ -70,20 +72,20 @@ export default function ChangePasswordModal({ isOpen, onClose }) {
                 <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
                     {/* Current Password */}
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Current Password</label>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Current Password')}</label>
                         <div className="relative">
                             <input
                                 type={showPasswords.current ? 'text' : 'password'}
                                 value={form.current_password}
                                 onChange={(e) => handleChange('current_password', e.target.value)}
-                                className={`${inputClass} pr-10`}
-                                placeholder="Enter current password"
+                                className={`${inputClass} pe-10`}
+                                placeholder={t('Enter current password')}
                                 autoFocus
                             />
                             <button
                                 type="button"
                                 onClick={() => toggleShow('current')}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-slate-300"
+                                className="absolute end-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-slate-300"
                             >
                                 {showPasswords.current ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                             </button>
@@ -93,19 +95,19 @@ export default function ChangePasswordModal({ isOpen, onClose }) {
 
                     {/* New Password */}
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">New Password</label>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('New Password')}</label>
                         <div className="relative">
                             <input
                                 type={showPasswords.new ? 'text' : 'password'}
                                 value={form.new_password}
                                 onChange={(e) => handleChange('new_password', e.target.value)}
-                                className={`${inputClass} pr-10`}
-                                placeholder="New password (min 6 chars, upper/lowercase, number, symbol)"
+                                className={`${inputClass} pe-10`}
+                                placeholder={t('New password (min 6 chars, upper/lowercase, number, symbol)')}
                             />
                             <button
                                 type="button"
                                 onClick={() => toggleShow('new')}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-slate-300"
+                                className="absolute end-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-slate-300"
                             >
                                 {showPasswords.new ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                             </button>
@@ -115,19 +117,19 @@ export default function ChangePasswordModal({ isOpen, onClose }) {
 
                     {/* Confirm New Password */}
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">Confirm New Password</label>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">{t('Confirm New Password')}</label>
                         <div className="relative">
                             <input
                                 type={showPasswords.confirm ? 'text' : 'password'}
                                 value={form.new_password_confirmation}
                                 onChange={(e) => handleChange('new_password_confirmation', e.target.value)}
-                                className={`${inputClass} pr-10`}
-                                placeholder="Re-enter new password"
+                                className={`${inputClass} pe-10`}
+                                placeholder={t('Re-enter new password')}
                             />
                             <button
                                 type="button"
                                 onClick={() => toggleShow('confirm')}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-slate-300"
+                                className="absolute end-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-slate-300"
                             >
                                 {showPasswords.confirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                             </button>
@@ -149,14 +151,14 @@ export default function ChangePasswordModal({ isOpen, onClose }) {
                             onClick={onClose}
                             className="px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-transparent border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition"
                         >
-                            Cancel
+                            {t('Cancel')}
                         </button>
                         <button
                             type="submit"
                             disabled={loading}
                             className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition"
                         >
-                            {loading ? 'Changing...' : 'Change Password'}
+                            {loading ? t('Changing...') : t('Change Password')}
                         </button>
                     </div>
                 </form>

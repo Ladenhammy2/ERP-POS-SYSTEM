@@ -131,7 +131,7 @@ class SettingsController extends Controller
             $this->logAudit($settings, $oldValues);
         });
 
-        return response()->json(['message' => 'CRM settings saved.', 'data' => $settings->fresh()]);
+        return response()->json(['message' => __('CRM settings saved.'), 'data' => $settings->fresh()]);
     }
 
     private function gatewayUrlRules(): array

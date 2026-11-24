@@ -6,17 +6,19 @@ import WeeklyPlanReportPage from './WeeklyPlanReportPage';
 import AllowanceReportPage from './AllowanceReportPage';
 import DeductionReportPage from './DeductionReportPage';
 import SalaryDistributionReportPage from './SalaryDistributionReportPage';
+import { useT } from '../../../../components/shared';
 
 const TABS = [
-    { key: 'payslips', label: 'Payslip Reports', icon: Receipt, permission: 'reports.payslips' },
-    { key: 'leave', label: 'Leave Reports', icon: CalendarDays, permission: 'reports.leave' },
-    { key: 'weekly_plan', label: 'Weekly Plan Reports', icon: ClipboardList, permission: 'reports.weekly_plan' },
-    { key: 'allowance', label: 'Allowance Reports', icon: Gift, permission: 'reports.allowance' },
-    { key: 'deduction', label: 'Deduction Reports', icon: MinusCircle, permission: 'reports.deduction' },
-    { key: 'salary_distribution', label: 'Salary Distribution', icon: Wallet, permission: 'reports.salary_distribution' },
+    { key: 'payslips', label: t('Payslip Reports'), icon: Receipt, permission: 'reports.payslips' },
+    { key: 'leave', label: t('Leave Reports'), icon: CalendarDays, permission: 'reports.leave' },
+    { key: 'weekly_plan', label: t('Weekly Plan Reports'), icon: ClipboardList, permission: 'reports.weekly_plan' },
+    { key: 'allowance', label: t('Allowance Reports'), icon: Gift, permission: 'reports.allowance' },
+    { key: 'deduction', label: t('Deduction Reports'), icon: MinusCircle, permission: 'reports.deduction' },
+    { key: 'salary_distribution', label: t('Salary Distribution'), icon: Wallet, permission: 'reports.salary_distribution' },
 ];
 
 export default function ReportsTabbedPage({ permissions = [], initialTab = 'payslips' }) {
+    const t = useT();
     // Each tab's endpoints are gated by their own reports.* code server-
     // side — hide tabs the user can't load (reports.manage implies all).
     const canSee = (code) => permissions.includes(code) || permissions.includes('reports.manage');
@@ -33,14 +35,14 @@ export default function ReportsTabbedPage({ permissions = [], initialTab = 'pays
                     <BarChart className="w-5 h-5 text-slate-500 dark:text-slate-400" />
                 </div>
                 <div>
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">Reports</h2>
-                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">View and export various reports.</p>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-white">{t('Reports')}</h2>
+                    <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">{t('View and export various reports.')}</p>
                 </div>
             </div>
 
             {visibleTabs.length === 0 ? (
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-                    You don't have permission to view any reports. Ask an administrator to grant one of the <span className="font-mono">reports.*</span> codes.
+                    {t('You don\'t have permission to view any reports. Ask an administrator to grant one of the')} <span className="font-mono">reports.*</span> {t('codes.')}
                 </div>
             ) : (
                 <>
@@ -60,7 +62,7 @@ export default function ReportsTabbedPage({ permissions = [], initialTab = 'pays
                                         }`}
                                     >
                                         <Icon className="w-4 h-4" />
-                                        {tab.label}
+                                        {t(tab.label)}
                                     </button>
                                 );
                             })}

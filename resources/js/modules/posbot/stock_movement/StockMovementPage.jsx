@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import axios from 'axios';
 import {
-    useToast, DataTable, useCurrencyFormatter, useCompanySettings,
+    useToast, DataTable, useCurrencyFormatter, useCompanySettings, useT,
     useDateFormatter, DateRangePicker, FormSection, AsyncSelect, useServerTable,
 } from '../../../components/shared';
 import {
@@ -10,15 +10,15 @@ import {
 } from 'lucide-react';
 
 const MOVEMENT_TYPE_META = {
-    OPENING_STOCK: { label: 'Opening Stock', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400', inflow: true },
-    PURCHASE_RECEIPT: { label: 'Purchase Receipt', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400', inflow: true },
-    POS_SALE: { label: 'POS Sale', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400', inflow: false },
-    CUSTOMER_RETURN: { label: 'Customer Return', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400', inflow: true },
-    SUPPLIER_RETURN: { label: 'Supplier Return', cls: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400', inflow: false },
-    ADJUSTMENT_ADD: { label: 'Adjustment (+)', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400', inflow: true },
-    ADJUSTMENT_SUBTRACT: { label: 'Adjustment (-)', cls: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400', inflow: false },
-    TRANSFER_IN: { label: 'Transfer In', cls: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400', inflow: true },
-    TRANSFER_OUT: { label: 'Transfer Out', cls: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400', inflow: false },
+    OPENING_STOCK: { label: t('Opening Stock'), cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400', inflow: true },
+    PURCHASE_RECEIPT: { label: t('Purchase Receipt'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400', inflow: true },
+    POS_SALE: { label: t('POS Sale'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400', inflow: false },
+    CUSTOMER_RETURN: { label: t('Customer Return'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400', inflow: true },
+    SUPPLIER_RETURN: { label: t('Supplier Return'), cls: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400', inflow: false },
+    ADJUSTMENT_ADD: { label: t('Adjustment (+)'), cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400', inflow: true },
+    ADJUSTMENT_SUBTRACT: { label: t('Adjustment (-)'), cls: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400', inflow: false },
+    TRANSFER_IN: { label: t('Transfer In'), cls: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400', inflow: true },
+    TRANSFER_OUT: { label: t('Transfer Out'), cls: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400', inflow: false },
 };
 
 const MOVEMENT_TYPE_OPTIONS = Object.entries(MOVEMENT_TYPE_META).map(([value, meta]) => ({
@@ -27,13 +27,14 @@ const MOVEMENT_TYPE_OPTIONS = Object.entries(MOVEMENT_TYPE_META).map(([value, me
 }));
 
 function SummaryCard({ icon: Icon, label, value, colorCls }) {
+    const t = useT();
     return (
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex items-center gap-3">
             <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${colorCls}`}>
                 <Icon className="w-5 h-5" />
             </div>
             <div>
-                <div className="text-xs text-slate-400">{label}</div>
+                <div className="text-xs text-slate-400">{t(label)}</div>
                 <div className="text-lg font-bold text-slate-800 dark:text-white">{value}</div>
             </div>
         </div>
@@ -50,6 +51,7 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
     const [dateRange, setDateRange] = useState({ start: '', end: '' });
 
     const toast = useToast();
+    const t = useT();
     const { formatCurrency, formatAmount } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
     const { formatDateTime } = useDateFormatter();
@@ -90,7 +92,7 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
             setSelectedMovement(res.data.data);
             setShowDetail(true);
         } catch {
-            toast.error('Failed to load movement details');
+            toast.error(t('Failed to load movement details'));
         }
     };
 
@@ -98,7 +100,7 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
         const cols = [
         {
             key: 'created_at',
-            label: 'Date & Time',
+            label: t('Date & Time'),
             sortable: true,
             className: 'whitespace-nowrap',
             render: (row) => (
@@ -113,7 +115,7 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
         if (!propProductId) {
             cols.push({
                 key: 'product',
-                label: 'Product',
+                label: t('Product'),
                 sortable: true,
                 render: (row) => (
                     <div className="flex flex-col">
@@ -128,39 +130,39 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
         cols.push(
         {
             key: 'branch_id',
-            label: 'Location',
+            label: t('Location'),
             sortable: true,
             render: (row) => {
                 if (row.branch_id === null || row.branch_id === undefined) {
-                    return <span className="text-xs font-medium text-indigo-600 dark:text-indigo-400">Head Office</span>;
+                    return <span className="text-xs font-medium text-indigo-600 dark:text-indigo-400">{t('Head Office')}</span>;
                 }
-                return <span className="text-xs text-slate-600 dark:text-slate-400">{row.branch_name || `Branch #${row.branch_id}`}</span>;
+                return <span className="text-xs text-slate-600 dark:text-slate-400">{row.branch_name || t('Branch #{id}', { id: row.branch_id })}</span>;
             },
-            exportValue: (row) => row.branch_id === null || row.branch_id === undefined ? 'Head Office' : (row.branch_name || `Branch #${row.branch_id}`),
+            exportValue: (row) => row.branch_id === null || row.branch_id === undefined ? t('Head Office') : (row.branch_name || t('Branch #{id}', { id: row.branch_id })),
         },
         {
             key: 'movement_type',
-            label: 'Type',
+            label: t('Type'),
             sortable: true,
             render: (row) => {
                 const meta = MOVEMENT_TYPE_META[row.movement_type] || { label: row.movement_type, cls: 'bg-slate-100 text-slate-600' };
                 return (
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${meta.cls}`}>
-                        {meta.label}
+                        {t(meta.label)}
                     </span>
                 );
             },
-            exportValue: (row) => MOVEMENT_TYPE_META[row.movement_type]?.label || row.movement_type,
+            exportValue: (row) => t(MOVEMENT_TYPE_META[row.movement_type]?.label || row.movement_type),
         },
         {
             key: 'reference_no',
-            label: 'Reference #',
+            label: t('Reference #'),
             sortable: true,
             render: (row) => (
                 <div className="flex flex-col">
                     <span className="text-sm font-medium text-indigo-600 dark:text-indigo-400">{row.reference_no}</span>
                     {row.related_no && (
-                        <span className="text-[11px] text-slate-400" title="The business document behind this movement">
+                        <span className="text-[11px] text-slate-400" title={t('The business document behind this movement')}>
                             {row.related_no}
                         </span>
                     )}
@@ -169,14 +171,14 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
         },
         {
             key: 'party_name',
-            label: 'Party',
+            label: t('Party'),
             sortable: true,
-            render: (row) => row.party_name || <span className="text-slate-400">N/A</span>,
-            exportValue: (row) => row.party_name || 'N/A',
+            render: (row) => row.party_name || <span className="text-slate-400">{t('N/A')}</span>,
+            exportValue: (row) => row.party_name || t('N/A'),
         },
         {
             key: 'batch',
-            label: 'Batch / Lot',
+            label: t('Batch / Lot'),
             sortable: false,
             render: (row) => row.batch?.batch_number ? (
                 <span className="text-xs text-slate-600 dark:text-slate-400">{row.batch.batch_number}</span>
@@ -185,7 +187,7 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
         },
         {
             key: 'original_qty',
-            label: 'Old Qty',
+            label: t('Old Qty'),
             sortable: true,
             className: 'text-right',
             render: (row) => <span className="text-sm text-slate-600 dark:text-slate-400">{formatAmount(row.original_qty)}</span>,
@@ -193,7 +195,7 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
         },
         {
             key: 'quantity_delta',
-            label: 'Change',
+            label: t('Change'),
             sortable: true,
             className: 'text-right',
             render: (row) => {
@@ -213,7 +215,7 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
         },
         {
             key: 'new_qty',
-            label: 'New Qty',
+            label: t('New Qty'),
             sortable: true,
             className: 'text-right',
             render: (row) => <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{formatAmount(row.new_qty)}</span>,
@@ -221,7 +223,7 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
         },
         {
             key: 'unit_cost',
-            label: 'Unit Cost',
+            label: t('Unit Cost'),
             sortable: true,
             className: 'text-right',
             render: (row) => row.unit_cost ? (
@@ -231,26 +233,26 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
         },
         {
             key: 'user_name',
-            label: 'User',
+            label: t('User'),
             sortable: true,
             render: (row) => <span className="text-xs text-slate-600 dark:text-slate-400">{row.user_name || '—'}</span>,
             exportValue: (row) => row.user_name || '',
         },
         );
         return cols;
-    }, [formatCurrency, formatAmount, currencyCode, propProductId]);
+    }, [formatCurrency, formatAmount, currencyCode, propProductId, t]);
 
     const tableFilters = useMemo(() => [
         {
             key: 'movement_type',
-            label: 'Movement Type',
+            label: t('Movement Type'),
             options: MOVEMENT_TYPE_OPTIONS,
             accessor: (row) => row.movement_type,
         },
     ], []);
 
     const rowActions = useMemo(() => [
-        { icon: Eye, label: 'View Details', onClick: (row) => handleViewDetail(row) },
+        { icon: Eye, label: t('View Details'), onClick: (row) => handleViewDetail(row) },
     ], []);
 
     const dataTableActions = useMemo(() => (
@@ -261,7 +263,7 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
                 valueKey="id"
                 itemLabel={(b) => b.name || `#${b.id}`}
                 itemSublabel={(b) => b.code || null}
-                placeholder="All Locations"
+                placeholder={t('All Locations')}
                 value={selectedLocationId}
                 onChange={(val) => setSelectedLocationId(val || '')}
                 className="min-w-[180px]"
@@ -280,12 +282,12 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
             <div className="flex items-center justify-between">
                 <div>
                     <h2 className="text-xl font-bold text-gray-800 dark:text-white">
-                        {productInfo ? `Stock Card — ${productInfo.name}` : 'Stock Movement & Audit Log'}
+                        {productInfo ? t('Stock Card — {name}', { name: productInfo.name }) : t('Stock Movement & Audit Log')}
                     </h2>
                     <p className="text-gray-500 dark:text-slate-400 text-sm mt-1">
                         {productInfo
-                            ? `Complete movement history for ${productInfo.sku || 'this product'}`
-                            : 'Track line-by-line historical inventory changes across all channels'}
+                            ? t('Complete movement history for {sku}', { sku: productInfo.sku || t('this product') })
+                            : t('Track line-by-line historical inventory changes across all channels')}
                     </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -295,7 +297,7 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
                             className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700"
                         >
                             <X className="w-4 h-4" />
-                            Back
+                            {t('Back')}
                         </button>
                     )}
                 </div>
@@ -310,22 +312,22 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
                         </div>
                         <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-4">
                             <div>
-                                <div className="text-xs text-slate-400">Product Name</div>
+                                <div className="text-xs text-slate-400">{t('Product Name')}</div>
                                 <div className="text-sm font-medium text-slate-700 dark:text-slate-200">{productInfo.name}</div>
                             </div>
                             <div>
-                                <div className="text-xs text-slate-400">SKU</div>
+                                <div className="text-xs text-slate-400">{t('SKU')}</div>
                                 <div className="text-sm text-slate-700 dark:text-slate-200">{productInfo.sku || '—'}</div>
                             </div>
                             <div>
-                                <div className="text-xs text-slate-400">Current Stock</div>
+                                <div className="text-xs text-slate-400">{t('Current Stock')}</div>
                                 <div className="text-sm font-bold text-indigo-600 dark:text-indigo-400">
-                                    {productInfo.master_product_stock ? formatAmount(productInfo.master_product_stock.quantity) : '0'} units
+                                    {t('{n} units', { n: productInfo.master_product_stock ? formatAmount(productInfo.master_product_stock.quantity) : '0' })}
                                 </div>
                             </div>
                             <div>
-                                <div className="text-xs text-slate-400">Track Stock</div>
-                                <div className="text-sm text-slate-700 dark:text-slate-200">{productInfo.track_stock ? 'Yes' : 'No'}</div>
+                                <div className="text-xs text-slate-400">{t('Track Stock')}</div>
+                                <div className="text-sm text-slate-700 dark:text-slate-200">{productInfo.track_stock ? t('Yes') : t('No')}</div>
                             </div>
                         </div>
                     </div>
@@ -333,30 +335,30 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
             )}
 
             {/* Summary Cards */}
-            <FormSection title="Summary" icon={Boxes}>
+            <FormSection title={t('Summary')} icon={Boxes}>
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <SummaryCard
                         icon={ArrowDownToLine}
                         label="Total Inflow (+)"
-                        value={`+${formatAmount(summary.total_inflow)} units`}
+                        value={`+${formatAmount(summary.total_inflow)} ${t('units')}`}
                         colorCls="bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400"
                     />
                     <SummaryCard
                         icon={ArrowUpFromLine}
                         label="Total Outflow (-)"
-                        value={`-${formatAmount(summary.total_outflow)} units`}
+                        value={`-${formatAmount(summary.total_outflow)} ${t('units')}`}
                         colorCls="bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400"
                     />
                     <SummaryCard
                         icon={Scale}
                         label="Net Quantity Change"
-                        value={`${summary.net_change >= 0 ? '+' : ''}${formatAmount(summary.net_change)} units`}
+                        value={`${summary.net_change >= 0 ? '+' : ''}${formatAmount(summary.net_change)} ${t('units')}`}
                         colorCls="bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400"
                     />
                     <SummaryCard
                         icon={Boxes}
                         label="Current Live Balance"
-                        value={`${formatAmount(summary.current_balance)} units`}
+                        value={`${formatAmount(summary.current_balance)} ${t('units')}`}
                         colorCls="bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
                     />
                 </div>
@@ -364,7 +366,7 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
 
             {/* Movements Table */}
             <DataTable
-                title="Movement History"
+                title={t('Movement History')}
                 mobileView="table"
                 columns={columns}
                 {...movementsTable.tableProps}
@@ -376,7 +378,7 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
                 rowActions={rowActions}
                 actions={dataTableActions}
                 showAddedOn={false}
-                emptyMessage="No stock movements found for the selected filters."
+                emptyMessage={t('No stock movements found for the selected filters.')}
             />
 
             {/* Detail Drawer */}
@@ -390,7 +392,7 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
                         <div className="sticky top-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-5 py-4 flex items-center justify-between">
                             <h3 className="font-bold text-slate-800 dark:text-white flex items-center gap-2">
                                 <Package className="w-5 h-5 text-indigo-500" />
-                                Movement Details
+                                {t('Movement Details')}
                             </h3>
                             <button
                                 onClick={() => setShowDetail(false)}
@@ -402,87 +404,87 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
                         <div className="p-5 space-y-4">
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <div className="text-xs text-slate-400">Date & Time</div>
+                                    <div className="text-xs text-slate-400">{t('Date & Time')}</div>
                                     <div className="text-sm text-slate-700 dark:text-slate-200">{formatDateTime(selectedMovement.created_at) || '—'}</div>
                                 </div>
                                 <div>
-                                    <div className="text-xs text-slate-400">Movement Type</div>
+                                    <div className="text-xs text-slate-400">{t('Movement Type')}</div>
                                     <div className="text-sm">
                                         {(() => {
                                             const meta = MOVEMENT_TYPE_META[selectedMovement.movement_type] || { label: selectedMovement.movement_type, cls: 'bg-slate-100 text-slate-600' };
                                             return (
                                                 <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${meta.cls}`}>
-                                                    {meta.label}
+                                                    {t(meta.label)}
                                                 </span>
                                             );
                                         })()}
                                     </div>
                                 </div>
                                 <div>
-                                    <div className="text-xs text-slate-400">Reference #</div>
+                                    <div className="text-xs text-slate-400">{t('Reference #')}</div>
                                     <div className="text-sm font-medium text-indigo-600 dark:text-indigo-400">{selectedMovement.reference_no}</div>
                                     {selectedMovement.related_no && (
                                         <div className="text-xs text-slate-400">{selectedMovement.related_no}</div>
                                     )}
                                 </div>
                                 <div>
-                                    <div className="text-xs text-slate-400">Reference Type</div>
+                                    <div className="text-xs text-slate-400">{t('Reference Type')}</div>
                                     <div className="text-sm text-slate-700 dark:text-slate-200">{selectedMovement.reference_type}</div>
                                 </div>
                                 <div>
-                                    <div className="text-xs text-slate-400">Product</div>
+                                    <div className="text-xs text-slate-400">{t('Product')}</div>
                                     <div className="text-sm text-slate-700 dark:text-slate-200">{selectedMovement.product?.name}</div>
                                     <div className="text-xs text-slate-400">{selectedMovement.product?.sku}</div>
                                 </div>
                                 <div>
-                                    <div className="text-xs text-slate-400">Batch / Lot</div>
-                                    <div className="text-sm text-slate-700 dark:text-slate-200">{selectedMovement.batch?.batch_number || 'N/A'}</div>
+                                    <div className="text-xs text-slate-400">{t('Batch / Lot')}</div>
+                                    <div className="text-sm text-slate-700 dark:text-slate-200">{selectedMovement.batch?.batch_number || t('N/A')}</div>
                                 </div>
                                 <div>
-                                    <div className="text-xs text-slate-400">Party</div>
-                                    <div className="text-sm text-slate-700 dark:text-slate-200">{selectedMovement.party_name || 'N/A'}</div>
+                                    <div className="text-xs text-slate-400">{t('Party')}</div>
+                                    <div className="text-sm text-slate-700 dark:text-slate-200">{selectedMovement.party_name || t('N/A')}</div>
                                 </div>
                                 <div>
-                                    <div className="text-xs text-slate-400">Location</div>
+                                    <div className="text-xs text-slate-400">{t('Location')}</div>
                                     <div className="text-sm text-slate-700 dark:text-slate-200">
                                         {selectedMovement.branch_id === null || selectedMovement.branch_id === undefined
-                                            ? 'Head Office'
-                                            : (selectedMovement.branch?.name || `Branch #${selectedMovement.branch_id}`)}
+                                            ? t('Head Office')
+                                            : (selectedMovement.branch?.name || t('Branch #{id}', { id: selectedMovement.branch_id }))}
                                     </div>
                                 </div>
                                 <div>
-                                    <div className="text-xs text-slate-400">User</div>
+                                    <div className="text-xs text-slate-400">{t('User')}</div>
                                     <div className="text-sm text-slate-700 dark:text-slate-200">{selectedMovement.user_name || '—'}</div>
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-3 gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
                                 <div className="text-center">
-                                    <div className="text-xs text-slate-400">Original Qty</div>
+                                    <div className="text-xs text-slate-400">{t('Original Qty')}</div>
                                     <div className="text-lg font-bold text-slate-700 dark:text-slate-300">{formatAmount(selectedMovement.original_qty)}</div>
                                 </div>
                                 <div className="text-center">
-                                    <div className="text-xs text-slate-400">Change</div>
+                                    <div className="text-xs text-slate-400">{t('Change')}</div>
                                     <div className={`text-lg font-bold ${Number(selectedMovement.quantity_delta) > 0 ? 'text-green-600' : 'text-red-600'}`}>
                                         {Number(selectedMovement.quantity_delta) > 0 ? '+' : ''}{formatAmount(selectedMovement.quantity_delta)}
                                     </div>
                                 </div>
                                 <div className="text-center">
-                                    <div className="text-xs text-slate-400">New Qty</div>
+                                    <div className="text-xs text-slate-400">{t('New Qty')}</div>
                                     <div className="text-lg font-bold text-slate-700 dark:text-slate-300">{formatAmount(selectedMovement.new_qty)}</div>
                                 </div>
                             </div>
 
                             {selectedMovement.unit_cost && (
                                 <div>
-                                    <div className="text-xs text-slate-400">Unit Cost</div>
+                                    <div className="text-xs text-slate-400">{t('Unit Cost')}</div>
                                     <div className="text-sm text-slate-700 dark:text-slate-200">{formatCurrency(selectedMovement.unit_cost, currencyCode)}</div>
                                 </div>
                             )}
 
                             {selectedMovement.notes && (
                                 <div>
-                                    <div className="text-xs text-slate-400">Notes</div>
+                                    <div className="text-xs text-slate-400">{t('Notes')}</div>
                                     <div className="text-sm text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800 rounded-lg p-3">{selectedMovement.notes}</div>
                                 </div>
                             )}

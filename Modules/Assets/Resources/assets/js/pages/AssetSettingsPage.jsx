@@ -1,19 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { Settings, Bell, Hash } from 'lucide-react';
-import { Button, FormSection, FormLabel, useToast } from '@shared';
+import { Button, FormSection, FormLabel, useToast, useT } from '@shared';
 
 const inputCls = 'w-full px-3 py-2 border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-sm text-gray-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none';
 
-const PREFIX_FIELDS = [
-    { key: 'asset_prefix', label: 'Asset Prefix', placeholder: 'AST' },
-    { key: 'allocation_prefix', label: 'Allocation Prefix', placeholder: 'ALLC' },
-    { key: 'revocation_prefix', label: 'Revocation Prefix', placeholder: 'RVK' },
-    { key: 'maintenance_prefix', label: 'Maintenance Prefix', placeholder: 'MNT' },
-];
-
 export default function AssetSettingsPage() {
     const toast = useToast();
+    const t = useT();
+    const PREFIX_FIELDS = [
+        { key: 'asset_prefix', label: t('Asset Prefix'), placeholder: 'AST' },
+        { key: 'allocation_prefix', label: t('Allocation Prefix'), placeholder: 'ALLC' },
+        { key: 'revocation_prefix', label: t('Revocation Prefix'), placeholder: 'RVK' },
+        { key: 'maintenance_prefix', label: t('Maintenance Prefix'), placeholder: 'MNT' },
+    ];
     const [settings, setSettings] = useState(null);
     const [users, setUsers] = useState([]);
     const [saving, setSaving] = useState(false);
@@ -27,7 +27,7 @@ export default function AssetSettingsPage() {
             setSettings(sRes.data.data || {});
             setUsers(mRes.data.data?.users || []);
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Failed to load settings');
+            toast.error(e.response?.data?.message || t('Failed to load settings'));
         }
     }, [toast]);
 
@@ -37,10 +37,10 @@ export default function AssetSettingsPage() {
         setSaving(true);
         try {
             await axios.put('asset/api/settings', settings);
-            toast.success('Settings saved');
+            toast.success(t('Settings saved'));
             load();
         } catch (e) {
-            toast.error(e.response?.data?.message || 'Save failed');
+            toast.error(e.response?.data?.message || t('Save failed'));
         } finally {
             setSaving(false);
         }
@@ -54,12 +54,12 @@ export default function AssetSettingsPage() {
         });
     };
 
-    if (!settings) return <p className="text-sm text-slate-500">Loading…</p>;
+    if (!settings) return <p className="text-sm text-slate-500">{t('Loading…')}</p>;
 
     return (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <FormSection title="Code Prefixes" icon={Hash} columns={1}>
-                <p className="text-xs text-slate-500 -mt-2">Auto-generated document codes, e.g. <code>AST-0001</code>, <code>ALLC-0001</code>.</p>
+            <FormSection title={t('Code Prefixes')} icon={Hash} columns={1}>
+                <p className="text-xs text-slate-500 -mt-2">{t('Auto-generated document codes, e.g. {examples}.', { examples: 'AST-0001, ALLC-0001' })}</p>
                 <div className="grid grid-cols-2 gap-4">
                     {PREFIX_FIELDS.map((f) => (
                         <div key={f.key}>
@@ -75,13 +75,13 @@ export default function AssetSettingsPage() {
                 </div>
             </FormSection>
 
-            <FormSection title="Notifications & Expenses" icon={Bell} columns={1}>
+            <FormSection title={t('Notifications & Expenses')} icon={Bell} columns={1}>
                 <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
                     <input type="checkbox" checked={!!settings.notify_sent_maintenance} onChange={(e) => setSettings({ ...settings, notify_sent_maintenance: e.target.checked })} />
-                    Notify recipients when an asset is sent for maintenance
+                    {t('Notify recipients when an asset is sent for maintenance')}
                 </label>
                 <div className="pl-6">
-                    <FormLabel>Notify these users</FormLabel>
+                    <FormLabel>{t('Notify these users')}</FormLabel>
                     <div className="mt-1.5 max-h-40 overflow-y-auto border border-gray-300 dark:border-slate-700 rounded-lg divide-y divide-slate-100 dark:divide-slate-800">
                         {users.map((u) => (
                             <label key={u.id} className="flex items-center gap-2 px-3 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
@@ -89,26 +89,26 @@ export default function AssetSettingsPage() {
                                 {u.name}
                             </label>
                         ))}
-                        {users.length === 0 && <p className="px-3 py-2 text-xs text-slate-400">No users found.</p>}
+                        {users.length === 0 && <p className="px-3 py-2 text-xs text-slate-400">{t('No users found.')}</p>}
                     </div>
                 </div>
                 <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
                     <input type="checkbox" checked={!!settings.notify_assigned_maintenance} onChange={(e) => setSettings({ ...settings, notify_assigned_maintenance: e.target.checked })} />
-                    Notify the assigned technician when maintenance is assigned
+                    {t('Notify the assigned technician when maintenance is assigned')}
                 </label>
                 <div className="border-t border-slate-200 dark:border-slate-700 pt-4">
                     <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
                         <input type="checkbox" checked={!!settings.create_expense_on_completion} onChange={(e) => setSettings({ ...settings, create_expense_on_completion: e.target.checked })} />
-                        Create an expense entry when maintenance completes with a cost
+                        {t('Create an expense entry when maintenance completes with a cost')}
                     </label>
                     <div className="pl-6 mt-2">
-                        <FormLabel>Expense category</FormLabel>
+                        <FormLabel>{t('Expense category')}</FormLabel>
                         <select
                             className={`${inputCls} mt-1.5`}
                             value={settings.expense_category_id ?? ''}
                             onChange={(e) => setSettings({ ...settings, expense_category_id: e.target.value ? Number(e.target.value) : null })}
                         >
-                            <option value="">Repair &amp; Maintenance (default)</option>
+                            <option value="">{t('Repair & Maintenance (default)')}</option>
                             {(settings.expense_categories || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                         </select>
                     </div>
@@ -116,7 +116,7 @@ export default function AssetSettingsPage() {
             </FormSection>
 
             <div className="lg:col-span-2 flex justify-end">
-                <Button icon={Settings} onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save Settings'}</Button>
+                <Button icon={Settings} onClick={save} disabled={saving}>{saving ? t('Saving…') : t('Save Settings')}</Button>
             </div>
         </div>
     );

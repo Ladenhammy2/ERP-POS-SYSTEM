@@ -114,15 +114,15 @@ class StockAdjustmentController extends Controller
     private function exportColumns(): array
     {
         return [
-            ['name' => 'reference_no', 'label' => 'Reference #', 'accessor' => fn($row) => $row->reference_no],
-            ['name' => 'adjustment_date', 'label' => 'Adjustment Date', 'accessor' => fn($row) => $row->adjustment_date],
-            ['name' => 'branch', 'label' => 'Branch / Location', 'accessor' => fn($row) => $row->branch->name ?? 'Head Office'],
-            ['name' => 'total_items', 'label' => 'Items', 'accessor' => fn($row) => $row->total_items],
-            ['name' => 'net_quantity', 'label' => 'Net Qty', 'accessor' => fn($row) => $row->net_quantity],
-            ['name' => 'total_value', 'label' => 'Adj. Value', 'accessor' => fn($row) => $row->total_value],
-            ['name' => 'created_by', 'label' => 'Added By', 'accessor' => fn($row) => $row->creator->name ?? ''],
-            ['name' => 'status', 'label' => 'Status', 'accessor' => fn($row) => $row->status],
-            ['name' => 'created_at', 'label' => 'Added On', 'accessor' => fn($row) => $row->created_at],
+            ['name' => 'reference_no', 'label' => __('Reference #'), 'accessor' => fn($row) => $row->reference_no],
+            ['name' => 'adjustment_date', 'label' => __('Adjustment Date'), 'accessor' => fn($row) => $row->adjustment_date],
+            ['name' => 'branch', 'label' => __('Branch / Location'), 'accessor' => fn($row) => $row->branch->name ?? 'Head Office'],
+            ['name' => 'total_items', 'label' => __('Items'), 'accessor' => fn($row) => $row->total_items],
+            ['name' => 'net_quantity', 'label' => __('Net Qty'), 'accessor' => fn($row) => $row->net_quantity],
+            ['name' => 'total_value', 'label' => __('Adj. Value'), 'accessor' => fn($row) => $row->total_value],
+            ['name' => 'created_by', 'label' => __('Added By'), 'accessor' => fn($row) => $row->creator->name ?? ''],
+            ['name' => 'status', 'label' => __('Status'), 'accessor' => fn($row) => $row->status],
+            ['name' => 'created_at', 'label' => __('Added On'), 'accessor' => fn($row) => $row->created_at],
         ];
     }
 
@@ -157,7 +157,7 @@ class StockAdjustmentController extends Controller
         if ($validated['status'] === 'posted'
             && ! Auth::user()->hasPermission('stock_adjustment.post')) {
             return response()->json([
-                'message' => 'Posting an adjustment requires the stock_adjustment.post permission.',
+                'message' => __('Posting an adjustment requires the stock_adjustment.post permission.'),
             ], 403);
         }
 
@@ -171,7 +171,7 @@ class StockAdjustmentController extends Controller
         // unattributed company-level (NULL branch) adjustment they cannot see.
         if (!$branchId && BranchScope::accessibleIds() !== null) {
             return response()->json([
-                'message' => 'Select a branch before creating a stock adjustment.',
+                'message' => __('Select a branch before creating a stock adjustment.'),
                 'branch_required' => true,
             ], 422);
         }
@@ -209,7 +209,7 @@ class StockAdjustmentController extends Controller
                         throw new \Illuminate\Validation\ValidationException(
                             validator([], []),
                             response()->json([
-                                'message' => "Cannot subtract {$adjQty} from product ID {$item['product_id']}: current stock is {$currentQty}",
+                                'message' => __('Cannot subtract :p1 from product ID :p2: current stock is :p3', ['p1' => $adjQty, 'p2' => $item['product_id'], 'p3' => $currentQty]),
                             ], 422)
                         );
                     }
@@ -259,7 +259,7 @@ class StockAdjustmentController extends Controller
     {
         if ($stockAdjustmentHeader->status !== 'draft') {
             return response()->json([
-                'message' => 'Posted adjustments are immutable — create a new adjustment to correct them.',
+                'message' => __('Posted adjustments are immutable — create a new adjustment to correct them.'),
             ], 422);
         }
 
@@ -280,7 +280,7 @@ class StockAdjustmentController extends Controller
         if ($validated['status'] === 'posted'
             && ! Auth::user()->hasPermission('stock_adjustment.post')) {
             return response()->json([
-                'message' => 'Posting an adjustment requires the stock_adjustment.post permission.',
+                'message' => __('Posting an adjustment requires the stock_adjustment.post permission.'),
             ], 403);
         }
 
@@ -288,7 +288,7 @@ class StockAdjustmentController extends Controller
             && (int) $stockAdjustmentHeader->created_by === Auth::id()
             && ! Auth::user()->hasPermission('stock_adjustment.manage')) {
             return response()->json([
-                'message' => 'The creator of an adjustment cannot post it.',
+                'message' => __('The creator of an adjustment cannot post it.'),
             ], 422);
         }
 
@@ -330,7 +330,7 @@ class StockAdjustmentController extends Controller
                         throw new \Illuminate\Validation\ValidationException(
                             validator([], []),
                             response()->json([
-                                'message' => "Cannot subtract {$adjQty} from product ID {$item['product_id']}: current stock is {$currentQty}",
+                                'message' => __('Cannot subtract :p1 from product ID :p2: current stock is :p3', ['p1' => $adjQty, 'p2' => $item['product_id'], 'p3' => $currentQty]),
                             ], 422)
                         );
                     }
@@ -372,7 +372,7 @@ class StockAdjustmentController extends Controller
     {
         if ($stockAdjustmentHeader->status !== 'draft') {
             return response()->json([
-                'message' => 'Only draft adjustments can be deleted — correct posted adjustments with a compensating adjustment.',
+                'message' => __('Only draft adjustments can be deleted — correct posted adjustments with a compensating adjustment.'),
             ], 422);
         }
 
@@ -386,7 +386,7 @@ class StockAdjustmentController extends Controller
         });
 
         return response()->json([
-            'message' => 'Stock adjustment draft deleted successfully',
+            'message' => __('Stock adjustment draft deleted successfully'),
         ]);
     }
 
@@ -402,7 +402,7 @@ class StockAdjustmentController extends Controller
             || (int) $batch->product_id !== $productId
             || (int) ($batch->branch_id ?? 0) !== (int) ($branchId ?? 0)) {
             throw new HttpResponseException(response()->json([
-                'message' => 'The selected batch does not belong to this product at the selected location.',
+                'message' => __('The selected batch does not belong to this product at the selected location.'),
             ], 422));
         }
 
@@ -433,7 +433,7 @@ class StockAdjustmentController extends Controller
                 $product = Product::find($item['product_id']);
                 if ($product?->expiry_tracking) {
                     throw new HttpResponseException(response()->json([
-                        'message' => "{$product->name} is expiry-tracked — select the batch this stock belongs to instead of auto-creating an undated one.",
+                        'message' => __(':p1 is expiry-tracked — select the batch this stock belongs to instead of auto-creating an undated one.', ['p1' => $product->name]),
                         'expiry_required' => true,
                     ], 422));
                 }
@@ -470,7 +470,7 @@ class StockAdjustmentController extends Controller
         } else {
             if (! $masterStock->subtractQuantityIfAvailable($adjQty)) {
                 throw new HttpResponseException(response()->json([
-                    'message' => "Insufficient stock for this subtraction — current stock is {$currentQty}.",
+                    'message' => __('Insufficient stock for this subtraction — current stock is :p1.', ['p1' => $currentQty]),
                 ], 422));
             }
 
@@ -495,7 +495,7 @@ class StockAdjustmentController extends Controller
                 $batch = $this->resolveBoundBatch($batchId, $item['product_id'], $branchId);
                 if (! $batch->subtractQuantityIfAvailable($adjQty)) {
                     throw new HttpResponseException(response()->json([
-                        'message' => "Batch {$batch->batch_number} holds {$batch->current_quantity} — cannot write off {$adjQty}.",
+                        'message' => __('Batch :p1 holds :p2 — cannot write off :p3.', ['p1' => $batch->batch_number, 'p2' => $batch->current_quantity, 'p3' => $adjQty]),
                     ], 422));
                 }
                 $logSubtract($batchId, $adjQty);
@@ -533,7 +533,7 @@ class StockAdjustmentController extends Controller
     public function post(StockAdjustmentHeader $stockAdjustmentHeader): JsonResponse
     {
         if ($stockAdjustmentHeader->status !== 'draft') {
-            return response()->json(['message' => 'Only draft stock adjustments can be posted'], 422);
+            return response()->json(['message' => __('Only draft stock adjustments can be posted')], 422);
         }
 
         abort_if(
@@ -544,7 +544,7 @@ class StockAdjustmentController extends Controller
         );
 
         if ($stockAdjustmentHeader->items()->count() === 0) {
-            return response()->json(['message' => 'Cannot post an adjustment with no items'], 422);
+            return response()->json(['message' => __('Cannot post an adjustment with no items')], 422);
         }
 
         $branchId = $stockAdjustmentHeader->branch_id;
@@ -567,7 +567,7 @@ class StockAdjustmentController extends Controller
                         throw new \Illuminate\Validation\ValidationException(
                             validator([], []),
                             response()->json([
-                                'message' => "Cannot subtract {$adjQty} from product ID {$item->product_id}: current stock is {$currentQty}",
+                                'message' => __('Cannot subtract :p1 from product ID :p2: current stock is :p3', ['p1' => $adjQty, 'p2' => $item->product_id, 'p3' => $currentQty]),
                             ], 422)
                         );
                     }
@@ -599,7 +599,7 @@ class StockAdjustmentController extends Controller
         });
 
         return response()->json([
-            'message' => 'Stock adjustment posted successfully',
+            'message' => __('Stock adjustment posted successfully'),
             'data' => $stockAdjustmentHeader->fresh()->load(['items.product', 'branch:id,name,code', 'creator:id,name']),
         ]);
     }
@@ -607,7 +607,7 @@ class StockAdjustmentController extends Controller
     public function cancel(StockAdjustmentHeader $stockAdjustmentHeader): JsonResponse
     {
         if (!in_array($stockAdjustmentHeader->status, ['draft'], true)) {
-            return response()->json(['message' => 'Only draft stock adjustments can be cancelled'], 422);
+            return response()->json(['message' => __('Only draft stock adjustments can be cancelled')], 422);
         }
 
         $oldPayload = $this->adjustmentAuditPayload($stockAdjustmentHeader);
@@ -627,11 +627,11 @@ class StockAdjustmentController extends Controller
         });
 
         if ($cancelled === 0) {
-            return response()->json(['message' => 'Only draft stock adjustments can be cancelled'], 422);
+            return response()->json(['message' => __('Only draft stock adjustments can be cancelled')], 422);
         }
 
         return response()->json([
-            'message' => 'Stock adjustment cancelled successfully',
+            'message' => __('Stock adjustment cancelled successfully'),
             'data' => $stockAdjustmentHeader->fresh()->load(['items.product', 'branch:id,name,code', 'creator:id,name']),
         ]);
     }

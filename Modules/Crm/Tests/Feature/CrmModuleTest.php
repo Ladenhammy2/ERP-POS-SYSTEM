@@ -362,8 +362,17 @@ class CrmModuleTest extends TestCase
         $this->assertStringNotContainsString('{current_date}', $body);
 
         // Company scoping — other company's ids must be rejected.
+        // saveQuietly keeps the row foreign — the tenant-drift normalizer
+        // would re-pin a create() to the acting company.
         $other = Company::create(['name' => 'Other Co', 'is_active' => true, 'default_currency_code' => 'USD']);
-        $foreign = $this->makeContact($other);
+        $foreign = new CrmContact([
+            'company_id' => $other->id,
+            'type' => 'lead',
+            'contact_status' => 'active',
+            'first_name' => 'Jane',
+            'last_name' => 'Doe',
+        ]);
+        $foreign->saveQuietly();
         $this->actingAs($user)->postJson('crm/api/proposal-templates/render', [
             'template_id' => $tpl['id'],
             'contact_id' => $foreign->id,

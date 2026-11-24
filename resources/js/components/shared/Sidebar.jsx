@@ -18,11 +18,13 @@ import { useEnabledModules, isModuleItemVisible } from '../../navigation/enabled
 import useMediaQuery from './useMediaQuery';
 import { registerBackInterceptor } from '../../native/backButton';
 import { getAppVersion } from '../../native/appVersion';
+import { useLocale } from './LocaleProvider';
 
 export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavigate, onLogout, collapsed: collapsedProp = false, mobileOpen = false, onMobileClose, permissions = [], companies = [], currentCompanyId = null, onSwitchCompany, branches = [], currentBranchId = null, onSwitchBranch, hasCompanyAccess = true, menuSections = null, user = null }) {
     // Tab-set pages (sales returns, proformas) highlight their owning entry.
     const activeKey = navOwnerKey(rawActiveKey);
     const { theme, toggleTheme } = useTheme();
+    const { t, isRtl } = useLocale();
     const isDesktop = useMediaQuery('(min-width: 1024px)');
     // The collapsed icon rail is a desktop-only mode — the mobile drawer is
     // always full-width so labels never disappear on phones.
@@ -69,8 +71,9 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
     const matchesSearch = (item, query) => {
         if (!query) return false;
         const q = query.toLowerCase();
-        if (item.label.toLowerCase().includes(q)) return true;
-        if (item.children?.some(child => child.label.toLowerCase().includes(q))) return true;
+        const hit = (label) => label.toLowerCase().includes(q) || t(label).toLowerCase().includes(q);
+        if (hit(item.label)) return true;
+        if (item.children?.some(child => hit(child.label))) return true;
         return false;
     };
 
@@ -124,16 +127,16 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                     key={item.key}
                     href={item.key}
                     onClick={(e) => handleClick(item.key, e)}
-                    title={collapsed ? item.label : undefined}
+                    title={collapsed ? t(item.label) : undefined}
                     className={`group w-full flex items-center justify-between px-3 py-3 lg:py-2.5 rounded-xl text-sm transition ${
                         isActive
-                            ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] font-medium relative before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]'
+                            ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] font-medium relative before:absolute before:start-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]'
                             : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800'
                     }`}
                 >
                     <span className="flex items-center gap-3">
                         <Icon className="w-5 h-5 flex-shrink-0" />
-                        {!collapsed && <span className="text-[15px]">{item.label}</span>}
+                        {!collapsed && <span className="text-[15px]">{t(item.label)}</span>}
                     </span>
                     {!collapsed && item.badge && (
                         <span className="flex items-center gap-2">
@@ -152,23 +155,23 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
             <div key={item.key} className="space-y-1">
                 <button
                     onClick={() => setExpandedKey(isExpanded ? null : item.key)}
-                    title={collapsed ? item.label : undefined}
+                    title={collapsed ? t(item.label) : undefined}
                     className={`group w-full flex items-center justify-between px-3 py-3 lg:py-2.5 rounded-xl text-sm transition ${
                         isActive
-                            ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] font-medium relative before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]'
+                            ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] font-medium relative before:absolute before:start-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]'
                             : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800'
                     }`}
                 >
                     <span className="flex items-center gap-3">
                         <Icon className="w-5 h-5 flex-shrink-0" />
-                        {!collapsed && <span className="text-[15px]">{item.label}</span>}
+                        {!collapsed && <span className="text-[15px]">{t(item.label)}</span>}
                     </span>
                     {!collapsed && (
                         <ChevronDown className={`w-3.5 h-3.5 opacity-50 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
                     )}
                 </button>
                 {!collapsed && isExpanded && (
-                    <div className="pl-10 space-y-1">
+                    <div className="ps-10 space-y-1">
                         {item.children
                             .filter((child) => isModuleItemVisible(child) && (!child.superadmin || user?.is_superadmin) && checkPermission(child.permission))
                             .map((child) => {
@@ -180,12 +183,12 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                                 onClick={(e) => handleClick(child.key, e)}
                                 className={`w-full flex items-center gap-3 px-3 py-2.5 lg:py-2 rounded-xl text-sm transition ${
                                     activeKey === child.key
-                                        ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] font-medium relative before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]'
+                                        ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] font-medium relative before:absolute before:start-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]'
                                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800'
                                 }`}
                             >
                                 <ChildIcon className="w-4 h-4 flex-shrink-0" />
-                                <span className="text-[15px]">{child.label}</span>
+                                <span className="text-[15px]">{t(child.label)}</span>
                             </a>
                             );
                             })}
@@ -219,7 +222,8 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
         });
     }, [mobileOpen]);
 
-    // Swipe left anywhere on the drawer to dismiss it, like a native app.
+    // Swipe toward the screen edge to dismiss — leftward in LTR (drawer on
+    // the left), rightward in RTL (drawer docks on the right).
     const touchStartX = React.useRef(null);
     const handleTouchStart = (e) => {
         touchStartX.current = e.touches[0].clientX;
@@ -228,7 +232,7 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
         if (touchStartX.current == null) return;
         const dx = e.changedTouches[0].clientX - touchStartX.current;
         touchStartX.current = null;
-        if (dx < -70) onMobileClose?.();
+        if (isRtl ? dx > 70 : dx < -70) onMobileClose?.();
     };
 
     // The server lets superadmins switch too — mirror companies/search
@@ -248,8 +252,8 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
             <aside
                 onTouchStart={mobileOpen ? handleTouchStart : undefined}
                 onTouchEnd={mobileOpen ? handleTouchEnd : undefined}
-                className={`fixed lg:static inset-y-0 left-0 z-40 bg-white dark:bg-slate-900 border-r border-slate-100 dark:border-slate-800 flex flex-col transition-transform duration-300 ease-out will-change-transform shadow-2xl lg:shadow-none rounded-r-3xl lg:rounded-none ${
-                    mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+                className={`fixed lg:static inset-y-0 start-0 z-40 bg-white dark:bg-slate-900 border-e border-slate-100 dark:border-slate-800 flex flex-col transition-transform duration-300 ease-out will-change-transform shadow-2xl lg:shadow-none rounded-e-3xl lg:rounded-none ${
+                    mobileOpen ? 'translate-x-0' : `${isRtl ? 'translate-x-full' : '-translate-x-full'} lg:translate-x-0`
                 } ${collapsed ? 'lg:w-[88px]' : 'lg:w-[300px]'} w-[84vw] max-w-[320px] lg:max-w-none`}
             >
                 <div className="h-16 flex items-center justify-between px-4 border-b border-slate-50 dark:border-slate-800">
@@ -276,7 +280,7 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                                 <span className="font-bold text-slate-800 dark:text-white text-[15px] truncate">
                                     {activeCompany?.name || companies[0]?.name || 'Pay System'}
                                 </span>
-                                <span className="text-[12px] text-slate-400 dark:text-slate-500 truncate">HRMbot</span>
+                                <span className="text-[12px] text-slate-400 dark:text-slate-500 truncate">{t('HRMbot')}</span>
                             </div>
                         )}
                     </div>
@@ -306,18 +310,18 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                 {!collapsed && (
                     <div className="px-3 py-2 border-b border-slate-50 dark:border-slate-800">
                         <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
+                            <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
                             <input
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search menu..."
-                                className="w-full pl-9 pr-8 py-2 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-[#00b4a0] focus:border-[#00b4a0] outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                                placeholder={t('Search menu...')}
+                                className="w-full ps-9 pe-8 py-2 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-[#00b4a0] focus:border-[#00b4a0] outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500"
                             />
                             {searchQuery && (
                                 <button
                                     onClick={() => setSearchQuery('')}
-                                    className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                                    className="absolute end-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
                                 >
                                     <X className="w-3.5 h-3.5" />
                                 </button>
@@ -328,7 +332,7 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
 
                 <nav className="flex-1 py-4 px-3 overflow-y-auto overscroll-contain">
                     {searchQuery && !portalHasVisibleItems && sections.every(s => s.items.length === 0) && !hrmHasVisibleItems ? (
-                        <p className="text-sm text-slate-400 dark:text-slate-500 text-center px-3 py-8">No matching items found.</p>
+                        <p className="text-sm text-slate-400 dark:text-slate-500 text-center px-3 py-8">{t('No matching items found.')}</p>
                     ) : (
                         <>
                             <div className="space-y-1 mb-4">
@@ -342,7 +346,7 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                                         <React.Fragment key={idx}>
                                             {!collapsed && section.label && (
                                                 <p className="text-[12px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-3 px-3 mt-3">
-                                                    {section.label}
+                                                    {t(section.label)}
                                                 </p>
                                             )}
                                             <div className="space-y-1 mb-6">
@@ -362,20 +366,20 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                                                     onClick={() => setPosExpanded(!posExpanded)}
                                                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition mb-2 ${
                                                         isPosActive
-                                                            ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] relative before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]'
+                                                            ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] relative before:absolute before:start-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]'
                                                             : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                                                     }`}
                                                 >
                                                     <span className="flex items-center gap-3">
                                                         <ShoppingCart className="w-5 h-5 flex-shrink-0" />
-                                                        <span className="text-[15px]">POS</span>
+                                                        <span className="text-[15px]">{t('POS')}</span>
                                                     </span>
                                                     <ChevronDown className={`w-4 h-4 opacity-50 transition-transform ${posExpanded ? 'rotate-180' : ''}`} />
                                                 </button>
                                             )}
                                             {collapsed && (
                                                 <div className="flex justify-center mb-2">
-                                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isPosActive ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] relative before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]' : 'text-slate-400'}`}>
+                                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isPosActive ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] relative before:absolute before:start-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]' : 'text-slate-400'}`}>
                                                         <ShoppingCart className="w-5 h-5" />
                                                     </div>
                                                 </div>
@@ -396,20 +400,20 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                                                     onClick={() => setHrmExpanded(!hrmExpanded)}
                                                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition mb-2 ${
                                                         isHrmActive
-                                                            ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] relative before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]'
+                                                            ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] relative before:absolute before:start-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]'
                                                             : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                                                     }`}
                                                 >
                                                     <span className="flex items-center gap-3">
                                                         <Bot className="w-5 h-5 flex-shrink-0" />
-                                                        <span className="text-[15px]">HRM</span>
+                                                        <span className="text-[15px]">{t('HRM')}</span>
                                                     </span>
                                                     <ChevronDown className={`w-4 h-4 opacity-50 transition-transform ${hrmExpanded ? 'rotate-180' : ''}`} />
                                                 </button>
                                             )}
                                             {collapsed && (
                                                 <div className="flex justify-center mb-2">
-                                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isHrmActive ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] relative before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]' : 'text-slate-400'}`}>
+                                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isHrmActive ? 'bg-[#e6fffb] dark:bg-[#00b4a0]/20 text-[#00b4a0] relative before:absolute before:start-1.5 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-[#00b4a0]' : 'text-slate-400'}`}>
                                                         <Bot className="w-5 h-5" />
                                                     </div>
                                                 </div>
@@ -418,7 +422,7 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                                                 <React.Fragment key={idx}>
                                                     {!collapsed && section.label && (
                                                         <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2 px-3 mt-3">
-                                                            {section.label}
+                                                            {t(section.label)}
                                                         </p>
                                                     )}
                                                     <div className="space-y-1">
@@ -434,7 +438,7 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                                         <div className="mb-6">
                                             {!collapsed && (
                                                 <p className="text-[12px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-3 px-3 mt-3">
-                                                    Modules
+                                                    {t('Modules')}
                                                 </p>
                                             )}
                                             <div className="space-y-1">
@@ -448,7 +452,7 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                                         <React.Fragment key={idx}>
                                             {(!collapsed && section.label && section.items.length > 0) && (
                                                 <p className="text-[12px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-3 px-3">
-                                                    {section.label}
+                                                    {t(section.label)}
                                                 </p>
                                             )}
                                             {section.items.length > 0 && (
@@ -477,10 +481,10 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                             <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center flex-shrink-0">
                                 <Briefcase className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                             </div>
-                            <div className="flex-1 min-w-0 text-left">
-                                <p className="text-[11px] text-slate-400 dark:text-slate-500">Current Business</p>
+                            <div className="flex-1 min-w-0 text-start">
+                                <p className="text-[11px] text-slate-400 dark:text-slate-500">{t('Current Business')}</p>
                                 <p className="text-sm font-semibold text-slate-800 dark:text-white truncate">
-                                    {activeCompany?.name || companies[0]?.name || 'Select'}
+                                    {activeCompany?.name || companies[0]?.name || t('Select')}
                                 </p>
                             </div>
                             {canSwitchCompany && (
@@ -520,10 +524,10 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                             <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center flex-shrink-0">
                                 <GitBranch className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                             </div>
-                            <div className="flex-1 min-w-0 text-left">
-                                <p className="text-[11px] text-slate-400 dark:text-slate-500">Current Branch</p>
+                            <div className="flex-1 min-w-0 text-start">
+                                <p className="text-[11px] text-slate-400 dark:text-slate-500">{t('Current Branch')}</p>
                                 <p className="text-sm font-semibold text-slate-800 dark:text-white truncate">
-                                    {currentBranchId ? (branches.find((b) => b.id === currentBranchId)?.name || 'Select') : (hasCompanyAccess ? 'All Branches' : (branches.length > 1 ? 'All Assigned Branches' : 'Select Branch'))}
+                                    {currentBranchId ? (branches.find((b) => b.id === currentBranchId)?.name || t('Select')) : (hasCompanyAccess ? t('All Branches') : (branches.length > 1 ? t('All Assigned Branches') : t('Select Branch')))}
                                 </p>
                             </div>
                             <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${branchDropdownOpen ? 'rotate-180' : ''}`} />
@@ -543,7 +547,7 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                                     }`}
                                 >
                                     <Building2 className="w-4 h-4 flex-shrink-0" />
-                                    <span className="truncate">{hasCompanyAccess ? 'All Branches' : 'All Assigned Branches'}</span>
+                                    <span className="truncate">{hasCompanyAccess ? t('All Branches') : t('All Assigned Branches')}</span>
                                 </button>
                                 )}
                                 {branches.map((branch) => (
@@ -562,7 +566,7 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                                         <GitBranch className="w-4 h-4 flex-shrink-0" />
                                         <span className="truncate">{branch.name}</span>
                                         {branch.is_head_office && (
-                                            <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400">HQ</span>
+                                            <span className="ms-auto text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400">{t('HQ')}</span>
                                         )}
                                     </button>
                                 ))}
@@ -589,12 +593,12 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
 
                 <div className={`px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:pb-3 border-t border-slate-50 dark:border-slate-800 ${collapsed ? 'flex justify-center' : 'flex items-center justify-between'}`}>
                     {!collapsed && (
-                        <span className="text-[13px] text-slate-400 dark:text-slate-500">v{appVersion || '—'} · Terms & Conditions</span>
+                        <span className="text-[13px] text-slate-400 dark:text-slate-500">v{appVersion || '—'} · {t('Terms & Conditions')}</span>
                     )}
                     <button
                         onClick={toggleTheme}
                         className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-700 rounded-full"
-                        title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                        title={theme === 'dark' ? t('Light mode') : t('Dark mode')}
                     >
                         <span className={`w-6 h-6 rounded-full flex items-center justify-center transition ${theme === 'light' ? 'bg-white shadow text-slate-600' : 'text-slate-400'}`}>
                             <Sun className="w-3.5 h-3.5" />

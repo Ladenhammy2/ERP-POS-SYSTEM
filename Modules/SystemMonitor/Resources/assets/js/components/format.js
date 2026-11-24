@@ -1,11 +1,12 @@
-/** "12s ago" / "4m ago" / "2h ago" from a seconds count. */
-export function timeAgo(seconds) {
+/** "12s ago" / "4m ago" / "2h ago" from a seconds count. Pass `t` for localized output. */
+export function timeAgo(seconds, t) {
     if (seconds === null || seconds === undefined) return '—';
-    if (seconds < 5) return 'just now';
-    if (seconds < 60) return `${Math.floor(seconds)}s ago`;
-    if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-    if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-    return `${Math.floor(seconds / 86400)}d ago`;
+    if (!t) t = (s) => s;
+    if (seconds < 5) return t('just now');
+    if (seconds < 60) return t('{n}s ago', { n: Math.floor(seconds) });
+    if (seconds < 3600) return t('{n}m ago', { n: Math.floor(seconds / 60) });
+    if (seconds < 86400) return t('{n}h ago', { n: Math.floor(seconds / 3600) });
+    return t('{n}d ago', { n: Math.floor(seconds / 86400) });
 }
 
 export function formatMb(mb) {
