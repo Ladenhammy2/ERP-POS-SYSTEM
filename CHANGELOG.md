@@ -37,13 +37,18 @@ versions follow the Android `versionName` / `versionCode` in
   boundary (`localizeRichPayload`) so answers render in the user's
   language while stored metadata stays English.
 - `find_person` universal people search for the assistant.
+- Assistant user administration — create users and reset account
+  passwords through the preview→`confirm_token` flow
+  (`users/create-confirm`, `users/password-reset-confirm`).
 - Assistant awareness of the loyalty↔accounting bridge and full
   accounting tool set.
 
 ### Changed
 - ~700 files touched for i18n wrapping (English-as-key extraction
   source-of-truth); seeded plan pricing updated — Starter $15,
-  Standard $30, Premium $45.
+  Standard $30, Premium $45; assistant answer budget raised to
+  `ASSISTANT_MAX_TOKENS` (default 4096, was a fixed 1500) so large
+  tool-call arguments no longer truncate replies.
 
 ### Fixed
 - Unbalanced journals on loyalty-redemption sales.
