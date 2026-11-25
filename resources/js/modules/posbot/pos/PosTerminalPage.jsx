@@ -31,7 +31,7 @@ import {
 // in localStorage (never company state, never synced).
 const CARD_SIZES = {
     sm: {
-        label: t('Small'),
+        label: 'Small',
         Icon: LayoutGrid,
         grid: 'grid-cols-4 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 2xl:grid-cols-12',
         pad: 'p-1.5',
@@ -41,7 +41,7 @@ const CARD_SIZES = {
         mb: 'mb-1',
     },
     md: {
-        label: t('Medium'),
+        label: 'Medium',
         Icon: Grid3x3,
         grid: 'grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10',
         pad: 'p-2',
@@ -51,7 +51,7 @@ const CARD_SIZES = {
         mb: 'mb-1.5',
     },
     lg: {
-        label: t('Large'),
+        label: 'Large',
         Icon: Grid2x2,
         grid: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6',
         pad: 'p-3',
@@ -64,12 +64,12 @@ const CARD_SIZES = {
 const CARD_SIZE_KEYS = Object.keys(CARD_SIZES);
 
 const PAYMENT_METHODS = [
-    { value: 'CASH', label: t('Cash'), icon: Wallet },
-    { value: 'BANK_TRANSFER', label: t('Bank Transfer'), icon: CreditCard },
-    { value: 'CHEQUE', label: t('Cheque'), icon: Receipt },
-    { value: 'MOBILE_MONEY', label: t('Mobile Money'), icon: Calculator },
-    { value: 'CASH_UNLINKED', label: t('Cash (Unlinked)'), icon: Wallet },
-    { value: 'STORE_CREDIT', label: t('Store Credit'), icon: Wallet },
+    { value: 'CASH', label: 'Cash', icon: Wallet },
+    { value: 'BANK_TRANSFER', label: 'Bank Transfer', icon: CreditCard },
+    { value: 'CHEQUE', label: 'Cheque', icon: Receipt },
+    { value: 'MOBILE_MONEY', label: 'Mobile Money', icon: Calculator },
+    { value: 'CASH_UNLINKED', label: 'Cash (Unlinked)', icon: Wallet },
+    { value: 'STORE_CREDIT', label: 'Store Credit', icon: Wallet },
 ];
 
 // ─── Shared search cache (same pattern as CartTable/AsyncSelect) ──────

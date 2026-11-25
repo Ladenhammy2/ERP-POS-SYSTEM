@@ -15,12 +15,12 @@ const inputCls = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:borde
 const inputClsRo = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed';
 
 const REASON_OPTIONS = [
-    { value: 'DAMAGED', label: t('Damaged') },
-    { value: 'EXPIRED', label: t('Expired') },
-    { value: 'FOUND', label: t('Found Stock') },
-    { value: 'SHRINKAGE', label: t('Shrinkage/Theft') },
-    { value: 'INTERNAL_USE', label: t('Internal Use') },
-    { value: 'CORRECTION', label: t('Data Entry Correction') },
+    { value: 'DAMAGED', label: 'Damaged' },
+    { value: 'EXPIRED', label: 'Expired' },
+    { value: 'FOUND', label: 'Found Stock' },
+    { value: 'SHRINKAGE', label: 'Shrinkage/Theft' },
+    { value: 'INTERNAL_USE', label: 'Internal Use' },
+    { value: 'CORRECTION', label: 'Data Entry Correction' },
 ];
 
 function emptyRow() {

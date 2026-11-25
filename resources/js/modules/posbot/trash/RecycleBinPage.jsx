@@ -11,19 +11,19 @@ import {
 } from 'lucide-react';
 
 const TYPE_TABS = [
-    { key: 'sales',              label: t('Sales'),              icon: ShoppingCart,      numberCol: 'invoice_no',     dateCol: 'sale_date',        nameCol: null },
-    { key: 'products',           label: t('Products'),           icon: Package,           numberCol: 'sku',            dateCol: null,               nameCol: 'name' },
-    { key: 'customers',          label: t('Customers'),          icon: Users,             numberCol: 'code',           dateCol: null,               nameCol: 'name' },
-    { key: 'suppliers',          label: t('Suppliers'),          icon: Truck,             numberCol: 'code',           dateCol: null,               nameCol: 'name' },
-    { key: 'quotations',         label: t('Quotations'),         icon: FileText,          numberCol: 'quote_number',    dateCol: 'quote_date',       nameCol: null },
-    { key: 'proformas',          label: t('Proformas'),          icon: FileClock,         numberCol: 'proforma_number', dateCol: 'proforma_date',    nameCol: null },
-    { key: 'purchases',          label: t('Purchases'),          icon: CreditCard,        numberCol: 'po_number',       dateCol: 'order_date',       nameCol: null },
-    { key: 'expenses',           label: t('Expenses'),           icon: Wallet,            numberCol: 'expense_number',  dateCol: 'expense_date',     nameCol: null },
-    { key: 'sales_returns',      label: t('Sales Returns'),      icon: Undo2,             numberCol: 'return_number',   dateCol: 'return_date',      nameCol: null },
-    { key: 'stock_transfers',    label: t('Stock Transfers'),   icon: ArrowLeftRight,    numberCol: 'transfer_number', dateCol: 'dispatch_date',    nameCol: null },
-    { key: 'stock_adjustments',  label: t('Stock Adjustments'),  icon: SlidersHorizontal, numberCol: 'reference_no',    dateCol: 'adjustment_date',  nameCol: null },
-    { key: 'grns',               label: t('GRNs'),              icon: PackageOpen,       numberCol: 'grn_number',      dateCol: 'received_date',    nameCol: null },
-    { key: 'opening_stock',      label: t('Opening Stock'),     icon: PackagePlus,       numberCol: 'reference_no',    dateCol: 'entry_date',       nameCol: null },
+    { key: 'sales',              label: 'Sales',              icon: ShoppingCart,      numberCol: 'invoice_no',     dateCol: 'sale_date',        nameCol: null },
+    { key: 'products',           label: 'Products',           icon: Package,           numberCol: 'sku',            dateCol: null,               nameCol: 'name' },
+    { key: 'customers',          label: 'Customers',          icon: Users,             numberCol: 'code',           dateCol: null,               nameCol: 'name' },
+    { key: 'suppliers',          label: 'Suppliers',          icon: Truck,             numberCol: 'code',           dateCol: null,               nameCol: 'name' },
+    { key: 'quotations',         label: 'Quotations',         icon: FileText,          numberCol: 'quote_number',    dateCol: 'quote_date',       nameCol: null },
+    { key: 'proformas',          label: 'Proformas',          icon: FileClock,         numberCol: 'proforma_number', dateCol: 'proforma_date',    nameCol: null },
+    { key: 'purchases',          label: 'Purchases',          icon: CreditCard,        numberCol: 'po_number',       dateCol: 'order_date',       nameCol: null },
+    { key: 'expenses',           label: 'Expenses',           icon: Wallet,            numberCol: 'expense_number',  dateCol: 'expense_date',     nameCol: null },
+    { key: 'sales_returns',      label: 'Sales Returns',      icon: Undo2,             numberCol: 'return_number',   dateCol: 'return_date',      nameCol: null },
+    { key: 'stock_transfers',    label: 'Stock Transfers',   icon: ArrowLeftRight,    numberCol: 'transfer_number', dateCol: 'dispatch_date',    nameCol: null },
+    { key: 'stock_adjustments',  label: 'Stock Adjustments',  icon: SlidersHorizontal, numberCol: 'reference_no',    dateCol: 'adjustment_date',  nameCol: null },
+    { key: 'grns',               label: 'GRNs',              icon: PackageOpen,       numberCol: 'grn_number',      dateCol: 'received_date',    nameCol: null },
+    { key: 'opening_stock',      label: 'Opening Stock',     icon: PackagePlus,       numberCol: 'reference_no',    dateCol: 'entry_date',       nameCol: null },
 ];
 
 const TYPE_SINGULAR = {

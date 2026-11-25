@@ -9,17 +9,17 @@ import {
 } from 'lucide-react';
 
 const STATUS_META = {
-    PENDING: { label: t('Pending'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    ORDERED: { label: t('Ordered'), cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-    PARTIALLY_RECEIVED: { label: t('Partially Received'), cls: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400' },
-    FULLY_RECEIVED: { label: t('Fully Received'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    CANCELLED: { label: t('Cancelled'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    PENDING: { label: 'Pending', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    ORDERED: { label: 'Ordered', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+    PARTIALLY_RECEIVED: { label: 'Partially Received', cls: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400' },
+    FULLY_RECEIVED: { label: 'Fully Received', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    CANCELLED: { label: 'Cancelled', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
 };
 
 const PAYMENT_STATUS_META = {
-    UNPAID: { label: t('Unpaid'), cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' },
-    PARTIALLY_PAID: { label: t('Partially Paid'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    PAID: { label: t('Paid'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    UNPAID: { label: 'Unpaid', cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' },
+    PARTIALLY_PAID: { label: 'Partially Paid', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    PAID: { label: 'Paid', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
 };
 
 export default function ViewPurchaseOrderPage({ purchaseOrderId, onCancel, onEdit, onReceive, permissions = [], backLabel = 'Back to List' }) {

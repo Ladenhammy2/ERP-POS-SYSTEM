@@ -33,10 +33,10 @@ const PAYMENT_METHOD_LABELS = {
 };
 
 const TABS = [
-    { key: 'purchase_orders', label: t('Purchase Orders'), icon: ShoppingCart },
-    { key: 'payments', label: t('Purchase Payments'), icon: CreditCard },
-    { key: 'returns', label: t('Purchase Returns'), icon: RotateCcw },
-    { key: 'ledger', label: t('Ledger'), icon: BookOpen },
+    { key: 'purchase_orders', label: 'Purchase Orders', icon: ShoppingCart },
+    { key: 'payments', label: 'Purchase Payments', icon: CreditCard },
+    { key: 'returns', label: 'Purchase Returns', icon: RotateCcw },
+    { key: 'ledger', label: 'Ledger', icon: BookOpen },
 ];
 
 export default function SupplierDetailPage({ supplierId, onCancel, permissions = [] }) {

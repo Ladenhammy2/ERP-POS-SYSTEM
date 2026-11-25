@@ -13,24 +13,24 @@ import {
 import { PurchaseOrderViewModal } from '../../purchases';
 
 const STATUS_OPTIONS = [
-    { value: 'PENDING', label: t('Pending') },
-    { value: 'ORDERED', label: t('Ordered') },
-    { value: 'PARTIALLY_RECEIVED', label: t('Partially Received') },
-    { value: 'FULLY_RECEIVED', label: t('Fully Received') },
-    { value: 'CANCELLED', label: t('Cancelled') },
+    { value: 'PENDING', label: 'Pending' },
+    { value: 'ORDERED', label: 'Ordered' },
+    { value: 'PARTIALLY_RECEIVED', label: 'Partially Received' },
+    { value: 'FULLY_RECEIVED', label: 'Fully Received' },
+    { value: 'CANCELLED', label: 'Cancelled' },
 ];
 
 const PAYMENT_STATUS_OPTIONS = [
-    { value: 'UNPAID', label: t('Unpaid') },
-    { value: 'PARTIALLY_PAID', label: t('Partially Paid') },
-    { value: 'PAID', label: t('Paid') },
+    { value: 'UNPAID', label: 'Unpaid' },
+    { value: 'PARTIALLY_PAID', label: 'Partially Paid' },
+    { value: 'PAID', label: 'Paid' },
 ];
 
 const GROUP_BY_OPTIONS = [
-    { value: 'daily', label: t('Daily') },
-    { value: 'weekly', label: t('Weekly') },
-    { value: 'monthly', label: t('Monthly') },
-    { value: 'yearly', label: t('Yearly') },
+    { value: 'daily', label: 'Daily' },
+    { value: 'weekly', label: 'Weekly' },
+    { value: 'monthly', label: 'Monthly' },
+    { value: 'yearly', label: 'Yearly' },
 ];
 
 const STATUS_BADGE = {
@@ -48,11 +48,11 @@ const PAYMENT_STATUS_BADGE = {
 };
 
 const BREAKDOWN_TABS = [
-    { key: 'product', label: t('By Product'), icon: Package },
-    { key: 'supplier', label: t('By Supplier'), icon: Truck },
-    { key: 'branch', label: t('By Branch'), icon: Building2 },
-    { key: 'payment_method', label: t('By Payment Method'), icon: CreditCard },
-    { key: 'buyer', label: t('By Buyer'), icon: User },
+    { key: 'product', label: 'By Product', icon: Package },
+    { key: 'supplier', label: 'By Supplier', icon: Truck },
+    { key: 'branch', label: 'By Branch', icon: Building2 },
+    { key: 'payment_method', label: 'By Payment Method', icon: CreditCard },
+    { key: 'buyer', label: 'By Buyer', icon: User },
 ];
 
 const BREAKDOWN_ENDPOINTS = {

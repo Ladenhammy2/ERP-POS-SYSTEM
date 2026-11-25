@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
 import { printUrl } from '../../lib/printDoc';
 import {
-    useToast, useCurrencyFormatter, useCompanySettings, useDateFormatter, Button, useLiveRefresh,
+    useToast, useCurrencyFormatter, useCompanySettings, useDateFormatter, Button, useLiveRefresh, useT,
 } from '../../components/shared';
 import {
     ArrowLeft, Printer, User, Calendar, Hash, CreditCard, Package, Truck, FileText, Star,
@@ -39,6 +39,7 @@ export default function MySaleViewPage({ saleId, onBack }) {
     const [sale, setSale] = useState(null);
     const [loading, setLoading] = useState(true);
     const toast = useToast();
+    const t = useT();
     const { formatCurrency, toFixed } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
     const { formatDate } = useDateFormatter();
@@ -114,10 +115,10 @@ export default function MySaleViewPage({ saleId, onBack }) {
                 </div>
                 <div className="flex items-center gap-3">
                     <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${statusMeta.cls}`}>
-                        {statusMeta.label}
+                        {t(statusMeta.label)}
                     </span>
                     <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${paymentMeta.cls}`}>
-                        {paymentMeta.label}
+                        {t(paymentMeta.label)}
                     </span>
                     <Button onClick={handlePrint} variant="primary">
                         <Printer className="w-4 h-4 mr-1.5" />

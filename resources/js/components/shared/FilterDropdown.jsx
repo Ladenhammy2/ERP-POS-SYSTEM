@@ -96,7 +96,7 @@ async function loadAsyncOptions(cfg) {
 // against users returned by api/users/search (client-side DataTable filters).
 export const ADDED_BY_FILTER = {
     key: 'added_by',
-    label: t('Added By'),
+    label: 'Added By',
     asyncOptions: { endpoint: 'api/users/search', valueKey: 'id', labelKey: 'name' },
     accessor: (row) => String(row.created_by || ''),
 };
@@ -111,7 +111,7 @@ export const ADDED_BY_FILTER = {
 // restrictedAllLabel replaces the placeholder for branch-restricted users.
 export const BRANCH_FILTER = {
     key: 'branch_id',
-    label: t('Branch'),
+    label: 'Branch',
     asyncOptions: { endpoint: 'api/branches/search', valueKey: 'id', labelKey: 'name' },
     autoSelectCurrent: true,
     restrictedAllLabel: 'All Assigned Branches',
@@ -122,7 +122,7 @@ export const BRANCH_FILTER = {
 // preloading the complete catalog into report filter state.
 export const PRODUCT_FILTER = {
     key: 'product_id',
-    label: t('Product'),
+    label: 'Product',
     asyncOptions: {
         endpoint: 'api/products/search',
         valueKey: 'id',
@@ -136,7 +136,7 @@ export const PRODUCT_FILTER = {
 
 export const CUSTOMER_FILTER = {
     key: 'customer_id',
-    label: t('Customer'),
+    label: 'Customer',
     asyncOptions: {
         endpoint: 'api/customers/search',
         valueKey: 'id',
@@ -149,7 +149,7 @@ export const CUSTOMER_FILTER = {
 
 export const SUPPLIER_FILTER = {
     key: 'supplier_id',
-    label: t('Supplier'),
+    label: 'Supplier',
     asyncOptions: {
         endpoint: 'api/suppliers/search',
         valueKey: 'id',
@@ -162,7 +162,7 @@ export const SUPPLIER_FILTER = {
 
 export const USER_FILTER = {
     key: 'user_id',
-    label: t('User'),
+    label: 'User',
     asyncOptions: {
         endpoint: 'api/users/search',
         valueKey: 'id',
@@ -175,7 +175,7 @@ export const USER_FILTER = {
 
 export const EMPLOYEE_FILTER = {
     key: 'employee_id',
-    label: t('Employee'),
+    label: 'Employee',
     asyncOptions: {
         endpoint: 'api/employees/search',
         valueKey: 'id',
@@ -191,7 +191,7 @@ export const EMPLOYEE_FILTER = {
 
 export const DEPARTMENT_FILTER = {
     key: 'department_id',
-    label: t('Department'),
+    label: 'Department',
     asyncOptions: {
         endpoint: 'api/departments/search',
         valueKey: 'id',
@@ -208,17 +208,17 @@ export const DEPARTMENT_FILTER = {
 // `payment_methods` array (appended by Sale/PurchaseOrder/Expense models)
 // so multi-pay records match if ANY payment used the selected method.
 export const PAYMENT_METHOD_OPTIONS = [
-    { value: 'CASH', label: t('Cash') },
-    { value: 'BANK_TRANSFER', label: t('Bank Transfer') },
-    { value: 'CHEQUE', label: t('Cheque') },
-    { value: 'MOBILE_MONEY', label: t('Mobile Money') },
-    { value: 'CASH_UNLINKED', label: t('Cash (Unlinked)') },
-    { value: 'STORE_CREDIT', label: t('Store Credit') },
+    { value: 'CASH', label: 'Cash' },
+    { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
+    { value: 'CHEQUE', label: 'Cheque' },
+    { value: 'MOBILE_MONEY', label: 'Mobile Money' },
+    { value: 'CASH_UNLINKED', label: 'Cash (Unlinked)' },
+    { value: 'STORE_CREDIT', label: 'Store Credit' },
 ];
 
 export const PAYMENT_METHOD_FILTER = {
     key: 'payment_method',
-    label: t('Method'),
+    label: 'Method',
     options: PAYMENT_METHOD_OPTIONS,
     accessor: (row) => row.payment_methods || [],
 };

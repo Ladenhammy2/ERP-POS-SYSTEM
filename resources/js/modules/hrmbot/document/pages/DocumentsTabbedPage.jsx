@@ -5,8 +5,8 @@ import { useT } from '../../../../components/shared';
 import DocumentTypePage from './DocumentTypePage';
 
 const TABS = [
-    { key: 'documents', label: t('Document Management'), icon: FileText },
-    { key: 'document_types', label: t('Document Types'), icon: List },
+    { key: 'documents', label: 'Document Management', icon: FileText },
+    { key: 'document_types', label: 'Document Types', icon: List },
 ];
 
 export default function DocumentsTabbedPage({ permissions = [], onReview, onView, onManageTypes, initialTab = 'documents' }) {

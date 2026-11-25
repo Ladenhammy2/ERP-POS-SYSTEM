@@ -6,12 +6,12 @@ import { useLocale, useT } from './LocaleProvider';
 import { useMediaQuery } from './useMediaQuery';
 
 const presets = [
-    { label: t('Today'), getRange: () => { const t = new Date(); return [t, t]; } },
-    { label: t('Yesterday'), getRange: () => { const t = new Date(); t.setDate(t.getDate() - 1); return [t, t]; } },
-    { label: t('This Week'), getRange: () => { const n = new Date(); const s = new Date(n); s.setDate(n.getDate() - n.getDay()); return [s, n]; } },
-    { label: t('Last Week'), getRange: () => { const n = new Date(); const thisWeekStart = new Date(n); thisWeekStart.setDate(n.getDate() - n.getDay()); const s = new Date(thisWeekStart); s.setDate(thisWeekStart.getDate() - 7); const e = new Date(thisWeekStart); e.setDate(thisWeekStart.getDate() - 1); return [s, e]; } },
-    { label: t('This Month'), getRange: () => { const n = new Date(); const s = new Date(n.getFullYear(), n.getMonth(), 1); return [s, n]; } },
-    { label: t('Last Month'), getRange: () => { const n = new Date(); const s = new Date(n.getFullYear(), n.getMonth() - 1, 1); const e = new Date(n.getFullYear(), n.getMonth(), 0); return [s, e]; } },
+    { label: 'Today', getRange: () => { const t = new Date(); return [t, t]; } },
+    { label: 'Yesterday', getRange: () => { const t = new Date(); t.setDate(t.getDate() - 1); return [t, t]; } },
+    { label: 'This Week', getRange: () => { const n = new Date(); const s = new Date(n); s.setDate(n.getDate() - n.getDay()); return [s, n]; } },
+    { label: 'Last Week', getRange: () => { const n = new Date(); const thisWeekStart = new Date(n); thisWeekStart.setDate(n.getDate() - n.getDay()); const s = new Date(thisWeekStart); s.setDate(thisWeekStart.getDate() - 7); const e = new Date(thisWeekStart); e.setDate(thisWeekStart.getDate() - 1); return [s, e]; } },
+    { label: 'This Month', getRange: () => { const n = new Date(); const s = new Date(n.getFullYear(), n.getMonth(), 1); return [s, n]; } },
+    { label: 'Last Month', getRange: () => { const n = new Date(); const s = new Date(n.getFullYear(), n.getMonth() - 1, 1); const e = new Date(n.getFullYear(), n.getMonth(), 0); return [s, e]; } },
 ];
 
 function MonthCalendar({ viewMonth, setViewMonth, tempStart, tempEnd, onDayClick, canGoPrev = true, canGoNext = true, isDark, toDateInputValue, names, digitsFn, isRtl }) {

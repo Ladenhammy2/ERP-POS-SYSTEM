@@ -11,18 +11,18 @@ import {
 } from 'lucide-react';
 
 const PAYMENT_METHOD_OPTIONS = [
-    { value: 'CASH', label: t('Cash') },
-    { value: 'BANK_TRANSFER', label: t('Bank Transfer') },
-    { value: 'CHEQUE', label: t('Cheque') },
-    { value: 'MOBILE_MONEY', label: t('Mobile Money') },
-    { value: 'CASH_UNLINKED', label: t('Cash (Unlinked)') },
+    { value: 'CASH', label: 'Cash' },
+    { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
+    { value: 'CHEQUE', label: 'Cheque' },
+    { value: 'MOBILE_MONEY', label: 'Mobile Money' },
+    { value: 'CASH_UNLINKED', label: 'Cash (Unlinked)' },
 ];
 
 const GROUP_BY_OPTIONS = [
-    { value: 'daily', label: t('Daily') },
-    { value: 'weekly', label: t('Weekly') },
-    { value: 'monthly', label: t('Monthly') },
-    { value: 'yearly', label: t('Yearly') },
+    { value: 'daily', label: 'Daily' },
+    { value: 'weekly', label: 'Weekly' },
+    { value: 'monthly', label: 'Monthly' },
+    { value: 'yearly', label: 'Yearly' },
 ];
 
 const METHOD_BADGE = {
@@ -41,10 +41,10 @@ const AGING_BADGE = {
 };
 
 const BREAKDOWN_TABS = [
-    { key: 'supplier', label: t('By Supplier'), icon: Truck },
-    { key: 'payment_method', label: t('By Payment Method'), icon: CreditCard },
-    { key: 'buyer', label: t('By Buyer'), icon: User },
-    { key: 'branch', label: t('By Branch'), icon: Building2 },
+    { key: 'supplier', label: 'By Supplier', icon: Truck },
+    { key: 'payment_method', label: 'By Payment Method', icon: CreditCard },
+    { key: 'buyer', label: 'By Buyer', icon: User },
+    { key: 'branch', label: 'By Branch', icon: Building2 },
 ];
 
 const BREAKDOWN_ENDPOINTS = {

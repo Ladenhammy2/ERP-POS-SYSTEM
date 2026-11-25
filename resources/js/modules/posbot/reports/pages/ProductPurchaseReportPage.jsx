@@ -11,17 +11,17 @@ import {
 } from 'lucide-react';
 
 const STATUS_OPTIONS = [
-    { value: 'PENDING', label: t('Pending') },
-    { value: 'PARTIALLY_RECEIVED', label: t('Partially Received') },
-    { value: 'FULLY_RECEIVED', label: t('Fully Received') },
+    { value: 'PENDING', label: 'Pending' },
+    { value: 'PARTIALLY_RECEIVED', label: 'Partially Received' },
+    { value: 'FULLY_RECEIVED', label: 'Fully Received' },
 ];
 
 const BREAKDOWN_TABS = [
-    { key: 'product', label: t('By Product'), icon: Package },
-    { key: 'category', label: t('By Category'), icon: Tag },
-    { key: 'brand', label: t('By Brand'), icon: Layers },
-    { key: 'supplier', label: t('By Supplier'), icon: Truck },
-    { key: 'branch', label: t('By Branch'), icon: Building2 },
+    { key: 'product', label: 'By Product', icon: Package },
+    { key: 'category', label: 'By Category', icon: Tag },
+    { key: 'brand', label: 'By Brand', icon: Layers },
+    { key: 'supplier', label: 'By Supplier', icon: Truck },
+    { key: 'branch', label: 'By Branch', icon: Building2 },
 ];
 
 const BREAKDOWN_ENDPOINTS = {
@@ -33,10 +33,10 @@ const BREAKDOWN_ENDPOINTS = {
 };
 
 const GROUP_BY_OPTIONS = [
-    { value: 'daily', label: t('Daily') },
-    { value: 'weekly', label: t('Weekly') },
-    { value: 'monthly', label: t('Monthly') },
-    { value: 'yearly', label: t('Yearly') },
+    { value: 'daily', label: 'Daily' },
+    { value: 'weekly', label: 'Weekly' },
+    { value: 'monthly', label: 'Monthly' },
+    { value: 'yearly', label: 'Yearly' },
 ];
 
 export default function ProductPurchaseReportPage({ permissions = [] }) {

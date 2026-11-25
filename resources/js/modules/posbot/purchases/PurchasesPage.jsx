@@ -16,25 +16,25 @@ import {
 
 
 const STATUS_META = {
-    PENDING: { label: t('Pending'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    ORDERED: { label: t('Ordered'), cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-    PARTIALLY_RECEIVED: { label: t('Partially Received'), cls: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400' },
-    FULLY_RECEIVED: { label: t('Fully Received'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    CANCELLED: { label: t('Cancelled'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    PENDING: { label: 'Pending', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    ORDERED: { label: 'Ordered', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+    PARTIALLY_RECEIVED: { label: 'Partially Received', cls: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400' },
+    FULLY_RECEIVED: { label: 'Fully Received', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    CANCELLED: { label: 'Cancelled', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
 };
 
 const PAYMENT_STATUS_META = {
-    UNPAID: { label: t('Unpaid'), cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' },
-    PARTIALLY_PAID: { label: t('Partially Paid'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    PAID: { label: t('Paid'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    UNPAID: { label: 'Unpaid', cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' },
+    PARTIALLY_PAID: { label: 'Partially Paid', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    PAID: { label: 'Paid', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
 };
 
 const STATUS_OPTIONS = Object.entries(STATUS_META).map(([value, meta]) => ({ value, label: meta.label }));
 
 const TABS = [
-    { key: 'orders', label: t('Purchase Orders'), icon: ClipboardList, permission: 'purchases.order.manage' },
-    { key: 'receive', label: t('Receive Purchase'), icon: Truck, permission: 'purchases.receive.manage' },
-    { key: 'completed', label: t('Completed Purchases'), icon: PackageCheck, permission: 'purchases.completed.manage' },
+    { key: 'orders', label: 'Purchase Orders', icon: ClipboardList, permission: 'purchases.order.manage' },
+    { key: 'receive', label: 'Receive Purchase', icon: Truck, permission: 'purchases.receive.manage' },
+    { key: 'completed', label: 'Completed Purchases', icon: PackageCheck, permission: 'purchases.completed.manage' },
 ];
 
 export default function PurchasesPage({ onAdd, onView, onViewCompleted, onEdit, initialTab = 'orders', permissions = [] }) {

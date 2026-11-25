@@ -10,15 +10,15 @@ import {
 } from 'lucide-react';
 
 const MOVEMENT_TYPE_META = {
-    OPENING_STOCK: { label: t('Opening Stock'), cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400', inflow: true },
-    PURCHASE_RECEIPT: { label: t('Purchase Receipt'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400', inflow: true },
-    POS_SALE: { label: t('POS Sale'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400', inflow: false },
-    CUSTOMER_RETURN: { label: t('Customer Return'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400', inflow: true },
-    SUPPLIER_RETURN: { label: t('Supplier Return'), cls: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400', inflow: false },
-    ADJUSTMENT_ADD: { label: t('Adjustment (+)'), cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400', inflow: true },
-    ADJUSTMENT_SUBTRACT: { label: t('Adjustment (-)'), cls: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400', inflow: false },
-    TRANSFER_IN: { label: t('Transfer In'), cls: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400', inflow: true },
-    TRANSFER_OUT: { label: t('Transfer Out'), cls: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400', inflow: false },
+    OPENING_STOCK: { label: 'Opening Stock', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400', inflow: true },
+    PURCHASE_RECEIPT: { label: 'Purchase Receipt', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400', inflow: true },
+    POS_SALE: { label: 'POS Sale', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400', inflow: false },
+    CUSTOMER_RETURN: { label: 'Customer Return', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400', inflow: true },
+    SUPPLIER_RETURN: { label: 'Supplier Return', cls: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400', inflow: false },
+    ADJUSTMENT_ADD: { label: 'Adjustment (+)', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400', inflow: true },
+    ADJUSTMENT_SUBTRACT: { label: 'Adjustment (-)', cls: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400', inflow: false },
+    TRANSFER_IN: { label: 'Transfer In', cls: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400', inflow: true },
+    TRANSFER_OUT: { label: 'Transfer Out', cls: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400', inflow: false },
 };
 
 const MOVEMENT_TYPE_OPTIONS = Object.entries(MOVEMENT_TYPE_META).map(([value, meta]) => ({

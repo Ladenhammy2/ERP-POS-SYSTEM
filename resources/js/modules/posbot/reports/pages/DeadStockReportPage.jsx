@@ -18,15 +18,15 @@ const DEAD_AFTER_OPTIONS = [
 ];
 
 const NEVER_SOLD_OPTIONS = [
-    { value: '1', label: t('Yes') },
+    { value: '1', label: 'Yes' },
     { value: '0', label: 'No' },
 ];
 
 const BREAKDOWN_TABS = [
-    { key: 'items', label: t('Dead Stock Items'), icon: PackageX },
-    { key: 'category', label: t('By Category'), icon: Tag },
-    { key: 'brand', label: t('By Brand'), icon: Layers },
-    { key: 'branch', label: t('By Branch'), icon: Building2 },
+    { key: 'items', label: 'Dead Stock Items', icon: PackageX },
+    { key: 'category', label: 'By Category', icon: Tag },
+    { key: 'brand', label: 'By Brand', icon: Layers },
+    { key: 'branch', label: 'By Branch', icon: Building2 },
 ];
 
 const BREAKDOWN_ENDPOINTS = {
@@ -36,9 +36,9 @@ const BREAKDOWN_ENDPOINTS = {
 };
 
 const AGING_BADGE = {
-    NEVER_SOLD: { label: t('Never Sold'), className: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300' },
-    CRITICAL: { label: t('Critical (180d+)'), className: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
-    DEAD: { label: t('Dead'), className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    NEVER_SOLD: { label: 'Never Sold', className: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300' },
+    CRITICAL: { label: 'Critical (180d+)', className: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    DEAD: { label: 'Dead', className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
 };
 
 function AgingBadge({ value }) {

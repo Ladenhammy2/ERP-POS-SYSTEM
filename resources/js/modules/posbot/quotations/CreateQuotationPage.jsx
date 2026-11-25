@@ -15,9 +15,9 @@ const inputCls = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:borde
 const inputClsRo = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed';
 
 const DISCOUNT_TYPE_OPTIONS = [
-    { value: 'NONE', label: t('None') },
-    { value: 'FIXED', label: t('Fixed') },
-    { value: 'PERCENTAGE', label: t('Percentage (%)') },
+    { value: 'NONE', label: 'None' },
+    { value: 'FIXED', label: 'Fixed' },
+    { value: 'PERCENTAGE', label: 'Percentage (%)' },
 ];
 
 function emptyRow() {

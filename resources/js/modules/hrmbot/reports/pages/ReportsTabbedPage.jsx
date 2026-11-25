@@ -9,12 +9,12 @@ import SalaryDistributionReportPage from './SalaryDistributionReportPage';
 import { useT } from '../../../../components/shared';
 
 const TABS = [
-    { key: 'payslips', label: t('Payslip Reports'), icon: Receipt, permission: 'reports.payslips' },
-    { key: 'leave', label: t('Leave Reports'), icon: CalendarDays, permission: 'reports.leave' },
-    { key: 'weekly_plan', label: t('Weekly Plan Reports'), icon: ClipboardList, permission: 'reports.weekly_plan' },
-    { key: 'allowance', label: t('Allowance Reports'), icon: Gift, permission: 'reports.allowance' },
-    { key: 'deduction', label: t('Deduction Reports'), icon: MinusCircle, permission: 'reports.deduction' },
-    { key: 'salary_distribution', label: t('Salary Distribution'), icon: Wallet, permission: 'reports.salary_distribution' },
+    { key: 'payslips', label: 'Payslip Reports', icon: Receipt, permission: 'reports.payslips' },
+    { key: 'leave', label: 'Leave Reports', icon: CalendarDays, permission: 'reports.leave' },
+    { key: 'weekly_plan', label: 'Weekly Plan Reports', icon: ClipboardList, permission: 'reports.weekly_plan' },
+    { key: 'allowance', label: 'Allowance Reports', icon: Gift, permission: 'reports.allowance' },
+    { key: 'deduction', label: 'Deduction Reports', icon: MinusCircle, permission: 'reports.deduction' },
+    { key: 'salary_distribution', label: 'Salary Distribution', icon: Wallet, permission: 'reports.salary_distribution' },
 ];
 
 export default function ReportsTabbedPage({ permissions = [], initialTab = 'payslips' }) {

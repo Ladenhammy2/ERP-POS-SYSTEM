@@ -12,28 +12,28 @@ import {
 } from 'lucide-react';
 
 const STATUS_META = {
-    DRAFT: { label: t('Draft'), cls: 'bg-slate-100 text-slate-600 dark:bg-slate-700/30 dark:text-slate-400' },
-    SUBMITTED: { label: t('Submitted'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    PENDING_APPROVAL: { label: t('Pending'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    APPROVED: { label: t('Approved'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    REJECTED: { label: t('Rejected'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
-    CANCELLED: { label: t('Cancelled'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    DRAFT: { label: 'Draft', cls: 'bg-slate-100 text-slate-600 dark:bg-slate-700/30 dark:text-slate-400' },
+    SUBMITTED: { label: 'Submitted', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    PENDING_APPROVAL: { label: 'Pending', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    APPROVED: { label: 'Approved', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    REJECTED: { label: 'Rejected', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    CANCELLED: { label: 'Cancelled', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
 };
 
 const PAYMENT_STATUS_META = {
-    UNPAID: { label: t('Unpaid'), cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
-    PARTIALLY_PAID: { label: t('Partial'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    PAID: { label: t('Paid'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    UNPAID: { label: 'Unpaid', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    PARTIALLY_PAID: { label: 'Partial', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    PAID: { label: 'Paid', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
 };
 
 const PAYMENT_METHODS = [
-    { value: 'CASH', label: t('Cash') },
-    { value: 'BANK_TRANSFER', label: t('Bank Transfer') },
-    { value: 'CHEQUE', label: t('Cheque') },
-    { value: 'MOBILE_MONEY', label: t('Mobile Money') },
-    { value: 'CASH_UNLINKED', label: t('Cash (Unlinked)') },
-    { value: 'CARD', label: t('Card') },
-    { value: 'OTHER', label: t('Other') },
+    { value: 'CASH', label: 'Cash' },
+    { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
+    { value: 'CHEQUE', label: 'Cheque' },
+    { value: 'MOBILE_MONEY', label: 'Mobile Money' },
+    { value: 'CASH_UNLINKED', label: 'Cash (Unlinked)' },
+    { value: 'CARD', label: 'Card' },
+    { value: 'OTHER', label: 'Other' },
 ];
 
 const PAYMENT_METHOD_LABELS = Object.fromEntries(PAYMENT_METHODS.map((m) => [m.value, m.label]));

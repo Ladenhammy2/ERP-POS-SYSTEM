@@ -5,10 +5,10 @@ import ActivityBadgesPage from './ActivityBadgesPage';
 import { useT } from '../../../../components/shared';
 
 const TABS = [
-    { key: 'activities', label: t('All Activities'), icon: ActivityIcon },
+    { key: 'activities', label: 'All Activities', icon: ActivityIcon },
     // Read-only for view holders — Add/Edit/Delete stay gated inside the
     // badges page; the GET catalog is open to activities.view.
-    { key: 'badges', label: t('Badge Management'), icon: Award, permissions: ['activities.view', 'activities.badges.manage'] },
+    { key: 'badges', label: 'Badge Management', icon: Award, permissions: ['activities.view', 'activities.badges.manage'] },
 ];
 
 export default function ActivitiesTabbedPage({ initialTab = 'activities', permissions = [], onAdd, onEdit, onView }) {

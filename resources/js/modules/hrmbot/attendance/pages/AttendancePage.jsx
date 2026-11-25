@@ -18,18 +18,18 @@ import { useT } from '../../../../components/shared';
 // Each tab lists every code that can read its primary API (the page renders
 // read-only when a manage code is absent — Add/Edit/Delete stay gated inside).
 const TABS = [
-    { key: 'dashboard', label: t('Dashboard'), icon: LayoutDashboard, permissions: ['attendance.view', 'attendance.manage'] },
-    { key: 'events', label: t('Events Log'), icon: ListChecks, permissions: ['attendance.view', 'attendance.manage'] },
-    { key: 'daily', label: t('Daily Summary'), icon: CalendarDays, permissions: ['attendance.view', 'attendance.manage'] },
-    { key: 'shifts', label: t('Shift Definitions'), icon: Timer, permissions: ['attendance.view', 'attendance.manage', 'attendance.shift.manage', 'attendance.assignment.manage'] },
-    { key: 'assignments', label: t('Shift Assignments'), icon: UserCog, permissions: ['attendance.view', 'attendance.manage', 'attendance.assignment.manage'] },
-    { key: 'holidays', label: t('Holidays'), icon: PartyPopper, permissions: ['attendance.view', 'attendance.manage', 'attendance.holiday.manage'] },
-    { key: 'exceptions', label: t('Exceptions'), icon: AlertTriangle, permissions: ['attendance.exception.view', 'attendance.manage'] },
-    { key: 'corrections', label: t('Corrections'), icon: Edit3, permissions: ['attendance.correction.view', 'attendance.manage'] },
-    { key: 'locations', label: t('Locations'), icon: MapPin, permissions: ['attendance.view', 'attendance.manage', 'attendance.location.manage'] },
-    { key: 'devices', label: t('Devices'), icon: HardDrive, permissions: ['attendance.view', 'attendance.manage', 'attendance.device.manage'] },
-    { key: 'timesheets', label: t('Timesheets'), icon: FileSpreadsheet, permissions: ['attendance.timesheet.view', 'attendance.manage'] },
-    { key: 'queue', label: t('Sync Queue'), icon: Inbox, permissions: ['attendance.sync', 'attendance.manage'] },
+    { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, permissions: ['attendance.view', 'attendance.manage'] },
+    { key: 'events', label: 'Events Log', icon: ListChecks, permissions: ['attendance.view', 'attendance.manage'] },
+    { key: 'daily', label: 'Daily Summary', icon: CalendarDays, permissions: ['attendance.view', 'attendance.manage'] },
+    { key: 'shifts', label: 'Shift Definitions', icon: Timer, permissions: ['attendance.view', 'attendance.manage', 'attendance.shift.manage', 'attendance.assignment.manage'] },
+    { key: 'assignments', label: 'Shift Assignments', icon: UserCog, permissions: ['attendance.view', 'attendance.manage', 'attendance.assignment.manage'] },
+    { key: 'holidays', label: 'Holidays', icon: PartyPopper, permissions: ['attendance.view', 'attendance.manage', 'attendance.holiday.manage'] },
+    { key: 'exceptions', label: 'Exceptions', icon: AlertTriangle, permissions: ['attendance.exception.view', 'attendance.manage'] },
+    { key: 'corrections', label: 'Corrections', icon: Edit3, permissions: ['attendance.correction.view', 'attendance.manage'] },
+    { key: 'locations', label: 'Locations', icon: MapPin, permissions: ['attendance.view', 'attendance.manage', 'attendance.location.manage'] },
+    { key: 'devices', label: 'Devices', icon: HardDrive, permissions: ['attendance.view', 'attendance.manage', 'attendance.device.manage'] },
+    { key: 'timesheets', label: 'Timesheets', icon: FileSpreadsheet, permissions: ['attendance.timesheet.view', 'attendance.manage'] },
+    { key: 'queue', label: 'Sync Queue', icon: Inbox, permissions: ['attendance.sync', 'attendance.manage'] },
 ];
 
 function AttendanceEventsTab() {

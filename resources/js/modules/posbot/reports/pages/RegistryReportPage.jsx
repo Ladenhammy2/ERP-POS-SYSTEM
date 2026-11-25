@@ -10,8 +10,8 @@ import {
 } from 'lucide-react';
 
 const STATUS_OPTIONS = [
-    { value: 'OPEN', label: t('Open') },
-    { value: 'CLOSED', label: t('Closed') },
+    { value: 'OPEN', label: 'Open' },
+    { value: 'CLOSED', label: 'Closed' },
 ];
 
 const STATUS_BADGE = {

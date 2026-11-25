@@ -47,32 +47,32 @@ const emptyForm = {
 };
 
 const productTypes = [
-    { value: 'physical', label: t('Physical Stock'), icon: Package, desc: 'Tangible goods with inventory tracking' },
-    { value: 'service', label: t('Service / Labor'), icon: Wrench, desc: 'Non-stock services or labor charges' },
-    { value: 'assembly', label: t('Assembly / Kit'), icon: Boxes, desc: 'Bundle of multiple products' },
-    { value: 'digital', label: t('Digital'), icon: PackageCheck, desc: 'Digital goods, no stock needed' },
+    { value: 'physical', label: 'Physical Stock', icon: Package, desc: 'Tangible goods with inventory tracking' },
+    { value: 'service', label: 'Service / Labor', icon: Wrench, desc: 'Non-stock services or labor charges' },
+    { value: 'assembly', label: 'Assembly / Kit', icon: Boxes, desc: 'Bundle of multiple products' },
+    { value: 'digital', label: 'Digital', icon: PackageCheck, desc: 'Digital goods, no stock needed' },
 ];
 
 const taxClasses = [
-    { value: 'standard', label: t('Standard Tax') },
-    { value: 'zero_rated', label: t('Zero-Rated') },
-    { value: 'exempt', label: t('Exempt') },
+    { value: 'standard', label: 'Standard Tax' },
+    { value: 'zero_rated', label: 'Zero-Rated' },
+    { value: 'exempt', label: 'Exempt' },
 ];
 
 const ageRestrictions = [
-    { value: 'none', label: t('No Restriction') },
+    { value: 'none', label: 'No Restriction' },
     { value: '18_plus', label: '18+ Required' },
     { value: '21_plus', label: '21+ Required' },
-    { value: 'prescription', label: t('Prescription Required') },
+    { value: 'prescription', label: 'Prescription Required' },
 ];
 
 // Fallback symbology list — the Labels module feeds the real options
 // (and its default preset's type) via labels/api/meta when enabled.
 const FALLBACK_BARCODE_TYPES = [
-    { value: 'CODE128', label: t('Code 128 (auto)') },
-    { value: 'EAN13', label: t('EAN-13') },
-    { value: 'UPCA', label: t('UPC-A') },
-    { value: 'CODE39', label: t('Code 39') },
+    { value: 'CODE128', label: 'Code 128 (auto)' },
+    { value: 'EAN13', label: 'EAN-13' },
+    { value: 'UPCA', label: 'UPC-A' },
+    { value: 'CODE39', label: 'Code 39' },
 ];
 
 const inputCls = 'w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500';

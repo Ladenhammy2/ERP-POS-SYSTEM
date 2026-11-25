@@ -11,9 +11,9 @@ import {
 } from 'lucide-react';
 
 const STATUS_FILTERS = [
-    { key: 'all', label: t('All') },
-    { key: 'active', label: t('Active') },
-    { key: 'inactive', label: t('Inactive') },
+    { key: 'all', label: 'All' },
+    { key: 'active', label: 'Active' },
+    { key: 'inactive', label: 'Inactive' },
 ];
 
 const formatModuleName = (module) =>

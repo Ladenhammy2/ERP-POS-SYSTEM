@@ -5,8 +5,8 @@ import ImportCustomerPage from './ImportCustomerPage';
 import { useToast, useT, DeleteConfirmation, Button, DataTable, useCurrencyFormatter, useCompanySettings, BRANCH_FILTER, useServerTable } from '../../../components/shared';
 
 const TABS = [
-    { key: 'all', label: t('All Customers'), icon: Users, permission: 'customers.view' },
-    { key: 'import', label: t('Import Customers'), icon: Upload, permission: 'customers.import' },
+    { key: 'all', label: 'All Customers', icon: Users, permission: 'customers.view' },
+    { key: 'import', label: 'Import Customers', icon: Upload, permission: 'customers.import' },
 ];
 
 export default function CustomersPage({ initialTab = 'all', onAdd, onEdit, permissions = [] }) {

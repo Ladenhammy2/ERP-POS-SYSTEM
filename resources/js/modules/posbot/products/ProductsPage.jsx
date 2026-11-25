@@ -12,15 +12,15 @@ import ImportProductPage from './ImportProductPage';
 import ImportOpeningStockPage from './ImportOpeningStockPage';
 
 const TABS = [
-    { key: 'all', label: t('All Products'), icon: Package, permission: 'products.manage' },
-    { key: 'category', label: t('Categories'), icon: FolderTree, permission: 'product_categories.manage' },
-    { key: 'brand', label: t('Brands'), icon: Tag, permission: 'product_brands.manage' },
-    { key: 'variation', label: t('Variations'), icon: Layers, permission: 'product_variations.manage' },
-    { key: 'units', label: t('Units'), icon: Ruler, permission: 'product_units.manage' },
-    { key: 'warranty', label: t('Warranties'), icon: ShieldCheck, permission: 'product_warranties.manage' },
-    { key: 'tax', label: t('Tax Rates'), icon: Percent, permission: 'tax_rates.manage' },
-    { key: 'import', label: t('Import Products'), icon: Upload, permission: 'products.import' },
-    { key: 'import_stock', label: t('Import Opening Stock'), icon: PackageOpen, permission: 'products.import_opening_stock' },
+    { key: 'all', label: 'All Products', icon: Package, permission: 'products.manage' },
+    { key: 'category', label: 'Categories', icon: FolderTree, permission: 'product_categories.manage' },
+    { key: 'brand', label: 'Brands', icon: Tag, permission: 'product_brands.manage' },
+    { key: 'variation', label: 'Variations', icon: Layers, permission: 'product_variations.manage' },
+    { key: 'units', label: 'Units', icon: Ruler, permission: 'product_units.manage' },
+    { key: 'warranty', label: 'Warranties', icon: ShieldCheck, permission: 'product_warranties.manage' },
+    { key: 'tax', label: 'Tax Rates', icon: Percent, permission: 'tax_rates.manage' },
+    { key: 'import', label: 'Import Products', icon: Upload, permission: 'products.import' },
+    { key: 'import_stock', label: 'Import Opening Stock', icon: PackageOpen, permission: 'products.import_opening_stock' },
 ];
 
 const canCreateProducts = (permissions) => permissions.includes('products.create');

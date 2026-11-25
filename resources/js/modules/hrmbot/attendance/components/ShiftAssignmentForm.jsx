@@ -3,13 +3,13 @@ import { FormContainer, FormLabel, Button, AsyncSelect, DateChooser, useT } from
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 
 const WEEKDAYS = [
-    { value: 1, label: t('Mon') },
-    { value: 2, label: t('Tue') },
-    { value: 3, label: t('Wed') },
-    { value: 4, label: t('Thu') },
-    { value: 5, label: t('Fri') },
-    { value: 6, label: t('Sat') },
-    { value: 0, label: t('Sun') },
+    { value: 1, label: 'Mon' },
+    { value: 2, label: 'Tue' },
+    { value: 3, label: 'Wed' },
+    { value: 4, label: 'Thu' },
+    { value: 5, label: 'Fri' },
+    { value: 6, label: 'Sat' },
+    { value: 0, label: 'Sun' },
 ];
 
 export default function ShiftAssignmentForm({ assignment = null, employees = [], onSubmit, onCancel, loading = false }) {

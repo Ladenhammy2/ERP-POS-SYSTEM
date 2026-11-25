@@ -10,27 +10,27 @@ import {
 } from 'lucide-react';
 
 const GROUP_BY_OPTIONS = [
-    { value: 'daily', label: t('Daily') },
-    { value: 'weekly', label: t('Weekly') },
-    { value: 'monthly', label: t('Monthly') },
+    { value: 'daily', label: 'Daily' },
+    { value: 'weekly', label: 'Weekly' },
+    { value: 'monthly', label: 'Monthly' },
 ];
 
 const DIRECTION_OPTIONS = [
-    { value: 'RISING', label: t('Rising') },
-    { value: 'STABLE', label: t('Stable') },
-    { value: 'FALLING', label: t('Falling') },
-    { value: 'NEW', label: t('New') },
-    { value: 'LOST', label: t('Lost') },
+    { value: 'RISING', label: 'Rising' },
+    { value: 'STABLE', label: 'Stable' },
+    { value: 'FALLING', label: 'Falling' },
+    { value: 'NEW', label: 'New' },
+    { value: 'LOST', label: 'Lost' },
 ];
 
 const BREAKDOWN_TABS = [
-    { key: 'all', label: t('All Products'), icon: Boxes },
-    { key: 'rising', label: t('Rising'), icon: TrendingUp },
-    { key: 'falling', label: t('Falling'), icon: TrendingDown },
-    { key: 'new', label: t('New'), icon: Sparkles },
-    { key: 'lost', label: t('Lost'), icon: PackageX },
-    { key: 'category', label: t('By Category'), icon: Tag },
-    { key: 'brand', label: t('By Brand'), icon: Layers },
+    { key: 'all', label: 'All Products', icon: Boxes },
+    { key: 'rising', label: 'Rising', icon: TrendingUp },
+    { key: 'falling', label: 'Falling', icon: TrendingDown },
+    { key: 'new', label: 'New', icon: Sparkles },
+    { key: 'lost', label: 'Lost', icon: PackageX },
+    { key: 'category', label: 'By Category', icon: Tag },
+    { key: 'brand', label: 'By Brand', icon: Layers },
 ];
 
 const BREAKDOWN_ENDPOINTS = {
@@ -39,11 +39,11 @@ const BREAKDOWN_ENDPOINTS = {
 };
 
 const DIRECTION_BADGE = {
-    RISING: { label: t('Rising'), className: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    FALLING: { label: t('Falling'), className: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
-    STABLE: { label: t('Stable'), className: 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300' },
-    NEW: { label: t('New'), className: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-    LOST: { label: t('Lost'), className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    RISING: { label: 'Rising', className: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    FALLING: { label: 'Falling', className: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    STABLE: { label: 'Stable', className: 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300' },
+    NEW: { label: 'New', className: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+    LOST: { label: 'Lost', className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
 };
 
 const TAB_DIRECTION = { rising: 'RISING', falling: 'FALLING', new: 'NEW', lost: 'LOST' };

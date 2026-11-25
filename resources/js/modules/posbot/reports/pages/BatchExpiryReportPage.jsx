@@ -11,17 +11,17 @@ import {
 } from 'lucide-react';
 
 const STATUS_OPTIONS = [
-    { value: 'ACTIVE', label: t('Active') },
-    { value: 'EXPIRED', label: t('Expired') },
-    { value: 'DEPLETED', label: t('Depleted') },
+    { value: 'ACTIVE', label: 'Active' },
+    { value: 'EXPIRED', label: 'Expired' },
+    { value: 'DEPLETED', label: 'Depleted' },
 ];
 
 const EXPIRY_STATUS_OPTIONS = [
-    { value: 'expired', label: t('Expired') },
-    { value: 'expiring_soon', label: t('Expiring Soon (≤30d)') },
-    { value: 'expiring_mid', label: t('Expiring Mid (31-90d)') },
-    { value: 'safe', label: t('Safe (>90d)') },
-    { value: 'no_expiry', label: t('No Expiry') },
+    { value: 'expired', label: 'Expired' },
+    { value: 'expiring_soon', label: 'Expiring Soon (≤30d)' },
+    { value: 'expiring_mid', label: 'Expiring Mid (31-90d)' },
+    { value: 'safe', label: 'Safe (>90d)' },
+    { value: 'no_expiry', label: 'No Expiry' },
 ];
 
 const STATUS_BADGE = {
@@ -39,8 +39,8 @@ const EXPIRY_BADGE = {
 };
 
 const BREAKDOWN_TABS = [
-    { key: 'product', label: t('By Product'), icon: Package },
-    { key: 'branch', label: t('By Branch'), icon: Building2 },
+    { key: 'product', label: 'By Product', icon: Package },
+    { key: 'branch', label: 'By Branch', icon: Building2 },
 ];
 
 const BREAKDOWN_ENDPOINTS = {

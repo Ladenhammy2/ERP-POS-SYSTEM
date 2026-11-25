@@ -11,13 +11,13 @@ import useServerTable from './useServerTable';
 import { Bell, Video, CheckCheck, Check, Eye, MailOpen, Trash2, Calendar, Clock, User, MapPin, Link as LinkIcon } from 'lucide-react';
 
 const TYPE_OPTIONS = [
-    { value: 'meeting', label: t('Meeting') },
-    { value: 'general', label: t('General') },
+    { value: 'meeting', label: 'Meeting' },
+    { value: 'general', label: 'General' },
 ];
 
 const STATUS_OPTIONS = [
-    { value: 'unread', label: t('Unread') },
-    { value: 'read', label: t('Read') },
+    { value: 'unread', label: 'Unread' },
+    { value: 'read', label: 'Read' },
 ];
 
 export default function NotificationsPage({ onNavigateToMeeting = null }) {

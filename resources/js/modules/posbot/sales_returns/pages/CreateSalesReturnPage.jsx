@@ -18,37 +18,37 @@ const inputCls = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:borde
 const inputClsRo = 'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed';
 
 const CONDITION_OPTIONS = [
-    { value: 'RESALABLE', label: t('Resalable') },
-    { value: 'DAMAGED', label: t('Damaged') },
-    { value: 'DEFECTIVE', label: t('Defective') },
-    { value: 'EXPIRED', label: t('Expired') },
-    { value: 'OTHER', label: t('Other') },
+    { value: 'RESALABLE', label: 'Resalable' },
+    { value: 'DAMAGED', label: 'Damaged' },
+    { value: 'DEFECTIVE', label: 'Defective' },
+    { value: 'EXPIRED', label: 'Expired' },
+    { value: 'OTHER', label: 'Other' },
 ];
 
 const REASON_OPTIONS = [
-    { value: 'CUSTOMER_RETURN', label: t('Customer Return') },
-    { value: 'DAMAGED', label: t('Damaged') },
-    { value: 'WRONG_PRODUCT', label: t('Wrong Product') },
-    { value: 'DEFECTIVE', label: t('Defective') },
-    { value: 'WRONG_SIZE', label: t('Wrong Size') },
-    { value: 'OTHER', label: t('Other') },
+    { value: 'CUSTOMER_RETURN', label: 'Customer Return' },
+    { value: 'DAMAGED', label: 'Damaged' },
+    { value: 'WRONG_PRODUCT', label: 'Wrong Product' },
+    { value: 'DEFECTIVE', label: 'Defective' },
+    { value: 'WRONG_SIZE', label: 'Wrong Size' },
+    { value: 'OTHER', label: 'Other' },
 ];
 
 const REFUND_METHOD_OPTIONS = [
-    { value: 'CASH', label: t('Cash') },
-    { value: 'BANK_TRANSFER', label: t('Bank Transfer') },
-    { value: 'CHEQUE', label: t('Cheque') },
-    { value: 'MOBILE_MONEY', label: t('Mobile Money') },
-    { value: 'CASH_UNLINKED', label: t('Cash (Unlinked)') },
-    { value: 'STORE_CREDIT', label: t('Store Credit') },
+    { value: 'CASH', label: 'Cash' },
+    { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
+    { value: 'CHEQUE', label: 'Cheque' },
+    { value: 'MOBILE_MONEY', label: 'Mobile Money' },
+    { value: 'CASH_UNLINKED', label: 'Cash (Unlinked)' },
+    { value: 'STORE_CREDIT', label: 'Store Credit' },
 ];
 
 const SETTLEMENT_METHOD_OPTIONS = [
-    { value: 'CASH', label: t('Cash') },
-    { value: 'BANK_TRANSFER', label: t('Bank Transfer') },
-    { value: 'CHEQUE', label: t('Cheque') },
-    { value: 'MOBILE_MONEY', label: t('Mobile Money') },
-    { value: 'STORE_CREDIT', label: t('Store Credit') },
+    { value: 'CASH', label: 'Cash' },
+    { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
+    { value: 'CHEQUE', label: 'Cheque' },
+    { value: 'MOBILE_MONEY', label: 'Mobile Money' },
+    { value: 'STORE_CREDIT', label: 'Store Credit' },
 ];
 
 /**

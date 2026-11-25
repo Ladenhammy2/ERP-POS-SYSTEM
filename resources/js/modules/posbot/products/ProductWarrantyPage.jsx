@@ -19,22 +19,22 @@ const emptyForm = {
 };
 
 const typeOptions = [
-    { value: 'manufacturer', label: t('Manufacturer'), icon: Building2, desc: 'Handled directly by vendor' },
-    { value: 'store', label: t('Store'), icon: Store, desc: 'Serviced by your business' },
-    { value: 'extended', label: t('Extended Protection'), icon: Sparkles, desc: 'Paid add-on at checkout' },
+    { value: 'manufacturer', label: 'Manufacturer', icon: Building2, desc: 'Handled directly by vendor' },
+    { value: 'store', label: 'Store', icon: Store, desc: 'Serviced by your business' },
+    { value: 'extended', label: 'Extended Protection', icon: Sparkles, desc: 'Paid add-on at checkout' },
 ];
 
 const typeBadge = {
-    manufacturer: { label: t('Manufacturer'), cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-    store: { label: t('Store'), cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    extended: { label: t('Extended'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    manufacturer: { label: 'Manufacturer', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+    store: { label: 'Store', cls: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    extended: { label: 'Extended', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
 };
 
 const coverageOptions = [
-    { value: 'parts_only', label: t('Parts Only') },
-    { value: 'labor_only', label: t('Labor Only') },
-    { value: 'full_replacement', label: t('Full Replacement') },
-    { value: 'accidental_damage', label: t('Accidental Damage') },
+    { value: 'parts_only', label: 'Parts Only' },
+    { value: 'labor_only', label: 'Labor Only' },
+    { value: 'full_replacement', label: 'Full Replacement' },
+    { value: 'accidental_damage', label: 'Accidental Damage' },
 ];
 
 const coverageLabels = {

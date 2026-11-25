@@ -6,12 +6,12 @@ import { useT } from '../../components/shared';
 import { Activity as ActivityIcon, Calendar, MapPin, Users, Clock } from 'lucide-react';
 
 const CATEGORIES = [
-    { value: 'TeamBuilding', label: t('Team Building'), color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' },
-    { value: 'Wellness', label: t('Wellness'), color: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' },
-    { value: 'CSR', label: t('CSR'), color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' },
-    { value: 'Social', label: t('Social'), color: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300' },
-    { value: 'Workshop', label: t('Workshop'), color: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' },
-    { value: 'Training', label: t('Training'), color: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300' },
+    { value: 'TeamBuilding', label: 'Team Building', color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' },
+    { value: 'Wellness', label: 'Wellness', color: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' },
+    { value: 'CSR', label: 'CSR', color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' },
+    { value: 'Social', label: 'Social', color: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300' },
+    { value: 'Workshop', label: 'Workshop', color: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' },
+    { value: 'Training', label: 'Training', color: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300' },
 ];
 
 export default function MyActivities({ onView }) {

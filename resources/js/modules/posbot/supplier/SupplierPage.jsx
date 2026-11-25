@@ -5,8 +5,8 @@ import ImportSupplierPage from './ImportSupplierPage';
 import { useToast, useT, DeleteConfirmation, Button, DataTable, useCurrencyFormatter, useCompanySettings, BRANCH_FILTER, useServerTable } from '../../../components/shared';
 
 const TABS = [
-    { key: 'all', label: t('All Suppliers'), icon: Truck, permission: 'suppliers.view' },
-    { key: 'import', label: t('Import Suppliers'), icon: Upload, permission: 'suppliers.import' },
+    { key: 'all', label: 'All Suppliers', icon: Truck, permission: 'suppliers.view' },
+    { key: 'import', label: 'Import Suppliers', icon: Upload, permission: 'suppliers.import' },
 ];
 
 export default function SupplierPage({ initialTab = 'all', onAdd, onEdit, permissions = [] }) {

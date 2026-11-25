@@ -14,17 +14,17 @@ const emptyForm = {
 };
 
 const displayTypeOptions = [
-    { value: 'buttons', label: t('Buttons / Chips'), icon: CircleDot, desc: 'Best for short lists (e.g. S, M, L)' },
-    { value: 'swatches', label: t('Color Swatches'), icon: Palette, desc: 'Shows color hex circles' },
-    { value: 'dropdown', label: t('Dropdown List'), icon: ChevronDown, desc: 'Best for long option lists' },
-    { value: 'radio', label: t('Radio List'), icon: List, desc: 'Single-select radio buttons' },
+    { value: 'buttons', label: 'Buttons / Chips', icon: CircleDot, desc: 'Best for short lists (e.g. S, M, L)' },
+    { value: 'swatches', label: 'Color Swatches', icon: Palette, desc: 'Shows color hex circles' },
+    { value: 'dropdown', label: 'Dropdown List', icon: ChevronDown, desc: 'Best for long option lists' },
+    { value: 'radio', label: 'Radio List', icon: List, desc: 'Single-select radio buttons' },
 ];
 
 const displayTypeBadge = {
-    buttons: { label: t('Buttons'), cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-    swatches: { label: t('Swatches'), cls: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400' },
-    dropdown: { label: t('Dropdown'), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    radio: { label: t('Radio'), cls: 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400' },
+    buttons: { label: 'Buttons', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+    swatches: { label: 'Swatches', cls: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400' },
+    dropdown: { label: 'Dropdown', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    radio: { label: 'Radio', cls: 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400' },
 };
 
 export default function ProductVariationPage({ permissions = [] }) {
@@ -328,7 +328,7 @@ export default function ProductVariationPage({ permissions = [] }) {
                                     <FormLabel>{t('Public Label')}</FormLabel>
                                     <input
                                         type="text"
-                                        value={form.label}
+                                        value={t(form.label)}
                                         onChange={(e) => setForm({ ...form, label: e.target.value })}
                                         className="w-full mt-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                         placeholder={t('e.g. Size (shown on receipt)')}

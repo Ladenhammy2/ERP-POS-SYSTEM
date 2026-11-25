@@ -12,6 +12,7 @@ import { modulePages } from './moduleRegistry';
 import { SYSTEM_UPDATES } from './modules/admin/systemUpdates';
 import { registerPush, unregisterPush } from './native/pushNotifications';
 import { checkAppUpdate } from './native/appUpdate';
+import { t } from '@app/lib/translate';
 
 const Dashboard = lazy(() => import('./components/Dashboard'));
 const EmployeePortal = lazy(() => import('./modules/portal').then((m) => ({ default: m.EmployeePortal })));

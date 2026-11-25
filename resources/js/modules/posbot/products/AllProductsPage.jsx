@@ -7,10 +7,10 @@ import { useEnabledModules } from '../../../navigation/enabledModules';
 import { navigateTo } from '../../../navigation/navigate';
 
 const productTypeMeta = {
-    physical: { label: t('Physical'), icon: Package, cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-    service: { label: t('Service'), icon: Wrench, cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    assembly: { label: t('Assembly'), icon: Boxes, cls: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400' },
-    digital: { label: t('Digital'), icon: PackageCheck, cls: 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400' },
+    physical: { label: 'Physical', icon: Package, cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+    service: { label: 'Service', icon: Wrench, cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    assembly: { label: 'Assembly', icon: Boxes, cls: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400' },
+    digital: { label: 'Digital', icon: PackageCheck, cls: 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400' },
 };
 
 export default function AllProductsPage({ onAdd, onEdit, onView, onOpeningStock, onStockMovement, permissions = [] }) {

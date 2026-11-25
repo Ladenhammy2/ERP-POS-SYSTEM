@@ -6,9 +6,9 @@ import GeneralSettingsPage from './GeneralSettingsPage';
 import GatewaysSettingsPage from './GatewaysSettingsPage';
 
 const TABS = [
-    { key: 'company', label: t('Company Details'), icon: SettingsIcon },
-    { key: 'general', label: t('General Settings'), icon: SlidersHorizontal },
-    { key: 'gateways', label: t('Gateways'), icon: Plug },
+    { key: 'company', label: 'Company Details', icon: SettingsIcon },
+    { key: 'general', label: 'General Settings', icon: SlidersHorizontal },
+    { key: 'gateways', label: 'Gateways', icon: Plug },
 ];
 
 export default function SettingsTabbedPage({ initialTab = 'company', user, permissions = [] }) {

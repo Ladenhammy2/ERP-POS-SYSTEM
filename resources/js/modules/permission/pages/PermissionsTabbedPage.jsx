@@ -5,8 +5,8 @@ import PermissionListPage from './PermissionListPage';
 import AssignPermissionPage from './AssignPermissionPage';
 
 const TABS = [
-    { key: 'list', label: t('Permission List'), icon: List },
-    { key: 'assign', label: t('Assign Permissions'), icon: Key },
+    { key: 'list', label: 'Permission List', icon: List },
+    { key: 'assign', label: 'Assign Permissions', icon: Key },
 ];
 
 export default function PermissionsTabbedPage({ initialTab = 'list', permissions = [], user = null }) {

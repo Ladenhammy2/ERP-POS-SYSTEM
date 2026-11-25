@@ -31,10 +31,10 @@ const PAYMENT_METHOD_LABELS = {
 };
 
 const TABS = [
-    { key: 'sales', label: t('Sales Orders'), icon: ShoppingCart },
-    { key: 'payments', label: t('Sales Payments'), icon: CreditCard },
-    { key: 'returns', label: t('Sales Returns'), icon: RotateCcw },
-    { key: 'ledger', label: t('Ledger'), icon: BookOpen },
+    { key: 'sales', label: 'Sales Orders', icon: ShoppingCart },
+    { key: 'payments', label: 'Sales Payments', icon: CreditCard },
+    { key: 'returns', label: 'Sales Returns', icon: RotateCcw },
+    { key: 'ledger', label: 'Ledger', icon: BookOpen },
 ];
 
 export default function CustomerDetailPage({ customerId, onCancel, permissions = [] }) {

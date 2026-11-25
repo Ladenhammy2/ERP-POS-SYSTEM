@@ -11,20 +11,20 @@ import {
 } from 'lucide-react';
 
 const TYPE_OPTIONS = [
-    { value: 'individual', label: t('Individual') },
-    { value: 'business', label: t('Business') },
+    { value: 'individual', label: 'Individual' },
+    { value: 'business', label: 'Business' },
 ];
 
 const ACTIVE_OPTIONS = [
-    { value: 'true', label: t('Active') },
-    { value: 'false', label: t('Inactive') },
+    { value: 'true', label: 'Active' },
+    { value: 'false', label: 'Inactive' },
 ];
 
 const GROUP_BY_OPTIONS = [
-    { value: 'daily', label: t('Daily') },
-    { value: 'weekly', label: t('Weekly') },
-    { value: 'monthly', label: t('Monthly') },
-    { value: 'yearly', label: t('Yearly') },
+    { value: 'daily', label: 'Daily' },
+    { value: 'weekly', label: 'Weekly' },
+    { value: 'monthly', label: 'Monthly' },
+    { value: 'yearly', label: 'Yearly' },
 ];
 
 const TYPE_BADGE = {
@@ -33,9 +33,9 @@ const TYPE_BADGE = {
 };
 
 const BREAKDOWN_TABS = [
-    { key: 'top', label: t('Top Suppliers'), icon: TrendingUp },
-    { key: 'branch', label: t('By Branch'), icon: Building2 },
-    { key: 'type', label: t('By Type'), icon: User },
+    { key: 'top', label: 'Top Suppliers', icon: TrendingUp },
+    { key: 'branch', label: 'By Branch', icon: Building2 },
+    { key: 'type', label: 'By Type', icon: User },
 ];
 
 const BREAKDOWN_ENDPOINTS = {

@@ -10,45 +10,45 @@ import {
 } from 'lucide-react';
 
 const STOCK_STATUS_OPTIONS = [
-    { value: 'in_stock', label: t('In Stock') },
-    { value: 'low_stock', label: t('Low Stock') },
-    { value: 'out_of_stock', label: t('Out of Stock') },
-    { value: 'overstock', label: t('Overstock') },
+    { value: 'in_stock', label: 'In Stock' },
+    { value: 'low_stock', label: 'Low Stock' },
+    { value: 'out_of_stock', label: 'Out of Stock' },
+    { value: 'overstock', label: 'Overstock' },
 ];
 
 const MOVEMENT_TYPE_OPTIONS = [
-    { value: 'OPENING_STOCK', label: t('Opening Stock') },
-    { value: 'PURCHASE_RECEIPT', label: t('Purchase Receipt') },
-    { value: 'POS_SALE', label: t('POS Sale') },
-    { value: 'CUSTOMER_RETURN', label: t('Customer Return') },
-    { value: 'SUPPLIER_RETURN', label: t('Supplier Return') },
-    { value: 'ADJUSTMENT_ADD', label: t('Adjustment (+)') },
-    { value: 'ADJUSTMENT_SUBTRACT', label: t('Adjustment (-)') },
-    { value: 'TRANSFER_IN', label: t('Transfer In') },
-    { value: 'TRANSFER_OUT', label: t('Transfer Out') },
+    { value: 'OPENING_STOCK', label: 'Opening Stock' },
+    { value: 'PURCHASE_RECEIPT', label: 'Purchase Receipt' },
+    { value: 'POS_SALE', label: 'POS Sale' },
+    { value: 'CUSTOMER_RETURN', label: 'Customer Return' },
+    { value: 'SUPPLIER_RETURN', label: 'Supplier Return' },
+    { value: 'ADJUSTMENT_ADD', label: 'Adjustment (+)' },
+    { value: 'ADJUSTMENT_SUBTRACT', label: 'Adjustment (-)' },
+    { value: 'TRANSFER_IN', label: 'Transfer In' },
+    { value: 'TRANSFER_OUT', label: 'Transfer Out' },
 ];
 
 const TRANSFER_STATUS_OPTIONS = [
-    { value: 'DRAFT', label: t('Draft') },
-    { value: 'IN_TRANSIT', label: t('In Transit') },
-    { value: 'COMPLETED', label: t('Completed') },
-    { value: 'PARTIALLY_RECEIVED', label: t('Partially Received') },
+    { value: 'DRAFT', label: 'Draft' },
+    { value: 'IN_TRANSIT', label: 'In Transit' },
+    { value: 'COMPLETED', label: 'Completed' },
+    { value: 'PARTIALLY_RECEIVED', label: 'Partially Received' },
 ];
 
 const GROUP_BY_OPTIONS = [
-    { value: 'daily', label: t('Daily') },
-    { value: 'weekly', label: t('Weekly') },
-    { value: 'monthly', label: t('Monthly') },
-    { value: 'yearly', label: t('Yearly') },
+    { value: 'daily', label: 'Daily' },
+    { value: 'weekly', label: 'Weekly' },
+    { value: 'monthly', label: 'Monthly' },
+    { value: 'yearly', label: 'Yearly' },
 ];
 
 const BREAKDOWN_TABS = [
-    { key: 'levels', label: t('Stock Levels'), icon: Boxes },
-    { key: 'branch', label: t('By Branch'), icon: Building2 },
-    { key: 'category', label: t('By Category'), icon: Tag },
-    { key: 'brand', label: t('By Brand'), icon: Layers },
-    { key: 'movements', label: t('Movements'), icon: ArrowLeftRight },
-    { key: 'transfers', label: t('Transfers'), icon: Truck },
+    { key: 'levels', label: 'Stock Levels', icon: Boxes },
+    { key: 'branch', label: 'By Branch', icon: Building2 },
+    { key: 'category', label: 'By Category', icon: Tag },
+    { key: 'brand', label: 'By Brand', icon: Layers },
+    { key: 'movements', label: 'Movements', icon: ArrowLeftRight },
+    { key: 'transfers', label: 'Transfers', icon: Truck },
 ];
 
 const BREAKDOWN_ENDPOINTS = {
@@ -58,29 +58,29 @@ const BREAKDOWN_ENDPOINTS = {
 };
 
 const STOCK_STATUS_BADGE = {
-    IN_STOCK: { label: t('In Stock'), className: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    LOW_STOCK: { label: t('Low Stock'), className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    OUT_OF_STOCK: { label: t('Out of Stock'), className: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
-    OVERSTOCK: { label: t('Overstock'), className: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+    IN_STOCK: { label: 'In Stock', className: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    LOW_STOCK: { label: 'Low Stock', className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    OUT_OF_STOCK: { label: 'Out of Stock', className: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' },
+    OVERSTOCK: { label: 'Overstock', className: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
 };
 
 const MOVEMENT_TYPE_BADGE = {
-    POS_SALE: { label: t('POS Sale'), className: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400' },
-    PURCHASE_RECEIPT: { label: t('Purchase Receipt'), className: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    CUSTOMER_RETURN: { label: t('Customer Return'), className: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-    SUPPLIER_RETURN: { label: t('Supplier Return'), className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    ADJUSTMENT_ADD: { label: t('Adjustment (+)'), className: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
-    ADJUSTMENT_SUBTRACT: { label: t('Adjustment (-)'), className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    TRANSFER_IN: { label: t('Transfer In'), className: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    TRANSFER_OUT: { label: t('Transfer Out'), className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    OPENING_STOCK: { label: t('Opening Stock'), className: 'bg-slate-100 text-slate-700 dark:bg-slate-900/30 dark:text-slate-400' },
+    POS_SALE: { label: 'POS Sale', className: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400' },
+    PURCHASE_RECEIPT: { label: 'Purchase Receipt', className: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    CUSTOMER_RETURN: { label: 'Customer Return', className: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+    SUPPLIER_RETURN: { label: 'Supplier Return', className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    ADJUSTMENT_ADD: { label: 'Adjustment (+)', className: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+    ADJUSTMENT_SUBTRACT: { label: 'Adjustment (-)', className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    TRANSFER_IN: { label: 'Transfer In', className: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    TRANSFER_OUT: { label: 'Transfer Out', className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    OPENING_STOCK: { label: 'Opening Stock', className: 'bg-slate-100 text-slate-700 dark:bg-slate-900/30 dark:text-slate-400' },
 };
 
 const TRANSFER_STATUS_BADGE = {
-    DRAFT: { label: t('Draft'), className: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-400' },
-    IN_TRANSIT: { label: t('In Transit'), className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
-    COMPLETED: { label: t('Completed'), className: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
-    PARTIALLY_RECEIVED: { label: t('Partially Received'), className: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
+    DRAFT: { label: 'Draft', className: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-400' },
+    IN_TRANSIT: { label: 'In Transit', className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' },
+    COMPLETED: { label: 'Completed', className: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' },
+    PARTIALLY_RECEIVED: { label: 'Partially Received', className: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' },
 };
 
 function StockStatusBadge({ status }) {

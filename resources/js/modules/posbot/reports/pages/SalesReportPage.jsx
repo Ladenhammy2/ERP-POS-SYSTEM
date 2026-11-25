@@ -14,22 +14,22 @@ import {
 import { SaleViewModal } from '../../sales';
 
 const STATUS_OPTIONS = [
-    { value: 'DRAFT', label: t('Draft') },
-    { value: 'COMPLETED', label: t('Completed') },
-    { value: 'CANCELLED', label: t('Cancelled') },
+    { value: 'DRAFT', label: 'Draft' },
+    { value: 'COMPLETED', label: 'Completed' },
+    { value: 'CANCELLED', label: 'Cancelled' },
 ];
 
 const PAYMENT_STATUS_OPTIONS = [
-    { value: 'UNPAID', label: t('Unpaid') },
-    { value: 'PARTIALLY_PAID', label: t('Partially Paid') },
-    { value: 'PAID', label: t('Paid') },
+    { value: 'UNPAID', label: 'Unpaid' },
+    { value: 'PARTIALLY_PAID', label: 'Partially Paid' },
+    { value: 'PAID', label: 'Paid' },
 ];
 
 const GROUP_BY_OPTIONS = [
-    { value: 'daily', label: t('Daily') },
-    { value: 'weekly', label: t('Weekly') },
-    { value: 'monthly', label: t('Monthly') },
-    { value: 'yearly', label: t('Yearly') },
+    { value: 'daily', label: 'Daily' },
+    { value: 'weekly', label: 'Weekly' },
+    { value: 'monthly', label: 'Monthly' },
+    { value: 'yearly', label: 'Yearly' },
 ];
 
 const STATUS_BADGE = {
@@ -45,13 +45,13 @@ const PAYMENT_STATUS_BADGE = {
 };
 
 const BREAKDOWN_TABS = [
-    { key: 'product', label: t('By Product'), icon: Package },
-    { key: 'category', label: t('By Category'), icon: Tag },
-    { key: 'brand', label: t('By Brand'), icon: Layers },
-    { key: 'customer', label: t('By Customer'), icon: Users },
-    { key: 'branch', label: t('By Branch'), icon: Building2 },
-    { key: 'payment_method', label: t('By Payment Method'), icon: CreditCard },
-    { key: 'sales_person', label: t('By Sales Person'), icon: User },
+    { key: 'product', label: 'By Product', icon: Package },
+    { key: 'category', label: 'By Category', icon: Tag },
+    { key: 'brand', label: 'By Brand', icon: Layers },
+    { key: 'customer', label: 'By Customer', icon: Users },
+    { key: 'branch', label: 'By Branch', icon: Building2 },
+    { key: 'payment_method', label: 'By Payment Method', icon: CreditCard },
+    { key: 'sales_person', label: 'By Sales Person', icon: User },
 ];
 
 const BREAKDOWN_ENDPOINTS = {

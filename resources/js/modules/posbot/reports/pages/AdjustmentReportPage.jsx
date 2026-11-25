@@ -10,23 +10,23 @@ import {
 } from 'lucide-react';
 
 const REASON_OPTIONS = [
-    { value: 'DAMAGED', label: t('Damaged') },
-    { value: 'EXPIRED', label: t('Expired') },
-    { value: 'FOUND', label: t('Found') },
-    { value: 'SHRINKAGE', label: t('Shrinkage') },
-    { value: 'INTERNAL_USE', label: t('Internal Use') },
-    { value: 'CORRECTION', label: t('Correction') },
+    { value: 'DAMAGED', label: 'Damaged' },
+    { value: 'EXPIRED', label: 'Expired' },
+    { value: 'FOUND', label: 'Found' },
+    { value: 'SHRINKAGE', label: 'Shrinkage' },
+    { value: 'INTERNAL_USE', label: 'Internal Use' },
+    { value: 'CORRECTION', label: 'Correction' },
 ];
 
 const DIRECTION_OPTIONS = [
-    { value: 'ADD', label: t('Added') },
-    { value: 'SUBTRACT', label: t('Removed') },
+    { value: 'ADD', label: 'Added' },
+    { value: 'SUBTRACT', label: 'Removed' },
 ];
 
 const STATUS_OPTIONS = [
-    { value: 'draft', label: t('Draft') },
-    { value: 'posted', label: t('Posted') },
-    { value: 'cancelled', label: t('Cancelled') },
+    { value: 'draft', label: 'Draft' },
+    { value: 'posted', label: 'Posted' },
+    { value: 'cancelled', label: 'Cancelled' },
 ];
 
 const REASON_BADGE = {
@@ -45,9 +45,9 @@ const STATUS_BADGE = {
 };
 
 const BREAKDOWN_TABS = [
-    { key: 'reason', label: t('By Reason'), icon: ListTree },
-    { key: 'branch', label: t('By Branch'), icon: Building2 },
-    { key: 'product', label: t('By Product'), icon: Package },
+    { key: 'reason', label: 'By Reason', icon: ListTree },
+    { key: 'branch', label: 'By Branch', icon: Building2 },
+    { key: 'product', label: 'By Product', icon: Package },
 ];
 
 const BREAKDOWN_ENDPOINTS = {
