@@ -1,5 +1,20 @@
 [
     {
+        "version": "1.8.1",
+        "date": "2026-11-25",
+        "title": "Stability fix — a blank screen on startup is gone",
+        "summary": "A bug in the 1.8.0 language rollout could leave the app stuck on a blank screen. This update fixes it — everything opens normally again.",
+        "sections": [
+            {
+                "label": "Bug Fixes",
+                "tone": "fixed",
+                "items": [
+                    "Fixed a startup crash that could show a blank white screen after updating to 1.8.0 — the app now loads normally on every page."
+                ]
+            }
+        ]
+    },
+    {
         "version": "1.8.0",
         "date": "2026-11-24",
         "title": "The whole system now speaks Arabic — and the assistant learned every module",

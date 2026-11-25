@@ -7,6 +7,20 @@ versions follow the Android `versionName` / `versionCode` in
 
 ## [Unreleased]
 
+## [1.8.1] — versionCode 15
+
+### Fixed
+- **App boot crash — `ReferenceError: t is not defined`.** The 1.8.0
+  localization sweep wrapped label literals inside module-scope constant
+  objects/arrays with `t()`, which executes at module load where no `t`
+  binding exists — a white screen on every page that shipped those
+  constants (74 files across POS, HRM, portal and shared components).
+  The constants now hold the raw English keys again; the shared
+  consumers (`DataTable`, `FilterDropdown`, column filters) already
+  translate string labels at render, and badge render sites that read
+  `meta.label` directly got explicit `t()` wraps. Verified with an AST
+  scope analysis — zero unbound `t()` references in the compiled bundle.
+
 ## [1.8.0] — versionCode 14
 
 ### Added
