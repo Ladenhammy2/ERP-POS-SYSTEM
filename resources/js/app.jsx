@@ -12,6 +12,8 @@ import { modulePages } from './moduleRegistry';
 import { SYSTEM_UPDATES } from './modules/admin/systemUpdates';
 import { registerPush, unregisterPush } from './native/pushNotifications';
 import { checkAppUpdate } from './native/appUpdate';
+import { prefetchCompanyCurrent, resetCompanyPrefetch } from './lib/bootPrefetch';
+import { fetchEnabledModules } from './navigation/enabledModules';
 import { t } from '@app/lib/translate';
 
 const Dashboard = lazy(() => import('./components/Dashboard'));
@@ -177,7 +179,7 @@ export default function App() {
     // not a flash — it stays until the auth check resolves AND the
     // minimum display time passes, then fades out.
     useEffect(() => {
-        const t = setTimeout(() => setSplashMinElapsed(true), 3000);
+        const t = setTimeout(() => setSplashMinElapsed(true), 1500);
         return () => clearTimeout(t);
     }, []);
 
@@ -196,6 +198,14 @@ export default function App() {
             import('./modules/portal'),
             modulePages['sa.register'] ? modulePages['sa.register']() : Promise.resolve(),
         ]);
+
+        // Warm the two requests the authed shell would otherwise serialize:
+        // company/current (consumed by CompanySettingsProvider on mount) and
+        // modules/enabled (singleton shared by every useEnabledModules call).
+        // A guest 401 is harmless — the session-expired handler no-ops
+        // logged-out, and enabledModules resets on app:login.
+        prefetchCompanyCurrent();
+        fetchEnabledModules();
 
         axios.get('api/user')
             .then(async (res) => {
@@ -224,6 +234,10 @@ export default function App() {
 
                 if (companyId && companyId !== sessionId) {
                     if (canSwitch) {
+                        // The boot prefetch resolved against the OLD session
+                        // company — drop it so the provider fetches the
+                        // switched company's settings, not stale ones.
+                        resetCompanyPrefetch();
                         await axios.post(`api/company/switch/${companyId}`);
                     }
                     user.current_company_id = companyId;
@@ -268,6 +282,9 @@ export default function App() {
 
     const handleLogin = (loggedInUser) => {
         resetUrlToBase();
+        // Sign-in changes the session context — the boot prefetch and the
+        // modules singleton (possibly guest-401'd) must not leak across.
+        resetCompanyPrefetch();
         setUser(loggedInUser);
         // LocaleProvider re-resolves the signed-in language preference
         // (and pushes an explicit guest choice up to the account first).
@@ -285,6 +302,7 @@ export default function App() {
             // ignore — session may already be invalid
         }
         resetUrlToBase();
+        resetCompanyPrefetch();
         setUser(null);
         window.dispatchEvent(new Event('app:login')); // locale falls back to guest/session choice
     };

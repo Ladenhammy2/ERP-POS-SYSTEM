@@ -1,5 +1,23 @@
 [
     {
+        "version": "1.8.3",
+        "date": "2026-11-25",
+        "title": "Everything loads faster — sign-in, dashboard and language switching",
+        "summary": "This update is all about speed: the app starts quicker, the dashboard paints in one step instead of eight, and switching language is now instant.",
+        "sections": [
+            {
+                "label": "Improved",
+                "tone": "improved",
+                "items": [
+                    "The dashboard now loads every widget — totals, charts, recent activity, stock and expiry alerts, top customers and suppliers — in a single request, so it appears sooner and refreshes more smoothly.",
+                    "Signing in and opening the app is faster — the system fetches your company settings and module list up front, and the startup screen is shorter.",
+                    "Switching language is now instant — your chosen language is remembered on the device, so pages open already translated with no flicker, and the other languages are quietly loaded in the background.",
+                    "Translations download faster and no longer hold up other requests while they load."
+                ]
+            }
+        ]
+    },
+    {
         "version": "1.8.2",
         "date": "2026-11-25",
         "title": "The app now connects to the new server",

@@ -121,6 +121,7 @@ Route::get('/api/modules', [\App\Http\Controllers\ModuleController::class, 'mani
 // Dashboard Stats
 Route::get('/api/dashboard/stats', [DashboardController::class, 'stats'])->middleware(['web', 'auth']);
 Route::get('/api/dashboard/payroll-overview', [DashboardController::class, 'payrollOverview'])->middleware(['web', 'auth']);
+Route::get('/api/pos/dashboard', [PosDashboardController::class, 'dashboard'])->middleware(['web', 'auth']);
 Route::get('/api/pos/dashboard/stats', [PosDashboardController::class, 'stats'])->middleware(['web', 'auth']);
 Route::get('/api/pos/dashboard/monthly-sales-trend', [PosDashboardController::class, 'monthlySalesTrend'])->middleware(['web', 'auth']);
 Route::get('/api/pos/dashboard/stock-reorder-alerts', [PosDashboardController::class, 'stockReorderAlerts'])->middleware(['web', 'auth']);

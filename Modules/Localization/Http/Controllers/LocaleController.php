@@ -5,7 +5,6 @@ namespace Modules\Localization\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -36,32 +35,35 @@ class LocaleController extends Controller
 
     /**
      * Frontend dictionary — English-as-key map for one locale.
-     * Near-static content; short-cached, not user-scoped.
+     * Public read; the response body is assembled from the raw file so a
+     * ~1.5MB dictionary never pays decode+encode per request.
      */
-    public function dictionary(string $locale): JsonResponse
+    public function dictionary(Request $request, string $locale)
     {
+        // Read-only and session-free — release the session lock NOW so this
+        // (large) transfer can't serialize other same-session requests behind
+        // it (file/cookie drivers queue on the lock).
+        if ($request->hasSession()) {
+            $request->session()->save();
+        }
+
         $supported = array_keys((array) config('localization.locales', []));
         if (! in_array($locale, $supported, true)) {
             return response()->json(['message' => 'Unknown language.'], 404);
         }
 
         $path = __DIR__."/../../Resources/locales/{$locale}.json";
-        // mtime in the key auto-busts the entry when the dictionary file is
-        // edited — the 5-min TTL only ever serves a stale file within one
-        // request's stat-cache window, never across an edit.
-        $version = is_file($path) ? (int) filemtime($path) : 0;
-        $strings = Cache::remember("lang:dict:{$locale}:{$version}", now()->addMinutes(5), function () use ($path) {
-            if (! is_file($path)) {
-                return [];
-            }
-            return json_decode((string) file_get_contents($path), true) ?: [];
-        });
+        // Concatenation keeps the response byte-identical to the file —
+        // decode()->encode() round-tripping 11k strings per request is pure
+        // overhead, and a DB cache blob is slower than the disk read itself.
+        $strings = is_file($path) ? (string) file_get_contents($path) : '{}';
+        $dir = config("localization.locales.{$locale}.dir", 'ltr');
 
-        return response()->json([
-            'locale' => $locale,
-            'dir' => config("localization.locales.{$locale}.dir", 'ltr'),
-            'strings' => $strings,
-        ]);
+        return response(
+            '{"locale":"'.$locale.'","dir":"'.$dir.'","strings":'.$strings.'}',
+            200,
+            ['Content-Type' => 'application/json']
+        );
     }
 
     /** The effective preference — user, then guest session, then default. */

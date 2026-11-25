@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import axios from 'axios';
+import { prefetchCompanyCurrent, resetCompanyPrefetch } from '../../lib/bootPrefetch';
 
 const CompanySettingsContext = createContext(null);
 
@@ -7,15 +7,19 @@ export function CompanySettingsProvider({ children }) {
     const [company, setCompany] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    const fetchCompany = useCallback(async () => {
+    // fresh=false (mount) may consume the boot prefetch; refresh() always
+    // forces a new request — it runs after company switches where the
+    // prefetched payload belongs to the OLD session company.
+    const fetchCompany = useCallback(async (fresh = true) => {
+        if (fresh) resetCompanyPrefetch();
         setLoading(true);
         try {
-            const res = await axios.get('api/company/current');
-            setCompany(res.data.data);
+            const company = await prefetchCompanyCurrent();
+            setCompany(company);
             // Mirror for the offline POS boot — currency/receipt/idle-lock
             // settings must survive a reload with no network.
             import('../../lib/offlineDb')
-                .then(({ offlineDb }) => offlineDb.meta.put({ key: 'boot:company', value: res.data.data }))
+                .then(({ offlineDb }) => offlineDb.meta.put({ key: 'boot:company', value: company }))
                 .catch(() => {});
         } catch (err) {
             if (!err?.response) {
@@ -35,7 +39,9 @@ export function CompanySettingsProvider({ children }) {
     }, []);
 
     useEffect(() => {
-        fetchCompany();
+        // Mount may consume the boot prefetch promise — post-mount refreshes
+        // (company switch) go through refresh() → fetchCompany() → fresh=true.
+        fetchCompany(false);
     }, [fetchCompany]);
 
     useEffect(() => {

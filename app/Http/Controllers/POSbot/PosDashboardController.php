@@ -16,10 +16,53 @@ use Illuminate\Support\Facades\DB;
 
 class PosDashboardController extends Controller
 {
+    /** Per-request caches — schema state and the company row are request-static. */
+    private array $tableCache = [];
+
+    private array $columnCache = [];
+
+    private ?Company $companyCache = null;
+
+    private bool $companyLoaded = false;
+
+    /**
+     * Single aggregate response for the dashboard page — one request pays
+     * auth/session/context/schema checks ONCE instead of eight times.
+     * Every builder is the same code the standalone endpoints serve.
+     */
+    public function dashboard(Request $request): JsonResponse
+    {
+        return response()->json(['data' => [
+            'stats' => $this->buildStats($request),
+            'recent_sales' => $this->buildRecentSales($request),
+            'recent_purchases' => $this->buildRecentPurchases($request),
+            'monthly_sales_trend' => $this->buildMonthlySalesTrend($request),
+            'stock_reorder_alerts' => $this->buildStockReorderAlerts($request),
+            'expiry_alerts' => $this->buildExpiryAlerts($request),
+            'top_customers' => $this->buildTopCustomers($request),
+            'top_suppliers' => $this->buildTopSuppliers($request),
+        ]]);
+    }
+
     public function stats(Request $request): JsonResponse
     {
+        return response()->json(['data' => $this->buildStats($request)]);
+    }
+
+    private function companyFor(?int $companyId): ?Company
+    {
+        if (! $this->companyLoaded) {
+            $this->companyCache = $companyId ? Company::find($companyId) : null;
+            $this->companyLoaded = true;
+        }
+
+        return $this->companyCache;
+    }
+
+    private function buildStats(Request $request): array
+    {
         $companyId = BranchScope::applyContext($request);
-        $company = $companyId ? Company::find($companyId) : null;
+        $company = $this->companyFor($companyId);
 
         $currencyCode = $company?->default_currency_code ?: '';
         $precision = (int) ($company?->default_currency_precision ?? 2);
@@ -58,55 +101,73 @@ class PosDashboardController extends Controller
             'total_expenses' => 0,
         ];
 
-        // Sales
+        // Sales — one conditional-aggregation pass over the filtered set
+        // replaces the per-figure cloned sum/count queries.
         if ($this->tableExists('sales')) {
             $query = DB::table('sales')->whereNull('sales.deleted_at')->where('company_id', $companyId)->whereIn('status', \App\Models\POSbot\Sale::LIVE_STATUSES);
             BranchScope::constrain($query, 'branch_id', $request);
             if ($hasRange) {
                 $query->whereBetween('sale_date', [$dateFrom, $dateTo]);
             }
-            $data['total_sales'] = (float) $query->sum('grand_total');
-            $data['total_sales_count'] = (int) $query->count();
-            $data['credit_sales'] = (float) (clone $query)->where('balance_due', '>', 0)->sum('balance_due');
-            $data['paid_sales'] = (float) $query->sum('amount_paid');
-            $data['total_received'] = (float) $query->sum('amount_paid');
-            $data['total_sale_balance'] = (float) $query->sum('balance_due');
 
-            // "Today" cards: use date range if provided, otherwise today
-            $todayQuery = clone $query;
-            if ($hasRange) {
-                $todayQuery->whereBetween('sale_date', [$dateFrom, $dateTo]);
-            } else {
-                $todayQuery->whereDate('sale_date', $today);
+            $selects = [
+                'COALESCE(SUM(grand_total), 0) AS agg_total_sales',
+                'COUNT(*) AS agg_total_sales_count',
+                'COALESCE(SUM(CASE WHEN balance_due > 0 THEN balance_due END), 0) AS agg_credit_sales',
+                'COALESCE(SUM(amount_paid), 0) AS agg_paid_sales',
+                'COALESCE(SUM(balance_due), 0) AS agg_sale_balance',
+            ];
+            $bindings = [];
+            if (! $hasRange) {
+                // "Today" cards: literal today when no explicit range.
+                $selects[] = 'COALESCE(SUM(CASE WHEN DATE(sale_date) = ? THEN grand_total END), 0) AS agg_today_sales';
+                $selects[] = 'SUM(CASE WHEN DATE(sale_date) = ? THEN 1 ELSE 0 END) AS agg_today_sales_count';
+                $selects[] = 'COALESCE(SUM(CASE WHEN DATE(sale_date) = ? THEN amount_paid END), 0) AS agg_today_paid';
+                $selects[] = 'COALESCE(SUM(CASE WHEN DATE(sale_date) = ? THEN balance_due END), 0) AS agg_today_balance';
+                $bindings = [$today, $today, $today, $today];
             }
-            $data['today_sales'] = (float) $todayQuery->sum('grand_total');
-            $data['today_sales_count'] = (int) $todayQuery->count();
-            $data['today_paid_sales'] = (float) (clone $todayQuery)->sum('amount_paid');
-            $data['today_credit_sales'] = (float) (clone $todayQuery)->sum('balance_due');
+            $row = $query->selectRaw(implode(', ', $selects), $bindings)->first();
+
+            $data['total_sales'] = (float) ($row->agg_total_sales ?? 0);
+            $data['total_sales_count'] = (int) ($row->agg_total_sales_count ?? 0);
+            $data['credit_sales'] = (float) ($row->agg_credit_sales ?? 0);
+            $data['paid_sales'] = (float) ($row->agg_paid_sales ?? 0);
+            $data['total_received'] = $data['paid_sales'];
+            $data['total_sale_balance'] = (float) ($row->agg_sale_balance ?? 0);
+
+            // With a range the today-cards mirror the range totals (same as
+            // the old duplicated whereBetween query).
+            $data['today_sales'] = $hasRange ? $data['total_sales'] : (float) ($row->agg_today_sales ?? 0);
+            $data['today_sales_count'] = $hasRange ? $data['total_sales_count'] : (int) ($row->agg_today_sales_count ?? 0);
+            $data['today_paid_sales'] = $hasRange ? $data['paid_sales'] : (float) ($row->agg_today_paid ?? 0);
+            $data['today_credit_sales'] = $hasRange ? $data['total_sale_balance'] : (float) ($row->agg_today_balance ?? 0);
         }
 
-        // Sale returns
+        // Sale returns — same collapse: total + same-day counterpart in one
+        // pass. Without a return_date column or with a range, the today-card
+        // just mirrors the total (identical to the old unfiltered clone).
         if ($this->tableExists('sales_returns')) {
+            $hasReturnDate = $this->columnExists('sales_returns', 'return_date');
             $query = DB::table('sales_returns')
                 ->where('company_id', $companyId)
                 ->whereIn('status', \App\Models\POSbot\Sale::LIVE_STATUSES);
             BranchScope::constrain($query, 'branch_id', $request);
-            if ($hasRange && $this->columnExists('sales_returns', 'return_date')) {
+            if ($hasRange && $hasReturnDate) {
                 $query->whereBetween('return_date', [$dateFrom, $dateTo]);
             }
-            $data['total_sale_return'] = (float) $query->sum('return_total');
 
-            // Same-day counterpart so the today-card can net too.
-            $todayReturnQuery = DB::table('sales_returns')
-                ->where('company_id', $companyId)
-                ->whereIn('status', \App\Models\POSbot\Sale::LIVE_STATUSES);
-            BranchScope::constrain($todayReturnQuery, 'branch_id', $request);
-            if ($this->columnExists('sales_returns', 'return_date')) {
-                $hasRange
-                    ? $todayReturnQuery->whereBetween('return_date', [$dateFrom, $dateTo])
-                    : $todayReturnQuery->whereDate('return_date', $today);
+            $selects = ['COALESCE(SUM(return_total), 0) AS agg_total'];
+            $bindings = [];
+            if ($hasReturnDate && ! $hasRange) {
+                $selects[] = 'COALESCE(SUM(CASE WHEN DATE(return_date) = ? THEN return_total END), 0) AS agg_today';
+                $bindings = [$today];
             }
-            $data['today_sale_return'] = (float) $todayReturnQuery->sum('return_total');
+            $row = $query->selectRaw(implode(', ', $selects), $bindings)->first();
+
+            $data['total_sale_return'] = (float) ($row->agg_total ?? 0);
+            $data['today_sale_return'] = ($hasReturnDate && ! $hasRange)
+                ? (float) ($row->agg_today ?? 0)
+                : $data['total_sale_return'];
         }
 
         // Return-adjusted net — invoices stay gross by design (the ledger
@@ -115,7 +176,9 @@ class PosDashboardController extends Controller
         $data['net_sales'] = max(0, ($data['total_sales'] ?? 0) - ($data['total_sale_return'] ?? 0));
         $data['net_today_sales'] = max(0, ($data['today_sales'] ?? 0) - ($data['today_sale_return'] ?? 0));
 
-        // Purchases
+        // Purchases — two queries total: the filtered id-list metrics
+        // (join+group) plus the header columns, then the per-figure variants
+        // are PHP-side slices of those same collections.
         if ($this->tableExists('purchase_orders') && $this->tableExists('purchase_order_items')) {
             $query = PurchaseOrder::query()
                 ->where('company_id', $companyId)
@@ -125,45 +188,51 @@ class PosDashboardController extends Controller
             if ($hasRange) {
                 $query->whereBetween('order_date', [$dateFrom, $dateTo]);
             }
-            $data['total_purchases'] = PurchaseOrder::sumReceivedValue($query);
-            $data['total_purchases_count'] = (int) $query->count();
-            $data['credit_purchases'] = PurchaseOrder::sumReceivedValue((clone $query)->where('balance_due', '>', 0));
-            $data['paid_purchases'] = (float) $query->sum('total_paid');
-            $data['total_paid_to_suppliers'] = (float) $query->sum('total_paid');
-            $data['total_purchase_balance'] = (float) $query->sum('balance_due');
 
-            $todayQuery = clone $query;
-            if ($hasRange) {
-                $todayQuery->whereBetween('order_date', [$dateFrom, $dateTo]);
-            } else {
-                $todayQuery->whereDate('order_date', $today);
-            }
-            $data['today_purchases'] = PurchaseOrder::sumReceivedValue($todayQuery);
-            $data['today_purchases_count'] = (int) $todayQuery->count();
-            $data['today_credit_purchases'] = PurchaseOrder::sumReceivedValue((clone $todayQuery)->where('balance_due', '>', 0));
-            $data['today_paid_purchases'] = (float) $todayQuery->sum('total_paid');
+            $metrics = PurchaseOrder::receivedMetricsForQuery($query);
+            $orders = (clone $query)->get(['id', 'order_date', 'total_paid', 'balance_due']);
+            $receivedOf = fn ($order) => (float) ($metrics->get($order->id)?->received_grand_total ?? 0);
+
+            $data['total_purchases'] = (float) $metrics->sum('received_grand_total');
+            $data['total_purchases_count'] = $orders->count();
+            $data['credit_purchases'] = (float) $orders->where('balance_due', '>', 0)->sum($receivedOf);
+            $data['paid_purchases'] = (float) $orders->sum('total_paid');
+            $data['total_paid_to_suppliers'] = $data['paid_purchases'];
+            $data['total_purchase_balance'] = (float) $orders->sum('balance_due');
+
+            // "Today" cards: literal today unless a range is set (then the
+            // range itself is the answer, same as the old duplicated query).
+            $todayOrders = $hasRange
+                ? $orders
+                : $orders->filter(fn ($o) => $o->order_date && \Carbon\Carbon::parse($o->order_date)->toDateString() === $today)->values();
+            $data['today_purchases'] = (float) $todayOrders->sum($receivedOf);
+            $data['today_purchases_count'] = $todayOrders->count();
+            $data['today_credit_purchases'] = (float) $todayOrders->where('balance_due', '>', 0)->sum($receivedOf);
+            $data['today_paid_purchases'] = (float) $todayOrders->sum('total_paid');
         }
 
-        // Purchase returns
+        // Purchase returns — mirrors the sales_returns block: total +
+        // same-day counterpart in one conditional-aggregation pass.
         if ($this->tableExists('purchase_returns')) {
+            $hasReturnDate = $this->columnExists('purchase_returns', 'return_date');
             $query = DB::table('purchase_returns')->where('company_id', $companyId);
             BranchScope::constrain($query, 'branch_id', $request);
-            if ($hasRange && $this->columnExists('purchase_returns', 'return_date')) {
+            if ($hasRange && $hasReturnDate) {
                 $query->whereBetween('return_date', [$dateFrom, $dateTo]);
             }
-            $data['total_purchase_return'] = (float) $query->sum('grand_total');
 
-            // Same-day counterpart — mirrors the sales_returns block so the
-            // dashboard's today-cards can show today's purchase returns too.
-            $todayReturnQuery = DB::table('purchase_returns')
-                ->where('company_id', $companyId);
-            BranchScope::constrain($todayReturnQuery, 'branch_id', $request);
-            if ($this->columnExists('purchase_returns', 'return_date')) {
-                $hasRange
-                    ? $todayReturnQuery->whereBetween('return_date', [$dateFrom, $dateTo])
-                    : $todayReturnQuery->whereDate('return_date', $today);
+            $selects = ['COALESCE(SUM(grand_total), 0) AS agg_total'];
+            $bindings = [];
+            if ($hasReturnDate && ! $hasRange) {
+                $selects[] = 'COALESCE(SUM(CASE WHEN DATE(return_date) = ? THEN grand_total END), 0) AS agg_today';
+                $bindings = [$today];
             }
-            $data['today_purchase_return'] = (float) $todayReturnQuery->sum('grand_total');
+            $row = $query->selectRaw(implode(', ', $selects), $bindings)->first();
+
+            $data['total_purchase_return'] = (float) ($row->agg_total ?? 0);
+            $data['today_purchase_return'] = ($hasReturnDate && ! $hasRange)
+                ? (float) ($row->agg_today ?? 0)
+                : $data['total_purchase_return'];
         }
 
         // Expenses — paid portion only, consistent with the P&L's cash
@@ -187,17 +256,20 @@ class PosDashboardController extends Controller
         $data['date_to'] = $dateTo;
         $data['has_range'] = $hasRange;
 
-        return response()->json(['data' => $data]);
+        return $data;
     }
 
     private function tableExists(string $table): bool
     {
-        return DB::connection()->getSchemaBuilder()->hasTable($table);
+        return $this->tableCache[$table]
+            ??= DB::connection()->getSchemaBuilder()->hasTable($table);
     }
 
     private function columnExists(string $table, string $column): bool
     {
-        return $this->tableExists($table) && DB::connection()->getSchemaBuilder()->hasColumn($table, $column);
+        return $this->tableExists($table)
+            && ($this->columnCache[$table][$column]
+                ??= DB::connection()->getSchemaBuilder()->hasColumn($table, $column));
     }
 
     /**
@@ -207,9 +279,14 @@ class PosDashboardController extends Controller
      */
     public function monthlySalesTrend(Request $request): JsonResponse
     {
+        return response()->json(['data' => $this->buildMonthlySalesTrend($request)]);
+    }
+
+    private function buildMonthlySalesTrend(Request $request): array
+    {
         $companyId = BranchScope::applyContext($request);
         $branchId = BranchScope::resolvedBranchId($request);
-        $company = $companyId ? Company::find($companyId) : null;
+        $company = $this->companyFor($companyId);
         $currencyCode = $company?->default_currency_code ?: '';
         $timezone = $company?->timezone ?: config('app.timezone', 'UTC');
 
@@ -227,11 +304,11 @@ class PosDashboardController extends Controller
         $series = [];
 
         if (!$this->tableExists('sales')) {
-            return response()->json(['data' => [
+            return [
                 'series' => [],
                 'labels' => $dayLabels,
                 'currency_code' => $currencyCode,
-            ]]);
+            ];
         }
 
         // Restricted users only see their assigned branches' series.
@@ -348,12 +425,12 @@ class PosDashboardController extends Controller
             }
         }
 
-        return response()->json(['data' => [
+        return [
             'series' => $series,
             'labels' => $dayLabels,
             'currency_code' => $currencyCode,
             'month' => $now->format('F Y'),
-        ]]);
+        ];
     }
 
     /**
@@ -362,11 +439,16 @@ class PosDashboardController extends Controller
      */
     public function stockReorderAlerts(Request $request): JsonResponse
     {
+        return response()->json(['data' => $this->buildStockReorderAlerts($request)]);
+    }
+
+    private function buildStockReorderAlerts(Request $request): array
+    {
         $companyId = BranchScope::applyContext($request);
         $branchId = BranchScope::resolvedBranchId($request);
 
         if (!$this->tableExists('products') || !$this->tableExists('master_product_stocks')) {
-            return response()->json(['data' => []]);
+            return [];
         }
 
         $accessibleIds = BranchScope::accessibleIds();
@@ -421,7 +503,7 @@ class PosDashboardController extends Controller
 
         $companyLabel = null;
         if ($stockLocationRows->flatten(1)->contains(fn ($r) => $r->branch_id === null)) {
-            $companyLabel = (Company::find($companyId)?->name ?: 'Company') . ' (Head Office)';
+            $companyLabel = ($this->companyFor($companyId)?->name ?: 'Company') . ' (Head Office)';
         }
 
         $data = $query->map(function ($row) use ($stockLocationRows, $companyLabel) {
@@ -457,7 +539,7 @@ class PosDashboardController extends Controller
             ];
         });
 
-        return response()->json(['data' => $data]);
+        return $data->all();
     }
 
     /**
@@ -465,15 +547,20 @@ class PosDashboardController extends Controller
      */
     public function expiryAlerts(Request $request): JsonResponse
     {
+        return response()->json(['data' => $this->buildExpiryAlerts($request)]);
+    }
+
+    private function buildExpiryAlerts(Request $request): array
+    {
         $companyId = BranchScope::applyContext($request);
-        $company = $companyId ? Company::find($companyId) : null;
+        $company = $this->companyFor($companyId);
         $timezone = $company?->timezone ?: config('app.timezone', 'UTC');
 
         $today = now($timezone)->toDateString();
         $threshold = now($timezone)->addDays(30)->toDateString();
 
         if (!$this->tableExists('product_batches')) {
-            return response()->json(['data' => []]);
+            return [];
         }
 
         $query = ProductBatch::query()
@@ -507,7 +594,7 @@ class PosDashboardController extends Controller
             ];
         });
 
-        return response()->json(['data' => $data]);
+        return $data->all();
     }
 
     /**
@@ -515,13 +602,18 @@ class PosDashboardController extends Controller
      */
     public function recentSales(Request $request): JsonResponse
     {
+        return response()->json(['data' => $this->buildRecentSales($request)]);
+    }
+
+    private function buildRecentSales(Request $request): array
+    {
         $companyId = BranchScope::applyContext($request);
 
         if (!$this->tableExists('sales')) {
-            return response()->json(['data' => []]);
+            return [];
         }
 
-        $headOfficeLabel = (Company::find($companyId)?->name ?: 'Company') . ' (Head Office)';
+        $headOfficeLabel = ($this->companyFor($companyId)?->name ?: 'Company') . ' (Head Office)';
 
         $query = DB::table('sales')->whereNull('sales.deleted_at')
             ->leftJoin('customers', 'sales.customer_id', '=', 'customers.id')
@@ -569,7 +661,7 @@ class PosDashboardController extends Controller
             ];
         });
 
-        return response()->json(['data' => $data]);
+        return $data->all();
     }
 
     /**
@@ -577,13 +669,18 @@ class PosDashboardController extends Controller
      */
     public function recentPurchases(Request $request): JsonResponse
     {
+        return response()->json(['data' => $this->buildRecentPurchases($request)]);
+    }
+
+    private function buildRecentPurchases(Request $request): array
+    {
         $companyId = BranchScope::applyContext($request);
 
         if (!$this->tableExists('purchase_orders') || !$this->tableExists('purchase_order_items')) {
-            return response()->json(['data' => []]);
+            return [];
         }
 
-        $headOfficeLabel = (Company::find($companyId)?->name ?: 'Company') . ' (Head Office)';
+        $headOfficeLabel = ($this->companyFor($companyId)?->name ?: 'Company') . ' (Head Office)';
 
         $query = PurchaseOrder::query()
             ->with(['supplier:id,name', 'branch:id,name'])
@@ -601,7 +698,10 @@ class PosDashboardController extends Controller
             ->limit(10)
             ->get();
 
-        $data = $rows->map(function ($row) use ($headOfficeLabel) {
+        // One batched metrics query instead of receivedValueFor() per row.
+        $metrics = PurchaseOrder::receivedMetricsForIds($rows->pluck('id')->all());
+
+        $data = $rows->map(function ($row) use ($headOfficeLabel, $metrics) {
             return [
                 'id' => $row->id,
                 'po_number' => $row->po_number,
@@ -609,7 +709,7 @@ class PosDashboardController extends Controller
                 'supplier' => $row->supplier?->name ?? '—',
                 'branch' => $row->branch?->name ?? $headOfficeLabel,
                 'branch_id' => $row->branch_id,
-                'grand_total' => PurchaseOrder::receivedValueFor($row->id),
+                'grand_total' => (float) ($metrics->get($row->id)?->received_grand_total ?? 0),
                 'total_paid' => (float) $row->total_paid,
                 'balance_due' => (float) $row->balance_due,
                 'payment_status' => $row->payment_status,
@@ -617,7 +717,7 @@ class PosDashboardController extends Controller
             ];
         });
 
-        return response()->json(['data' => $data]);
+        return $data->all();
     }
 
     /**
@@ -625,10 +725,15 @@ class PosDashboardController extends Controller
      */
     public function topCustomers(Request $request): JsonResponse
     {
+        return response()->json(['data' => $this->buildTopCustomers($request)]);
+    }
+
+    private function buildTopCustomers(Request $request): array
+    {
         $companyId = BranchScope::applyContext($request);
 
         if (!$this->tableExists('sales')) {
-            return response()->json(['data' => []]);
+            return [];
         }
 
         $query = DB::table('sales')->whereNull('sales.deleted_at')
@@ -643,11 +748,15 @@ class PosDashboardController extends Controller
             ->limit(5)
             ->get();
 
-        $data = $rows->map(function ($row) {
+        // One lookup for all five names instead of a find() per row.
+        $customers = Customer::whereIn('id', $rows->pluck('customer_id')->filter()->all())
+            ->get(['id', 'name'])
+            ->keyBy('id');
+
+        $data = $rows->map(function ($row) use ($customers) {
             $name = 'Walk-in Customer';
             if ($row->customer_id) {
-                $customer = Customer::find($row->customer_id);
-                $name = $customer?->name ?: 'Unknown Customer';
+                $name = $customers->get($row->customer_id)?->name ?: 'Unknown Customer';
             }
             return [
                 'label' => $name,
@@ -655,7 +764,7 @@ class PosDashboardController extends Controller
             ];
         });
 
-        return response()->json(['data' => $data]);
+        return $data->all();
     }
 
     /**
@@ -663,10 +772,15 @@ class PosDashboardController extends Controller
      */
     public function topSuppliers(Request $request): JsonResponse
     {
+        return response()->json(['data' => $this->buildTopSuppliers($request)]);
+    }
+
+    private function buildTopSuppliers(Request $request): array
+    {
         $companyId = BranchScope::applyContext($request);
 
         if (!$this->tableExists('purchase_orders') || !$this->tableExists('purchase_order_items')) {
-            return response()->json(['data' => []]);
+            return [];
         }
 
         $query = PurchaseOrder::query()
@@ -699,6 +813,6 @@ class PosDashboardController extends Controller
             ];
         });
 
-        return response()->json(['data' => $data]);
+        return $data->all();
     }
 }

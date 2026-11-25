@@ -10,6 +10,14 @@ let enabledModules = null;
 let fetchPromise = null;
 const listeners = new Set();
 
+// app.jsx fires app:login on sign-in AND sign-out. Reset the singleton so a
+// boot-time warm fetch made as a guest (401 → []) or under the previous
+// session/company never survives into the new session.
+window.addEventListener('app:login', () => {
+    enabledModules = null;
+    fetchPromise = null;
+});
+
 export function fetchEnabledModules() {
     if (!fetchPromise) {
         fetchPromise = axios

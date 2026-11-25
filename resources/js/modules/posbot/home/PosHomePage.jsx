@@ -53,11 +53,12 @@ export default function PosHomePage() {
     const { locale } = useLocale();
     const currencyCode = settings?.default_currency_code || '';
 
-    // Date + company/branch filtered sections: stats, recent sales, recent
-    // purchases. Context params are validated server-side by BranchScope.
+    // One aggregate request paints every widget — the server resolves
+    // auth/session/company context once instead of eight times, and each
+    // live-refresh tick costs a single call rather than eight.
     // `silent` = live-refresh tick — keep showing current values instead of
     // flashing skeletons on every interval.
-    const fetchFilteredData = useCallback(({ silent = false } = {}) => {
+    const fetchDashboard = useCallback(({ silent = false } = {}) => {
         const params = {};
         if (dateRange.start && dateRange.end) {
             params.date_from = dateRange.start;
@@ -66,84 +67,45 @@ export default function PosHomePage() {
         if (contextFilters.company_id) params.company_id = contextFilters.company_id;
         if (contextFilters.branch_id) params.branch_id = contextFilters.branch_id;
 
-        if (!silent) setLoading(true);
-        axios
-            .get('api/pos/dashboard/stats', { params })
-            .then((res) => setStats(res.data.data))
-            .catch(() => setStats(null))
-            .finally(() => { if (!silent) setLoading(false); });
+        const startLoading = () => {
+            setLoading(true); setLoadingRecentSales(true); setLoadingRecentPurchases(true);
+            setLoadingTrend(true); setLoadingReorder(true); setLoadingExpiry(true);
+            setLoadingTopCustomers(true); setLoadingTopSuppliers(true);
+        };
+        const stopLoading = () => {
+            setLoading(false); setLoadingRecentSales(false); setLoadingRecentPurchases(false);
+            setLoadingTrend(false); setLoadingReorder(false); setLoadingExpiry(false);
+            setLoadingTopCustomers(false); setLoadingTopSuppliers(false);
+        };
 
-        if (!silent) setLoadingRecentSales(true);
+        if (!silent) startLoading();
         axios
-            .get('api/pos/dashboard/recent-sales', { params })
-            .then((res) => setRecentSales(res.data.data || []))
-            .catch(() => setRecentSales([]))
-            .finally(() => { if (!silent) setLoadingRecentSales(false); });
-
-        if (!silent) setLoadingRecentPurchases(true);
-        axios
-            .get('api/pos/dashboard/recent-purchases', { params })
-            .then((res) => setRecentPurchases(res.data.data || []))
-            .catch(() => setRecentPurchases([]))
-            .finally(() => { if (!silent) setLoadingRecentPurchases(false); });
+            .get('api/pos/dashboard', { params })
+            .then((res) => {
+                const d = res.data.data || {};
+                setStats(d.stats ?? null);
+                setRecentSales(d.recent_sales || []);
+                setRecentPurchases(d.recent_purchases || []);
+                setTrend(d.monthly_sales_trend ?? null);
+                setReorderAlerts(d.stock_reorder_alerts || []);
+                setExpiryAlerts(d.expiry_alerts || []);
+                setTopCustomers(d.top_customers || []);
+                setTopSuppliers(d.top_suppliers || []);
+            })
+            .catch(() => {
+                setStats(null); setRecentSales([]); setRecentPurchases([]);
+                setTrend(null); setReorderAlerts([]); setExpiryAlerts([]);
+                setTopCustomers([]); setTopSuppliers([]);
+            })
+            .finally(() => { if (!silent) stopLoading(); });
     }, [dateRange.start, dateRange.end, contextFilters.company_id, contextFilters.branch_id]);
 
-    // Trend, alerts, top customers/suppliers — also follow the context filters
-    const fetchContextData = useCallback(({ silent = false } = {}) => {
-        const params = {};
-        if (contextFilters.company_id) params.company_id = contextFilters.company_id;
-        if (contextFilters.branch_id) params.branch_id = contextFilters.branch_id;
-
-        if (!silent) setLoadingTrend(true);
-        axios
-            .get('api/pos/dashboard/monthly-sales-trend', { params })
-            .then((res) => setTrend(res.data.data))
-            .catch(() => setTrend(null))
-            .finally(() => { if (!silent) setLoadingTrend(false); });
-
-        if (!silent) setLoadingReorder(true);
-        axios
-            .get('api/pos/dashboard/stock-reorder-alerts', { params })
-            .then((res) => setReorderAlerts(res.data.data || []))
-            .catch(() => setReorderAlerts([]))
-            .finally(() => { if (!silent) setLoadingReorder(false); });
-
-        if (!silent) setLoadingExpiry(true);
-        axios
-            .get('api/pos/dashboard/expiry-alerts', { params })
-            .then((res) => setExpiryAlerts(res.data.data || []))
-            .catch(() => setExpiryAlerts([]))
-            .finally(() => { if (!silent) setLoadingExpiry(false); });
-
-        if (!silent) setLoadingTopCustomers(true);
-        axios
-            .get('api/pos/dashboard/top-customers', { params })
-            .then((res) => setTopCustomers(res.data.data || []))
-            .catch(() => setTopCustomers([]))
-            .finally(() => { if (!silent) setLoadingTopCustomers(false); });
-
-        if (!silent) setLoadingTopSuppliers(true);
-        axios
-            .get('api/pos/dashboard/top-suppliers', { params })
-            .then((res) => setTopSuppliers(res.data.data || []))
-            .catch(() => setTopSuppliers([]))
-            .finally(() => { if (!silent) setLoadingTopSuppliers(false); });
-    }, [contextFilters.company_id, contextFilters.branch_id]);
-
     useEffect(() => {
-        fetchContextData();
-    }, [fetchContextData]);
-
-    // Re-fetch filtered data whenever the date range changes
-    useEffect(() => {
-        fetchFilteredData();
-    }, [fetchFilteredData]);
+        fetchDashboard();
+    }, [fetchDashboard]);
 
     // Company live-refresh — silently reload every widget on the tick.
-    useLiveRefresh(() => {
-        fetchFilteredData({ silent: true });
-        fetchContextData({ silent: true });
-    });
+    useLiveRefresh(() => fetchDashboard({ silent: true }));
 
     const renderMoney = (amount) => {
         if (amount == null) return '—';

@@ -7,6 +7,47 @@ versions follow the Android `versionName` / `versionCode` in
 
 ## [Unreleased]
 
+## [1.8.3] — versionCode 16
+
+Web-only release — no APK rebuild (versionCode unchanged; installed 1.8.x
+apps update by page refresh, not the in-app prompt).
+
+### Added
+- `api/pos/dashboard` — single aggregate endpoint returning all eight
+  dashboard widgets (stats, recent sales, recent purchases, monthly
+  trend, reorder alerts, expiry alerts, top customers, top suppliers)
+  in one payload.
+
+### Changed
+- **POS dashboard: 8 requests → 1.** `PosHomePage` consumes the aggregate
+  endpoint — the page paints and every live-refresh tick costs a single
+  call (was 8 calls per tick, ~32 req/min of the `throttle:api-read`
+  120/min budget on its own). Backend: each endpoint refactored into a
+  shared `build*` method with per-request schema/company caches, and the
+  stats builder collapsed ~10 cloned sum/count queries per section into
+  one conditional-aggregation pass; purchases reuse
+  `PurchaseOrder::receivedMetricsForQuery` + one header query.
+- **Faster boot.** `app.jsx` now prefetches `api/company/current` and
+  `api/modules/enabled` in parallel with `api/user` (new
+  `lib/bootPrefetch.js` shared-promise singleton consumed by
+  `CompanySettingsProvider`), and the splash minimum dropped 3s → 1.5s.
+- **Locale dictionary streams raw.** `lang/api/dictionary/{locale}`
+  releases the session lock up front, then serves the JSON file
+  byte-identically — no decode→encode round-trip or DB cache blob for a
+  ~1.5MB payload, and the large transfer no longer serializes other
+  same-session requests behind it.
+- **Client-side dictionary caching** (`LocaleProvider`): in-memory map +
+  in-flight dedup + localStorage snapshot so a reload paints the saved
+  locale on the first frame instead of flashing English; silent
+  background revalidation keeps the snapshot fresh; idle-prefetch of the
+  other supported locales makes the first manual switch a cache hit;
+  the two boot probes (`locales` + `locale` preference) now run in
+  parallel. Persistence POSTs are fire-and-forget so a slow session-held
+  write can't stall the visible switch.
+- `enabledModules` singleton resets on `app:login` — a guest-boot 401
+  result or the previous session/company's list can no longer leak into
+  the next session.
+
 ## [1.8.2] — versionCode 16
 
 ### Changed
