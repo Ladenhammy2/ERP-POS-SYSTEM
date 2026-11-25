@@ -1,5 +1,20 @@
 [
     {
+        "version": "1.8.2",
+        "date": "2026-11-25",
+        "title": "The app now connects to the new server",
+        "summary": "The mobile app now gets its data from pos.hayatpharmassd.com.",
+        "sections": [
+            {
+                "label": "Improved",
+                "tone": "improved",
+                "items": [
+                    "The app now connects to pos.hayatpharmassd.com — update once and everything loads from the new server."
+                ]
+            }
+        ]
+    },
+    {
         "version": "1.8.1",
         "date": "2026-11-25",
         "title": "Stability fix — a blank screen on startup is gone",

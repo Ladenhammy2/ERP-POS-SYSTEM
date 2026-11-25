@@ -7,6 +7,13 @@ versions follow the Android `versionName` / `versionCode` in
 
 ## [Unreleased]
 
+## [1.8.2] — versionCode 16
+
+### Changed
+- **Android app now connects to `pos.hayatpharmassd.com`.** The Capacitor
+  shell's baked-in server URL moved off `sehacore.com`; installs update
+  via the in-app prompt, then read all data from the new host.
+
 ## [1.8.1] — versionCode 15
 
 ### Fixed
