@@ -7,10 +7,10 @@ versions follow the Android `versionName` / `versionCode` in
 
 ## [Unreleased]
 
-## [1.8.5] — versionCode 16
+## [1.8.5] — versionCode 17
 
-Web-only release — no APK rebuild (versionCode unchanged; installed 1.8.x
-apps update by page refresh, not the in-app prompt).
+Full release — new APK ships (versionCode 16 → 17), so installed apps
+update via the in-app prompt as well as page refresh.
 
 ### Added
 - **Shared `KpiCard` component** — the dashboard stat card (icon chip,
