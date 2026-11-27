@@ -1,9 +1,9 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 // Build-time server selection:
-//   npm run cap:build      -> production (https://sehacore.com)
+//   npm run cap:build      -> production (https://pos.hayatpharmassd.com)
 //   npm run cap:build:dev  -> local LAN dev server
-const serverUrl = process.env.CAP_SERVER_URL ?? 'https://sehacore.com';
+const serverUrl = process.env.CAP_SERVER_URL ?? 'https://pos.hayatpharmassd.com';
 
 const config: CapacitorConfig = {
   appId: 'com.sehacore.app',

@@ -7,10 +7,14 @@ versions follow the Android `versionName` / `versionCode` in
 
 ## [Unreleased]
 
-## [1.8.5] — versionCode 17
+## [1.8.5] — versionCode 18
 
-Full release — new APK ships (versionCode 16 → 17), so installed apps
-update via the in-app prompt as well as page refresh.
+Full release — new APK ships (versionCode 16 → 18), so installed apps
+update via the in-app prompt as well as page refresh. The shell's
+baked-in server URL is `pos.hayatpharmassd.com` — an earlier build of
+this release pointed at `sehacore.com` (a stale v1.7.1 deployment
+without the Localization module), which hid the language switcher and
+served the pre-1.8.0 codebase.
 
 ### Added
 - **Shared `KpiCard` component** — the dashboard stat card (icon chip,
