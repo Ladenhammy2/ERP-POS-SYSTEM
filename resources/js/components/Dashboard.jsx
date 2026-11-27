@@ -240,6 +240,7 @@ export default function Dashboard({ user, onLogout }) {
     const [dashboardStats, setDashboardStats] = useState(null);
     const [payrollChart, setPayrollChart] = useState([]);
     const [trendsChart, setTrendsChart] = useState([]);
+    const [chartLabel, setChartLabel] = useState('');
     const [dateRange, setDateRange] = useState({ start: '', end: '' });
     const { formatAmount } = useCurrencyFormatter();
     const { refresh: refreshCompanySettings } = useCompanySettings();
@@ -266,6 +267,19 @@ export default function Dashboard({ user, onLogout }) {
         );
     };
 
+    // "Total Deductions" already bundles tax_amount, so Gross − Deductions
+    // = Net reconciles on the cards; surface the tax portion explicitly.
+    const taxSubtitleParts = [];
+    if (dashboardStats?.total_tax > 0 && dashboardStats?.currency_code) {
+        taxSubtitleParts.push(`${formatAmount(dashboardStats.total_tax)} ${dashboardStats.currency_code}`);
+    }
+    if (dashboardStats?.total_tax_2 > 0 && dashboardStats?.currency_code_2) {
+        taxSubtitleParts.push(`${formatAmount(dashboardStats.total_tax_2)} ${dashboardStats.currency_code_2}`);
+    }
+    const taxSubtitle = taxSubtitleParts.length
+        ? t('Includes {amount} tax', { amount: taxSubtitleParts.join(' + ') })
+        : null;
+
     useEffect(() => {
         const fetchWidgets = () => {
             const params = {};
@@ -279,6 +293,7 @@ export default function Dashboard({ user, onLogout }) {
             axios.get('api/dashboard/payroll-overview', { params }).then((res) => {
                 setPayrollChart(res.data.data || []);
                 setTrendsChart(res.data.trends || []);
+                setChartLabel(res.data.label || '');
             }).catch((err) => { console.error('Payroll overview error:', err?.response?.data); });
         };
         fetchWidgets();
@@ -2028,12 +2043,18 @@ export default function Dashboard({ user, onLogout }) {
                     <KpiCard
                         title={t('Payslips Paid')}
                         value={dashboardStats?.payslips_paid ?? '—'}
+                        subtitle={
+                            (dashboardStats?.payslips_count ?? 0) > (dashboardStats?.payslips_paid ?? 0)
+                                ? t('{n} incl. approved', { n: dashboardStats.payslips_count })
+                                : null
+                        }
                         icon={Receipt}
                         color="green"
                     />
                     <KpiCard
                         title={t('Total Payroll (Month)')}
                         value={renderMoneyValue(dashboardStats?.total_payroll, dashboardStats?.currency_code, dashboardStats?.total_payroll_2, dashboardStats?.currency_code_2)}
+                        subtitle={t('Basic salary + allowances')}
                         icon={Wallet}
                         color="indigo"
                     />
@@ -2046,24 +2067,26 @@ export default function Dashboard({ user, onLogout }) {
                     <KpiCard
                         title={t('Total Deductions')}
                         value={renderMoneyValue(dashboardStats?.total_deductions, dashboardStats?.currency_code, dashboardStats?.total_deductions_2, dashboardStats?.currency_code_2)}
+                        subtitle={taxSubtitle}
                         icon={MinusCircle}
                         color="purple"
                     />
                     <KpiCard
                         title={t('Net Payroll')}
                         value={renderMoneyValue(dashboardStats?.net_payroll, dashboardStats?.currency_code, dashboardStats?.net_payroll_2, dashboardStats?.currency_code_2)}
+                        subtitle={t('Gross minus deductions & tax')}
                         icon={DollarSign}
                         color="green"
                     />
                 </div>
 
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Payroll Overview')} ({t(String(new Date().getFullYear()))})</h3>
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Payroll Overview')} ({t(chartLabel || String(new Date().getFullYear()))})</h3>
                     <LineChart data={payrollChart} height={300} />
                 </div>
 
                 <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Allowances & Deductions Trends')} ({t(String(new Date().getFullYear()))})</h3>
+                    <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Allowances & Deductions Trends')} ({t(chartLabel || String(new Date().getFullYear()))})</h3>
                     <LineChart data={trendsChart} height={300} />
                 </div>
 

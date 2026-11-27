@@ -54,6 +54,7 @@ class Company extends Model
         'is_active',
         'email_gateway_config',
         'sms_gateway_config',
+        'exchange_rates',
     ];
 
     protected $casts = [
@@ -61,6 +62,7 @@ class Company extends Model
         'is_active' => 'boolean',
         'email_gateway_config' => 'array',
         'sms_gateway_config' => 'array',
+        'exchange_rates' => 'array',
         'receipt_settings' => 'array',
         'calendar_settings' => 'array',
         'weekly_plan_settings' => 'array',
@@ -83,6 +85,55 @@ class Company extends Model
     public function currency()
     {
         return $this->belongsTo(Currency::class, 'default_currency_code', 'code');
+    }
+
+    /**
+     * Get the multiplier to convert an amount in foreign currency to company base currency.
+     * Convention: base_amount = foreign_amount * rate_to_base.
+     * Returns 1.0 if the currency is already base, or if no conversion is configured.
+     */
+    public function getExchangeRate(?string $currencyCode): float
+    {
+        if (!$currencyCode || $currencyCode === $this->default_currency_code) {
+            return 1.0;
+        }
+
+        $rates = $this->exchange_rates ?? [];
+        if (isset($rates[$currencyCode]['rate_to_base']) && (float) $rates[$currencyCode]['rate_to_base'] > 0) {
+            return (float) $rates[$currencyCode]['rate_to_base'];
+        }
+
+        // Check if rate was saved as direct base_to_rate (e.g. 2500 SSP per USD -> 1/2500)
+        if (isset($rates[$currencyCode]['base_to_rate']) && (float) $rates[$currencyCode]['base_to_rate'] > 0) {
+            return round(1.0 / (float) $rates[$currencyCode]['base_to_rate'], 8);
+        }
+
+        return 1.0;
+    }
+
+    /**
+     * Convert an amount between two currencies using this company's base currency as pivot.
+     */
+    public function convertCurrency(float $amount, string $from, string $to): float
+    {
+        if ($from === $to || $amount == 0.0) {
+            return $amount;
+        }
+
+        // Convert $from -> base
+        $baseAmount = $amount * $this->getExchangeRate($from);
+
+        if ($to === $this->default_currency_code) {
+            return round($baseAmount, 4);
+        }
+
+        // Convert base -> $to
+        $toRateToBase = $this->getExchangeRate($to);
+        if ($toRateToBase > 0) {
+            return round($baseAmount / $toRateToBase, 4);
+        }
+
+        return round($baseAmount, 4);
     }
 
     public function getLogoPathAttribute($value): ?string

@@ -44,6 +44,8 @@ class Payslip extends Model
         'pay_date',
         'payment_method',
         'payment_account_id',
+        'payment_account_id_2',
+        'fx_rate',
         'status',
         'notes',
         'generated_at',
@@ -63,6 +65,7 @@ class Payslip extends Model
         'gross_pay_2' => 'decimal:2',
         'net_pay' => 'decimal:2',
         'net_pay_2' => 'decimal:2',
+        'fx_rate' => 'decimal:8',
         'pay_date' => 'date:Y-m-d',
         'generated_at' => 'datetime',
     ];
@@ -88,6 +91,11 @@ class Payslip extends Model
     public function paymentAccount(): BelongsTo
     {
         return $this->belongsTo(\Modules\Accounting\Models\Account::class, 'payment_account_id');
+    }
+
+    public function paymentAccount2(): BelongsTo
+    {
+        return $this->belongsTo(\Modules\Accounting\Models\Account::class, 'payment_account_id_2');
     }
 
     public function items(): HasMany

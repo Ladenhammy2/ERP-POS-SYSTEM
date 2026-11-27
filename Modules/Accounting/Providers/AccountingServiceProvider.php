@@ -6,6 +6,7 @@ use Illuminate\Support\ServiceProvider;
 use Modules\Accounting\Console\Commands\AccountingBackfillCommand;
 use Modules\Accounting\Console\Commands\AccountingRepairCommand;
 use Modules\Accounting\Console\Commands\AccountingVerifyCommand;
+use Modules\Accounting\Console\Commands\PayrollRepostCommand;
 use Modules\Accounting\Http\Middleware\RequireAccountingPermission;
 use Modules\Accounting\Services\PostingService;
 
@@ -33,6 +34,7 @@ class AccountingServiceProvider extends ServiceProvider
                 AccountingBackfillCommand::class,
                 AccountingRepairCommand::class,
                 AccountingVerifyCommand::class,
+                PayrollRepostCommand::class,
             ]);
         }
     }

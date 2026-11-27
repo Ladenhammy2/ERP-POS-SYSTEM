@@ -50,7 +50,7 @@ class CurrencyController extends Controller
     public function search(Request $request)
     {
         $search = trim((string) $request->get('search', ''));
-        $limit = min((int) $request->get('limit', 30), 100);
+        $limit = min((int) $request->get('limit', 30), 250);
 
         // Active only — pickers must not offer deactivated currencies for
         // NEW references. Existing references still resolve via lookup.
@@ -99,9 +99,17 @@ class CurrencyController extends Controller
         return response()->json(['data' => $currency]);
     }
 
-    public function lookup(Currency $currency)
+    public function lookup($currency)
     {
-        return response()->json(['data' => $currency]);
+        $record = is_numeric($currency)
+            ? Currency::find($currency)
+            : Currency::where('code', strtoupper($currency))->first();
+
+        if (!$record) {
+            return response()->json(['message' => 'Currency not found'], 404);
+        }
+
+        return response()->json(['data' => $record]);
     }
 
     public function update(Request $request, Currency $currency)

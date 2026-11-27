@@ -52,10 +52,10 @@ export default function DeadStockReportPage({ permissions = [] }) {
     const t = useT();
     const { formatCurrency, formatAmount } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
-    const { formatDate } = useDateFormatter();
+    const { formatDate, toEndOfMonthInputValue } = useDateFormatter();
     const currencyCode = settings?.default_currency_code || '';
 
-    const [asOf, setAsOf] = useState(() => new Date().toISOString().slice(0, 10));
+    const [asOf, setAsOf] = useState(() => toEndOfMonthInputValue());
     const [branchId, setBranchId] = useState('');
     const [categoryId, setCategoryId] = useState('');
     const [brandId, setBrandId] = useState('');

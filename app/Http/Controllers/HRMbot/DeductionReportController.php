@@ -20,6 +20,11 @@ class DeductionReportController extends Controller
     public function summary(): JsonResponse
     {
         $cid = session('current_company_id');
+        $year = (int) date('Y');
+        $bucketExpr = 'COALESCE(payroll_periods.start_date, payslips.pay_date)';
+        $bucketYearSql = DB::getDriverName() === 'sqlite'
+            ? "CAST(strftime('%Y', {$bucketExpr}) AS INTEGER)"
+            : "YEAR({$bucketExpr})";
 
         $totalTypes = Deduction::where('company_id', $cid)->count();
         $activeTypes = Deduction::where('company_id', $cid)->where('status', 'active')->count();
@@ -47,11 +52,30 @@ class DeductionReportController extends Controller
             ->groupBy('curr')
             ->get();
 
+        // What actually ran through payslips this year, per item currency —
+        // shows every currency even when no assignment is currently active.
+        $executedAmounts = PayslipItem::query()
+            ->join('payslips', 'payslip_items.payslip_id', '=', 'payslips.id')
+            ->join('employees', 'payslips.employee_id', '=', 'employees.id')
+            ->leftJoin('payroll_periods', 'payslips.payroll_period_id', '=', 'payroll_periods.id')
+            ->where('employees.company_id', $cid)
+            ->where('payslip_items.type', 'deduction')
+            ->whereIn('payslips.status', ['paid', 'approved'])
+            ->whereRaw("{$bucketYearSql} = ?", [$year])
+            ->selectRaw('payslip_items.currency_code as curr, SUM(payslip_items.amount) as total')
+            ->groupBy('curr')
+            ->get();
+
         return response()->json(['data' => [
             'total_types' => $totalTypes,
             'active_types' => $activeTypes,
             'active_assignments' => $activeAssignments,
             'total_amounts' => $totalAmounts->map(fn ($t) => [
+                'currency_code' => $t->curr ?? '—',
+                'total' => (float) $t->total,
+            ])->values(),
+            'executed_year' => $year,
+            'executed_amounts' => $executedAmounts->map(fn ($t) => [
                 'currency_code' => $t->curr ?? '—',
                 'total' => (float) $t->total,
             ])->values(),
@@ -66,16 +90,27 @@ class DeductionReportController extends Controller
         $cid = session('current_company_id');
 
         // Monthly deduction trends from payslips — paid/approved only,
-        // matching the payslip report's base filter.
+        // matching the payslip report's base filter. Bucketed by the
+        // payroll period's month (start_date), falling back to pay_date.
+        $bucketExpr = 'COALESCE(payroll_periods.start_date, payslips.pay_date)';
+        $isSqlite = DB::getDriverName() === 'sqlite';
+        $bucketYearSql = $isSqlite
+            ? "CAST(strftime('%Y', {$bucketExpr}) AS INTEGER)"
+            : "YEAR({$bucketExpr})";
+        $monthExpr = $isSqlite
+            ? "CAST(strftime('%m', {$bucketExpr}) AS INTEGER)"
+            : "MONTH({$bucketExpr})";
+
         $monthly = PayslipItem::query()
             ->join('payslips', 'payslip_items.payslip_id', '=', 'payslips.id')
             ->join('employees', 'payslips.employee_id', '=', 'employees.id')
+            ->leftJoin('payroll_periods', 'payslips.payroll_period_id', '=', 'payroll_periods.id')
             ->where('employees.company_id', $cid)
             ->where('payslip_items.type', 'deduction')
-            ->whereYear('payslips.pay_date', $year)
+            ->whereRaw("{$bucketYearSql} = ?", [$year])
             ->whereIn('payslips.status', ['paid', 'approved'])
-            ->selectRaw('MONTH(payslips.pay_date) as month, payslip_items.currency_code, SUM(payslip_items.amount) as total')
-            ->groupBy('month', 'currency_code')
+            ->selectRaw("{$monthExpr} as month, payslip_items.currency_code, SUM(payslip_items.amount) as total")
+            ->groupBy('month', 'payslip_items.currency_code')
             ->get();
 
         $currencies = $monthly->pluck('currency_code')->unique()->filter()->values();
@@ -88,7 +123,7 @@ class DeductionReportController extends Controller
                 $val = (float) ($monthly->where('month', $i)->where('currency_code', $curr)->first()?->total ?? 0);
                 $data[] = ['label' => $label, 'value' => $val];
             }
-            $monthlySeries[] = ['name' => $curr, 'color' => $colors[$idx % count($colors)], 'data' => $data];
+            $monthlySeries[] = ['name' => 'Deductions', 'color' => $colors[$idx % count($colors)], 'currency' => $curr, 'data' => $data];
         }
 
         // Amount by deduction type — grouped per effective currency
@@ -322,6 +357,11 @@ class DeductionReportController extends Controller
         $startDate = $request->query('start_date');
         $endDate = $request->query('end_date');
 
+        $bucketExpr = 'COALESCE(payroll_periods.start_date, payslips.pay_date)';
+        $bucketYearSql = DB::getDriverName() === 'sqlite'
+            ? "CAST(strftime('%Y', {$bucketExpr}) AS INTEGER)"
+            : "YEAR({$bucketExpr})";
+
         $query = PayslipItem::query()
             ->join('payslips', 'payslip_items.payslip_id', '=', 'payslips.id')
             ->join('employees', 'payslips.employee_id', '=', 'employees.id')
@@ -329,8 +369,8 @@ class DeductionReportController extends Controller
             ->where('employees.company_id', $cid)
             ->where('payslip_items.type', 'deduction')
             ->whereIn('payslips.status', ['paid', 'approved'])
-            ->when($startDate && $endDate, fn ($q) => $q->whereBetween('payslips.pay_date', [$startDate, $endDate]))
-            ->when(!($startDate && $endDate), fn ($q) => $q->whereYear('payslips.pay_date', $year))
+            ->when($startDate && $endDate, fn ($q) => $q->whereBetween(DB::raw($bucketExpr), [$startDate, $endDate]))
+            ->when(!($startDate && $endDate), fn ($q) => $q->whereRaw("{$bucketYearSql} = ?", [$year]))
             ->select(
                 'payslip_items.id', 'payslip_items.name', 'payslip_items.amount', 'payslip_items.currency_code',
                 'payslips.payslip_number', 'payslips.pay_date',

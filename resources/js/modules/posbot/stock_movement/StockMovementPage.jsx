@@ -3,6 +3,7 @@ import axios from 'axios';
 import {
     useToast, DataTable, useCurrencyFormatter, useCompanySettings, useT,
     useDateFormatter, DateRangePicker, FormSection, AsyncSelect, useServerTable,
+    KpiCard,
 } from '../../../components/shared';
 import {
     ArrowDownToLine, ArrowUpFromLine, Scale, Boxes,
@@ -25,21 +26,6 @@ const MOVEMENT_TYPE_OPTIONS = Object.entries(MOVEMENT_TYPE_META).map(([value, me
     value,
     label: meta.label,
 }));
-
-function SummaryCard({ icon: Icon, label, value, colorCls }) {
-    const t = useT();
-    return (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${colorCls}`}>
-                <Icon className="w-5 h-5" />
-            </div>
-            <div>
-                <div className="text-xs text-slate-400">{t(label)}</div>
-                <div className="text-lg font-bold text-slate-800 dark:text-white">{value}</div>
-            </div>
-        </div>
-    );
-}
 
 export default function StockMovementPage({ productId: propProductId, onCancel }) {
     const [summary, setSummary] = useState({ total_inflow: 0, total_outflow: 0, net_change: 0, current_balance: 0, transaction_count: 0 });
@@ -337,29 +323,29 @@ export default function StockMovementPage({ productId: propProductId, onCancel }
             {/* Summary Cards */}
             <FormSection title={t('Summary')} icon={Boxes}>
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <SummaryCard
+                    <KpiCard
                         icon={ArrowDownToLine}
-                        label="Total Inflow (+)"
+                        title={t('Total Inflow (+)')}
                         value={`+${formatAmount(summary.total_inflow)} ${t('units')}`}
-                        colorCls="bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400"
+                        color="green"
                     />
-                    <SummaryCard
+                    <KpiCard
                         icon={ArrowUpFromLine}
-                        label="Total Outflow (-)"
+                        title={t('Total Outflow (-)')}
                         value={`-${formatAmount(summary.total_outflow)} ${t('units')}`}
-                        colorCls="bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400"
+                        color="red"
                     />
-                    <SummaryCard
+                    <KpiCard
                         icon={Scale}
-                        label="Net Quantity Change"
+                        title={t('Net Quantity Change')}
                         value={`${summary.net_change >= 0 ? '+' : ''}${formatAmount(summary.net_change)} ${t('units')}`}
-                        colorCls="bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400"
+                        color="indigo"
                     />
-                    <SummaryCard
+                    <KpiCard
                         icon={Boxes}
-                        label="Current Live Balance"
+                        title={t('Current Live Balance')}
                         value={`${formatAmount(summary.current_balance)} ${t('units')}`}
-                        colorCls="bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                        color="slate"
                     />
                 </div>
             </FormSection>

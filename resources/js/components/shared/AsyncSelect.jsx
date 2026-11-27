@@ -211,6 +211,17 @@ export default function AsyncSelect({
             }
         } else if (valueKey === 'name') {
             setSelectedLabel(value || '');
+        } else if (value) {
+            const found = (useStatic ? options : items).find((it) => String(it[valueKey]) === String(value));
+            if (found) {
+                setSelectedLabel(itemLabel(found));
+            } else if (!useStatic && resolveEndpoint) {
+                axios.get(resolveEndpoint(value)).then((res) => {
+                    setSelectedLabel(itemLabel(res.data.data) || String(value));
+                }).catch(() => setSelectedLabel(String(value)));
+            } else {
+                setSelectedLabel(String(value));
+            }
         }
     }, [value, valueKey, items, resolveEndpoint, itemLabel, useStatic, options]);
 
@@ -307,7 +318,7 @@ export default function AsyncSelect({
     };
 
     const handleSelect = (item) => {
-        const val = valueKey === 'id' ? String(item.id) : itemLabel(item);
+        const val = valueKey === 'id' ? String(item.id) : (item[valueKey] !== undefined ? String(item[valueKey]) : itemLabel(item));
         setSelectedLabel(itemLabel(item));
         onChange?.(val, item);
         setOpen(false);

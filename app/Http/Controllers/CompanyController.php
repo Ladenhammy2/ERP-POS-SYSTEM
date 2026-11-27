@@ -214,6 +214,37 @@ class CompanyController extends Controller
 
         unset($validated['logo'], $validated['letterhead']);
 
+        if (isset($validated['exchange_rates']) && is_array($validated['exchange_rates'])) {
+            $normalizedRates = [];
+            foreach ($validated['exchange_rates'] as $item) {
+                if (!is_array($item) || empty($item['currency_code'])) {
+                    continue;
+                }
+                $code = strtoupper(trim((string) $item['currency_code']));
+                if ($code === $company->default_currency_code) {
+                    continue;
+                }
+                $baseToRate = !empty($item['base_to_rate']) ? (float) $item['base_to_rate'] : null;
+                $rateToBase = !empty($item['rate_to_base']) ? (float) $item['rate_to_base'] : null;
+
+                if ($baseToRate !== null && $baseToRate > 0 && ($rateToBase === null || $rateToBase <= 0)) {
+                    $rateToBase = round(1.0 / $baseToRate, 8);
+                } elseif ($rateToBase !== null && $rateToBase > 0 && ($baseToRate === null || $baseToRate <= 0)) {
+                    $baseToRate = round(1.0 / $rateToBase, 4);
+                }
+
+                if ($rateToBase > 0 && $baseToRate > 0) {
+                    $normalizedRates[$code] = [
+                        'currency_code' => $code,
+                        'rate_to_base' => $rateToBase,
+                        'base_to_rate' => $baseToRate,
+                        'updated_at' => now()->toDateTimeString(),
+                    ];
+                }
+            }
+            $validated['exchange_rates'] = $normalizedRates;
+        }
+
         // Secrets omitted from the payload keep their stored values — the
         // client never receives them, so "blank" means "unchanged".
         foreach (['email_gateway_config', 'sms_gateway_config'] as $key) {
@@ -535,6 +566,10 @@ class CompanyController extends Controller
             'letterhead_path' => 'nullable|string|max:255',
             'letterhead' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
             'description' => 'nullable|string|max:2000',
+            'exchange_rates' => 'nullable|array|max:50',
+            'exchange_rates.*.currency_code' => ['required_with:exchange_rates', 'string', 'size:3', 'exists:currencies,code'],
+            'exchange_rates.*.rate_to_base' => ['nullable', 'numeric', 'gt:0', 'max:999999999'],
+            'exchange_rates.*.base_to_rate' => ['nullable', 'numeric', 'gt:0', 'max:999999999'],
             'is_active' => 'boolean',
         ];
     }

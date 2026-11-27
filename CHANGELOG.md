@@ -7,6 +7,120 @@ versions follow the Android `versionName` / `versionCode` in
 
 ## [Unreleased]
 
+## [1.8.5] — versionCode 16
+
+Web-only release — no APK rebuild (versionCode unchanged; installed 1.8.x
+apps update by page refresh, not the in-app prompt).
+
+### Added
+- **Shared `KpiCard` component** — the dashboard stat card (icon chip,
+  label, formatted value, subtitle) is now a shared component
+  (`components/shared/KpiCard.jsx`, exported from the shared barrel),
+  replacing seven bespoke card implementations: Payslip, Allowance,
+  Deduction, Leave, Salary Distribution, Weekly Plan and Stock
+  Movement reports all render the same card now.
+- **`useDateFormatter.toEndOfMonthInputValue()`** — new shared helper
+  (`endOfMonthInputValue`) returning the last calendar day of the
+  value's month **in the company timezone**, so report end-dates can
+  default to month-end instead of today.
+- **`DualCurrencyAccountingTest`** — feature suite pinning the
+  dual-currency posting invariants (leg conversion, payable clearing,
+  tender split) so regressions fail loudly.
+
+### Changed
+- **Accounting Reports default range covers the whole current month** —
+  the reports `To` date and the `asOf` snapshot both default to the
+  last day of the current month (was `new Date()` = today), so
+  transactions dated later in the current month — e.g. a payslip
+  whose `pay_date` is a few days ahead — are visible without widening
+  the picker. Same fix on the Dead Stock report's `asOf`.
+- **Dashboard payroll widgets are period-aware and currency-tagged** —
+  `DashboardController::stats`/`payrollOverview` bucket by the
+  requested period with qualified columns, return `payslips_count`,
+  and tag multi-currency trend series; payroll processing and tax
+  figures aggregate both currency legs at the stored fx rate.
+- **Payslip report understands dual-currency payslips** —
+  `PayslipReportController` reports gross/deductions/tax/net per
+  currency slot (currency 1 + currency 2) across all five endpoints;
+  `PayslipReportPage` shows a TotalsBanner breakdown instead of a
+  silently-mixed single number.
+- **Allowance & Deduction reports sum executed amounts** — both
+  controllers report `executed_amounts` KPIs, bucket by the requested
+  period, and tag series with their currency; the
+  `backfill_assignment_company_ids` migration repairs historical
+  allowance/deduction assignment rows missing `company_id`.
+
+### Fixed
+- **"The selected branch id is invalid" on a company with no
+  branches** — `api/branches/search` prepends a pseudo Head-Office
+  location (`id: 0`); the employee/department/opening-stock forms
+  submit it, but `TenantRule::exists('branches')` rejected `0` as not
+  a real row. New `BranchScope::normalizeBranchField()` converts `0` →
+  `NULL` (company-level) before validation, gated by
+  `assertCanViewCompanyLevel`; applied in `EmployeeController`,
+  `DepartmentController` and `OpeningStockController` store+update.
+- **Payslip approval fails closed on missing FX** — approving a
+  payslip whose salary leg uses a currency with no configured
+  exchange rate previously froze `fx_rate = 1.0` onto the payslip and
+  the ledger booked the raw foreign amount as base currency (a USD
+  500 + SSP 500,000 slip posted as USD 500,500). `approve()` now 422s
+  ("exchange rate for X is not configured — set it before approving")
+  and also blocks payslips carrying two distinct non-base legs, which
+  a single `fx_rate` cannot describe.
+- **Financial Integrity screen no longer flags legitimate zero-value
+  sources** — `AccountingIntegrityController::sources()` mirrors each
+  poster's zero-condition: payslip accruals require non-zero gross in
+  either leg, payments require non-zero net or an advance-salary
+  recovery, goods-received requires positive net, expenses a positive
+  amount. The "unposted" rows that were actually zero-amount no-ops
+  disappeared; real gaps still surface.
+- **Payslip posting leg-2 detection** (`hasLeg2`) — previously keyed
+  on gross_2/tax_2/deductions_2, so a payslip whose ONLY leg-2
+  component was a deduction or tax (zero gross/tax/deduction totals
+  on leg 2 itself) silently dropped leg 2 from the journal and posted
+  a wrongly-balanced entry. Now detects ANY leg-2 amount
+  (gross/tax/deductions/net) and an unbalanced journal still throws
+  rather than posting garbage.
+- **Legacy Payroll Journals — one-time repost command** —
+  `php artisan accounting:repost-payroll` (optionally `--payslip=N` /
+  `--company=C` / `--dry-run`) re-derives every payroll journal from
+  payslip source data and replaces the old entries inside a
+  transaction — idempotent, refreshes `entry_date` from `pay_date`,
+  picks up the dual-currency and missing-accrual fixes above, and
+  clears payroll Payable where a paid payslip had a dangling accrual.
+
+## [1.8.4] — versionCode 16
+
+Web-only release — no APK rebuild (versionCode unchanged; installed 1.8.x
+apps update by page refresh, not the in-app prompt).
+
+### Added
+- **Shared Multi-Currency Exchange Rates:**
+  - New `Exchange Rates (Multi-Currency)` management section in `General Settings` with live inverse rate computation and direct `AsyncSelect` currency search across all 166 system currencies.
+  - New migration adding `exchange_rates` to `companies` table.
+  - Global `CompanySettingsProvider` helpers (`exchangeRates`, `convertToBase`, `convertFromBase`, `convertCurrency`) with offline caching in IndexedDB.
+- **Accurate Dual-Currency Payslip Accounting & Dual Payment Accounts:**
+  - New migration adding `fx_rate` and `payment_account_id_2` to `payslips`.
+  - `PostingService::postPayslipAccrual`: translates foreign salary legs into company functional base currency, posting full combined gross to `payroll.expense` and net to `payroll.payable`.
+  - `PostingService::postPayslipPayment`: clears `payroll.payable` to 0.00 while supporting dual payment accounts (Leg 1 account + Leg 2 account).
+  - Payslip "Mark as Paid" modal with individual account pickers for Currency 1 and Currency 2.
+  - Currency-scoped advance salary recoveries in `PostingService::advanceRecoveryAmount()`.
+- **POS & Sales Multi-Currency Tender:**
+  - In `PosTerminalPage`, checkout modal adds payment currency toggle for secondary currencies (e.g. SSP) with live converted total due, tender amount input, and change preview in both currencies.
+  - In `PaymentFormModal`, added currency selection and live conversion for invoice and purchase order payments.
+- **HRM Employee Terminated Status:**
+  - Migration adding `terminated` status to `employees` with `termination_date` and `termination_reason`.
+  - Colored badges in Employee table (Active=green, Inactive=grey, Terminated=red) and filter option.
+  - Active-only processing guards (422) across manual payslip creation, leave requests, shift assignments, allowances, deductions, and leave balances.
+
+### Changed
+- **Slimmer Sidebar:** Desktop width reduced 300px → 248px, collapsed rail 88px → 72px, mobile drawer 320px → 288px.
+- **Responsive Landing Page:** Viewport-tiered scaling (81.25% on phones, 87.5% on tablets, 112.5% on laptops, 125% on desktop).
+- **Currency Picker:** `CurrencyController::search` max limit increased to 250, and `lookup` resolves by either numeric ID or ISO code. `AsyncSelect` supports custom `valueKey="code"`.
+
+### Fixed
+- **Arabic Number Formatting:** Added missing `intlLocale` dependency to `useCurrencyFormatter`'s `useCallback` so numbers switch to Arabic digits immediately without requiring page reload.
+
 ## [1.8.3] — versionCode 16
 
 Web-only release — no APK rebuild (versionCode unchanged; installed 1.8.x

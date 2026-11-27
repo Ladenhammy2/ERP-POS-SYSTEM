@@ -61,6 +61,17 @@ php artisan migrate --force
 php artisan db:seed --force   # first install on a fresh database only
 ```
 
+## 4a. Re-post payroll journals (once — after the dual-currency update)
+Payslips posted by pre-1.8.4 code wrote single-currency journals (leg-1
+amounts only, treated as base). Correct them against the live data:
+
+```bash
+php artisan accounting:repost-payroll --dry-run   # preview old vs new lines
+php artisan accounting:repost-payroll             # apply
+```
+Options: `--company=<id>` to scope, `--payslip=<id>` for a single slip.
+Idempotent — a second run reports all journals unchanged.
+
 ## 5. Storage Symlink
 ```bash
 php artisan storage:link --force

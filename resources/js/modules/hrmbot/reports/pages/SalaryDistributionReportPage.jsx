@@ -1,30 +1,9 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import ReactApexChart from 'react-apexcharts';
-import { LineChart, DataTable, PieChart, DateRangePicker, useCurrencyFormatter, useServerTable, useT } from '../../../../components/shared';
+import { LineChart, DataTable, PieChart, DateRangePicker, KpiCard, useCurrencyFormatter, useServerTable, useT } from '../../../../components/shared';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 import { Users, Wallet, TrendingUp, ArrowDownToLine, ArrowUpToLine, Coins } from 'lucide-react';
-
-function StatCard({ title, value, icon: Icon, color }) {
-    const t = useT();
-    const colorClasses = {
-        indigo: 'border-indigo-200 dark:border-indigo-500/20 bg-indigo-50 dark:bg-indigo-500/5 text-indigo-600 dark:text-indigo-400',
-        green: 'border-green-200 dark:border-green-500/20 bg-green-50 dark:bg-green-500/5 text-green-600 dark:text-green-400',
-        red: 'border-red-200 dark:border-red-500/20 bg-red-50 dark:bg-red-500/5 text-red-600 dark:text-red-400',
-        amber: 'border-amber-200 dark:border-amber-500/20 bg-amber-50 dark:bg-amber-500/5 text-amber-600 dark:text-amber-400',
-        teal: 'border-teal-200 dark:border-teal-500/20 bg-teal-50 dark:bg-teal-500/5 text-teal-600 dark:text-teal-400',
-        blue: 'border-blue-200 dark:border-blue-500/20 bg-blue-50 dark:bg-blue-500/5 text-blue-600 dark:text-blue-400',
-    };
-    return (
-        <div className={`rounded-xl border p-4 ${colorClasses[color] || colorClasses.indigo}`}>
-            <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium">{t(title)}</span>
-                <Icon className="w-4 h-4 opacity-70" />
-            </div>
-            <p className="text-xl font-bold">{value}</p>
-        </div>
-    );
-}
 
 function GroupedBarChart({ labels, series, height = 300, currency = false }) {
     const t = useT();
@@ -189,7 +168,7 @@ export default function SalaryDistributionReportPage({ permissions = [] }) {
             ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
                     {kpiCards.map((card, i) => (
-                        <StatCard key={i} title={card.title} value={card.value} icon={card.icon} color={card.color} />
+                        <KpiCard key={i} title={card.title} value={card.value} icon={card.icon} color={card.color} />
                     ))}
                 </div>
             )}

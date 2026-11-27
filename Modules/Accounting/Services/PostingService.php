@@ -399,16 +399,54 @@ class PostingService
     public function postPayslipAccrual(Payslip $payslip): ?Journal
     {
         return $this->safely(function () use ($payslip) {
-            $baseCurrency = $this->companyCurrency((int) $payslip->company_id);
-            $useBaseTwin = $this->payslipBaseTwin($payslip, $baseCurrency);
+            $company = Company::withoutGlobalScopes()->find((int) $payslip->company_id);
+            $baseCurrency = $company?->default_currency_code ?? 'USD';
 
-            // When the payslip's second currency IS the company base, the
-            // *_2 amounts are the correct ledger figures — post those.
-            $gross = round((float) ($useBaseTwin ? $payslip->gross_pay_2 : $payslip->gross_pay), 4);
-            $tax = round((float) ($useBaseTwin ? $payslip->tax_amount_2 : $payslip->tax_amount), 4);
-            $deductions = round((float) ($useBaseTwin ? $payslip->total_deductions_2 : $payslip->total_deductions), 4);
-            $otherDeductions = round(max(0.0, $deductions - $this->advanceRecoveryAmount($payslip)), 4);
+            $rate1 = ($payslip->currency_code === $baseCurrency)
+                ? 1.0
+                : (float) ($payslip->fx_rate ?: ($company?->getExchangeRate($payslip->currency_code) ?? 1.0));
+
+            $rate2 = ($payslip->currency_code_2 === $baseCurrency)
+                ? 1.0
+                : (float) ($payslip->fx_rate ?: ($company?->getExchangeRate($payslip->currency_code_2) ?? 1.0));
+
+            $useBaseTwin = $this->payslipBaseTwin($payslip, $baseCurrency);
+            if ($useBaseTwin && !$payslip->fx_rate && (!$company?->exchange_rates || empty($company->exchange_rates[$payslip->currency_code]))) {
+                $gross1Raw = (float) $payslip->gross_pay;
+                $gross2Raw = (float) $payslip->gross_pay_2;
+                if ($gross1Raw > 0.0001 && $gross2Raw > 0.0001) {
+                    $rate1 = round($gross2Raw / $gross1Raw, 8);
+                }
+            }
+
+            // Leg 1 in base currency
+            $gross1 = round((float) $payslip->gross_pay * $rate1, 4);
+            $tax1 = round((float) $payslip->tax_amount * $rate1, 4);
+            $deductions1 = round((float) $payslip->total_deductions * $rate1, 4);
+            $adv1 = round($this->advanceRecoveryAmount($payslip, $payslip->currency_code) * $rate1, 4);
+            $otherDeductions1 = round(max(0.0, $deductions1 - $adv1), 4);
+
+            // Leg 2 in base currency — exists whenever the second leg carries
+            // ANY ledger-relevant amount; a leg-2 deduction with zero leg-2
+            // gross (e.g. an SSP deduction on a USD payslip) is still owed to
+            // a third party and must not vanish from deductions_payable.
+            $hasLeg2 = (bool) $payslip->currency_code_2 && !$useBaseTwin && (
+                abs((float) $payslip->gross_pay_2) > 0.0001
+                || abs((float) $payslip->net_pay_2) > 0.0001
+                || abs((float) $payslip->total_deductions_2) > 0.0001
+                || abs((float) $payslip->tax_amount_2) > 0.0001
+            );
+            $gross2 = $hasLeg2 ? round((float) $payslip->gross_pay_2 * $rate2, 4) : 0.0;
+            $tax2 = $hasLeg2 ? round((float) $payslip->tax_amount_2 * $rate2, 4) : 0.0;
+            $deductions2 = $hasLeg2 ? round((float) $payslip->total_deductions_2 * $rate2, 4) : 0.0;
+            $adv2 = $hasLeg2 ? round($this->advanceRecoveryAmount($payslip, $payslip->currency_code_2) * $rate2, 4) : 0.0;
+            $otherDeductions2 = round(max(0.0, $deductions2 - $adv2), 4);
+
+            $gross = round($gross1 + $gross2, 4);
+            $tax = round($tax1 + $tax2, 4);
+            $otherDeductions = round($otherDeductions1 + $otherDeductions2, 4);
             $owed = round($gross - $tax - $otherDeductions, 4);
+
             if ($gross <= 0.0001) {
                 return null;
             }
@@ -419,6 +457,23 @@ class PostingService
             $this->push($lines, 'payroll.tax_payable', $tax, 'credit');
             $this->push($lines, 'payroll.deductions_payable', $otherDeductions, 'credit');
 
+            $fxData = [];
+            if ($useBaseTwin) {
+                $fxData = $this->payslipFxEntry($payslip, $baseCurrency, true, (float) $payslip->gross_pay);
+            } elseif ($hasLeg2 && $payslip->currency_code_2 !== $baseCurrency) {
+                $fxData = [
+                    'currency_code' => $payslip->currency_code_2,
+                    'fx_rate' => $rate2,
+                    'foreign_amount' => round((float) $payslip->gross_pay_2, 4),
+                ];
+            } elseif ($payslip->currency_code && $payslip->currency_code !== $baseCurrency) {
+                $fxData = [
+                    'currency_code' => $payslip->currency_code,
+                    'fx_rate' => $rate1,
+                    'foreign_amount' => round((float) $payslip->gross_pay, 4),
+                ];
+            }
+
             return $this->ledger->repost([
                 'company_id' => $payslip->company_id,
                 'branch_id' => $payslip->branch_id,
@@ -428,7 +483,7 @@ class PostingService
                 'source_id' => $payslip->id,
                 'memo' => 'Payroll accrual — payslip #' . $payslip->id,
                 'lines' => $lines,
-            ] + $this->payslipFxEntry($payslip, $baseCurrency, $useBaseTwin, (float) $payslip->gross_pay));
+            ] + $fxData);
         }, 'payslip_accrual', $payslip->id, $payslip->company_id);
     }
 
@@ -440,23 +495,83 @@ class PostingService
     public function postPayslipPayment(Payslip $payslip): ?Journal
     {
         return $this->safely(function () use ($payslip) {
-            $baseCurrency = $this->companyCurrency((int) $payslip->company_id);
-            $useBaseTwin = $this->payslipBaseTwin($payslip, $baseCurrency);
+            $company = Company::withoutGlobalScopes()->find((int) $payslip->company_id);
+            $baseCurrency = $company?->default_currency_code ?? 'USD';
 
-            $net = round((float) ($useBaseTwin ? $payslip->net_pay_2 : $payslip->net_pay), 4);
-            $advanceRecovery = $this->advanceRecoveryAmount($payslip);
-            if ($net <= 0.0001 && $advanceRecovery <= 0.0001) {
+            $rate1 = ($payslip->currency_code === $baseCurrency)
+                ? 1.0
+                : (float) ($payslip->fx_rate ?: ($company?->getExchangeRate($payslip->currency_code) ?? 1.0));
+
+            $rate2 = ($payslip->currency_code_2 === $baseCurrency)
+                ? 1.0
+                : (float) ($payslip->fx_rate ?: ($company?->getExchangeRate($payslip->currency_code_2) ?? 1.0));
+
+            $useBaseTwin = $this->payslipBaseTwin($payslip, $baseCurrency);
+            if ($useBaseTwin && !$payslip->fx_rate && (!$company?->exchange_rates || empty($company->exchange_rates[$payslip->currency_code]))) {
+                $gross1Raw = (float) $payslip->gross_pay;
+                $gross2Raw = (float) $payslip->gross_pay_2;
+                if ($gross1Raw > 0.0001 && $gross2Raw > 0.0001) {
+                    $rate1 = round($gross2Raw / $gross1Raw, 8);
+                }
+            }
+
+            $net1 = round((float) $payslip->net_pay * $rate1, 4);
+            $adv1 = round($this->advanceRecoveryAmount($payslip, $payslip->currency_code) * $rate1, 4);
+
+            // Same leg-2 rule as the accrual: any non-zero leg-2 amount
+            // (incl. a negative net from a deduction-only second leg) means
+            // the leg is real and its net must flow into the tender split.
+            $hasLeg2 = (bool) $payslip->currency_code_2 && !$useBaseTwin && (
+                abs((float) $payslip->gross_pay_2) > 0.0001
+                || abs((float) $payslip->net_pay_2) > 0.0001
+                || abs((float) $payslip->total_deductions_2) > 0.0001
+                || abs((float) $payslip->tax_amount_2) > 0.0001
+            );
+            $net2 = $hasLeg2 ? round((float) $payslip->net_pay_2 * $rate2, 4) : 0.0;
+            $adv2 = $hasLeg2 ? round($this->advanceRecoveryAmount($payslip, $payslip->currency_code_2) * $rate2, 4) : 0.0;
+
+            $totalNet = round($net1 + $net2, 4);
+            $advanceRecovery = round($adv1 + $adv2, 4);
+
+            if ($totalNet <= 0.0001 && $advanceRecovery <= 0.0001) {
                 return null;
             }
 
             $lines = [
-                ['account_key' => 'payroll.payable', 'debit' => $net + $advanceRecovery],
+                ['account_key' => 'payroll.payable', 'debit' => $totalNet + $advanceRecovery],
             ];
-            if ($net > 0.0001) {
-                $lines[] = self::tenderLine($payslip, $net, 'credit');
+
+            // Dual payment account tender line(s)
+            if ($payslip->payment_account_id_2 && $net2 > 0.0001) {
+                if ($net1 > 0.0001) {
+                    $lines[] = self::tenderLine($payslip, $net1, 'credit');
+                }
+                $lines[] = ['account_id' => (int) $payslip->payment_account_id_2, 'credit' => $net2];
+            } else {
+                if ($totalNet > 0.0001) {
+                    $lines[] = self::tenderLine($payslip, $totalNet, 'credit');
+                }
             }
+
             if ($advanceRecovery > 0.0001) {
                 $lines[] = ['account_key' => 'payroll.employee_advances', 'credit' => $advanceRecovery];
+            }
+
+            $fxData = [];
+            if ($useBaseTwin) {
+                $fxData = $this->payslipFxEntry($payslip, $baseCurrency, true, (float) $payslip->net_pay);
+            } elseif ($hasLeg2 && $payslip->currency_code_2 !== $baseCurrency) {
+                $fxData = [
+                    'currency_code' => $payslip->currency_code_2,
+                    'fx_rate' => $rate2,
+                    'foreign_amount' => round((float) $payslip->net_pay_2, 4),
+                ];
+            } elseif ($payslip->currency_code && $payslip->currency_code !== $baseCurrency) {
+                $fxData = [
+                    'currency_code' => $payslip->currency_code,
+                    'fx_rate' => $rate1,
+                    'foreign_amount' => round((float) $payslip->net_pay, 4),
+                ];
             }
 
             return $this->ledger->repost([
@@ -468,7 +583,7 @@ class PostingService
                 'source_id' => $payslip->id,
                 'memo' => 'Payroll payment — payslip #' . $payslip->id,
                 'lines' => $lines,
-            ] + $this->payslipFxEntry($payslip, $baseCurrency, $useBaseTwin, (float) $payslip->net_pay));
+            ] + $fxData);
         }, 'payslip_payment', $payslip->id, $payslip->company_id);
     }
 
@@ -519,7 +634,7 @@ class PostingService
      * frozen payslip_items snapshot whose name matches the company's
      * ADVANCE_SALARY deduction, so recovery always equals what was deducted.
      */
-    private function advanceRecoveryAmount(Payslip $payslip): float
+    private function advanceRecoveryAmount(Payslip $payslip, ?string $currencyCode = null): float
     {
         $names = \App\Models\HRMbot\Deduction::withoutGlobalScopes()
             ->where('company_id', $payslip->company_id)
@@ -530,10 +645,15 @@ class PostingService
             return 0.0;
         }
 
-        return round($payslip->items()
+        $query = $payslip->items()
             ->where('type', 'deduction')
-            ->whereIn('name', $names)
-            ->sum('amount'), 4);
+            ->whereIn('name', $names);
+
+        if ($currencyCode) {
+            $query->where('currency_code', $currencyCode);
+        }
+
+        return round((float) $query->sum('amount'), 4);
     }
 
     // ── POS register ─────────────────────────────────────────────────────

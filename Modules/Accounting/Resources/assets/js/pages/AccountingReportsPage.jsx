@@ -30,15 +30,15 @@ export default function AccountingReportsPage({ permissions = [], ledgerRequest 
     ];
     const { formatCurrency } = useCurrencyFormatter();
     const { settings } = useCompanySettings();
-    const { formatDate } = useDateFormatter();
+    const { formatDate, toEndOfMonthInputValue } = useDateFormatter();
     const currencyCode = settings?.default_currency_code || '';
 
     const [tab, setTab] = useState('trial_balance');
     const [from, setFrom] = useState(() => {
         const d = new Date(); d.setMonth(0, 1); return d.toISOString().slice(0, 10);
     });
-    const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
-    const [asOf, setAsOf] = useState(() => new Date().toISOString().slice(0, 10));
+    const [to, setTo] = useState(() => toEndOfMonthInputValue());
+    const [asOf, setAsOf] = useState(() => toEndOfMonthInputValue());
     const [branchId, setBranchId] = useState('');
 
     const [accounts, setAccounts] = useState([]);

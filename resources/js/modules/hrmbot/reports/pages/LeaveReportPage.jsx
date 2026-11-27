@@ -1,27 +1,7 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import axios from 'axios';
-import { LineChart, DataTable, PieChart, useCurrencyFormatter, useLiveRefresh, useT } from '../../../../components/shared';
+import { LineChart, DataTable, PieChart, KpiCard, useCurrencyFormatter, useLiveRefresh, useT } from '../../../../components/shared';
 import { CalendarDays, CheckCircle, Clock, XCircle, Calendar, Ban } from 'lucide-react';
-
-function StatCard({ title, value, icon: Icon, color }) {
-    const t = useT();
-    const colorClasses = {
-        indigo: 'border-indigo-200 dark:border-indigo-500/20 bg-indigo-50 dark:bg-indigo-500/5 text-indigo-600 dark:text-indigo-400',
-        green: 'border-green-200 dark:border-green-500/20 bg-green-50 dark:bg-green-500/5 text-green-600 dark:text-green-400',
-        red: 'border-red-200 dark:border-red-500/20 bg-red-50 dark:bg-red-500/5 text-red-600 dark:text-red-400',
-        amber: 'border-amber-200 dark:border-amber-500/20 bg-amber-50 dark:bg-amber-500/5 text-amber-600 dark:text-amber-400',
-        teal: 'border-teal-200 dark:border-teal-500/20 bg-teal-50 dark:bg-teal-500/5 text-teal-600 dark:text-teal-400',
-    };
-    return (
-        <div className={`rounded-xl border p-4 ${colorClasses[color] || colorClasses.indigo}`}>
-            <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium">{t(title)}</span>
-                <Icon className="w-4 h-4 opacity-70" />
-            </div>
-            <p className="text-xl font-bold">{value}</p>
-        </div>
-    );
-}
 
 export default function LeaveReportPage({ permissions = [] }) {
     const t = useT();
@@ -98,11 +78,11 @@ export default function LeaveReportPage({ permissions = [] }) {
             {/* KPI Cards */}
             {requestStats && (
                 <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-                    <StatCard title={t('Total Requests')} value={requestStats.summary.total} icon={CalendarDays} color="indigo" />
-                    <StatCard title={t('Approved')} value={requestStats.summary.approved} icon={CheckCircle} color="green" />
-                    <StatCard title={t('Pending')} value={requestStats.summary.pending} icon={Clock} color="amber" />
-                    <StatCard title={t('Rejected')} value={requestStats.summary.rejected} icon={XCircle} color="red" />
-                    <StatCard title={t('Cancelled')} value={requestStats.summary.cancelled} icon={Ban} color="teal" />
+                    <KpiCard title={t('Total Requests')} value={requestStats.summary.total} icon={CalendarDays} color="indigo" />
+                    <KpiCard title={t('Approved')} value={requestStats.summary.approved} icon={CheckCircle} color="green" />
+                    <KpiCard title={t('Pending')} value={requestStats.summary.pending} icon={Clock} color="amber" />
+                    <KpiCard title={t('Rejected')} value={requestStats.summary.rejected} icon={XCircle} color="red" />
+                    <KpiCard title={t('Cancelled')} value={requestStats.summary.cancelled} icon={Ban} color="teal" />
                 </div>
             )}
 

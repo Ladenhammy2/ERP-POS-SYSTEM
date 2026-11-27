@@ -105,6 +105,8 @@ class DepartmentController extends Controller
             ], 200);
         }
 
+        BranchScope::normalizeBranchField($request);
+
         $validated = $request->validate($this->validationRules() + [
             \App\Support\Idempotent::FIELD => \App\Support\Idempotent::rule(),
         ]);
@@ -142,6 +144,8 @@ class DepartmentController extends Controller
 
     public function update(Request $request, Department $department): JsonResponse
     {
+        BranchScope::normalizeBranchField($request);
+
         $validated = $request->validate($this->validationRules($department));
 
         BranchScope::assertCanAccess($validated['branch_id'] ?? null);

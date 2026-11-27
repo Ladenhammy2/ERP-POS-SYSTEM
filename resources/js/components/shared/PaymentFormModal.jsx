@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { X, Building2, User, FileText, Calendar, Hash, CreditCard, Receipt, Save, Wallet } from 'lucide-react';
-import { useCurrencyFormatter, useDateFormatter, DateChooser } from './index';
+import { useCurrencyFormatter, useDateFormatter, DateChooser, useCompanySettings } from './index';
 import { useEnabledModules } from '../../navigation/enabledModules';
 import { useT } from './LocaleProvider';
 
@@ -66,7 +66,10 @@ export default function PaymentFormModal({
 }) {
     const { formatCurrency } = useCurrencyFormatter();
     const { formatDate } = useDateFormatter();
+    const { exchangeRates, convertToBase, convertFromBase } = useCompanySettings();
     const t = useT();
+    const [tenderCurrency, setTenderCurrency] = useState('');
+    const [tenderAmount, setTenderAmount] = useState('');
     const [form, setForm] = useState({
         payment_date: '',
         amount: '',
@@ -83,8 +86,12 @@ export default function PaymentFormModal({
     const accountingEnabled = enabledModules?.includes('Accounting') ?? false;
     const showCollectedBy = config.showCollectedBy ?? false;
 
+    const secondaryCurrencies = Object.keys(exchangeRates || {}).filter((code) => code !== currencyCode);
+
     useEffect(() => {
         if (isOpen) {
+            setTenderCurrency(currencyCode);
+            setTenderAmount('');
             setForm({
                 payment_date: defaultDate,
                 amount: '',
@@ -159,7 +166,14 @@ export default function PaymentFormModal({
     const handleSave = () => {
         const amount = parseFloat(form.amount);
         if (!amount || amount <= 0) return;
-        onSave?.(form);
+        const payload = {
+            ...form,
+            amount,
+            tendered_amount: amount,
+            currency_code: (tenderCurrency && tenderCurrency !== currencyCode) ? tenderCurrency : null,
+            foreign_amount: (tenderCurrency && tenderCurrency !== currencyCode) ? (parseFloat(tenderAmount) || null) : null,
+        };
+        onSave?.(payload);
     };
 
     const set = (key) => (e) => setForm((d) => ({ ...d, [key]: e.target.value }));
@@ -326,6 +340,49 @@ export default function PaymentFormModal({
                         </div>
 
                         <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+                            {secondaryCurrencies.length > 0 && (
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5 uppercase tracking-wider">
+                                        {t('Payment Currency')}
+                                    </label>
+                                    <div className="flex gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setTenderCurrency(currencyCode);
+                                                setTenderAmount('');
+                                                setForm((d) => ({ ...d, amount: '' }));
+                                            }}
+                                            className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition ${
+                                                tenderCurrency === currencyCode
+                                                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                                                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                                            }`}
+                                        >
+                                            {currencyCode} ({t('Base')})
+                                        </button>
+                                        {secondaryCurrencies.map((code) => (
+                                            <button
+                                                key={code}
+                                                type="button"
+                                                onClick={() => {
+                                                    setTenderCurrency(code);
+                                                    setTenderAmount('');
+                                                    setForm((d) => ({ ...d, amount: '' }));
+                                                }}
+                                                className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition ${
+                                                    tenderCurrency === code
+                                                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                                                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                                                }`}
+                                            >
+                                                {code}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
                                     <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Payment Date')}</label>
@@ -337,16 +394,40 @@ export default function PaymentFormModal({
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">{t('Amount')}</label>
+                                    <div className="flex justify-between items-center mb-1">
+                                        <label className="block text-xs font-medium text-slate-500 dark:text-slate-400">
+                                            {t('Amount')} ({tenderCurrency || currencyCode})
+                                        </label>
+                                        {tenderCurrency && tenderCurrency !== currencyCode && (
+                                            <span className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">
+                                                ≈ {formatCurrency(form.amount || 0, currencyCode)}
+                                            </span>
+                                        )}
+                                    </div>
                                     <input
                                         type="number"
                                         step="0.01"
                                         min="0"
-                                        value={form.amount}
-                                        onChange={set('amount')}
+                                        value={tenderCurrency && tenderCurrency !== currencyCode ? tenderAmount : form.amount}
+                                        onChange={(e) => {
+                                            const val = e.target.value;
+                                            if (tenderCurrency && tenderCurrency !== currencyCode) {
+                                                setTenderAmount(val);
+                                                const base = convertToBase(val, tenderCurrency);
+                                                setForm((d) => ({ ...d, amount: val ? String(base.toFixed(2)) : '' }));
+                                            } else {
+                                                setForm((d) => ({ ...d, amount: val }));
+                                                setTenderAmount(val);
+                                            }
+                                        }}
                                         className={inputCls}
                                         placeholder="0.00"
                                     />
+                                    {tenderCurrency && tenderCurrency !== currencyCode && (
+                                        <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-1">
+                                            1 {currencyCode} = {exchangeRates[tenderCurrency]?.base_to_rate || '?'} {tenderCurrency}
+                                        </p>
+                                    )}
                                 </div>
                             </div>
                             <div className="grid grid-cols-2 gap-3">

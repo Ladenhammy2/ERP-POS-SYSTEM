@@ -251,6 +251,24 @@ class BranchScope
     }
 
     /**
+     * Pre-validation normalization for form posts whose branch pickers
+     * submit the company-level pseudo location (id 0 = "Head Office" →
+     * branch_id NULL — the same contract writableBranchId() enforces).
+     * Merge BEFORE $request->validate() so `nullable|exists:branches`
+     * accepts Head Office while `required|exists:branches` still rejects
+     * it — each controller's own required/nullable policy is preserved.
+     * Restricted users 403 like any company-level write.
+     */
+    public static function normalizeBranchField(Request $request): void
+    {
+        $raw = $request->input('branch_id');
+        if ($raw !== null && is_numeric($raw) && (int) $raw === 0) {
+            static::assertCanViewCompanyLevel();
+            $request->merge(['branch_id' => null]);
+        }
+    }
+
+    /**
      * Apply the effective branch constraint to a raw or Eloquent query.
      *
      * $narrowTo may be:

@@ -5,6 +5,13 @@ import Button from '../../../../components/shared/Button';
 import { useCurrencyFormatter, useT } from '../../../../components/shared';
 import { Pencil, Trash2, Plus } from 'lucide-react';
 
+const STATUS_STYLES = {
+    active: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
+    inactive: 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
+    terminated: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300',
+};
+const STATUS_LABELS = { active: 'Active', inactive: 'Inactive', terminated: 'Terminated' };
+
 export default function EmployeeTable({ tableProps, onEdit, onDelete, onAdd, permissions = [] }) {
     const [deleting, setDeleting] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
@@ -18,7 +25,11 @@ export default function EmployeeTable({ tableProps, onEdit, onDelete, onAdd, per
         { label: t('Email'), key: 'email' },
         { label: t('Department'), key: 'department' },
         { label: t('Job Title'), key: 'job_title' },
-        { label: t('Status'), key: 'status' },
+        { label: t('Status'), key: 'status', render: (row) => (
+            <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${STATUS_STYLES[row.status] || STATUS_STYLES.inactive}`}>
+                {t(STATUS_LABELS[row.status] || row.status)}
+            </span>
+        ) },
         { label: t('Salary 1'), key: 'salary_1' },
         { label: t('Salary 2'), key: 'salary_2' },
         { label: t('Actions'), key: 'actions', sortable: false, render: (row) => (
@@ -93,6 +104,7 @@ export default function EmployeeTable({ tableProps, onEdit, onDelete, onAdd, per
                         options: [
                             { value: 'active', label: t('Active') },
                             { value: 'inactive', label: t('Inactive') },
+                            { value: 'terminated', label: t('Terminated') },
                         ],
                     },
                 ]}

@@ -7,7 +7,8 @@ const genders = ['male', 'female', 'other'];
 const GENDER_LABELS = { male: 'Male', female: 'Female', other: 'Other' };
 const employmentTypeLabels = { full_time: 'Full Time', part_time: 'Part Time', contract: 'Contract', intern: 'Intern' };
 const employmentTypes = ['full_time', 'part_time', 'contract', 'intern'];
-const statuses = ['active', 'inactive'];
+const statuses = ['active', 'inactive', 'terminated'];
+const STATUS_LABELS = { active: 'Active', inactive: 'Inactive', terminated: 'Terminated' };
 
 export default function EmployeeForm({ employee, departments, onSubmit, onCancel, loading }) {
     const t = useT();
@@ -32,6 +33,8 @@ export default function EmployeeForm({ employee, departments, onSubmit, onCancel
         date_of_hire: '',
         employment_type: 'full_time',
         status: 'active',
+        termination_date: '',
+        termination_reason: '',
         salary_1: '',
         currency_1: 'USD',
         salary_2: '',
@@ -64,6 +67,8 @@ export default function EmployeeForm({ employee, departments, onSubmit, onCancel
                 date_of_hire: employee.date_of_hire || '',
                 employment_type: employee.employment_type || 'full_time',
                 status: employee.status || 'active',
+                termination_date: employee.termination_date || '',
+                termination_reason: employee.termination_reason || '',
                 salary_1: employee.salary_1 || '',
                 currency_1: employee.currency_1 || 'USD',
                 salary_2: employee.salary_2 || '',
@@ -267,10 +272,28 @@ export default function EmployeeForm({ employee, departments, onSubmit, onCancel
                     <FormLabel className={labelClass}>{t('Status')}</FormLabel>
                     <select name="status" value={form.status} onChange={handleChange} className={inputClass}>
                         {statuses.map((s) => (
-                            <option key={s} value={s}>{t(s)}</option>
+                            <option key={s} value={s}>{t(STATUS_LABELS[s] || s)}</option>
                         ))}
                     </select>
                 </div>
+                {form.status === 'terminated' && (
+                    <>
+                        <div>
+                            <FormLabel className={labelClass}>{t('Termination Date')} *</FormLabel>
+                            <DateChooser
+                                name="termination_date"
+                                required
+                                value={form.termination_date}
+                                onChange={(value) => handleChange({ target: { name: 'termination_date', value } })}
+                                buttonClassName={inputClass}
+                            />
+                        </div>
+                        <div>
+                            <FormLabel className={labelClass}>{t('Reason for Termination')} *</FormLabel>
+                            <textarea name="termination_reason" rows={2} required maxLength={500} value={form.termination_reason} onChange={handleChange} className={inputClass} />
+                        </div>
+                    </>
+                )}
                 <div>
                     <FormLabel className={labelClass}>{t('Linked User Account')}</FormLabel>
                     <AsyncSelect

@@ -15,6 +15,11 @@ export default function PayslipPage({ permissions = [], onAdd, onEdit, onView })
     const [regeneratePeriod, setRegeneratePeriod] = useState('');
     const [generating, setGenerating] = useState(false);
     const [regenerating, setRegenerating] = useState(false);
+    const [paidModal, setPaidModal] = useState(null);
+    const [paying, setPaying] = useState(false);
+    const [paymentAccounts, setPaymentAccounts] = useState([]);
+    const [payAccountId1, setPayAccountId1] = useState('');
+    const [payAccountId2, setPayAccountId2] = useState('');
     const toast = useToast();
     const t = useT();
     const table = useServerTable('api/payslips', {
@@ -42,13 +47,32 @@ export default function PayslipPage({ permissions = [], onAdd, onEdit, onView })
         }
     };
 
-    const handleMarkPaid = async (payslip) => {
+    const handleOpenMarkPaid = (payslip) => {
+        setPaidModal(payslip);
+        setPayAccountId1(payslip.payment_account_id ? String(payslip.payment_account_id) : '');
+        setPayAccountId2(payslip.payment_account_id_2 ? String(payslip.payment_account_id_2) : '');
+        if (paymentAccounts.length === 0) {
+            axios.get('accounting/api/payment-accounts')
+                .then((res) => setPaymentAccounts(res.data?.data || []))
+                .catch(() => {});
+        }
+    };
+
+    const handleConfirmMarkPaid = async () => {
+        if (!paidModal) return;
+        setPaying(true);
         try {
-            await axios.post(`api/payslips/${payslip.id}/mark-paid`);
+            await axios.post(`api/payslips/${paidModal.id}/mark-paid`, {
+                payment_account_id: payAccountId1 ? parseInt(payAccountId1, 10) : null,
+                payment_account_id_2: payAccountId2 ? parseInt(payAccountId2, 10) : null,
+            });
             toast.success(t('Payslip marked as paid'));
+            setPaidModal(null);
             await table.refresh();
         } catch (err) {
             toast.error(err.response?.data?.message || t('Failed to mark payslip as paid'));
+        } finally {
+            setPaying(false);
         }
     };
 
@@ -151,7 +175,7 @@ export default function PayslipPage({ permissions = [], onAdd, onEdit, onView })
                 onView={onView}
                 onDelete={handleDelete}
                 onApprove={handleApprove}
-                onMarkPaid={handleMarkPaid}
+                onMarkPaid={handleOpenMarkPaid}
                 onCancelPayslip={handleCancel}
                 permissions={permissions}
             />
@@ -245,6 +269,110 @@ export default function PayslipPage({ permissions = [], onAdd, onEdit, onView })
                         </button>
                     </div>
                 </div>
+            </Modal>
+
+            {/* Mark as Paid Modal */}
+            <Modal
+                isOpen={!!paidModal}
+                onClose={() => setPaidModal(null)}
+                title={t('Mark Payslip as Paid')}
+                size="md"
+            >
+                {paidModal && (
+                    <div className="space-y-4">
+                        <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm">
+                            <div className="flex justify-between items-center mb-1">
+                                <span className="font-semibold text-gray-800 dark:text-white">
+                                    {paidModal.employee ? `${paidModal.employee.first_name || ''} ${paidModal.employee.last_name || ''}`.trim() : (paidModal.employee_name || t('Employee'))}
+                                </span>
+                                <span className="font-mono text-xs text-gray-500 dark:text-slate-400">
+                                    {paidModal.payslip_number}
+                                </span>
+                            </div>
+                            <div className="text-xs text-gray-500 dark:text-slate-400">
+                                {paidModal.payroll_period?.name || paidModal.period_name || ''}
+                            </div>
+                        </div>
+
+                        {/* Payment for Currency 1 */}
+                        <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-2">
+                            <div className="flex justify-between items-center">
+                                <span className="text-xs font-semibold text-gray-600 dark:text-slate-400 uppercase tracking-wider">
+                                    {t('Primary Payout')} ({paidModal.currency_code})
+                                </span>
+                                <span className="text-base font-bold text-gray-900 dark:text-white">
+                                    {paidModal.net_pay} {paidModal.currency_code}
+                                </span>
+                            </div>
+                            {paymentAccounts.length > 0 && (
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-600 dark:text-slate-400 mb-1">
+                                        {t('Pay from Account')} ({paidModal.currency_code})
+                                    </label>
+                                    <select
+                                        value={payAccountId1}
+                                        onChange={(e) => setPayAccountId1(e.target.value)}
+                                        className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500"
+                                    >
+                                        <option value="">{t('Default Tender Account')}</option>
+                                        {paymentAccounts.map((a) => (
+                                            <option key={a.id} value={a.id}>{a.account_number} — {a.name}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Payment for Currency 2 (if present) */}
+                        {paidModal.currency_code_2 && parseFloat(paidModal.net_pay_2) > 0 && (
+                            <div className="p-3.5 rounded-lg border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-2">
+                                <div className="flex justify-between items-center">
+                                    <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
+                                        {t('Secondary Payout')} ({paidModal.currency_code_2})
+                                    </span>
+                                    <span className="text-base font-bold text-gray-900 dark:text-white">
+                                        {paidModal.net_pay_2} {paidModal.currency_code_2}
+                                    </span>
+                                </div>
+                                {paymentAccounts.length > 0 && (
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-600 dark:text-slate-400 mb-1">
+                                            {t('Pay from Account')} ({paidModal.currency_code_2})
+                                        </label>
+                                        <select
+                                            value={payAccountId2}
+                                            onChange={(e) => setPayAccountId2(e.target.value)}
+                                            className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500"
+                                        >
+                                            <option value="">{t('Default Tender Account')}</option>
+                                            {paymentAccounts.map((a) => (
+                                                <option key={a.id} value={a.id}>{a.account_number} — {a.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        <div className="flex justify-end gap-3 pt-2">
+                            <button
+                                type="button"
+                                onClick={() => setPaidModal(null)}
+                                className="px-4 py-2 text-sm font-medium text-gray-600 dark:text-slate-400 bg-transparent border border-gray-300 dark:border-slate-700 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-800 transition"
+                            >
+                                {t('Cancel')}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleConfirmMarkPaid}
+                                disabled={paying}
+                                className="px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50 transition"
+                            >
+                                {paying ? t('Processing...') : t('Confirm Paid')}
+                            </button>
+                        </div>
+                    </div>
+                )}
             </Modal>
         </div>
     );

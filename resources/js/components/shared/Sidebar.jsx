@@ -254,7 +254,7 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                 onTouchEnd={mobileOpen ? handleTouchEnd : undefined}
                 className={`fixed lg:static inset-y-0 start-0 z-40 bg-white dark:bg-slate-900 border-e border-slate-100 dark:border-slate-800 flex flex-col transition-transform duration-300 ease-out will-change-transform shadow-2xl lg:shadow-none rounded-e-3xl lg:rounded-none ${
                     mobileOpen ? 'translate-x-0' : `${isRtl ? 'translate-x-full' : '-translate-x-full'} lg:translate-x-0`
-                } ${collapsed ? 'lg:w-[88px]' : 'lg:w-[300px]'} w-[84vw] max-w-[320px] lg:max-w-none`}
+                } ${collapsed ? 'lg:w-[72px]' : 'lg:w-[248px]'} w-[78vw] max-w-[288px] lg:max-w-none`}
             >
                 <div className="h-16 flex items-center justify-between px-4 border-b border-slate-50 dark:border-slate-800">
                     <div className="flex items-center gap-3 min-w-0">

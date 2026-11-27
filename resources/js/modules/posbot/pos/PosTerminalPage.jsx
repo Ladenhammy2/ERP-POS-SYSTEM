@@ -467,7 +467,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
         || (user?.permissions || []).includes('sales.price_override');
     const toast = useToast();
     const { formatCurrency, toFixed } = useCurrencyFormatter();
-    const { settings, posIdleLockMinutes } = useCompanySettings();
+    const { settings, posIdleLockMinutes, exchangeRates, convertToBase, convertFromBase } = useCompanySettings();
     const thermalReceipt = settings?.receipt_settings?.mode === 'thermal';
     const autoPrintReceipt = settings?.receipt_settings?.auto_print !== false;
     const receiptPaperWidth = settings?.receipt_settings?.paper_width || 80;
@@ -528,6 +528,8 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
     const [paymentAccounts, setPaymentAccounts] = useState([]);
     const [paymentMethodDefaults, setPaymentMethodDefaults] = useState({});
     const [paymentAmount, setPaymentAmount] = useState('');
+    const [tenderCurrency, setTenderCurrency] = useState('');
+    const [tenderAmount, setTenderAmount] = useState('');
     const [orderTaxRate, setOrderTaxRate] = useState('');
     const [orderTaxRateId, setOrderTaxRateId] = useState('');
     const [taxRates, setTaxRates] = useState([]);
@@ -1534,6 +1536,7 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
     linePromosRef.current = totals.linePromos;
 
     const paidAmount = parseFloat(paymentAmount) || 0;
+    const secondaryCurrencies = useMemo(() => Object.keys(exchangeRates || {}).filter((code) => code !== currencyCode), [exchangeRates, currencyCode]);
     const isCashMethod = paymentMethod === 'CASH' || paymentMethod === 'CASH_UNLINKED';
     const changeDue = isCashMethod ? Math.max(0, paidAmount - totals.grandTotal) : 0;
     const overpaymentNotAllowed = !isCashMethod && paidAmount > totals.grandTotal + 0.0001;
@@ -1572,6 +1575,8 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
     }, [paymentMethod, paymentAccountId, defaultAccountFor]);
 
     const openCheckout = () => {
+        setTenderCurrency(currencyCode);
+        setTenderAmount(toFixed(totals.grandTotal));
         setPaymentAmount(toFixed(totals.grandTotal));
         if (accountingEnabled) {
             posApi.get('accounting/api/payment-accounts')
@@ -1664,6 +1669,9 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                     payment_account_id: paymentAccountId || null,
                     reference_no: null,
                     amount: paidAmount || totals.grandTotal,
+                    tendered_amount: paidAmount || totals.grandTotal,
+                    currency_code: (tenderCurrency && tenderCurrency !== currencyCode) ? tenderCurrency : null,
+                    foreign_amount: (tenderCurrency && tenderCurrency !== currencyCode) ? (parseFloat(tenderAmount) || null) : null,
                     date: saleDate,
                     notes: null,
                 },
@@ -2879,7 +2887,60 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                 <p className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">
                                     {formatCurrency(totals.grandTotal, currencyCode)}
                                 </p>
+                                {tenderCurrency && tenderCurrency !== currencyCode && (
+                                    <p className="text-sm font-semibold text-indigo-500 dark:text-indigo-300 mt-1">
+                                        ≈ {formatCurrency(convertFromBase(totals.grandTotal, tenderCurrency), tenderCurrency)}
+                                        <span className="text-xs text-slate-400 ml-1.5 font-normal">
+                                            (1 {currencyCode} = {exchangeRates[tenderCurrency]?.base_to_rate || '?'} {tenderCurrency})
+                                        </span>
+                                    </p>
+                                )}
                             </div>
+
+                            {/* Tender Currency Selector */}
+                            {secondaryCurrencies.length > 0 && (
+                                <div>
+                                    <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5 uppercase tracking-wider">
+                                        {t('Payment Currency')}
+                                    </label>
+                                    <div className="flex gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setTenderCurrency(currencyCode);
+                                                setTenderAmount(toFixed(totals.grandTotal));
+                                                setPaymentAmount(toFixed(totals.grandTotal));
+                                            }}
+                                            className={`flex-1 py-1.5 text-xs font-semibold rounded-lg border transition ${
+                                                tenderCurrency === currencyCode
+                                                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                                                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                                            }`}
+                                        >
+                                            {currencyCode} ({t('Base')})
+                                        </button>
+                                        {secondaryCurrencies.map((code) => (
+                                            <button
+                                                key={code}
+                                                type="button"
+                                                onClick={() => {
+                                                    setTenderCurrency(code);
+                                                    const converted = convertFromBase(totals.grandTotal, code);
+                                                    setTenderAmount(toFixed(converted));
+                                                    setPaymentAmount(toFixed(totals.grandTotal));
+                                                }}
+                                                className={`flex-1 py-1.5 text-xs font-semibold rounded-lg border transition ${
+                                                    tenderCurrency === code
+                                                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                                                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                                                }`}
+                                            >
+                                                {code}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
 
                             {/* Payment Method */}
                             <div>
@@ -2933,15 +2994,32 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
 
                             {/* Amount Received */}
                             <div>
-                                <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-1">
-                                    {t('Amount Received')}
-                                </label>
+                                <div className="flex justify-between items-center mb-1">
+                                    <label className="block text-sm font-medium text-slate-600 dark:text-slate-300">
+                                        {t('Amount Received')} ({tenderCurrency || currencyCode})
+                                    </label>
+                                    {tenderCurrency && tenderCurrency !== currencyCode && (
+                                        <span className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">
+                                            ≈ {formatCurrency(paidAmount, currencyCode)}
+                                        </span>
+                                    )}
+                                </div>
                                 <input
                                     type="number"
                                     step="0.01"
                                     min="0"
-                                    value={paymentAmount}
-                                    onChange={(e) => setPaymentAmount(e.target.value)}
+                                    value={tenderCurrency && tenderCurrency !== currencyCode ? tenderAmount : paymentAmount}
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        if (tenderCurrency && tenderCurrency !== currencyCode) {
+                                            setTenderAmount(val);
+                                            const base = convertToBase(val, tenderCurrency);
+                                            setPaymentAmount(val ? toFixed(base) : '');
+                                        } else {
+                                            setPaymentAmount(val);
+                                            setTenderAmount(val);
+                                        }
+                                    }}
                                     className="w-full px-3 py-2.5 text-lg font-semibold text-center border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                     placeholder="0.00"
                                     autoFocus
@@ -2949,7 +3027,16 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                 {/* Quick amounts */}
                                 <div className="flex gap-2 mt-2">
                                     <button
-                                        onClick={() => setPaymentAmount(toFixed(totals.grandTotal))}
+                                        onClick={() => {
+                                            if (tenderCurrency && tenderCurrency !== currencyCode) {
+                                                const converted = convertFromBase(totals.grandTotal, tenderCurrency);
+                                                setTenderAmount(toFixed(converted));
+                                                setPaymentAmount(toFixed(totals.grandTotal));
+                                            } else {
+                                                setPaymentAmount(toFixed(totals.grandTotal));
+                                                setTenderAmount(toFixed(totals.grandTotal));
+                                            }
+                                        }}
                                         className="flex-1 py-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition"
                                     >
                                         {t('Exact')}
@@ -2957,10 +3044,18 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                                     {[100, 200, 500].map((amt) => (
                                         <button
                                             key={amt}
-                                            onClick={() => setPaymentAmount(String(amt))}
+                                            onClick={() => {
+                                                if (tenderCurrency && tenderCurrency !== currencyCode) {
+                                                    setTenderAmount(String(amt));
+                                                    setPaymentAmount(toFixed(convertToBase(amt, tenderCurrency)));
+                                                } else {
+                                                    setPaymentAmount(String(amt));
+                                                    setTenderAmount(String(amt));
+                                                }
+                                            }}
                                             className="flex-1 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition"
                                         >
-                                            {formatCurrency(amt, currencyCode)}
+                                            {formatCurrency(amt, tenderCurrency || currencyCode)}
                                         </button>
                                     ))}
                                 </div>
@@ -2970,9 +3065,22 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
                             {changeDue > 0 && (
                                 <div className="flex items-center justify-between p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg">
                                     <span className="text-sm text-emerald-700 dark:text-emerald-400 font-medium">{t('Change Due')}</span>
-                                    <span className="text-lg font-bold text-emerald-700 dark:text-emerald-400">
-                                        {formatCurrency(changeDue, currencyCode)}
-                                    </span>
+                                    <div className="text-right">
+                                        {tenderCurrency && tenderCurrency !== currencyCode ? (
+                                            <>
+                                                <span className="text-lg font-bold text-emerald-700 dark:text-emerald-400 block">
+                                                    {formatCurrency(convertFromBase(changeDue, tenderCurrency), tenderCurrency)}
+                                                </span>
+                                                <span className="text-xs text-emerald-600 dark:text-emerald-500 font-medium">
+                                                    ≈ {formatCurrency(changeDue, currencyCode)}
+                                                </span>
+                                            </>
+                                        ) : (
+                                            <span className="text-lg font-bold text-emerald-700 dark:text-emerald-400">
+                                                {formatCurrency(changeDue, currencyCode)}
+                                            </span>
+                                        )}
+                                    </div>
                                 </div>
                             )}
                             {overpaymentNotAllowed && (

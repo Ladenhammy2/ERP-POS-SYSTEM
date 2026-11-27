@@ -96,12 +96,25 @@ export default function LandingPage({ onLogin, registerComponent }) {
     // Page scale — the landing reads small on large displays; raising the
     // root font-size to 125% (20px) scales every rem-based utility
     // (type, spacing, max-w-7xl containers) uniformly, like a browser
-    // zoom. Restored on unmount so the app shell keeps its own density.
+    // zoom. Tiered by viewport so phones and the mobile WebView shrink
+    // to a compact density instead of the oversized flat-125% layout.
+    // Restored on unmount so the app shell keeps its own density.
     useEffect(() => {
         const html = document.documentElement;
         const prev = html.style.fontSize;
-        html.style.fontSize = '125%';
-        return () => { html.style.fontSize = prev; };
+        const applyScale = () => {
+            const w = window.innerWidth;
+            html.style.fontSize =
+                w >= 1280 ? '125%' :
+                w >= 1024 ? '112.5%' :
+                w >= 640 ? '87.5%' : '81.25%';
+        };
+        applyScale();
+        window.addEventListener('resize', applyScale);
+        return () => {
+            window.removeEventListener('resize', applyScale);
+            html.style.fontSize = prev;
+        };
     }, []);
 
     useEffect(() => {

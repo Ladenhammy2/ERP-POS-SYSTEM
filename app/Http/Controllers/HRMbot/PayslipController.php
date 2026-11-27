@@ -129,6 +129,11 @@ class PayslipController extends Controller
         }
 
         $employee = Employee::findOrFail($validated['employee_id']);
+        if ($employee->status !== 'active') {
+            return response()->json([
+                'message' => __('Only active employees can be processed — :name is :status.', ['name' => $employee->name, 'status' => $employee->status]),
+            ], 422);
+        }
 
         return DB::transaction(function () use ($validated, $employee) {
             $payslipNumber = $this->generatePayslipNumber();
@@ -358,10 +363,46 @@ class PayslipController extends Controller
 
         $oldValues = $payslip->getAttributes();
 
-        DB::transaction(function () use ($payslip, $oldValues) {
+        // A non-base leg needs a configured company rate — getExchangeRate()
+        // falls back to 1.0 for unconfigured currencies, which would freeze a
+        // phantom rate onto the payslip and post raw cross-currency sums to
+        // the ledger. And a single fx_rate can't describe two foreign legs.
+        $company = \App\Models\Company::withoutGlobalScopes()->find($payslip->company_id);
+        $baseCurrency = $company?->default_currency_code ?? 'USD';
+        $foreignLegs = collect([$payslip->currency_code, $payslip->currency_code_2])
+            ->filter(fn ($c) => $c && $c !== $baseCurrency)
+            ->unique()
+            ->values();
+
+        if ($foreignLegs->count() > 1) {
+            return response()->json([
+                'message' => __('Payslip has two non-base currencies — one leg must be in the company default currency.'),
+            ], 422);
+        }
+        if ($foreignLegs->isNotEmpty()) {
+            $code = $foreignLegs->first();
+            $rate = $company?->exchange_rates[$code] ?? null;
+            if (empty($rate['rate_to_base']) && empty($rate['base_to_rate'])) {
+                return response()->json([
+                    'message' => __('Exchange rate for :currency is not configured — set it in company currency settings before approving.', ['currency' => $code]),
+                ], 422);
+            }
+        }
+
+        DB::transaction(function () use ($payslip, $oldValues, $company) {
+            $fxRate = $payslip->fx_rate;
+            if (!$fxRate && $company) {
+                if ($payslip->currency_code_2 && $payslip->currency_code_2 !== $company->default_currency_code) {
+                    $fxRate = $company->getExchangeRate($payslip->currency_code_2);
+                } elseif ($payslip->currency_code && $payslip->currency_code !== $company->default_currency_code) {
+                    $fxRate = $company->getExchangeRate($payslip->currency_code);
+                }
+            }
+
             $payslip->update([
                 'status' => 'approved',
                 'pay_date' => $payslip->pay_date ?? now(),
+                'fx_rate' => $fxRate,
             ]);
 
             app(AccountingPoster::class)->postPayslipAccrual($payslip->fresh());
@@ -383,6 +424,7 @@ class PayslipController extends Controller
 
         $validated = $request->validate([
             'payment_account_id' => ['nullable', AccountingPoster::paymentAccountRule(), AccountingPoster::paymentAccountBranchRule($payslip->branch_id)],
+            'payment_account_id_2' => ['nullable', AccountingPoster::paymentAccountRule(), AccountingPoster::paymentAccountBranchRule($payslip->branch_id)],
         ]);
 
         $oldValues = $payslip->getAttributes();
@@ -392,6 +434,7 @@ class PayslipController extends Controller
                 'status' => 'paid',
                 'pay_date' => $payslip->pay_date ?? now(),
                 'payment_account_id' => $validated['payment_account_id'] ?? $payslip->payment_account_id,
+                'payment_account_id_2' => $validated['payment_account_id_2'] ?? $payslip->payment_account_id_2,
             ]);
 
             app(AccountingPoster::class)->postPayslipPayment($payslip->fresh());
@@ -546,7 +589,10 @@ class PayslipController extends Controller
             ->where(function ($q) {
                 $q->whereNull('payroll_period_id')
                     ->orWhereHas('payrollPeriod', fn ($p) => $p->where('status', 'active'));
-            });
+            })
+            // Only active employees are processed — leavers' drafts are
+            // settled manually, not auto-synced.
+            ->whereHas('employee', fn ($q) => $q->where('status', 'active'));
 
         if (!empty($validated['payroll_period_id'])) {
             $query->where('payroll_period_id', $validated['payroll_period_id']);

@@ -33,38 +33,80 @@ class DashboardController extends Controller
         $totalDepartments = (clone $departmentsQuery)->count();
         $activeDepartments = (clone $departmentsQuery)->where('status', 'active')->count();
 
-        $payslipsPaidQuery = Payslip::where('status', 'paid');
-        if ($startDate && $endDate) {
-            $payslipsPaidQuery->whereBetween('pay_date', [$startDate, $endDate]);
+        // Bucket each payslip by the payroll period it was earned in
+        // (period start_date), falling back to pay_date for payslips with
+        // no period — pay_date is when cash moved, which routinely lands a
+        // month after the period the payroll actually belongs to.
+        $periodJoin = function ($q) {
+            return $q->leftJoin('payroll_periods', 'payslips.payroll_period_id', '=', 'payroll_periods.id');
+        };
+        $bucketExpr = 'COALESCE(payroll_periods.start_date, payslips.pay_date)';
+
+        $payslipDateFilter = function ($q) use ($startDate, $endDate, $bucketExpr) {
+            $q->whereBetween(DB::raw($bucketExpr), ($startDate && $endDate)
+                ? [$startDate, $endDate]
+                : [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()]);
+        };
+
+        $payslipsPaid = $periodJoin(Payslip::where('payslips.status', 'paid'))
+            ->where($payslipDateFilter)
+            ->count();
+
+        $basePayslipQuery = $periodJoin(Payslip::whereIn('payslips.status', ['paid', 'approved']))
+            ->where($payslipDateFilter);
+
+        $payslipsCount = (clone $basePayslipQuery)->count();
+
+        $currencyCode = $company?->default_currency_code ?: 'USD';
+
+        $currencyCode2 = (clone $basePayslipQuery)
+            ->whereNotNull('payslips.currency_code_2')
+            ->where('payslips.currency_code_2', '!=', '')
+            ->where('payslips.currency_code_2', '!=', $currencyCode)
+            ->selectRaw('payslips.currency_code_2, SUM(payslips.net_pay_2) as net')
+            ->groupBy('payslips.currency_code_2')
+            ->orderByDesc('net')
+            ->first()?->currency_code_2;
+
+        if (!$currencyCode2) {
+            $currencyCode2 = (clone $basePayslipQuery)
+                ->whereNotNull('payslips.currency_code')
+                ->where('payslips.currency_code', '!=', $currencyCode)
+                ->value('payslips.currency_code');
         }
-        $payslipsPaid = $payslipsPaidQuery->count();
 
-        if ($startDate && $endDate) {
-            $payrollStats = Payslip::whereBetween('pay_date', [$startDate, $endDate])
-                ->where('status', 'paid')
-                ->selectRaw('COALESCE(SUM(gross_pay), 0) as total_payroll')
-                ->selectRaw('COALESCE(SUM(gross_pay_2), 0) as total_payroll_2')
-                ->selectRaw('COALESCE(SUM(total_allowances), 0) as total_allowances')
-                ->selectRaw('COALESCE(SUM(total_allowances_2), 0) as total_allowances_2')
-                ->selectRaw('COALESCE(SUM(total_deductions), 0) as total_deductions')
-                ->selectRaw('COALESCE(SUM(total_deductions_2), 0) as total_deductions_2')
-                ->selectRaw('COALESCE(SUM(net_pay), 0) as net_payroll')
-                ->selectRaw('COALESCE(SUM(net_pay_2), 0) as net_payroll_2')
-                ->first();
-        } else {
-            $monthStart = now()->startOfMonth()->toDateString();
-            $monthEnd = now()->endOfMonth()->toDateString();
+        $c1Stats = (clone $basePayslipQuery)
+            ->selectRaw("
+                COALESCE(SUM(CASE WHEN currency_code = ? THEN gross_pay WHEN currency_code_2 = ? THEN gross_pay_2 ELSE 0 END), 0) as total_payroll,
+                COALESCE(SUM(CASE WHEN currency_code = ? THEN total_allowances WHEN currency_code_2 = ? THEN total_allowances_2 ELSE 0 END), 0) as total_allowances,
+                COALESCE(SUM(CASE WHEN currency_code = ? THEN (total_deductions + tax_amount) WHEN currency_code_2 = ? THEN (total_deductions_2 + tax_amount_2) ELSE 0 END), 0) as total_deductions,
+                COALESCE(SUM(CASE WHEN currency_code = ? THEN tax_amount WHEN currency_code_2 = ? THEN tax_amount_2 ELSE 0 END), 0) as total_tax,
+                COALESCE(SUM(CASE WHEN currency_code = ? THEN net_pay WHEN currency_code_2 = ? THEN net_pay_2 ELSE 0 END), 0) as net_payroll
+            ", [
+                $currencyCode, $currencyCode,
+                $currencyCode, $currencyCode,
+                $currencyCode, $currencyCode,
+                $currencyCode, $currencyCode,
+                $currencyCode, $currencyCode,
+            ])
+            ->first();
 
-            $payrollStats = Payslip::whereBetween('pay_date', [$monthStart, $monthEnd])
-                ->where('status', 'paid')
-                ->selectRaw('COALESCE(SUM(gross_pay), 0) as total_payroll')
-                ->selectRaw('COALESCE(SUM(gross_pay_2), 0) as total_payroll_2')
-                ->selectRaw('COALESCE(SUM(total_allowances), 0) as total_allowances')
-                ->selectRaw('COALESCE(SUM(total_allowances_2), 0) as total_allowances_2')
-                ->selectRaw('COALESCE(SUM(total_deductions), 0) as total_deductions')
-                ->selectRaw('COALESCE(SUM(total_deductions_2), 0) as total_deductions_2')
-                ->selectRaw('COALESCE(SUM(net_pay), 0) as net_payroll')
-                ->selectRaw('COALESCE(SUM(net_pay_2), 0) as net_payroll_2')
+        $c2Stats = null;
+        if ($currencyCode2) {
+            $c2Stats = (clone $basePayslipQuery)
+                ->selectRaw("
+                    COALESCE(SUM(CASE WHEN currency_code_2 = ? THEN gross_pay_2 WHEN currency_code = ? THEN gross_pay ELSE 0 END), 0) as total_payroll_2,
+                    COALESCE(SUM(CASE WHEN currency_code_2 = ? THEN total_allowances_2 WHEN currency_code = ? THEN total_allowances ELSE 0 END), 0) as total_allowances_2,
+                    COALESCE(SUM(CASE WHEN currency_code_2 = ? THEN (total_deductions_2 + tax_amount_2) WHEN currency_code = ? THEN (total_deductions + tax_amount) ELSE 0 END), 0) as total_deductions_2,
+                    COALESCE(SUM(CASE WHEN currency_code_2 = ? THEN tax_amount_2 WHEN currency_code = ? THEN tax_amount ELSE 0 END), 0) as total_tax_2,
+                    COALESCE(SUM(CASE WHEN currency_code_2 = ? THEN net_pay_2 WHEN currency_code = ? THEN net_pay ELSE 0 END), 0) as net_payroll_2
+                ", [
+                    $currencyCode2, $currencyCode2,
+                    $currencyCode2, $currencyCode2,
+                    $currencyCode2, $currencyCode2,
+                    $currencyCode2, $currencyCode2,
+                    $currencyCode2, $currencyCode2,
+                ])
                 ->first();
         }
 
@@ -77,13 +119,14 @@ class DashboardController extends Controller
         $leaveSummary = $leaveSummaryQuery->get()
             ->keyBy('status');
 
-        $recentPayrollsQuery = Payslip::with(['employee:id,first_name,last_name', 'payrollPeriod:id,name,start_date,end_date'])
-            ->whereIn('status', ['paid', 'approved']);
-        if ($startDate && $endDate) {
-            $recentPayrollsQuery->whereBetween('pay_date', [$startDate, $endDate]);
-        }
+        $recentPayrollsQuery = $periodJoin(
+            Payslip::with(['employee:id,first_name,last_name', 'payrollPeriod:id,name,start_date,end_date'])
+                ->whereIn('payslips.status', ['paid', 'approved'])
+                ->select('payslips.*')
+        )->where($payslipDateFilter);
+
         $recentPayrolls = $recentPayrollsQuery
-            ->orderByDesc('pay_date')
+            ->orderByDesc(DB::raw($bucketExpr))
             ->limit(8)
             ->get()
             ->map(function ($p) {
@@ -101,31 +144,6 @@ class DashboardController extends Controller
                 ];
             });
 
-        $currencyCode = $company?->default_currency_code
-            ?: Payslip::where('status', 'paid')
-            ->when($startDate && $endDate, function ($q) use ($startDate, $endDate) {
-                $q->whereBetween('pay_date', [$startDate, $endDate]);
-            }, function ($q) {
-                $q->whereBetween('pay_date', [
-                    now()->startOfMonth()->toDateString(),
-                    now()->endOfMonth()->toDateString(),
-                ]);
-            })
-            ->value('currency_code');
-
-        $currencyCode2 = Payslip::where('status', 'paid')
-            ->when($startDate && $endDate, function ($q) use ($startDate, $endDate) {
-                $q->whereBetween('pay_date', [$startDate, $endDate]);
-            }, function ($q) {
-                $q->whereBetween('pay_date', [
-                    now()->startOfMonth()->toDateString(),
-                    now()->endOfMonth()->toDateString(),
-                ]);
-            })
-            ->whereNotNull('currency_code_2')
-            ->where('currency_code_2', '!=', '')
-            ->value('currency_code_2');
-
         return response()->json([
             'data' => [
                 'total_employees' => $totalEmployees,
@@ -133,14 +151,17 @@ class DashboardController extends Controller
                 'total_departments' => $totalDepartments,
                 'active_departments' => $activeDepartments,
                 'payslips_paid' => $payslipsPaid,
-                'total_payroll' => (float) $payrollStats->total_payroll,
-                'total_payroll_2' => (float) ($payrollStats->total_payroll_2 ?? 0),
-                'total_allowances' => (float) $payrollStats->total_allowances,
-                'total_allowances_2' => (float) ($payrollStats->total_allowances_2 ?? 0),
-                'total_deductions' => (float) $payrollStats->total_deductions,
-                'total_deductions_2' => (float) ($payrollStats->total_deductions_2 ?? 0),
-                'net_payroll' => (float) $payrollStats->net_payroll,
-                'net_payroll_2' => (float) ($payrollStats->net_payroll_2 ?? 0),
+                'payslips_count' => $payslipsCount,
+                'total_payroll' => (float) ($c1Stats->total_payroll ?? 0),
+                'total_payroll_2' => (float) ($c2Stats->total_payroll_2 ?? 0),
+                'total_allowances' => (float) ($c1Stats->total_allowances ?? 0),
+                'total_allowances_2' => (float) ($c2Stats->total_allowances_2 ?? 0),
+                'total_deductions' => (float) ($c1Stats->total_deductions ?? 0),
+                'total_deductions_2' => (float) ($c2Stats->total_deductions_2 ?? 0),
+                'total_tax' => (float) ($c1Stats->total_tax ?? 0),
+                'total_tax_2' => (float) ($c2Stats->total_tax_2 ?? 0),
+                'net_payroll' => (float) ($c1Stats->net_payroll ?? 0),
+                'net_payroll_2' => (float) ($c2Stats->net_payroll_2 ?? 0),
                 'currency_code' => $currencyCode,
                 'currency_code_2' => $currencyCode2,
                 'recent_payrolls' => $recentPayrolls,
@@ -162,18 +183,49 @@ class DashboardController extends Controller
         $endDate = $request->query('end_date');
         $year = now()->year;
 
-        $baseQuery = Payslip::where('status', 'paid');
+        // Same bucketing rule as stats(): the payroll period's start_date,
+        // falling back to pay_date for period-less payslips.
+        $baseQuery = Payslip::whereIn('payslips.status', ['paid', 'approved'])
+            ->leftJoin('payroll_periods', 'payslips.payroll_period_id', '=', 'payroll_periods.id');
+        $bucketExpr = 'COALESCE(payroll_periods.start_date, payslips.pay_date)';
+
+        $isSqlite = DB::getDriverName() === 'sqlite';
+        $bucketYearSql = $isSqlite
+            ? "CAST(strftime('%Y', {$bucketExpr}) AS INTEGER)"
+            : "YEAR({$bucketExpr})";
+
         if ($startDate && $endDate) {
-            $baseQuery->whereBetween('pay_date', [$startDate, $endDate]);
+            $baseQuery->whereBetween(DB::raw($bucketExpr), [$startDate, $endDate]);
         } else {
-            $baseQuery->whereYear('pay_date', $year);
+            $baseQuery->whereRaw("{$bucketYearSql} = ?", [$year]);
         }
 
-        // Group by year+month — MONTH alone merges same-named months of
-        // different years when a range spans a year boundary.
-        $byMonth = function ($query, string $sumColumn) {
+        $currency1 = $company?->default_currency_code ?: 'USD';
+
+        $currency2 = (clone $baseQuery)
+            ->whereNotNull('payslips.currency_code_2')
+            ->where('payslips.currency_code_2', '!=', '')
+            ->where('payslips.currency_code_2', '!=', $currency1)
+            ->selectRaw('payslips.currency_code_2, SUM(payslips.net_pay_2) as net')
+            ->groupBy('payslips.currency_code_2')
+            ->orderByDesc('net')
+            ->first()?->currency_code_2;
+
+        if (!$currency2) {
+            $currency2 = (clone $baseQuery)
+                ->whereNotNull('payslips.currency_code')
+                ->where('payslips.currency_code', '!=', $currency1)
+                ->value('payslips.currency_code');
+        }
+
+        $yearExpr = $bucketYearSql;
+        $monthExpr = $isSqlite
+            ? "CAST(strftime('%m', {$bucketExpr}) AS INTEGER)"
+            : "MONTH({$bucketExpr})";
+
+        $byMonth = function ($query, string $selectExpr) use ($yearExpr, $monthExpr) {
             return $query
-                ->selectRaw("YEAR(pay_date) as yr, MONTH(pay_date) as month, COALESCE(SUM({$sumColumn}), 0) as total")
+                ->selectRaw("{$yearExpr} as yr, {$monthExpr} as month, COALESCE(SUM({$selectExpr}), 0) as total")
                 ->groupBy('yr', 'month')
                 ->orderBy('yr')
                 ->orderBy('month')
@@ -181,22 +233,21 @@ class DashboardController extends Controller
                 ->keyBy(fn ($row) => $row->yr . '-' . $row->month);
         };
 
-        $monthlyCurrency1 = $byMonth(clone $baseQuery, 'net_pay');
-
-        $currency1 = $company?->default_currency_code
-            ?: (clone $baseQuery)->value('currency_code');
-
-        $currency2 = (clone $baseQuery)
-            ->whereNotNull('currency_code_2')
-            ->where('currency_code_2', '!=', '')
-            ->value('currency_code_2');
+        $monthlyCurrency1 = $byMonth(clone $baseQuery, "CASE WHEN currency_code = '{$currency1}' THEN net_pay WHEN currency_code_2 = '{$currency1}' THEN net_pay_2 ELSE 0 END");
 
         $monthlyCurrency2 = $currency2
-            ? $byMonth((clone $baseQuery)->whereNotNull('currency_code_2'), 'net_pay_2')
+            ? $byMonth(clone $baseQuery, "CASE WHEN currency_code_2 = '{$currency2}' THEN net_pay_2 WHEN currency_code = '{$currency2}' THEN net_pay ELSE 0 END")
             : collect();
 
-        $monthlyAllowances = $byMonth(clone $baseQuery, 'total_allowances');
-        $monthlyDeductions = $byMonth(clone $baseQuery, 'total_deductions');
+        $monthlyAllowances1 = $byMonth(clone $baseQuery, "CASE WHEN currency_code = '{$currency1}' THEN total_allowances WHEN currency_code_2 = '{$currency1}' THEN total_allowances_2 ELSE 0 END");
+        $monthlyDeductions1 = $byMonth(clone $baseQuery, "CASE WHEN currency_code = '{$currency1}' THEN (total_deductions + tax_amount) WHEN currency_code_2 = '{$currency1}' THEN (total_deductions_2 + tax_amount_2) ELSE 0 END");
+
+        $monthlyAllowances2 = $currency2
+            ? $byMonth(clone $baseQuery, "CASE WHEN currency_code_2 = '{$currency2}' THEN total_allowances_2 WHEN currency_code = '{$currency2}' THEN total_allowances ELSE 0 END")
+            : collect();
+        $monthlyDeductions2 = $currency2
+            ? $byMonth(clone $baseQuery, "CASE WHEN currency_code_2 = '{$currency2}' THEN (total_deductions_2 + tax_amount_2) WHEN currency_code = '{$currency2}' THEN (total_deductions + tax_amount) ELSE 0 END")
+            : collect();
 
         // X-axis slots: the picked range's months ("Dec '25" labels across
         // year boundaries), else the twelve months of the current year.
@@ -227,6 +278,9 @@ class DashboardController extends Controller
         $payrollSeries2 = [];
         $allowanceSeries = [];
         $deductionSeries = [];
+        $allowanceSeries2 = [];
+        $deductionSeries2 = [];
+
         foreach ($slots as [$yr, $m, $label]) {
             $key = $yr . '-' . $m;
             $payrollSeries[] = [
@@ -241,12 +295,22 @@ class DashboardController extends Controller
             }
             $allowanceSeries[] = [
                 'label' => $label,
-                'value' => (float) ($monthlyAllowances->get($key)?->total ?? 0),
+                'value' => (float) ($monthlyAllowances1->get($key)?->total ?? 0),
             ];
             $deductionSeries[] = [
                 'label' => $label,
-                'value' => (float) ($monthlyDeductions->get($key)?->total ?? 0),
+                'value' => (float) ($monthlyDeductions1->get($key)?->total ?? 0),
             ];
+            if ($currency2) {
+                $allowanceSeries2[] = [
+                    'label' => $label,
+                    'value' => (float) ($monthlyAllowances2->get($key)?->total ?? 0),
+                ];
+                $deductionSeries2[] = [
+                    'label' => $label,
+                    'value' => (float) ($monthlyDeductions2->get($key)?->total ?? 0),
+                ];
+            }
         }
 
         $payrollData = [
@@ -260,27 +324,47 @@ class DashboardController extends Controller
 
         if ($currency2) {
             $payrollData[] = [
-                'name' => 'Payroll ' . $chartLabel . ' (2)',
+                'name' => 'Payroll ' . $chartLabel,
                 'color' => '#6366f1',
                 'currency' => $currency2,
                 'data' => $payrollSeries2,
             ];
         }
 
+        $trendsData = [
+            [
+                'name' => 'Allowances',
+                'color' => '#22c55e',
+                'currency' => $currency1,
+                'data' => $allowanceSeries,
+            ],
+            [
+                'name' => 'Deductions',
+                'color' => '#ef4444',
+                'currency' => $currency1,
+                'data' => $deductionSeries,
+            ],
+        ];
+
+        if ($currency2) {
+            $trendsData[] = [
+                'name' => 'Allowances',
+                'color' => '#86efac',
+                'currency' => $currency2,
+                'data' => $allowanceSeries2,
+            ];
+            $trendsData[] = [
+                'name' => 'Deductions',
+                'color' => '#fca5a5',
+                'currency' => $currency2,
+                'data' => $deductionSeries2,
+            ];
+        }
+
         return response()->json([
             'data' => $payrollData,
-            'trends' => [
-                [
-                    'name' => 'Allowances',
-                    'color' => '#22c55e',
-                    'data' => $allowanceSeries,
-                ],
-                [
-                    'name' => 'Deductions',
-                    'color' => '#ef4444',
-                    'data' => $deductionSeries,
-                ],
-            ],
+            'trends' => $trendsData,
+            'label' => $chartLabel,
         ]);
     }
 }

@@ -60,11 +60,65 @@ export function CompanySettingsProvider({ children }) {
         }
     }, [company]);
 
+    const exchangeRates = React.useMemo(() => {
+        const raw = company?.exchange_rates;
+        if (!raw) return {};
+        if (Array.isArray(raw)) {
+            const map = {};
+            raw.forEach((r) => { if (r?.currency_code) map[r.currency_code] = r; });
+            return map;
+        }
+        return typeof raw === 'object' ? raw : {};
+    }, [company?.exchange_rates]);
+
+    const baseCurrencyCode = company?.default_currency_code || '';
+
+    const getExchangeRate = useCallback((currencyCode) => {
+        if (!currencyCode || currencyCode === baseCurrencyCode) return 1.0;
+        const entry = exchangeRates[currencyCode];
+        if (!entry) return 1.0;
+        if (entry.rate_to_base != null && Number(entry.rate_to_base) > 0) {
+            return Number(entry.rate_to_base);
+        }
+        if (entry.base_to_rate != null && Number(entry.base_to_rate) > 0) {
+            return 1 / Number(entry.base_to_rate);
+        }
+        return 1.0;
+    }, [baseCurrencyCode, exchangeRates]);
+
+    const convertToBase = useCallback((amount, foreignCode) => {
+        const num = parseFloat(amount) || 0;
+        if (num === 0 || !foreignCode || foreignCode === baseCurrencyCode) return num;
+        return num * getExchangeRate(foreignCode);
+    }, [baseCurrencyCode, getExchangeRate]);
+
+    const convertFromBase = useCallback((amount, targetCode) => {
+        const num = parseFloat(amount) || 0;
+        if (num === 0 || !targetCode || targetCode === baseCurrencyCode) return num;
+        const entry = exchangeRates[targetCode];
+        if (entry?.base_to_rate != null && Number(entry.base_to_rate) > 0) {
+            return num * Number(entry.base_to_rate);
+        }
+        const rate = getExchangeRate(targetCode);
+        return rate > 0 ? num / rate : num;
+    }, [baseCurrencyCode, exchangeRates, getExchangeRate]);
+
+    const convertCurrency = useCallback((amount, fromCode, toCode) => {
+        if (!fromCode || !toCode || fromCode === toCode) return parseFloat(amount) || 0;
+        const base = convertToBase(amount, fromCode);
+        return convertFromBase(base, toCode);
+    }, [convertToBase, convertFromBase]);
+
     const value = {
         company,
         settings: company || {},
         loading,
         refresh: fetchCompany,
+        exchangeRates,
+        getExchangeRate,
+        convertToBase,
+        convertFromBase,
+        convertCurrency,
         defaultPagination: company?.default_pagination ? Number(company.default_pagination) : 10,
         posIdleLockMinutes: company?.pos_idle_lock_minutes ? Number(company.pos_idle_lock_minutes) : 5,
         liveRefreshSeconds: company?.page_live_refresh_seconds ? Number(company.page_live_refresh_seconds) : 0,

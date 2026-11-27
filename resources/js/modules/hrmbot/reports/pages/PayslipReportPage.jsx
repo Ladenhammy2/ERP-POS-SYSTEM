@@ -1,29 +1,8 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import ReactApexChart from 'react-apexcharts';
-import { LineChart, DataTable, DateRangePicker, useCurrencyFormatter, useServerTable, useT } from '../../../../components/shared';
+import { LineChart, DataTable, DateRangePicker, KpiCard, useCurrencyFormatter, useServerTable, useT } from '../../../../components/shared';
 import { Receipt, Gift, MinusCircle, Users, Wallet } from 'lucide-react';
-
-function ReportKpiCard({ title, value, currency, icon: Icon, color, formatAmount }) {
-    const t = useT();
-    const colorClasses = {
-        indigo: 'border-indigo-200 dark:border-indigo-500/20 bg-indigo-50 dark:bg-indigo-500/5 text-indigo-600 dark:text-indigo-400',
-        green: 'border-green-200 dark:border-green-500/20 bg-green-50 dark:bg-green-500/5 text-green-600 dark:text-green-400',
-        red: 'border-red-200 dark:border-red-500/20 bg-red-50 dark:bg-red-500/5 text-red-600 dark:text-red-400',
-        amber: 'border-amber-200 dark:border-amber-500/20 bg-amber-50 dark:bg-amber-500/5 text-amber-600 dark:text-amber-400',
-        teal: 'border-teal-200 dark:border-teal-500/20 bg-teal-50 dark:bg-teal-500/5 text-teal-600 dark:text-teal-400',
-        blue: 'border-blue-200 dark:border-blue-500/20 bg-blue-50 dark:bg-blue-500/5 text-blue-600 dark:text-blue-400',
-    };
-    return (
-        <div className={`rounded-xl border p-4 ${colorClasses[color] || colorClasses.indigo}`}>
-            <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium">{t(title)}</span>
-                <Icon className="w-4 h-4 opacity-70" />
-            </div>
-            <p className="text-xl font-bold">{formatAmount(value)} {currency || ''}</p>
-        </div>
-    );
-}
 
 function GroupedBarChart({ labels, series, height = 300, formatAmount }) {
     const t = useT();
@@ -63,7 +42,7 @@ function GroupedBarChart({ labels, series, height = 300, formatAmount }) {
 
 function TotalsBanner({ totals, formatAmount }) {
     const t = useT();
-    const groups = [...(totals?.c1 || []), ...(totals?.c2 || [])];
+    const groups = totals || [];
     if (!groups.length) return null;
 
     return (
@@ -170,7 +149,7 @@ export default function PayslipReportPage({ permissions = [] }) {
     ];
 
     const topC1Data = useMemo(() => (topEarners?.top_c1 || []).map((e, i) => ({ ...e, id: e.id, rank: i + 1, net_pay: e.net_pay })), [topEarners]);
-    const topC2Data = useMemo(() => (topEarners?.top_c2 || []).map((e, i) => ({ ...e, id: e.id, rank: i + 1, net_pay: e.net_pay_2 })), [topEarners]);
+    const topC2Data = useMemo(() => (topEarners?.top_c2 || []).map((e, i) => ({ ...e, id: e.id, rank: i + 1, net_pay: e.net_pay })), [topEarners]);
 
     return (
         <div className="space-y-6">
@@ -195,10 +174,10 @@ export default function PayslipReportPage({ permissions = [] }) {
                             {summary.currency1 || t('Currency 1')}
                         </h2>
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                            <ReportKpiCard title={t('Total Net Payroll')} value={summary.c1?.net_pay} currency={summary.currency1} icon={Wallet} color="teal" formatAmount={formatAmount} />
-                            <ReportKpiCard title={t('Total Allowances')} value={summary.c1?.allowances} currency={summary.currency1} icon={Gift} color="green" formatAmount={formatAmount} />
-                            <ReportKpiCard title={t('Total Deductions')} value={summary.c1?.deductions} currency={summary.currency1} icon={MinusCircle} color="red" formatAmount={formatAmount} />
-                            <ReportKpiCard title={t('Employees Processed')} value={summary.employees_processed} icon={Users} color="blue" formatAmount={formatAmount} />
+                            <KpiCard title={t('Total Net Payroll')} value={`${formatAmount(summary.c1?.net_pay)} ${summary.currency1}`} icon={Wallet} color="teal" />
+                            <KpiCard title={t('Total Allowances')} value={`${formatAmount(summary.c1?.allowances)} ${summary.currency1}`} icon={Gift} color="green" />
+                            <KpiCard title={t('Total Deductions')} value={`${formatAmount(summary.c1?.deductions)} ${summary.currency1}`} icon={MinusCircle} color="red" />
+                            <KpiCard title={t('Employees Processed')} value={summary.employees_processed} icon={Users} color="blue" />
                         </div>
                     </div>
 
@@ -208,10 +187,10 @@ export default function PayslipReportPage({ permissions = [] }) {
                                 {summary.currency2}
                             </h2>
                             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                                <ReportKpiCard title={t('Total Net Payroll')} value={summary.c2?.net_pay} currency={summary.currency2} icon={Wallet} color="teal" formatAmount={formatAmount} />
-                                <ReportKpiCard title={t('Total Allowances')} value={summary.c2?.allowances} currency={summary.currency2} icon={Gift} color="green" formatAmount={formatAmount} />
-                                <ReportKpiCard title={t('Total Deductions')} value={summary.c2?.deductions} currency={summary.currency2} icon={MinusCircle} color="red" formatAmount={formatAmount} />
-                                <ReportKpiCard title={t('Payslips Count')} value={summary.payslip_count} icon={Receipt} color="amber" formatAmount={formatAmount} />
+                                <KpiCard title={t('Total Net Payroll')} value={`${formatAmount(summary.c2?.net_pay)} ${summary.currency2}`} icon={Wallet} color="teal" />
+                                <KpiCard title={t('Total Allowances')} value={`${formatAmount(summary.c2?.allowances)} ${summary.currency2}`} icon={Gift} color="green" />
+                                <KpiCard title={t('Total Deductions')} value={`${formatAmount(summary.c2?.deductions)} ${summary.currency2}`} icon={MinusCircle} color="red" />
+                                <KpiCard title={t('Payslips Count')} value={summary.payslip_count} icon={Receipt} color="amber" />
                             </div>
                         </div>
                     )}

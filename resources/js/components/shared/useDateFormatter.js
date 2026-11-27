@@ -230,6 +230,19 @@ export function formatDateInputValue(val = new Date(), timezone = 'UTC') {
     }
 }
 
+// Report/filter end-date convention: the LAST calendar day of the value's
+// month (in the company timezone) — in-month future-dated documents (a
+// payslip dated the 29th while today is the 27th) stay inside default
+// report windows instead of being filtered out of view.
+export function endOfMonthInputValue(val = new Date(), timezone = 'UTC') {
+    const match = formatDateInputValue(val, timezone).match(DATE_PREFIX_REGEX);
+    if (!match) return '';
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const lastDay = new Date(year, month, 0).getDate();
+    return `${year}-${pad2(month)}-${pad2(lastDay)}`;
+}
+
 export function useDateFormatter() {
     const { dateFormat, timezone, timeFormat } = useCompanySettings();
     const { locale } = useLocale();
@@ -269,6 +282,11 @@ export function useDateFormatter() {
         [timezone]
     );
 
+    const toEndOfMonthInputValue = useCallback(
+        (val = new Date()) => endOfMonthInputValue(val, timezone),
+        [timezone]
+    );
+
     // "November 2026" → localized month + year (dashboard trend captions).
     // Parses server 'F Y' strings and ISO dates alike.
     const formatMonthYear = useCallback(
@@ -276,7 +294,7 @@ export function useDateFormatter() {
         [fmtOpts]
     );
 
-    return { formatDateTime, formatDate, formatDateWithDay, formatTime, formatWallTime, formatMonthYear, toDateInputValue, names, digitsFn };
+    return { formatDateTime, formatDate, formatDateWithDay, formatTime, formatWallTime, formatMonthYear, toDateInputValue, toEndOfMonthInputValue, names, digitsFn };
 }
 
 export default useDateFormatter;

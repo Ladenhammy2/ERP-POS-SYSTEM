@@ -119,7 +119,13 @@ class EmployeeDeductionController extends Controller
         $validated['company_id'] = Session::get('current_company_id');
         // Employee-owned row — the assignment belongs at the employee's
         // branch, not wherever the actor's session happens to be pinned.
-        $validated['branch_id'] = Employee::withoutGlobalScopes()->whereKey($validated['employee_id'])->value('branch_id');
+        $employee = Employee::findOrFail($validated['employee_id']);
+        if ($employee->status !== 'active') {
+            return response()->json([
+                'message' => __('Only active employees can be processed — :name is :status.', ['name' => $employee->name, 'status' => $employee->status]),
+            ], 422);
+        }
+        $validated['branch_id'] = $employee->branch_id;
 
         $this->assertNoOverlappingAssignment($validated);
 

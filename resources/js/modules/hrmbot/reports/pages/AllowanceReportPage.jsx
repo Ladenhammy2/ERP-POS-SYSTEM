@@ -1,29 +1,8 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import ReactApexChart from 'react-apexcharts';
-import { LineChart, DataTable, PieChart, DateRangePicker, useCurrencyFormatter, useServerTable, useT } from '../../../../components/shared';
+import { LineChart, DataTable, PieChart, DateRangePicker, KpiCard, useCurrencyFormatter, useServerTable, useT } from '../../../../components/shared';
 import { Gift, Layers, Users, TrendingUp, CheckCircle, XCircle } from 'lucide-react';
-
-function StatCard({ title, value, icon: Icon, color }) {
-    const t = useT();
-    const colorClasses = {
-        indigo: 'border-indigo-200 dark:border-indigo-500/20 bg-indigo-50 dark:bg-indigo-500/5 text-indigo-600 dark:text-indigo-400',
-        green: 'border-green-200 dark:border-green-500/20 bg-green-50 dark:bg-green-500/5 text-green-600 dark:text-green-400',
-        red: 'border-red-200 dark:border-red-500/20 bg-red-50 dark:bg-red-500/5 text-red-600 dark:text-red-400',
-        amber: 'border-amber-200 dark:border-amber-500/20 bg-amber-50 dark:bg-amber-500/5 text-amber-600 dark:text-amber-400',
-        teal: 'border-teal-200 dark:border-teal-500/20 bg-teal-50 dark:bg-teal-500/5 text-teal-600 dark:text-teal-400',
-        blue: 'border-blue-200 dark:border-blue-500/20 bg-blue-50 dark:bg-blue-500/5 text-blue-600 dark:text-blue-400',
-    };
-    return (
-        <div className={`rounded-xl border p-4 ${colorClasses[color] || colorClasses.indigo}`}>
-            <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium">{t(title)}</span>
-                <Icon className="w-4 h-4 opacity-70" />
-            </div>
-            <p className="text-xl font-bold">{value}</p>
-        </div>
-    );
-}
 
 function SimpleBarChart({ labels, values, height = 280, color = '#6366f1', formatAmount }) {
     const t = useT();
@@ -150,14 +129,17 @@ export default function AllowanceReportPage({ permissions = [] }) {
                 <div className="text-sm text-slate-400">{t('Loading...')}</div>
             ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-                    <StatCard title={t('Total Types')} value={summary.total_types} icon={Layers} color="indigo" />
-                    <StatCard title={t('Active Types')} value={summary.active_types} icon={CheckCircle} color="green" />
-                    <StatCard title={t('Assignments')} value={summary.active_assignments} icon={Users} color="blue" />
+                    <KpiCard title={t('Total Types')} value={summary.total_types} icon={Layers} color="indigo" />
+                    <KpiCard title={t('Active Types')} value={summary.active_types} icon={CheckCircle} color="green" />
+                    <KpiCard title={t('Assignments')} value={summary.active_assignments} icon={Users} color="blue" />
                     {summary.total_amounts?.map((c) => (
-                        <StatCard key={c.currency_code} title={`${t('Total')} (${c.currency_code})`} value={formatAmount(c.total)} icon={Gift} color="teal" />
+                        <KpiCard key={c.currency_code} title={`${t('Total')} (${c.currency_code})`} value={formatAmount(c.total)} icon={Gift} color="teal" />
                     ))}
-                    <StatCard title={t('Taxable')} value={summary.taxable_count} icon={CheckCircle} color="amber" />
-                    <StatCard title={t('Non-Taxable')} value={summary.non_taxable_count} icon={XCircle} color="red" />
+                    {summary.executed_amounts?.map((c) => (
+                        <KpiCard key={`paid-${c.currency_code}`} title={`${t('Paid {year}', { year: summary.executed_year })} (${c.currency_code})`} value={formatAmount(c.total)} icon={TrendingUp} color="green" />
+                    ))}
+                    <KpiCard title={t('Taxable')} value={summary.taxable_count} icon={CheckCircle} color="amber" />
+                    <KpiCard title={t('Non-Taxable')} value={summary.non_taxable_count} icon={XCircle} color="red" />
                 </div>
             )}
 

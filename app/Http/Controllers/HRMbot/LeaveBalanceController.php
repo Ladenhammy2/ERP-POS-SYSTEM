@@ -167,6 +167,13 @@ class LeaveBalanceController extends Controller
             'carried_forward_days' => ['nullable', 'numeric', 'min:0'],
         ]);
 
+        $employee = Employee::findOrFail($validated['employee_id']);
+        if ($employee->status !== 'active') {
+            return response()->json([
+                'message' => __('Only active employees can be processed — :name is :status.', ['name' => $employee->name, 'status' => $employee->status]),
+            ], 422);
+        }
+
         $leaveType = LeaveType::findOrFail($validated['leave_type_id']);
         if ($leaveType->status !== 'active') {
             return response()->json([
@@ -199,7 +206,7 @@ class LeaveBalanceController extends Controller
 
         // Land the balance in the employee's branch — a NULL employee
         // branch means a company-level row shared across branches.
-        $validated['branch_id'] = Employee::withoutGlobalScopes()->whereKey($validated['employee_id'])->value('branch_id');
+        $validated['branch_id'] = $employee->branch_id;
 
         $balance = DB::transaction(function () use ($validated) {
             $balance = LeaveBalance::create($validated);

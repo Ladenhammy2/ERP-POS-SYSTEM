@@ -101,6 +101,7 @@ class EmployeeController extends Controller
             ['name' => 'department', 'label' => __('Department'), 'accessor' => fn($row) => $row->department?->name],
             ['name' => 'job_title', 'label' => __('Job Title'), 'accessor' => fn($row) => $row->job_title],
             ['name' => 'status', 'label' => __('Status'), 'accessor' => fn($row) => $row->status],
+            ['name' => 'termination_date', 'label' => __('Termination Date'), 'accessor' => fn($row) => $row->termination_date?->toDateString()],
             ['name' => 'salary_1', 'label' => __('Salary 1'), 'accessor' => fn($row) => trim($row->salary_1 . ' ' . $row->currency_1)],
             ['name' => 'salary_2', 'label' => __('Salary 2'), 'accessor' => fn($row) => trim($row->salary_2 . ' ' . $row->currency_2)],
         ];
@@ -191,11 +192,17 @@ class EmployeeController extends Controller
             ], 200);
         }
 
+        // '0' is the company-level pseudo location (Head Office) — the
+        // branch picker submits it when the company has no real branches;
+        // normalize to NULL before the exists rule runs.
+        BranchScope::normalizeBranchField($request);
+
         $validated = $request->validate($this->rules() + [
             \App\Support\Idempotent::FIELD => \App\Support\Idempotent::rule(),
         ]);
 
         BranchScope::assertCanAccess($validated['branch_id'] ?? null);
+        $this->normalizeTermination($validated);
 
         if ($request->hasFile('profile_picture')) {
             // R3 — private storage; served via the scoped photo endpoint.
@@ -240,9 +247,12 @@ class EmployeeController extends Controller
 
     public function update(Request $request, Employee $employee): JsonResponse
     {
+        BranchScope::normalizeBranchField($request);
+
         $validated = $request->validate($this->rules($employee));
 
         BranchScope::assertCanAccess($validated['branch_id'] ?? null);
+        $this->normalizeTermination($validated);
 
         if ($request->hasFile('profile_picture')) {
             $validated['profile_picture'] = $request->file('profile_picture')
@@ -410,7 +420,9 @@ class EmployeeController extends Controller
             'job_title' => ['required', 'string', 'max:255'],
             'date_of_hire' => ['nullable', 'date'],
             'employment_type' => ['required', Rule::in(['full_time', 'part_time', 'contract', 'intern'])],
-            'status' => ['required', Rule::in(['active', 'inactive'])],
+            'status' => ['required', Rule::in(['active', 'inactive', 'terminated'])],
+            'termination_date' => ['nullable', 'date', 'required_if:status,terminated'],
+            'termination_reason' => ['nullable', 'string', 'max:500', 'required_if:status,terminated'],
             'salary_1' => ['required', 'numeric', 'min:0'],
             'currency_1' => ['required', 'string', 'max:5', ...\App\Support\TenantRule::currencyCode($employee?->currency_1)],
             // Secondary salary and its currency are a pair — setting one
@@ -424,6 +436,18 @@ class EmployeeController extends Controller
                 \App\Support\TenantRule::unique('employees', 'user_id')->ignore($id)],
             'profile_picture' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
+    }
+
+    /**
+     * Termination metadata only exists while the status is 'terminated' —
+     * reactivating clears it so a stale date/reason can't linger on the row.
+     */
+    private function normalizeTermination(array &$validated): void
+    {
+        if (($validated['status'] ?? 'active') !== 'terminated') {
+            $validated['termination_date'] = null;
+            $validated['termination_reason'] = null;
+        }
     }
 
     /**

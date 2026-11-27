@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import ReactApexChart from 'react-apexcharts';
-import { LineChart, DataTable, PieChart, DateRangePicker, useServerTable, useT } from '../../../../components/shared';
+import { LineChart, DataTable, PieChart, DateRangePicker, KpiCard, useServerTable, useT } from '../../../../components/shared';
 import { useDateFormatter } from '../../../../components/shared/useDateFormatter';
 import { CalendarClock, CheckCircle, Clock, XCircle, ClipboardList, TrendingUp } from 'lucide-react';
 
@@ -22,27 +22,6 @@ const statusColors = {
     completed: '#22c55e',
     rejected: '#ef4444',
 };
-
-function StatCard({ title, value, icon: Icon, color }) {
-    const t = useT();
-    const colorClasses = {
-        indigo: 'border-indigo-200 dark:border-indigo-500/20 bg-indigo-50 dark:bg-indigo-500/5 text-indigo-600 dark:text-indigo-400',
-        green: 'border-green-200 dark:border-green-500/20 bg-green-50 dark:bg-green-500/5 text-green-600 dark:text-green-400',
-        red: 'border-red-200 dark:border-red-500/20 bg-red-50 dark:bg-red-500/5 text-red-600 dark:text-red-400',
-        amber: 'border-amber-200 dark:border-amber-500/20 bg-amber-50 dark:bg-amber-500/5 text-amber-600 dark:text-amber-400',
-        purple: 'border-purple-200 dark:border-purple-500/20 bg-purple-50 dark:bg-purple-500/5 text-purple-600 dark:text-purple-400',
-        slate: 'border-slate-200 dark:border-slate-500/20 bg-slate-50 dark:bg-slate-500/5 text-slate-600 dark:text-slate-400',
-    };
-    return (
-        <div className={`rounded-xl border p-4 ${colorClasses[color] || colorClasses.indigo}`}>
-            <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium">{t(title)}</span>
-                <Icon className="w-4 h-4 opacity-70" />
-            </div>
-            <p className="text-xl font-bold">{value}</p>
-        </div>
-    );
-}
 
 function GroupedBarChart({ labels, series, height = 300 }) {
     const t = useT();
@@ -228,12 +207,12 @@ export default function WeeklyPlanReportPage({ permissions = [] }) {
                 <div className="text-sm text-slate-400">{t('Loading...')}</div>
             ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-                    <StatCard title={t('Total Plans')} value={summary.total} icon={ClipboardList} color="indigo" />
-                    <StatCard title={t('Plan Pending')} value={summary.plan_pending} icon={Clock} color="amber" />
-                    <StatCard title={t('Execution Pending')} value={summary.execution_pending} icon={Clock} color="purple" />
-                    <StatCard title={t('Completed')} value={summary.completed} icon={CheckCircle} color="green" />
-                    <StatCard title={t('Rejected')} value={summary.rejected} icon={XCircle} color="red" />
-                    <StatCard title={t('Completion Rate')} value={`${summary.completion_rate}%`} icon={TrendingUp} color="slate" />
+                    <KpiCard title={t('Total Plans')} value={summary.total} icon={ClipboardList} color="indigo" />
+                    <KpiCard title={t('Plan Pending')} value={summary.plan_pending} icon={Clock} color="amber" />
+                    <KpiCard title={t('Execution Pending')} value={summary.execution_pending} icon={Clock} color="purple" />
+                    <KpiCard title={t('Completed')} value={summary.completed} icon={CheckCircle} color="green" />
+                    <KpiCard title={t('Rejected')} value={summary.rejected} icon={XCircle} color="red" />
+                    <KpiCard title={t('Completion Rate')} value={`${summary.completion_rate}%`} icon={TrendingUp} color="slate" />
                 </div>
             )}
 

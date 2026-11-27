@@ -48,7 +48,9 @@ export function useCurrencyFormatter() {
                 ? `${display} ${formatted}`
                 : `${formatted} ${display}`;
         },
-        [precision, position, currencySymbol]
+        // intlLocale must be a dep — without it the memoized callback keeps
+        // the pre-switch digits after a language change until remount.
+        [precision, intlLocale, position, currencySymbol]
     );
 
     const toFixed = useCallback(

@@ -242,7 +242,9 @@ class AccountingIntegrityController extends Controller
             ],
             'goods_received' => [
                 'label' => __('Goods Received'),
+                // Zero-value GRNs post nothing — postGoodsReceived returns null.
                 'query' => GoodsReceivedNote::withoutGlobalScopes()->where('company_id', $companyId)
+                    ->where('total_net_amount', '>', 0.0001)
                     ->select(['id', 'company_id', 'branch_id', 'grn_number as ref', 'total_net_amount as amount', 'received_date as doc_date']),
             ],
             'purchase_payment' => [
@@ -252,8 +254,10 @@ class AccountingIntegrityController extends Controller
             ],
             'expense' => [
                 'label' => __('Expense Accrual'),
+                // Zero-amount expenses post nothing — postExpenseAccrual returns null.
                 'query' => Expense::withoutGlobalScopes()->where('company_id', $companyId)
                     ->where('status', 'APPROVED')
+                    ->where('amount', '>', 0.0001)
                     ->select(['id', 'company_id', 'branch_id', 'expense_number as ref', 'amount', 'expense_date as doc_date']),
             ],
             'expense_payment' => [
@@ -272,14 +276,38 @@ class AccountingIntegrityController extends Controller
             ],
             'payslip_accrual' => [
                 'label' => __('Payslip Accrual'),
+                // Zero-gross slips (both legs) produce no journal by design —
+                // postPayslipAccrual returns null, so flagging them is noise.
                 'query' => Payslip::withoutGlobalScopes()->where('company_id', $companyId)
                     ->whereIn('status', ['approved', 'paid'])
+                    ->where(function ($q) {
+                        $q->where('gross_pay', '>', 0.0001)
+                            ->orWhere('gross_pay_2', '>', 0.0001);
+                    })
                     ->select(['id', 'company_id', 'branch_id', 'payslip_number as ref', 'gross_pay as amount', 'pay_date as doc_date']),
             ],
             'payslip_payment' => [
                 'label' => __('Payslip Payment'),
+                // A payment journal exists only when there is net pay in
+                // either leg or an advance-salary recovery to book —
+                // fully-deducted slips legitimately produce none.
                 'query' => Payslip::withoutGlobalScopes()->where('company_id', $companyId)
                     ->where('status', 'paid')
+                    ->where(function ($q) use ($companyId) {
+                        $q->where('net_pay', '>', 0.0001)
+                            ->orWhere('net_pay_2', '>', 0.0001)
+                            ->orWhereExists(function ($sub) use ($companyId) {
+                                $sub->select(DB::raw(1))
+                                    ->from('payslip_items')
+                                    ->whereColumn('payslip_items.payslip_id', 'payslips.id')
+                                    ->where('payslip_items.type', 'deduction')
+                                    ->whereIn('payslip_items.name', function ($names) use ($companyId) {
+                                        $names->select('name')->from('deductions')
+                                            ->where('company_id', $companyId)
+                                            ->where('code', 'ADVANCE_SALARY');
+                                    });
+                            });
+                    })
                     ->select(['id', 'company_id', 'branch_id', 'payslip_number as ref', 'net_pay as amount', 'pay_date as doc_date']),
             ],
             'pos_register_movement' => [

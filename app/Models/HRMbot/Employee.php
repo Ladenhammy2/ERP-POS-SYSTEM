@@ -40,6 +40,8 @@ class Employee extends Model
         'date_of_hire',
         'employment_type',
         'status',
+        'termination_date',
+        'termination_reason',
         'salary_1',
         'currency_1',
         'salary_2',
@@ -58,6 +60,7 @@ class Employee extends Model
         return [
             'date_of_birth' => 'date:Y-m-d',
             'date_of_hire' => 'date:Y-m-d',
+            'termination_date' => 'date:Y-m-d',
             'salary_1' => 'decimal:2',
             'salary_2' => 'decimal:2',
             // PII at rest is ciphertext — a DB dump or backup leak must

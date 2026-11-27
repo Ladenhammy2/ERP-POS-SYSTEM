@@ -51,6 +51,8 @@ class OpeningStockController extends Controller
             return $this->storeResponse($existing, true);
         }
 
+        \App\Support\BranchScope::normalizeBranchField($request);
+
         $validated = $request->validate([
             Idempotent::FIELD => Idempotent::rule(),
             'branch_id' => ['nullable', \App\Support\TenantRule::exists('branches')],
@@ -185,6 +187,8 @@ class OpeningStockController extends Controller
         if ($openingStockHeader->status === 'posted') {
             return response()->json(['message' => __('Posted opening stock cannot be edited')], 422);
         }
+
+        \App\Support\BranchScope::normalizeBranchField($request);
 
         $validated = $request->validate([
             'branch_id' => ['nullable', \App\Support\TenantRule::exists('branches')],

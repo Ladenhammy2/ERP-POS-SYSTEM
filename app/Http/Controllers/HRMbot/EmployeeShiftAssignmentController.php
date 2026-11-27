@@ -119,7 +119,13 @@ class EmployeeShiftAssignmentController extends Controller
 
         // Employee-owned row — the assignment sits at the employee's
         // branch so branch HR sees their own schedules.
-        $validated['branch_id'] = Employee::withoutGlobalScopes()->whereKey($validated['employee_id'])->value('branch_id');
+        $employee = Employee::findOrFail($validated['employee_id']);
+        if ($employee->status !== 'active') {
+            return response()->json([
+                'message' => __('Only active employees can be processed — :name is :status.', ['name' => $employee->name, 'status' => $employee->status]),
+            ], 422);
+        }
+        $validated['branch_id'] = $employee->branch_id;
 
         $assignment = DB::transaction(function () use ($validated) {
             $assignment = EmployeeShiftAssignment::create($validated);

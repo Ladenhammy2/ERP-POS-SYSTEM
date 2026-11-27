@@ -253,6 +253,11 @@ class LeaveRequestController extends Controller
         }
 
         $employee = Employee::findOrFail($validated['employee_id']);
+        if ($employee->status !== 'active') {
+            return response()->json([
+                'message' => __('Only active employees can be processed — :name is :status.', ['name' => $employee->name, 'status' => $employee->status]),
+            ], 422);
+        }
         $startDate = Carbon::parse($validated['start_date']);
         $endDate = Carbon::parse($validated['end_date']);
 

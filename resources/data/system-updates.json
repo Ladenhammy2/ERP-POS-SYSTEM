@@ -1,5 +1,59 @@
 [
     {
+        "version": "1.8.5",
+        "date": "2026-11-27",
+        "title": "Month-end report defaults, Head Office employees, and payroll posting safeguards",
+        "summary": "Accounting and stock reports now cover the whole current month by default, employees can be created on the main company location when no branches exist, payslip approval guards against missing exchange rates, and every payroll report understands dual-currency payslips.",
+        "sections": [
+            {
+                "label": "New Features",
+                "tone": "new",
+                "items": [
+                    "Reports cover the whole month: Accounting reports and the Dead Stock report now default their end date to the last day of the current month, so entries dated later this month show up immediately.",
+                    "Dual-currency payroll reports: the Payslip report shows gross, deductions, tax and net per currency, and Allowance & Deduction reports sum the amounts actually executed with their currency tags.",
+                    "Consistent stat cards: a new shared KPI card gives every payroll and stock report the same clean summary tiles as the dashboard."
+                ]
+            },
+            {
+                "label": "Fixed",
+                "tone": "fixed",
+                "items": [
+                    "Create employees on the main company: the Head Office location shown in the branch picker is now accepted, fixing the 'branch id is invalid' error for companies without branches.",
+                    "Payslip approval now requires a configured exchange rate for every salary currency — no more silent 1:1 conversions that inflated the ledger.",
+                    "Financial Integrity no longer flags zero-amount payslips, receipts and expenses as 'unposted' — only genuine gaps are listed.",
+                    "Payroll repost command (php artisan accounting:repost-payroll) repairs historical payroll journals with a --dry-run preview, per DEPLOYMENT.md."
+                ]
+            }
+        ]
+    },
+    {
+        "version": "1.8.4",
+        "date": "2026-11-26",
+        "title": "Multi-currency exchange rates, dual-currency payroll, and responsive updates",
+        "summary": "Manage company-wide exchange rates in Settings, pay employees accurately in two currencies with dual bank accounts, accept secondary currencies in POS checkout, and enjoy a cleaner, more responsive design.",
+        "sections": [
+            {
+                "label": "New Features",
+                "tone": "new",
+                "items": [
+                    "Exchange Rates in Settings: Configure exchange rates for secondary currencies (like SSP or KES) in General Settings to power accurate conversions across the system.",
+                    "Dual-Currency Payroll Accounting: Payslips in two currencies now post combined accounting totals into the ledger, and you can pick separate payout accounts for each currency.",
+                    "POS Secondary Currency Checkout: Cashiers can accept payment in secondary currencies (e.g. SSP) with automatic conversion to base currency and change calculation in both currencies.",
+                    "Employee Terminated Status: Track terminated employees with termination dates and reasons, highlighted in red on employee lists."
+                ]
+            },
+            {
+                "label": "Improved",
+                "tone": "improved",
+                "items": [
+                    "Slimmer sidebar navigation freeing up screen space across all desktop and tablet views.",
+                    "Mobile-optimized landing page with cleaner font scaling on phones and tablets.",
+                    "Instant Arabic number formatting across charts and dashboards without needing to refresh the page."
+                ]
+            }
+        ]
+    },
+    {
         "version": "1.8.3",
         "date": "2026-11-25",
         "title": "Everything loads faster — sign-in, dashboard and language switching",
