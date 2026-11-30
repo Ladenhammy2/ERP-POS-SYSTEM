@@ -1,5 +1,32 @@
 [
     {
+        "version": "1.8.6",
+        "date": "2026-11-30",
+        "title": "Dashboard trend comparisons, upcoming meetings, and pay in any currency",
+        "summary": "Dashboard stat cards now show how figures changed versus the previous period, the main dashboard lists your next meetings, sales forms accept payment in secondary currencies, and draft payslips can no longer be printed.",
+        "sections": [
+            {
+                "label": "New Features",
+                "tone": "new",
+                "items": [
+                    "Trend deltas on dashboards: every stat card now shows how the figure changed — today vs yesterday on POS home, this month vs last month on the main dashboard, or versus the equal period before a custom date range.",
+                    "Upcoming Meetings on the dashboard: see your next five meetings with time and organizer, and click through to the meeting details. The Leave Summary card is also tidier with a View-all shortcut.",
+                    "Pay in a secondary currency: the sale form now has a payment-currency picker — enter the amount the customer hands over in their currency and it converts to your base currency at the configured exchange rate, with change due shown in both."
+                ]
+            },
+            {
+                "label": "Fixed",
+                "tone": "fixed",
+                "items": [
+                    "An employee can now hold the same deduction or allowance type more than once in overlapping windows — for example two installments of one category, each appearing as its own payslip line.",
+                    "Draft and cancelled payslips can no longer be printed — the print option appears only once a payslip is approved.",
+                    "Tapping a meeting notification now opens the meeting correctly.",
+                    "Paying in a foreign currency at the POS terminal no longer carries over into the next sale's checkout."
+                ]
+            }
+        ]
+    },
+    {
         "version": "1.8.5",
         "date": "2026-11-27",
         "title": "Month-end report defaults, Head Office employees, and payroll posting safeguards",

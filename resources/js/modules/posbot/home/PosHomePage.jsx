@@ -180,6 +180,10 @@ export default function PosHomePage() {
     const overviewLabel = hasRange
         ? t('Overview: {start} — {end}', { start: formatDate(dateRange.start), end: formatDate(dateRange.end) })
         : t("Today's Overview");
+    // Server-measured deltas: today vs yesterday, or range vs the equal
+    // window before it — the label states which baseline is in use.
+    const deltaLabel = hasRange ? t('vs prior period') : t('vs yesterday');
+    const deltas = stats?.deltas ?? {};
 
     return (
         <div className="space-y-6">
@@ -263,6 +267,8 @@ export default function PosHomePage() {
                         icon={TrendingUp}
                         color="indigo"
                         loading={loading}
+                        trend={deltas.net_sales}
+                        trendLabel={deltaLabel}
                     />
                     <KpiCard
                         title={hasRange ? t('Paid Sales') : t("Today's Paid Sales")}
@@ -270,6 +276,8 @@ export default function PosHomePage() {
                         icon={Banknote}
                         color="green"
                         loading={loading}
+                        trend={deltas.paid_sales}
+                        trendLabel={deltaLabel}
                     />
                     <KpiCard
                         title={hasRange ? t('Credit Sales') : t("Today's Credit Sales")}
@@ -277,6 +285,9 @@ export default function PosHomePage() {
                         icon={CreditCard}
                         color="blue"
                         loading={loading}
+                        trend={deltas.credit_sales}
+                        trendLabel={deltaLabel}
+                        goodWhenDown
                     />
                     <KpiCard
                         title={hasRange ? t('Sale Return') : t("Today's Sale Return")}
@@ -284,6 +295,9 @@ export default function PosHomePage() {
                         icon={Undo2}
                         color="red"
                         loading={loading}
+                        trend={deltas.sale_return}
+                        trendLabel={deltaLabel}
+                        goodWhenDown
                     />
                 </div>
             </div>
@@ -298,6 +312,8 @@ export default function PosHomePage() {
                         icon={Package}
                         color="purple"
                         loading={loading}
+                        trend={deltas.purchases}
+                        trendLabel={deltaLabel}
                     />
                     <KpiCard
                         title={hasRange ? t('Paid Purchases') : t("Today's Paid Purchases")}
@@ -305,6 +321,8 @@ export default function PosHomePage() {
                         icon={Banknote}
                         color="green"
                         loading={loading}
+                        trend={deltas.paid_purchases}
+                        trendLabel={deltaLabel}
                     />
                     <KpiCard
                         title={hasRange ? t('Credit Purchases') : t("Today's Credit Purchases")}
@@ -312,6 +330,9 @@ export default function PosHomePage() {
                         icon={CreditPurchase}
                         color="amber"
                         loading={loading}
+                        trend={deltas.credit_purchases}
+                        trendLabel={deltaLabel}
+                        goodWhenDown
                     />
                     <KpiCard
                         title={hasRange ? t('Purchase Return') : t("Today's Purchase Return")}
@@ -319,6 +340,9 @@ export default function PosHomePage() {
                         icon={PurchaseReturn}
                         color="red"
                         loading={loading}
+                        trend={deltas.purchase_return}
+                        trendLabel={deltaLabel}
+                        goodWhenDown
                     />
                 </div>
             </div>

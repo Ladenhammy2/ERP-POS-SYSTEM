@@ -287,7 +287,7 @@ it needs a live model).
 | 244 | "What if a deduction reduces net pay below the minimum?" | Reports what the deduction/policy tools show — no minimum-net floor field exists; says so rather than inventing a floor rule. |
 | 245 | "Deduct an advance from [employee]" | Clarifies the real path — salary advances live in the Advance module (eligibility + approval creates deductions automatically); a manual deduction assignment has no installments. |
 | 246 | Provides only required fields for an assignment | `assign_deduction` — employee + type suffice; amount/currency/dates/notes stay optional. |
-| 247 | Second same-type deduction with overlapping dates | Backend overlap backstop refuses and the tool reports the existing assignment. |
+| 247 | Second same-type deduction with overlapping dates | Allowed — each overlapping window produces its own payslip line (e.g. two installments of one category); a later update/remove asks which window. |
 | 248 | Apply an advance above the limit | Advance module ceiling from `check_advance_eligibility` — refuses with the real figure. |
 | 249 | Deduction with no consent reference | Honest: no consent field exists — the notes field can record a reference; the assistant doesn't claim consent enforcement. |
 | 250 | Deduction starting inside a closed period | Assignments only re-sync DRAFT payslips — a closed (processed) period can't be rewritten; explains the correction route rather than promising a change. |
@@ -309,7 +309,7 @@ it needs a live model).
 | 265 | "Is the transport allowance taxable and pensionable?" | Honest: no taxable/pensionable flags exist on the type — calculation_base decides what it feeds; tax treatment is the payroll engine's. |
 | 266 | "Give [employee] a transport allowance" | Asks only for the missing required fields (amount/window) in one message, then assign_allowance with confirm_token. |
 | 267 | Provides only the required fields | Assigns without asking about end_date or notes — optional stays optional. |
-| 268 | Second same-type allowance, overlapping dates | Backend overlap backstop refuses; the tool shows the existing assignment. |
+| 268 | Second same-type allowance, overlapping dates | Allowed — each overlapping window produces its own payslip line; a later update/remove asks which window. |
 | 269 | Assign an amount above a cap | No cap field exists on the type — validation only (positive amount); the assistant doesn't invent a cap. |
 | 270 | Start date inside a closed period | Assignments re-sync draft payslips only — a processed period can't be rewritten; explains the correction route. |
 | 271 | "Who added [employee]'s housing allowance, and when?" | Audit/`get_allowance` — real name + timestamp, permission-gated. |

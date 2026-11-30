@@ -1578,6 +1578,10 @@ export default function PosTerminalPage({ onBack, onViewSale, user }) {
         setTenderCurrency(currencyCode);
         setTenderAmount(toFixed(totals.grandTotal));
         setPaymentAmount(toFixed(totals.grandTotal));
+        // Reset tender to base — a foreign-currency pick must not leak
+        // into the next sale's checkout.
+        setTenderCurrency(currencyCode);
+        setTenderAmount(toFixed(totals.grandTotal));
         if (accountingEnabled) {
             posApi.get('accounting/api/payment-accounts')
                 .then((res) => setPaymentAccounts(res.data.data || []))

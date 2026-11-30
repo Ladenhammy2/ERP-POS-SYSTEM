@@ -1,10 +1,11 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import axios from 'axios';
-import { Layout, KpiCard, Button, LeaveCalendar, LineChart, DateRangePicker, useCurrencyFormatter, useCompanySettings, DataTable, WorldClock, useT } from './shared';
+import { Layout, KpiCard, Button, LeaveCalendar, LineChart, DateRangePicker, useCurrencyFormatter, useCompanySettings, useDateFormatter, DataTable, WorldClock, useT } from './shared';
 import { modulePages } from '../moduleRegistry';
 import { useEnabledModules } from '../navigation/enabledModules';
 import { isHrmKey } from '../navigation/adminNavigation';
-import { DollarSign, CreditCard, Users, TrendingUp, Building2, Receipt, UserCheck, Gift, MinusCircle, Wallet, Activity, Video, Bell, Package } from 'lucide-react';
+import { DollarSign, CreditCard, Users, TrendingUp, Building2, Receipt, UserCheck, Gift, MinusCircle, Wallet, Activity, Video, Bell, Package, ChevronRight } from 'lucide-react';
+import { TypeBadge } from '../modules/hrmbot/meetings/components/meetingStatus.jsx';
 
 const namedLazy = (loader, name) => lazy(() => loader().then((m) => ({ default: m[name] })));
 
@@ -193,6 +194,7 @@ export default function Dashboard({ user, onLogout }) {
     const [viewingDocumentId, setViewingDocumentId] = useState(null);
     const [editingMeetingId, setEditingMeetingId] = useState(null);
     const [viewingMeetingId, setViewingMeetingId] = useState(null);
+    const [upcomingMeetings, setUpcomingMeetings] = useState([]);
     const [editingActivityId, setEditingActivityId] = useState(null);
     const [viewingActivityId, setViewingActivityId] = useState(null);
     const [editingSupplierId, setEditingSupplierId] = useState(null);
@@ -243,6 +245,7 @@ export default function Dashboard({ user, onLogout }) {
     const [chartLabel, setChartLabel] = useState('');
     const [dateRange, setDateRange] = useState({ start: '', end: '' });
     const { formatAmount } = useCurrencyFormatter();
+    const { formatDate, formatWallTime } = useDateFormatter();
     const { refresh: refreshCompanySettings } = useCompanySettings();
 
     const renderMoneyValue = (primaryAmount, primaryCode, secondaryAmount, secondaryCode) => {
@@ -280,6 +283,13 @@ export default function Dashboard({ user, onLogout }) {
         ? t('Includes {amount} tax', { amount: taxSubtitleParts.join(' + ') })
         : null;
 
+    // KPI deltas — the default window is the current month (→ "vs last
+    // month"); an explicit range compares to the equal window before it.
+    // Headcount/department cards get none: they're snapshot totals, not
+    // period flows, so a % on them would be invented, not measured.
+    const deltas = dashboardStats?.deltas ?? {};
+    const deltaLabel = (dateRange.start && dateRange.end) ? t('vs prior period') : t('vs last month');
+
     useEffect(() => {
         const fetchWidgets = () => {
             const params = {};
@@ -295,6 +305,9 @@ export default function Dashboard({ user, onLogout }) {
                 setTrendsChart(res.data.trends || []);
                 setChartLabel(res.data.label || '');
             }).catch((err) => { console.error('Payroll overview error:', err?.response?.data); });
+            axios.get('api/meetings', { params: { view: 'upcoming', sort: 'meeting_date', dir: 'asc', per_page: 5 } }).then((res) => {
+                setUpcomingMeetings(res.data.data || []);
+            }).catch(() => setUpcomingMeetings([]));
         };
         fetchWidgets();
         // Live refresh — window event keeps this component unsubscribed
@@ -2050,6 +2063,8 @@ export default function Dashboard({ user, onLogout }) {
                         }
                         icon={Receipt}
                         color="green"
+                        trend={deltas.payslips_paid}
+                        trendLabel={deltaLabel}
                     />
                     <KpiCard
                         title={t('Total Payroll (Month)')}
@@ -2057,12 +2072,18 @@ export default function Dashboard({ user, onLogout }) {
                         subtitle={t('Basic salary + allowances')}
                         icon={Wallet}
                         color="indigo"
+                        trend={deltas.total_payroll}
+                        trendLabel={deltaLabel}
+                        goodWhenDown
                     />
                     <KpiCard
                         title={t('Total Allowances')}
                         value={renderMoneyValue(dashboardStats?.total_allowances, dashboardStats?.currency_code, dashboardStats?.total_allowances_2, dashboardStats?.currency_code_2)}
                         icon={Gift}
                         color="amber"
+                        trend={deltas.total_allowances}
+                        trendLabel={deltaLabel}
+                        goodWhenDown
                     />
                     <KpiCard
                         title={t('Total Deductions')}
@@ -2070,6 +2091,8 @@ export default function Dashboard({ user, onLogout }) {
                         subtitle={taxSubtitle}
                         icon={MinusCircle}
                         color="purple"
+                        trend={deltas.total_deductions}
+                        trendLabel={deltaLabel}
                     />
                     <KpiCard
                         title={t('Net Payroll')}
@@ -2077,6 +2100,9 @@ export default function Dashboard({ user, onLogout }) {
                         subtitle={t('Gross minus deductions & tax')}
                         icon={DollarSign}
                         color="green"
+                        trend={deltas.net_payroll}
+                        trendLabel={deltaLabel}
+                        goodWhenDown
                     />
                 </div>
 
@@ -2117,26 +2143,73 @@ export default function Dashboard({ user, onLogout }) {
                         />
                     </div>
 
-                    <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
-                        <h3 className="text-base font-semibold text-gray-800 dark:text-white mb-4">{t('Leave Summary')}</h3>
-                        <DataTable
-                            columns={[
-                                { key: 'label', label: t('Status'), sortable: true, render: (row) => (
-                                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${row.badgeClass}`}>
-                                        {t(row.label)}
-                                    </span>
-                                ) },
-                                { key: 'count', label: t('Requests'), sortable: true, render: (row) => dashboardStats?.leave_summary?.[row.key]?.count ?? 0 },
-                                { key: 'days', label: t('Total Days'), sortable: true, render: (row) => dashboardStats?.leave_summary?.[row.key]?.days ?? 0 },
-                            ]}
-                            data={[
-                                { label: t('Pending'), key: 'pending', badgeClass: 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400' },
-                                { label: t('Approved'), key: 'approved', badgeClass: 'bg-green-50 text-green-600 dark:bg-green-500/10 dark:text-green-400' },
-                                { label: t('Rejected'), key: 'rejected', badgeClass: 'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400' },
-                            ]}
-                            searchable={false}
-                            exportable={false}
-                        />
+                    <div className="space-y-6">
+                        <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
+                            <div className="flex items-center justify-between mb-4">
+                                <h3 className="text-base font-semibold text-gray-800 dark:text-white">{t('Leave Summary')}</h3>
+                                <button
+                                    onClick={() => setActiveKey('leave')}
+                                    className="text-xs font-medium text-[#00b4a0] hover:underline"
+                                >
+                                    {t('View all')}
+                                </button>
+                            </div>
+                            <div className="grid grid-cols-3 gap-3">
+                                {[
+                                    { label: t('Pending'), key: 'pending', textClass: 'text-amber-600 dark:text-amber-400' },
+                                    { label: t('Approved'), key: 'approved', textClass: 'text-green-600 dark:text-green-400' },
+                                    { label: t('Rejected'), key: 'rejected', textClass: 'text-red-600 dark:text-red-400' },
+                                ].map((row) => {
+                                    const item = dashboardStats?.leave_summary?.[row.key];
+                                    return (
+                                        <div key={row.key} className="rounded-lg bg-gray-50 dark:bg-slate-800/50 p-3 text-center">
+                                            <p className={`text-xl font-bold ${row.textClass}`}>{item?.count ?? 0}</p>
+                                            <p className="text-xs font-medium text-gray-600 dark:text-slate-300 mt-1">{row.label}</p>
+                                            <p className="text-[11px] text-gray-400 dark:text-slate-500">{item?.days ?? 0} {t('days')}</p>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        <div className="bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-6">
+                            <div className="flex items-center justify-between mb-4">
+                                <h3 className="text-base font-semibold text-gray-800 dark:text-white">{t('Upcoming Meetings')}</h3>
+                                <button
+                                    onClick={() => setActiveKey('meetings')}
+                                    className="text-xs font-medium text-[#00b4a0] hover:underline"
+                                >
+                                    {t('View all')}
+                                </button>
+                            </div>
+                            {upcomingMeetings.length === 0 ? (
+                                <p className="text-sm text-gray-400 dark:text-slate-500">{t('No upcoming meetings.')}</p>
+                            ) : (
+                                <ul className="divide-y divide-gray-100 dark:divide-slate-800">
+                                    {upcomingMeetings.map((m) => (
+                                        <li key={m.id}>
+                                            <button
+                                                onClick={() => {
+                                                    setViewingMeetingId(m.id);
+                                                    setActiveKey('meetings.view');
+                                                }}
+                                                className="w-full flex items-center gap-3 py-3 px-2 -mx-2 rounded-lg text-start hover:bg-gray-50 dark:hover:bg-slate-800/50 transition"
+                                            >
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="text-sm font-medium text-gray-800 dark:text-white truncate">{m.title}</p>
+                                                    <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
+                                                        {formatDate(m.meeting_date)} · {formatWallTime(m.start_time)}–{formatWallTime(m.end_time)}
+                                                        {m.organizer?.name ? ` · ${m.organizer.name}` : ''}
+                                                    </p>
+                                                </div>
+                                                <TypeBadge type={m.type} />
+                                                <ChevronRight className="w-4 h-4 text-gray-300 dark:text-slate-600 flex-shrink-0" />
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
                     </div>
                 </div>
 
@@ -2173,7 +2246,7 @@ export default function Dashboard({ user, onLogout }) {
             onNotificationClick={(n) => {
                 if (n.data?.meeting_id) {
                     setViewingMeetingId(n.data.meeting_id);
-                    setActiveKey('meeting.view');
+                    setActiveKey('meetings.view');
                 }
             }}
         >

@@ -122,8 +122,6 @@ class EmployeeAllowanceController extends Controller
 
         $validated = $this->applyRecurrenceDefaults($validated);
 
-        $this->assertNoOverlappingAssignment($validated);
-
         $validated['company_id'] = Session::get('current_company_id');
         // Employee-owned row — the assignment belongs at the employee's
         // branch, not wherever the actor's session happens to be pinned.
@@ -156,7 +154,6 @@ class EmployeeAllowanceController extends Controller
         $validated = $request->validate($this->validationRules($employeeAllowance));
 
         $validated = $this->applyRecurrenceDefaults($validated);
-        $this->assertNoOverlappingAssignment($validated, $employeeAllowance->id);
         // Employee may have been re-pointed — re-stamp its branch.
         $validated['branch_id'] = Employee::withoutGlobalScopes()->whereKey($validated['employee_id'])->value('branch_id');
         $oldValues = $employeeAllowance->getAttributes();
@@ -260,33 +257,6 @@ class EmployeeAllowanceController extends Controller
             'deleted' => "Removed allowance assignment \"{$allowanceName}\" from employee \"{$employeeName}\"",
             default => "{$action} allowance assignment \"{$allowanceName}\" for employee \"{$employeeName}\"",
         };
-    }
-
-    private function assertNoOverlappingAssignment(array $validated, ?int $excludeId = null): void
-    {
-        $start = $validated['start_date'] ?? null;
-        $end = $validated['end_date'] ?? null;
-
-        $query = EmployeeAllowance::where('employee_id', $validated['employee_id'])
-            ->where('allowance_id', $validated['allowance_id'])
-            ->where('company_id', session('current_company_id'));
-
-        if ($excludeId) {
-            $query->where('id', '!=', $excludeId);
-        }
-
-        // Two nullable intervals overlap unless one ends strictly before the other starts.
-        $query->whereRaw("
-            NOT (
-                (employee_allowance.end_date IS NOT NULL AND ? IS NOT NULL AND employee_allowance.end_date < ?)
-                OR
-                (employee_allowance.start_date IS NOT NULL AND ? IS NOT NULL AND employee_allowance.start_date > ?)
-            )
-        ", [$start, $start, $end, $end]);
-
-        if ($query->exists()) {
-            abort(422, __('This employee already has an overlapping allowance assignment.'));
-        }
     }
 
     private function applyRecurrenceDefaults(array $validated): array

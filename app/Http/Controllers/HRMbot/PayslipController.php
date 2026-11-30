@@ -693,6 +693,12 @@ class PayslipController extends Controller
 
     public function pdf(Payslip $payslip)
     {
+        // Draft payslips are still mutable and cancelled ones are voided —
+        // neither is printable; the PDF exists only once approved.
+        if (! in_array($payslip->status, ['approved', 'paid'], true)) {
+            abort(422, __('Only approved or paid payslips can be printed.'));
+        }
+
         $payslip->load(['employee.department', 'payrollPeriod', 'items', 'company']);
 
         $logoBase64 = null;

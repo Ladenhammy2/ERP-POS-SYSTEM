@@ -233,7 +233,7 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
     const toast = useToast();
     const t = useT();
     const { formatCurrency, toFixed } = useCurrencyFormatter();
-    const { settings, timezone, company } = useCompanySettings();
+    const { settings, timezone, company, exchangeRates, convertToBase, convertFromBase } = useCompanySettings();
     const thermalReceipt = settings?.receipt_settings?.mode === 'thermal';
     const autoPrintReceipt = settings?.receipt_settings?.auto_print !== false;
     const receiptPaperWidth = settings?.receipt_settings?.paper_width || 80;
@@ -307,6 +307,11 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
     const enabledModules = useEnabledModules();
     const accountingEnabled = enabledModules?.includes('Accounting') ?? false;
     const [paymentAmount, setPaymentAmount] = useState('');
+    // Foreign tender — the customer can pay in a configured secondary
+    // currency; paymentAmount always stays in the base currency (the
+    // converted value), same contract as PaymentFormModal / POS checkout.
+    const [tenderCurrency, setTenderCurrency] = useState('');
+    const [tenderAmount, setTenderAmount] = useState('');
     const [paymentReference, setPaymentReference] = useState('');
     const [paymentDate, setPaymentDate] = useState(todayInTimezone);
     const [paymentNotes, setPaymentNotes] = useState('');
@@ -387,6 +392,8 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                 setPaymentMethod('CASH');
                 setPaymentAccountId('');
                 setPaymentAmount('');
+                setTenderCurrency('');
+                setTenderAmount('');
                 setPaymentReference('');
                 setPaymentDate(todayInTimezone());
                 setPaymentNotes('');
@@ -424,6 +431,8 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                 setPaymentMethod('CASH');
                 setPaymentAccountId('');
                 setPaymentAmount('');
+                setTenderCurrency('');
+                setTenderAmount('');
                 setPaymentReference('');
                 setPaymentDate(todayInTimezone());
                 setPaymentNotes('');
@@ -848,6 +857,12 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
     const allowDraftSave = !isCompletedEdit;
     const showPaymentCollection = !isCompletedEdit && !draftOnly;
     const paidAmount = parseFloat(paymentAmount) || 0;
+    const activeTender = tenderCurrency || currencyCode;
+    const isForeignTender = !!(activeTender && activeTender !== currencyCode);
+    const secondaryCurrencies = useMemo(
+        () => Object.keys(exchangeRates || {}).filter((code) => code !== currencyCode),
+        [exchangeRates, currencyCode]
+    );
     const isCashMethod = paymentMethod === 'CASH' || paymentMethod === 'CASH_UNLINKED';
     const changeDue = paymentEnabled && isCashMethod ? Math.max(0, paidAmount - totals.grandTotal) : 0;
     const balanceDue = paymentEnabled ? Math.max(0, totals.grandTotal - paidAmount) : totals.grandTotal;
@@ -954,6 +969,8 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
             payment_account_id: paymentAccountId || null,
             reference_no: paymentReference || null,
             amount: paidAmount,
+            currency_code: isForeignTender ? activeTender : null,
+            foreign_amount: isForeignTender ? (parseFloat(tenderAmount) || null) : null,
             date: paymentDate,
             notes: paymentNotes || null,
         } : { enabled: false },
@@ -983,6 +1000,8 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
         setPaymentMethod('CASH');
         setPaymentAccountId('');
         setPaymentAmount('');
+        setTenderCurrency('');
+        setTenderAmount('');
         setPaymentReference('');
         setPaymentDate(todayInTimezone());
         setPaymentNotes('');
@@ -1526,6 +1545,38 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
 
                                 {paymentEnabled && (
                                     <>
+                                        {secondaryCurrencies.length > 0 && (
+                                            <div>
+                                                <label className="text-xs text-slate-500">{t('Payment Currency')}</label>
+                                                <div className="flex flex-wrap gap-2 mt-1">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setTenderCurrency(currencyCode); setTenderAmount(''); }}
+                                                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition ${
+                                                            activeTender === currencyCode
+                                                                ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                                                                : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                                                        }`}
+                                                    >
+                                                        {currencyCode} ({t('Base')})
+                                                    </button>
+                                                    {secondaryCurrencies.map((code) => (
+                                                        <button
+                                                            key={code}
+                                                            type="button"
+                                                            onClick={() => { setTenderCurrency(code); setTenderAmount(''); }}
+                                                            className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition ${
+                                                                activeTender === code
+                                                                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                                                                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                                                            }`}
+                                                        >
+                                                            {code}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
                                         <div className="grid grid-cols-2 gap-3">
                                             <div>
                                                 <label className="text-xs text-slate-500">{t('Method')}</label>
@@ -1540,16 +1591,37 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                                                 </select>
                                             </div>
                                             <div>
-                                                <label className="text-xs text-slate-500">{t('Amount')}</label>
+                                                <div className="flex justify-between items-center">
+                                                    <label className="text-xs text-slate-500">{t('Amount')} ({activeTender})</label>
+                                                    {isForeignTender && (
+                                                        <span className="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium">
+                                                            ≈ {formatCurrency(paidAmount, currencyCode)}
+                                                        </span>
+                                                    )}
+                                                </div>
                                                 <input
                                                     type="number"
                                                     step="0.01"
                                                     min="0"
-                                                    value={paymentAmount}
-                                                    onChange={(e) => setPaymentAmount(e.target.value)}
+                                                    value={isForeignTender ? tenderAmount : paymentAmount}
+                                                    onChange={(e) => {
+                                                        const val = e.target.value;
+                                                        if (isForeignTender) {
+                                                            setTenderAmount(val);
+                                                            setPaymentAmount(val ? toFixed(convertToBase(val, activeTender)) : '');
+                                                        } else {
+                                                            setPaymentAmount(val);
+                                                            setTenderAmount(val);
+                                                        }
+                                                    }}
                                                     className={inputCls + ' mt-1'}
-                                                    placeholder={toFixed(totals.grandTotal)}
+                                                    placeholder={isForeignTender ? toFixed(convertFromBase(totals.grandTotal, activeTender)) : toFixed(totals.grandTotal)}
                                                 />
+                                                {isForeignTender && (
+                                                    <p className="text-[11px] text-slate-400 mt-1">
+                                                        1 {currencyCode} = {exchangeRates[activeTender]?.base_to_rate || '?'} {activeTender}
+                                                    </p>
+                                                )}
                                             </div>
                                         </div>
                                         {paymentAccounts.length > 0 && (
@@ -1592,7 +1664,18 @@ export default function CreateSalePage({ saleId, onCancel, draftOnly = false, pe
                                         {changeDue > 0 && (
                                             <div className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
                                                 <span className="text-sm text-green-700 dark:text-green-400">{t('Change Due')}</span>
-                                                <span className="text-sm font-bold text-green-700 dark:text-green-400">{formatCurrency(changeDue, currencyCode)}</span>
+                                                <div className="text-right">
+                                                    <span className="text-sm font-bold text-green-700 dark:text-green-400">
+                                                        {isForeignTender
+                                                            ? formatCurrency(convertFromBase(changeDue, activeTender), activeTender)
+                                                            : formatCurrency(changeDue, currencyCode)}
+                                                    </span>
+                                                    {isForeignTender && (
+                                                        <span className="block text-[11px] text-green-600 dark:text-green-500 font-medium">
+                                                            ≈ {formatCurrency(changeDue, currencyCode)}
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </div>
                                         )}
                                         {overpaymentNotAllowed && (

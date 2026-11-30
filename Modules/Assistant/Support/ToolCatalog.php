@@ -1715,7 +1715,7 @@ class ToolCatalog
             'handler' => 't_delete_allowance',
         ],
         'assign_allowance' => [
-            'description' => 'Assign an allowance to an employee — immediately re-syncs the employee\'s draft payslips. Required: employee, allowance type. Optional: amount (overrides the type default), currency_code, start_date, end_date, recurrence_type (forever|fixed_period), recurrence_months, notes. An overlapping same-type assignment is refused.',
+            'description' => 'Assign an allowance to an employee — immediately re-syncs the employee\'s draft payslips. Required: employee, allowance type. Optional: amount (overrides the type default), currency_code, start_date, end_date, recurrence_type (forever|fixed_period), recurrence_months, notes. Multiple same-type assignments are allowed — each overlapping window produces its own payslip line.',
             'parameters' => [
                 'employee' => ['type' => 'string', 'required' => true],
                 'allowance' => ['type' => 'string', 'required' => true],
@@ -1833,7 +1833,7 @@ class ToolCatalog
             'handler' => 't_delete_deduction',
         ],
         'assign_deduction' => [
-            'description' => 'Assign a deduction to an employee — immediately re-syncs the employee\'s draft payslips. Required: employee, deduction type. Optional: amount (overrides the type default), currency_code, start_date, end_date, notes. An overlapping same-type assignment is refused.',
+            'description' => 'Assign a deduction to an employee — immediately re-syncs the employee\'s draft payslips. Required: employee, deduction type. Optional: amount (overrides the type default), currency_code, start_date, end_date, notes. Multiple same-type assignments are allowed — each overlapping window produces its own payslip line.',
             'parameters' => [
                 'employee' => ['type' => 'string', 'required' => true],
                 'deduction' => ['type' => 'string', 'required' => true],

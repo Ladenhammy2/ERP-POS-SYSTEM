@@ -821,11 +821,17 @@ class AssistantModuleTest extends TestCase
         $this->assertDatabaseHas('employee_allowance', ['employee_id' => $emp->id]);
         $this->assertDatabaseHas('audit_logs', ['module' => 'allowance', 'action' => 'created', 'subject_type' => 'EmployeeAllowance']);
 
-        // Overlapping same-type assignment refused by the real guard.
+        // A second same-type assignment with overlapping dates is
+        // allowed — each window produces its own payslip line (e.g. two
+        // installments of one category). Remove it so the rest of the
+        // flow stays single-assignment.
         $r = ToolCatalog::execute('assign_allowance', [
             'employee' => 'EMP-0003', 'allowance' => 'Transport', 'start_date' => '2026-12-01',
         ], $admin);
-        $this->assertStringContainsString('overlap', $r['summary']);
+        $this->assertStringContainsString('Assigned', $r['summary']);
+        $this->assertSame(2, \App\Models\HRMbot\EmployeeAllowance::where('employee_id', $emp->id)->count());
+        \App\Models\HRMbot\EmployeeAllowance::where('employee_id', $emp->id)
+            ->where('start_date', '2026-12-01')->delete();
 
         // Assignment listing + self-service view (resolves the type default).
         $r = ToolCatalog::execute('employee_allowances', ['employee' => 'EMP-0003'], $admin);
@@ -866,18 +872,16 @@ class AssistantModuleTest extends TestCase
         $this->assertStringContainsString('deactivate', $r['summary']);
         $this->assertDatabaseHas('allowances', ['code' => 'TRN']);
 
-        // Model-layer backstop: a direct overlapping insert — no
-        // controller involved — is refused at persistence time.
-        try {
-            \App\Models\HRMbot\EmployeeAllowance::create([
-                'company_id' => $company->id, 'employee_id' => $emp->id,
-                'allowance_id' => \App\Models\HRMbot\Allowance::where('code', 'TRN')->first()->id,
-                'start_date' => '2026-11-05',
-            ]);
-            $this->fail('Overlapping assignment was persisted');
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            $this->assertStringContainsString('overlapping', $e->getMessage());
-        }
+        // Persistence layer: a direct overlapping insert — no
+        // controller involved — is allowed too; there is no same-type
+        // guard anywhere in the stack.
+        $extra = \App\Models\HRMbot\EmployeeAllowance::create([
+            'company_id' => $company->id, 'employee_id' => $emp->id,
+            'allowance_id' => \App\Models\HRMbot\Allowance::where('code', 'TRN')->first()->id,
+            'start_date' => '2026-11-05',
+        ]);
+        $this->assertNotNull($extra->id);
+        $extra->delete();
 
         // Draft-only usage doesn't block removal — drafts just re-sync.
         $payslip->update(['status' => 'draft']);
@@ -921,22 +925,24 @@ class AssistantModuleTest extends TestCase
         $this->assertStringContainsString('Assigned', $r['summary']);
         $this->assertDatabaseHas('employee_deduction', ['employee_id' => $emp->id]);
 
-        // Overlap refused — controller level…
+        // A second same-type assignment with overlapping dates is
+        // allowed — each window produces its own payslip line. Remove it
+        // so the rest of the flow stays single-assignment.
         $r = ToolCatalog::execute('assign_deduction', [
             'employee' => 'EMP-0004', 'deduction' => 'UNF', 'start_date' => '2026-12-01',
         ], $admin);
-        $this->assertStringContainsString('overlap', $r['summary']);
-        // …and persistence level for bypassing paths.
-        try {
-            \App\Models\HRMbot\EmployeeDeduction::create([
-                'company_id' => $company->id, 'employee_id' => $emp->id,
-                'deduction_id' => \App\Models\HRMbot\Deduction::where('code', 'UNF')->first()->id,
-                'start_date' => '2026-11-05',
-            ]);
-            $this->fail('Overlapping deduction persisted');
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            $this->assertStringContainsString('overlapping', $e->getMessage());
-        }
+        $this->assertStringContainsString('Assigned', $r['summary']);
+        $this->assertSame(2, \App\Models\HRMbot\EmployeeDeduction::where('employee_id', $emp->id)->count());
+        \App\Models\HRMbot\EmployeeDeduction::where('employee_id', $emp->id)
+            ->where('start_date', '2026-12-01')->delete();
+        // Persistence layer no longer blocks overlaps either.
+        $extra = \App\Models\HRMbot\EmployeeDeduction::create([
+            'company_id' => $company->id, 'employee_id' => $emp->id,
+            'deduction_id' => \App\Models\HRMbot\Deduction::where('code', 'UNF')->first()->id,
+            'start_date' => '2026-11-05',
+        ]);
+        $this->assertNotNull($extra->id);
+        $extra->delete();
 
         // Listing + self-service.
         $r = ToolCatalog::execute('employee_deductions', ['employee' => 'EMP-0004'], $admin);

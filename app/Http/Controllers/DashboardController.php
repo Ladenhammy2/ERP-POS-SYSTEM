@@ -8,6 +8,7 @@ use App\Models\HRMbot\Department;
 use App\Models\HRMbot\Payslip;
 use App\Models\HRMbot\PayrollPeriod;
 use App\Support\BranchScope;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,10 +43,14 @@ class DashboardController extends Controller
         };
         $bucketExpr = 'COALESCE(payroll_periods.start_date, payslips.pay_date)';
 
-        $payslipDateFilter = function ($q) use ($startDate, $endDate, $bucketExpr) {
-            $q->whereBetween(DB::raw($bucketExpr), ($startDate && $endDate)
-                ? [$startDate, $endDate]
-                : [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()]);
+        // Resolved period — explicit range wins, else the current month.
+        // Kept in variables so the previous-window comparison below uses
+        // the exact same bounds.
+        $periodStart = ($startDate && $endDate) ? $startDate : now()->startOfMonth()->toDateString();
+        $periodEnd = ($startDate && $endDate) ? $endDate : now()->endOfMonth()->toDateString();
+
+        $payslipDateFilter = function ($q) use ($periodStart, $periodEnd, $bucketExpr) {
+            $q->whereBetween(DB::raw($bucketExpr), [$periodStart, $periodEnd]);
         };
 
         $payslipsPaid = $periodJoin(Payslip::where('payslips.status', 'paid'))
@@ -75,21 +80,16 @@ class DashboardController extends Controller
                 ->value('payslips.currency_code');
         }
 
-        $c1Stats = (clone $basePayslipQuery)
-            ->selectRaw("
-                COALESCE(SUM(CASE WHEN currency_code = ? THEN gross_pay WHEN currency_code_2 = ? THEN gross_pay_2 ELSE 0 END), 0) as total_payroll,
-                COALESCE(SUM(CASE WHEN currency_code = ? THEN total_allowances WHEN currency_code_2 = ? THEN total_allowances_2 ELSE 0 END), 0) as total_allowances,
-                COALESCE(SUM(CASE WHEN currency_code = ? THEN (total_deductions + tax_amount) WHEN currency_code_2 = ? THEN (total_deductions_2 + tax_amount_2) ELSE 0 END), 0) as total_deductions,
-                COALESCE(SUM(CASE WHEN currency_code = ? THEN tax_amount WHEN currency_code_2 = ? THEN tax_amount_2 ELSE 0 END), 0) as total_tax,
-                COALESCE(SUM(CASE WHEN currency_code = ? THEN net_pay WHEN currency_code_2 = ? THEN net_pay_2 ELSE 0 END), 0) as net_payroll
-            ", [
-                $currencyCode, $currencyCode,
-                $currencyCode, $currencyCode,
-                $currencyCode, $currencyCode,
-                $currencyCode, $currencyCode,
-                $currencyCode, $currencyCode,
-            ])
-            ->first();
+        $c1Select = "
+            COALESCE(SUM(CASE WHEN currency_code = ? THEN gross_pay WHEN currency_code_2 = ? THEN gross_pay_2 ELSE 0 END), 0) as total_payroll,
+            COALESCE(SUM(CASE WHEN currency_code = ? THEN total_allowances WHEN currency_code_2 = ? THEN total_allowances_2 ELSE 0 END), 0) as total_allowances,
+            COALESCE(SUM(CASE WHEN currency_code = ? THEN (total_deductions + tax_amount) WHEN currency_code_2 = ? THEN (total_deductions_2 + tax_amount_2) ELSE 0 END), 0) as total_deductions,
+            COALESCE(SUM(CASE WHEN currency_code = ? THEN tax_amount WHEN currency_code_2 = ? THEN tax_amount_2 ELSE 0 END), 0) as total_tax,
+            COALESCE(SUM(CASE WHEN currency_code = ? THEN net_pay WHEN currency_code_2 = ? THEN net_pay_2 ELSE 0 END), 0) as net_payroll
+        ";
+        $c1Bindings = array_fill(0, 10, $currencyCode);
+
+        $c1Stats = (clone $basePayslipQuery)->selectRaw($c1Select, $c1Bindings)->first();
 
         $c2Stats = null;
         if ($currencyCode2) {
@@ -118,6 +118,24 @@ class DashboardController extends Controller
         BranchScope::constrain($leaveSummaryQuery, 'leave_requests.branch_id', $request);
         $leaveSummary = $leaveSummaryQuery->get()
             ->keyBy('status');
+
+        // KPI deltas vs the immediately-preceding window of equal length —
+        // the default month compares to last month, an explicit range to
+        // the same-length span before it. Headcount/department cards get
+        // none: they are snapshot totals, not period flows, so a period %
+        // on them would be invented rather than measured.
+        $windowDays = Carbon::parse($periodStart)->diffInDays(Carbon::parse($periodEnd)) + 1;
+        $prevTo = Carbon::parse($periodStart)->subDay()->toDateString();
+        $prevFrom = Carbon::parse($periodStart)->subDays($windowDays)->toDateString();
+
+        $prevPayslipsPaid = $periodJoin(Payslip::where('payslips.status', 'paid'))
+            ->whereBetween(DB::raw($bucketExpr), [$prevFrom, $prevTo])
+            ->count();
+
+        $prevC1Stats = $periodJoin(Payslip::whereIn('payslips.status', ['paid', 'approved']))
+            ->whereBetween(DB::raw($bucketExpr), [$prevFrom, $prevTo])
+            ->selectRaw($c1Select, $c1Bindings)
+            ->first();
 
         $recentPayrollsQuery = $periodJoin(
             Payslip::with(['employee:id,first_name,last_name', 'payrollPeriod:id,name,start_date,end_date'])
@@ -164,6 +182,15 @@ class DashboardController extends Controller
                 'net_payroll_2' => (float) ($c2Stats->net_payroll_2 ?? 0),
                 'currency_code' => $currencyCode,
                 'currency_code_2' => $currencyCode2,
+                'deltas' => [
+                    'payslips_paid' => self::pctChange($payslipsPaid, $prevPayslipsPaid),
+                    'total_payroll' => self::pctChange((float) ($c1Stats->total_payroll ?? 0), (float) ($prevC1Stats->total_payroll ?? 0)),
+                    'total_allowances' => self::pctChange((float) ($c1Stats->total_allowances ?? 0), (float) ($prevC1Stats->total_allowances ?? 0)),
+                    'total_deductions' => self::pctChange((float) ($c1Stats->total_deductions ?? 0), (float) ($prevC1Stats->total_deductions ?? 0)),
+                    'net_payroll' => self::pctChange((float) ($c1Stats->net_payroll ?? 0), (float) ($prevC1Stats->net_payroll ?? 0)),
+                ],
+                'prev_from' => $prevFrom,
+                'prev_to' => $prevTo,
                 'recent_payrolls' => $recentPayrolls,
                 'leave_summary' => [
                     'pending' => ['count' => (int) ($leaveSummary->get('pending')?->count ?? 0), 'days' => (float) ($leaveSummary->get('pending')?->total_days ?? 0)],
@@ -366,5 +393,18 @@ class DashboardController extends Controller
             'trends' => $trendsData,
             'label' => $chartLabel,
         ]);
+    }
+
+    /**
+     * Percent change vs the previous window. A zero baseline returns null —
+     * the card hides the delta rather than showing an invented percentage.
+     */
+    private static function pctChange(float $current, float $previous): ?float
+    {
+        if ($previous <= 0) {
+            return null;
+        }
+
+        return round(($current - $previous) / $previous * 100, 1);
     }
 }

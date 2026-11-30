@@ -118,12 +118,14 @@ export default function PayslipView({ payslip, onClose }) {
                 <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10">
                     <h3 className="text-lg font-bold text-gray-800 dark:text-white">{t('Payslip Detail')}</h3>
                     <div className="flex items-center gap-2">
-                        <button
-                            onClick={handlePrint}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition"
-                        >
-                            <Printer className="w-4 h-4" /> {t('Print')}
-                        </button>
+                        {['approved', 'paid'].includes(payslip.status) && (
+                            <button
+                                onClick={handlePrint}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition"
+                            >
+                                <Printer className="w-4 h-4" /> {t('Print')}
+                            </button>
+                        )}
                         <button
                             onClick={onClose}
                             className="p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-lg transition"

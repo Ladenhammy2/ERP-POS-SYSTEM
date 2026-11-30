@@ -127,8 +127,6 @@ class EmployeeDeductionController extends Controller
         }
         $validated['branch_id'] = $employee->branch_id;
 
-        $this->assertNoOverlappingAssignment($validated);
-
         $assignment = DB::transaction(function () use ($validated) {
             $assignment = EmployeeDeduction::create($validated);
             $assignment->load(['employee.department', 'deduction']);
@@ -149,7 +147,6 @@ class EmployeeDeductionController extends Controller
     {
         $validated = $request->validate($this->validationRules($employeeDeduction));
 
-        $this->assertNoOverlappingAssignment($validated, $employeeDeduction->id);
         // Employee may have been re-pointed — re-stamp its branch.
         $validated['branch_id'] = Employee::withoutGlobalScopes()->whereKey($validated['employee_id'])->value('branch_id');
         $oldValues = $employeeDeduction->getAttributes();
@@ -236,33 +233,6 @@ class EmployeeDeductionController extends Controller
             'ip_address' => request()->ip(),
             'user_agent' => request()->userAgent(),
         ]);
-    }
-
-    private function assertNoOverlappingAssignment(array $validated, ?int $excludeId = null): void
-    {
-        $start = $validated['start_date'] ?? null;
-        $end = $validated['end_date'] ?? null;
-
-        $query = EmployeeDeduction::where('employee_id', $validated['employee_id'])
-            ->where('deduction_id', $validated['deduction_id'])
-            ->where('company_id', session('current_company_id'));
-
-        if ($excludeId) {
-            $query->where('id', '!=', $excludeId);
-        }
-
-        // Two nullable intervals overlap unless one ends strictly before the other starts.
-        $query->whereRaw("
-            NOT (
-                (employee_deduction.end_date IS NOT NULL AND ? IS NOT NULL AND employee_deduction.end_date < ?)
-                OR
-                (employee_deduction.start_date IS NOT NULL AND ? IS NOT NULL AND employee_deduction.start_date > ?)
-            )
-        ", [$start, $start, $end, $end]);
-
-        if ($query->exists()) {
-            abort(422, __('This employee already has an overlapping deduction assignment.'));
-        }
     }
 
     private function buildDescription(string $action, ?EmployeeDeduction $assignment): string

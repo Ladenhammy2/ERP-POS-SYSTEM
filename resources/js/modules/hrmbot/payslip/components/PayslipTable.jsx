@@ -60,7 +60,7 @@ export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, o
             label: t('Print'),
             icon: Printer,
             variant: 'info',
-            show: permissions.includes('payslip.print'),
+            show: (row) => permissions.includes('payslip.print') && ['approved', 'paid'].includes(row.status),
             onClick: (row) => handlePrint(row),
         },
         {

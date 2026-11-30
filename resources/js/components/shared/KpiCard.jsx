@@ -1,9 +1,5 @@
 import React, { useLayoutEffect, useRef } from 'react';
-import { TrendingUp, TrendingDown } from 'lucide-react';
-
-// Uniform neutral chip for every card icon — per-card pastel colors read
-// as decorative noise; one muted treatment keeps the dashboard professional.
-const chipClass = 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400';
+import { TrendingUp, TrendingDown, ArrowRight } from 'lucide-react';
 
 // Semantic left accent bar — full class names so Tailwind's JIT keeps them.
 const BAR_COLORS = {
@@ -17,6 +13,31 @@ const BAR_COLORS = {
     slate: 'bg-slate-400',
     cyan: 'bg-cyan-500',
     orange: 'bg-orange-500',
+};
+
+// Semantic pastel circle per card color — the icon carries the card's
+// meaning alongside the accent bar. One tint level (100 / 500-15%)
+// keeps the row uniform; full class names so Tailwind's JIT keeps them.
+const ICON_COLORS = {
+    indigo: 'bg-indigo-100 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
+    green: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+    blue: 'bg-blue-100 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400',
+    purple: 'bg-purple-100 dark:bg-purple-500/15 text-purple-600 dark:text-purple-400',
+    red: 'bg-red-100 dark:bg-red-500/15 text-red-600 dark:text-red-400',
+    amber: 'bg-amber-100 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400',
+    teal: 'bg-teal-100 dark:bg-teal-500/15 text-teal-600 dark:text-teal-400',
+    slate: 'bg-slate-100 dark:bg-slate-500/15 text-slate-500 dark:text-slate-400',
+    cyan: 'bg-cyan-100 dark:bg-cyan-500/15 text-cyan-600 dark:text-cyan-400',
+    orange: 'bg-orange-100 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400',
+};
+
+// Delta colors by business meaning — `goodWhenDown` flips good/bad for
+// metrics where rising is bad (returns, credit, expenses); the glyph
+// keeps its direction, only the color inverts. Flat (0%) stays neutral.
+const DELTA_TONES = {
+    good: 'text-emerald-600 dark:text-emerald-400',
+    bad: 'text-red-600 dark:text-red-400',
+    flat: 'text-slate-400 dark:text-slate-500',
 };
 
 /**
@@ -57,56 +78,73 @@ export default function KpiCard({
     icon: Icon,
     trend = null,
     trendLabel = '',
+    goodWhenDown = false,
     color = 'indigo',
     loading = false,
     tooltip = null,
 }) {
     const valueRef = useFitFont(9, [value]);
     const bar = BAR_COLORS[color] || BAR_COLORS.indigo;
+    const chip = ICON_COLORS[color] || ICON_COLORS.indigo;
+    const meta = [subtitle, trendLabel].filter(Boolean).join(' · ');
 
     if (loading) {
         return (
-            <div className="relative overflow-hidden bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-4 sm:p-5 animate-pulse">
+            <div className="relative overflow-hidden bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-3 sm:p-4 animate-pulse">
                 <div aria-hidden="true" className={`absolute left-0 top-0 bottom-0 w-1 ${bar}`} />
-                <div className="h-4 bg-gray-200 dark:bg-slate-700 rounded w-1/3 mb-3" />
-                <div className="h-8 bg-gray-200 dark:bg-slate-700 rounded w-1/2 mb-2" />
-                <div className="h-3 bg-gray-200 dark:bg-slate-700 rounded w-1/4" />
+                <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gray-200 dark:bg-slate-700 flex-shrink-0" />
+                    <div className="min-w-0 flex-1">
+                        <div className="h-3 bg-gray-200 dark:bg-slate-700 rounded w-1/3 mb-2" />
+                        <div className="h-6 bg-gray-200 dark:bg-slate-700 rounded w-1/2 mb-1.5" />
+                        <div className="h-2.5 bg-gray-200 dark:bg-slate-700 rounded w-2/5" />
+                    </div>
+                </div>
             </div>
         );
     }
 
+    const hasTrend = trend !== null && trend !== undefined;
+    const delta = !hasTrend
+        ? null
+        : trend === 0
+            ? DELTA_TONES.flat
+            : (trend > 0) !== goodWhenDown ? DELTA_TONES.good : DELTA_TONES.bad;
+    // Whole numbers once the magnitude is large — "+240%" reads cleaner
+    // than "+239.6%"; decimals only help near zero.
+    const trendDisplay = hasTrend && Math.abs(trend) >= 100 ? Math.round(trend) : trend;
+
     return (
-        <div title={tooltip || undefined} className="relative overflow-hidden bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-4 sm:p-5 hover:shadow-md transition-shadow">
+        <div title={tooltip || undefined} className="relative overflow-hidden bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-3 sm:p-4 hover:shadow-md transition-shadow">
             <div aria-hidden="true" className={`absolute left-0 top-0 bottom-0 w-1 ${bar}`} />
-            {/* Top row: heading + icon. The value below gets the full card
-                width so the auto-fit font stays as large as possible. */}
-            <div className="flex items-start justify-between gap-2">
-                <p className="text-xs sm:text-sm text-gray-500 dark:text-slate-400 font-medium break-words min-w-0">{title}</p>
+            <div className="flex items-center gap-3">
                 {Icon && (
-                    <div className={`w-7 h-7 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${chipClass}`}>
-                        <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
+                    <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center flex-shrink-0 ${chip}`}>
+                        <Icon className="w-5 h-5" />
                     </div>
                 )}
-            </div>
-            <div ref={valueRef} className="text-lg sm:text-2xl font-bold text-gray-800 dark:text-white mt-1.5 whitespace-nowrap leading-tight">{value}</div>
-            {subtitle && (
-                <p className="text-xs text-gray-400 dark:text-slate-500 mt-0.5">{subtitle}</p>
-            )}
-            {trend !== null && (
-                <div className="flex items-center gap-1 mt-2">
-                    {trend >= 0 ? (
-                        <TrendingUp className="w-4 h-4 text-green-500" />
-                    ) : (
-                        <TrendingDown className="w-4 h-4 text-red-500" />
-                    )}
-                    <span className={`text-xs font-medium ${trend >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                        {trend >= 0 ? '+' : ''}{trend}%
-                    </span>
-                    {trendLabel && (
-                        <span className="text-xs text-gray-400 dark:text-slate-500">{trendLabel}</span>
+                <div className="min-w-0 flex-1">
+                    <p title={typeof title === 'string' ? title : undefined} className="text-xs uppercase tracking-wider font-medium text-gray-500 dark:text-slate-400 truncate">{title}</p>
+                    <div className="flex items-baseline gap-2 mt-0.5">
+                        <div ref={valueRef} className="text-xl sm:text-2xl font-bold text-gray-800 dark:text-white whitespace-nowrap leading-tight tabular-nums">{value}</div>
+                        {delta && (
+                            <span className={`inline-flex items-center gap-0.5 text-xs font-semibold flex-shrink-0 ${delta}`}>
+                                {trend === 0 ? (
+                                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                                ) : trend > 0 ? (
+                                    <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
+                                ) : (
+                                    <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />
+                                )}
+                                {trend > 0 ? '+' : ''}{trendDisplay}%
+                            </span>
+                        )}
+                    </div>
+                    {meta && (
+                        <p title={meta} className="text-[11px] text-gray-400 dark:text-slate-500 truncate mt-0.5">{meta}</p>
                     )}
                 </div>
-            )}
+            </div>
         </div>
     );
 }

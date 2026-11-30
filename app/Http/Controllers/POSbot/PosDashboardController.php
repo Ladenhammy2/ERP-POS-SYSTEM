@@ -247,6 +247,32 @@ class PosDashboardController extends Controller
             $data['total_expenses'] = (float) $query->sum('amount_paid');
         }
 
+        // Comparison window for the KPI deltas — "today" cards compare to
+        // yesterday (company timezone); an explicit range compares to the
+        // immediately-preceding window of equal length.
+        $prevFrom = $prevTo = \Carbon\Carbon::parse($today)->subDay()->toDateString();
+        if ($hasRange) {
+            $rangeStart = \Carbon\Carbon::parse($dateFrom);
+            $windowDays = $rangeStart->diffInDays(\Carbon\Carbon::parse($dateTo)) + 1;
+            $prevTo = $rangeStart->copy()->subDay()->toDateString();
+            $prevFrom = $rangeStart->copy()->subDays($windowDays)->toDateString();
+        }
+        $data['prev'] = $this->buildPreviousWindowStats($request, $companyId, $prevFrom, $prevTo);
+
+        $prevNet = max(0, $data['prev']['sales'] - $data['prev']['sale_return']);
+        $data['deltas'] = [
+            'net_sales' => self::pctChange((float) ($data['net_today_sales'] ?? 0), $prevNet),
+            'paid_sales' => self::pctChange((float) ($data['today_paid_sales'] ?? 0), $data['prev']['paid_sales']),
+            'credit_sales' => self::pctChange((float) ($data['today_credit_sales'] ?? 0), $data['prev']['credit_sales']),
+            'sale_return' => self::pctChange((float) ($data['today_sale_return'] ?? 0), $data['prev']['sale_return']),
+            'purchases' => self::pctChange((float) ($data['today_purchases'] ?? 0), $data['prev']['purchases']),
+            'paid_purchases' => self::pctChange((float) ($data['today_paid_purchases'] ?? 0), $data['prev']['paid_purchases']),
+            'credit_purchases' => self::pctChange((float) ($data['today_credit_purchases'] ?? 0), $data['prev']['credit_purchases']),
+            'purchase_return' => self::pctChange((float) ($data['today_purchase_return'] ?? 0), $data['prev']['purchase_return']),
+        ];
+        $data['prev_from'] = $prevFrom;
+        $data['prev_to'] = $prevTo;
+
         $data['currency_code'] = $currencyCode;
         $data['currency_precision'] = $precision;
         $data['date_format'] = $dateFormat;
@@ -257,6 +283,88 @@ class PosDashboardController extends Controller
         $data['has_range'] = $hasRange;
 
         return $data;
+    }
+
+    /**
+     * The same card figures measured over the previous window [$from, $to] —
+     * one narrow date-bounded pass per table, mirroring the filters the
+     * main stats queries apply (live statuses, received-only purchases,
+     * branch scope). A missing date column simply leaves the metric at 0,
+     * which pctChange turns into a null delta rather than a fake number.
+     */
+    private function buildPreviousWindowStats(Request $request, int $companyId, string $from, string $to): array
+    {
+        $prev = [
+            'sales' => 0.0, 'sales_count' => 0, 'paid_sales' => 0.0, 'credit_sales' => 0.0,
+            'sale_return' => 0.0, 'purchases' => 0.0, 'purchases_count' => 0,
+            'paid_purchases' => 0.0, 'credit_purchases' => 0.0, 'purchase_return' => 0.0,
+        ];
+
+        if ($this->tableExists('sales')) {
+            $query = DB::table('sales')->whereNull('sales.deleted_at')
+                ->where('company_id', $companyId)
+                ->whereIn('status', \App\Models\POSbot\Sale::LIVE_STATUSES)
+                ->whereBetween('sale_date', [$from, $to]);
+            BranchScope::constrain($query, 'branch_id', $request);
+            $row = $query->selectRaw('
+                COALESCE(SUM(grand_total), 0) AS g,
+                COUNT(*) AS c,
+                COALESCE(SUM(amount_paid), 0) AS p,
+                COALESCE(SUM(balance_due), 0) AS b
+            ')->first();
+            $prev['sales'] = (float) ($row->g ?? 0);
+            $prev['sales_count'] = (int) ($row->c ?? 0);
+            $prev['paid_sales'] = (float) ($row->p ?? 0);
+            $prev['credit_sales'] = (float) ($row->b ?? 0);
+        }
+
+        if ($this->tableExists('sales_returns') && $this->columnExists('sales_returns', 'return_date')) {
+            $query = DB::table('sales_returns')
+                ->where('company_id', $companyId)
+                ->whereIn('status', \App\Models\POSbot\Sale::LIVE_STATUSES)
+                ->whereBetween('return_date', [$from, $to]);
+            BranchScope::constrain($query, 'branch_id', $request);
+            $prev['sale_return'] = (float) $query->sum('return_total');
+        }
+
+        if ($this->tableExists('purchase_orders') && $this->tableExists('purchase_order_items')) {
+            $query = PurchaseOrder::query()
+                ->where('company_id', $companyId)
+                ->whereHas('items', fn ($q) => $q->where('received_qty', '>', 0))
+                ->whereBetween('order_date', [$from, $to]);
+            BranchScope::constrain($query, 'branch_id', $request);
+            $metrics = PurchaseOrder::receivedMetricsForQuery($query);
+            $orders = (clone $query)->get(['id', 'order_date', 'total_paid', 'balance_due']);
+            $receivedOf = fn ($order) => (float) ($metrics->get($order->id)?->received_grand_total ?? 0);
+            $prev['purchases'] = (float) $metrics->sum('received_grand_total');
+            $prev['purchases_count'] = $orders->count();
+            $prev['credit_purchases'] = (float) $orders->where('balance_due', '>', 0)->sum($receivedOf);
+            $prev['paid_purchases'] = (float) $orders->sum('total_paid');
+        }
+
+        if ($this->tableExists('purchase_returns') && $this->columnExists('purchase_returns', 'return_date')) {
+            $query = DB::table('purchase_returns')
+                ->where('company_id', $companyId)
+                ->whereBetween('return_date', [$from, $to]);
+            BranchScope::constrain($query, 'branch_id', $request);
+            $prev['purchase_return'] = (float) $query->sum('grand_total');
+        }
+
+        return $prev;
+    }
+
+    /**
+     * Percent change vs the previous window. A zero baseline returns null —
+     * "was 0, now 500" has no honest percentage, so the card hides the
+     * delta instead of showing an invented one.
+     */
+    private static function pctChange(float $current, float $previous): ?float
+    {
+        if ($previous <= 0) {
+            return null;
+        }
+
+        return round(($current - $previous) / $previous * 100, 1);
     }
 
     private function tableExists(string $table): bool

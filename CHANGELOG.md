@@ -7,6 +7,49 @@ versions follow the Android `versionName` / `versionCode` in
 
 ## [Unreleased]
 
+## [1.8.6] — versionCode 19
+
+Full release — new APK ships (versionCode 18 → 19), so installed apps
+update via the in-app prompt as well as page refresh.
+
+### Added
+- **KPI trend deltas on both dashboards** — `DashboardController::stats`
+  and `PosDashboardController::buildStats` now measure each KPI over the
+  immediately-preceding window of equal length (default month → last
+  month, today → yesterday, explicit range → equal prior range) and
+  return `deltas` percent changes. `KpiCard` renders them as colored
+  up/down trends with a `goodWhenDown` flag (returns, credit, expenses
+  color green when falling), plus colored icon chips matching the card's
+  accent bar. A zero baseline yields `null` and the card hides the delta
+  rather than showing an invented percentage.
+- **Upcoming Meetings widget on the main dashboard** — lists the next 5
+  meetings (type badge, date/time, organizer) with click-through to the
+  meeting view; Leave Summary is now compact stat cards with a "View all"
+  link to the Leave page.
+- **Foreign-currency tender on the Create Sale form** — a payment
+  currency picker (base + every configured secondary currency) lets the
+  amount be entered in the tender currency and converts to base at the
+  stored rate; the payment payload carries `currency_code` +
+  `foreign_amount`, and change due displays in the tender currency.
+  Same contract as the POS terminal checkout.
+
+### Fixed
+- **Duplicate same-type deduction/allowance assignments refused** — the
+  `EmployeeDeduction`/`EmployeeAllowance` `saving` backstop still threw
+  "already has an overlapping assignment" after the controller check was
+  removed; both guards are gone so an employee can hold e.g. two
+  installments of one category in overlapping windows (each produces its
+  own payslip line). Assistant prompt, tool descriptions, tests and
+  evaluation docs updated to match.
+- **Draft/cancelled payslips were printable** — the Print row action,
+  the detail-view Print button, and `api/payslips/{id}/pdf` (also the
+  assistant's signed `payslip_pdf_link` target) are now gated on
+  `approved`/`paid`; the endpoint 422s otherwise.
+- **Meeting notification opened nothing** — dashboard notification
+  clicks used page key `meeting.view`; corrected to `meetings.view`.
+- **Foreign tender leaked into the next POS sale** — the terminal now
+  resets tender currency/amount to base when checkout opens.
+
 ## [1.8.5] — versionCode 18
 
 Full release — new APK ships (versionCode 16 → 18), so installed apps
