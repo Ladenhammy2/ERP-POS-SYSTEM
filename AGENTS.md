@@ -413,6 +413,15 @@ php artisan cache:clear
 php artisan route:clear
 php artisan view:clear
 
+cd C:\xampp\htdocs\pay
+
+git status                     # see what changed
+git add -A                     # stage everything (gitignore blocks .env, keys, etc.)
+git commit -m "Short description of the change"
+git push                       # uploads to ERP-POS-SYSTEM
+
+If git push ever says rejected (non-fast-forward): run git pull --rebase first, then push again
+
 php artisan queue:work database --stop-when-empty
 php artisan tinker --execute='App\Models\User::where("email","superadmin@pay.com")->first()->forceFill(["password"=>"YOUR_NEW_PASSWORD","force_password_change"=>false])->save();'
 
