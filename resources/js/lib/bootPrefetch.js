@@ -21,6 +21,11 @@ export function prefetchCompanyCurrent() {
         companyPromise = axios
             .get('api/company/current')
             .then((res) => res.data?.data ?? null);
+        // Guests get a 401 before any consumer mounts — mark the rejection
+        // handled so it doesn't surface as "Uncaught (in promise)". The
+        // returned promise still rejects, so CompanySettingsProvider's
+        // catch (offline IDB fallback) keeps working.
+        companyPromise.catch(() => {});
     }
     return companyPromise;
 }

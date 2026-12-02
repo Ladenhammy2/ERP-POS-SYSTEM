@@ -56,7 +56,7 @@ export function CompanySettingsProvider({ children }) {
         }
 
         if (company?.name) {
-            document.title = company.name + ' · HRMbot';
+            document.title = company.name + ' · SehaCore';
         }
     }, [company]);
 

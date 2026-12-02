@@ -701,40 +701,11 @@ class PayslipController extends Controller
 
         $payslip->load(['employee.department', 'payrollPeriod', 'items', 'company']);
 
-        $logoBase64 = null;
-        $logoMime = 'image/png';
-        if ($payslip->company) {
-            $rawLogoPath = $payslip->company->getAttributes()['logo_path'] ?? null;
-            if ($rawLogoPath) {
-                // Strip URL prefixes to get the relative path
-                $relativePath = $rawLogoPath;
-                if (filter_var($relativePath, FILTER_VALIDATE_URL)) {
-                    $relativePath = parse_url($relativePath, PHP_URL_PATH) ?: $relativePath;
-                }
-                // Remove leading slashes and common prefixes
-                $relativePath = ltrim($relativePath, '/');
-                $relativePath = preg_replace('#^storage/#', '', $relativePath);
-                $relativePath = preg_replace('#^public/#', '', $relativePath);
-
-                // The logo is stored in public/logos/ — try public_path first
-                $fullPath = public_path($relativePath);
-                if (!file_exists($fullPath)) {
-                    // Fallback: try storage_path('app/public/')
-                    $fullPath = storage_path('app/public/' . $relativePath);
-                }
-
-                if (file_exists($fullPath)) {
-                    $logoBase64 = base64_encode(file_get_contents($fullPath));
-                    // Detect actual mime type
-                    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-                    $detectedMime = finfo_file($finfo, $fullPath);
-                    finfo_close($finfo);
-                    if ($detectedMime) {
-                        $logoMime = $detectedMime;
-                    }
-                }
-            }
-        }
+        [$logoBase64, $logoMime] = $this->loadBrandingAsset(
+            $payslip->company ? ($payslip->company->getAttributes()['logo_path'] ?? null) : null,
+            'logos',
+            'image/png',
+        );
 
         $pdf = Pdf::loadView('payslips.pdf', [
             'payslip' => $payslip,
@@ -759,5 +730,56 @@ class PayslipController extends Controller
         );
 
         return 'PAY-' . $year . '-' . str_pad($next, 5, '0', STR_PAD_LEFT);
+    }
+
+    private function loadBrandingAsset(?string $rawPath, string $folder, string $defaultMime): array
+    {
+        if (!$rawPath) {
+            return [null, $defaultMime];
+        }
+
+        $relativePath = $this->normalizeBrandingAssetPath($rawPath, $folder);
+        $fullPath = public_path($relativePath);
+
+        if (!file_exists($fullPath)) {
+            $fullPath = storage_path('app/public/' . $relativePath);
+        }
+
+        if (!file_exists($fullPath)) {
+            return [null, $defaultMime];
+        }
+
+        $base64 = base64_encode(file_get_contents($fullPath));
+        $mime = $defaultMime;
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $detectedMime = finfo_file($finfo, $fullPath);
+        finfo_close($finfo);
+        if ($detectedMime) {
+            $mime = $detectedMime;
+        }
+
+        return [$base64, $mime];
+    }
+
+    private function normalizeBrandingAssetPath(string $path, string $folder): string
+    {
+        if (str_starts_with($path, '//')) {
+            $path = 'https:' . $path;
+        }
+
+        if (filter_var($path, FILTER_VALIDATE_URL)) {
+            $path = parse_url($path, PHP_URL_PATH) ?: $path;
+        }
+
+        if (preg_match('#(?:^|/)storage/' . preg_quote($folder, '#') . '/(.+)$#', $path, $matches)
+            || preg_match('#(?:^|/)' . preg_quote($folder, '#') . '/(.+)$#', $path, $matches)) {
+            return $folder . '/' . $matches[1];
+        }
+
+        $path = ltrim($path, '/');
+        $path = preg_replace('#^storage/#', '', $path);
+        $path = preg_replace('#^public/#', '', $path);
+
+        return $path;
     }
 }

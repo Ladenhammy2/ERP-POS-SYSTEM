@@ -2131,9 +2131,24 @@ damage and fixes (server stopped):
   of crashing), `mysqlcheck --databases pay` to find corrupt tables,
   `DROP TABLE` the bad one, recreate from the latest
   `storage/app/backups/*.sql.gz`, then restart normally.
+- `Page ... log sequence number N is in the future!` (space=0, i.e.
+  ibdata1) — torn write from disk-full/power-loss where data pages got
+  a higher LSN than the redo log checkpoint. NON-FATAL: InnoDB logs the
+  error per page but still boots; fix the Aria/mysql.* failure that
+  actually aborts startup. Verify with
+  `mysqlcheck --check --all-databases`; if any table fails CHECK, go the
+  dump→reinit→restore route below, otherwise the warnings are cosmetic
+  and fade as the LSN advances. Full silencing requires reinit:
+  `mysqldump --all-databases --routines --events` → stop → wipe
+  `data\` (keep a copy) → `mysql_install_db` → restart → restore dump.
 - NOTE: every-minute `backup:auto` runs mysqldump which hits
   `SHOW CREATE TABLE` on every table — a corrupt table means a
   crash loop. Disable `LaravelScheduler-Pay` during repair.
+- Prevention: the 2026-12-01 crash was caused by C: hitting 0 bytes
+  free mid-write (deploy staging fills htdocs, same volume as
+  `mysql\data`). Keep disk headroom (`scripts\cleanup-disk.ps1`) and
+  run MySQL as a Windows service (XAMPP panel → Svc checkbox, admin)
+  so shutdowns are graceful instead of a hard kill.
 - `backup:auto` scheduled but never runs / `schedule:list` shows
   "Has Mutex" → a crashed run left a stale `withoutOverlapping` lock in
   `pay.cache_locks` (NOT cleared by `cache:clear`). Fix:

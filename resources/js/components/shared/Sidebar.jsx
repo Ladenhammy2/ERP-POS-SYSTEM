@@ -278,9 +278,8 @@ export default function Sidebar({ activeKey: rawActiveKey = 'dashboard', onNavig
                         {!collapsed && (
                             <div className="flex flex-col leading-tight min-w-0">
                                 <span className="font-bold text-slate-800 dark:text-white text-[15px] truncate">
-                                    {activeCompany?.name || companies[0]?.name || 'Pay System'}
+                                    {activeCompany?.name || companies[0]?.name || 'SehaCore'}
                                 </span>
-                                <span className="text-[12px] text-slate-400 dark:text-slate-500 truncate">{t('HRMbot')}</span>
                             </div>
                         )}
                     </div>
