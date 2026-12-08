@@ -725,6 +725,7 @@ Route::delete('/api/payslips/{payslip}', [PayslipController::class, 'destroy'])-
 Route::post('/api/payslips/{payslip}/approve', [PayslipController::class, 'approve'])->middleware(['web', 'auth']);
 Route::post('/api/payslips/{payslip}/mark-paid', [PayslipController::class, 'markPaid'])->middleware(['web', 'auth']);
 Route::post('/api/payslips/{payslip}/cancel', [PayslipController::class, 'cancel'])->middleware(['web', 'auth']);
+Route::post('/api/payslips/{payslip}/return-to-draft', [PayslipController::class, 'returnToDraft'])->middleware(['web', 'auth']);
 
 Route::get('/api/allowances/search', [AllowanceController::class, 'search'])->middleware(['web', 'auth']);
 Route::get('/api/allowances/analytics', [AllowanceController::class, 'analytics'])->middleware(['web', 'auth']);

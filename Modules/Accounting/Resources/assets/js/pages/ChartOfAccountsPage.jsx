@@ -6,7 +6,7 @@ import {
     DataTable, FilterDropdown, Modal, Button, FormLabel,
     AsyncSelect, DeleteConfirmation, DateChooser,
     useCurrencyFormatter, useCompanySettings, useToast,
-    BRANCH_FILTER, useLiveRefresh, useT,
+    BRANCH_FILTER, useLiveRefresh, useIdempotentSubmit, useT,
 } from '@shared';
 
 const TYPE_BADGE = {
@@ -49,6 +49,7 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
     const [openingDate, setOpeningDate] = useState('');
     const [openingAmounts, setOpeningAmounts] = useState({});
     const [openingSaving, setOpeningSaving] = useState(false);
+    const { requestId, rotateRequestId, guard } = useIdempotentSubmit();
 
     const fetchAccounts = useCallback(({ silent = false } = {}) => {
         if (!silent) setLoading(true);
@@ -174,7 +175,7 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
         [accounts],
     );
 
-    const saveOpeningBalances = () => {
+    const saveOpeningBalances = () => guard(async () => {
         const balances = leafAccounts
             .map((a) => ({ account_id: a.id, amount: parseFloat(openingAmounts[a.id]) || 0 }))
             .filter((b) => b.amount > 0);
@@ -183,16 +184,17 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
             return;
         }
         setOpeningSaving(true);
-        axios.post('accounting/api/journals/opening-balances', { entry_date: openingDate, balances })
+        axios.post('accounting/api/journals/opening-balances', { entry_date: openingDate, balances, client_request_id: requestId() })
             .then((res) => {
                 toast.success(res.data.message || t('Opening balances posted'));
+                rotateRequestId();
                 setOpeningOpen(false);
                 setOpeningAmounts({});
                 fetchAccounts();
             })
             .catch((err) => toast.error(err.response?.data?.message || t('Failed to post opening balances')))
             .finally(() => setOpeningSaving(false));
-    };
+    });
 
     const toggleActive = (account) => {
         axios.put(`accounting/api/accounts/${account.id}`, {
@@ -385,7 +387,7 @@ export default function ChartOfAccountsPage({ permissions = [], onOpenLedger, ed
                 }
             >
                 <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-                    {t("Enter each account's balance on its normal side as of the go-live date. The net difference is offset against Opening Balance Equity. Re-posting replaces the previous opening journal.")}
+                    {t("Enter each account's balance on its normal side as of the go-live date. The net difference is offset against Opening Balance Equity. Each save posts a new journal — an account can only be opened once; adjust a posted balance with a manual journal.")}
                 </p>
                 <div className="mb-4">
                     <FormLabel required>{t('As of Date')}</FormLabel>

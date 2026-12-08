@@ -146,6 +146,8 @@ class CheckPermission
         'api/payslips/{x}/approve' => 'payslip.approve',
         'api/payslips/{x}/mark-paid' => 'payslip.pay',
         'api/payslips/{x}/cancel' => 'payslip.cancel',
+        // Un-approving reverses the posted accrual — same authority as approving.
+        'api/payslips/{x}/return-to-draft' => 'payslip.approve',
         'api/payslips/{x}/edit' => 'payslip.edit',
         'api/payslips/{x}/pdf' => 'payslip.print',
         'api/payslips' => '@payslip',

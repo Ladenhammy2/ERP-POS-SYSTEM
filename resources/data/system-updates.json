@@ -1,5 +1,30 @@
 [
     {
+        "version": "1.8.7",
+        "date": "2026-12-08",
+        "title": "Opening balances your way, and payslips can go back to draft",
+        "summary": "The Opening Balances modal now adds to your books instead of replacing them, approved payslips can be returned to draft with a proper accounting reversal, and several PDF and page fixes land.",
+        "sections": [
+            {
+                "label": "New Features",
+                "tone": "new",
+                "items": [
+                    "Return a payslip to draft: approved payslips get a new \"Return to Draft\" action — the payroll journal is cleanly reversed (never deleted), the payslip becomes editable again, and re-approving posts a fresh journal. The same approval rules apply, so the person who generated a payslip can't un-approve it themselves.",
+                    "Opening balances at your own pace: the Opening Balances screen on Chart of Accounts now keeps what you already posted — each save adds a new opening journal instead of wiping the last one, so you can open accounts one by one or in batches."
+                ]
+            },
+            {
+                "label": "Fixed",
+                "tone": "fixed",
+                "items": [
+                    "Posting an opening balance for one account no longer erases the opening balance you already entered for another account. An account that's already opened is protected too — re-entering it is refused with a clear message, and corrections go through a journal so the audit trail stays intact.",
+                    "Company logos now appear on every PDF — stock transfers, stock adjustments and expenses previously printed without them.",
+                    "The Sales Returns pages no longer crash with a blank screen, and a stray error on the sign-in screen's background load is gone."
+                ]
+            }
+        ]
+    },
+    {
         "version": "1.8.6",
         "date": "2026-11-30",
         "title": "Dashboard trend comparisons, upcoming meetings, and pay in any currency",

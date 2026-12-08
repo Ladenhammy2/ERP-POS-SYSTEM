@@ -3,7 +3,7 @@ import DataTable from '../../../../components/shared/DataTable';
 import DeleteConfirmation from '../../../../components/shared/DeleteConfirmation';
 import Button from '../../../../components/shared/Button';
 import { useCurrencyFormatter, EMPLOYEE_FILTER, useT } from '../../../../components/shared';
-import { Pencil, Trash2, Plus, Eye, Check, DollarSign, Printer, Ban } from 'lucide-react';
+import { Pencil, Trash2, Plus, Eye, Check, DollarSign, Printer, Ban, Undo2 } from 'lucide-react';
 
 const statusColors = {
     draft: 'bg-gray-100 text-gray-700 dark:bg-slate-700 dark:text-slate-300',
@@ -12,11 +12,13 @@ const statusColors = {
     cancelled: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300',
 };
 
-export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, onApprove, onMarkPaid, onCancelPayslip, permissions = [] }) {
+export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, onApprove, onMarkPaid, onCancelPayslip, onReturnToDraft, permissions = [] }) {
     const [deleting, setDeleting] = useState(null);
     const [itemToDelete, setItemToDelete] = useState(null);
     const [itemToCancel, setItemToCancel] = useState(null);
     const [cancelling, setCancelling] = useState(null);
+    const [itemToReturn, setItemToReturn] = useState(null);
+    const [returning, setReturning] = useState(null);
     const t = useT();
     const { toFixed } = useCurrencyFormatter();
 
@@ -38,6 +40,14 @@ export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, o
         await onCancelPayslip?.(itemToCancel);
         setCancelling(null);
         setItemToCancel(null);
+    };
+
+    const handleConfirmReturn = async () => {
+        if (!itemToReturn) return;
+        setReturning(itemToReturn.id);
+        await onReturnToDraft?.(itemToReturn);
+        setReturning(null);
+        setItemToReturn(null);
     };
 
     const cancelMessage = (row) => {
@@ -82,6 +92,13 @@ export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, o
             variant: 'success',
             show: (row) => permissions.includes('payslip.pay') && row.status === 'approved',
             onClick: (row) => onMarkPaid?.(row),
+        },
+        {
+            label: t('Return to Draft'),
+            icon: Undo2,
+            variant: 'info',
+            show: (row) => permissions.includes('payslip.approve') && row.status === 'approved',
+            onClick: (row) => setItemToReturn(row),
         },
         {
             label: t('Cancel'),
@@ -277,6 +294,16 @@ export default function PayslipTable({ table, onEdit, onDelete, onAdd, onView, o
                     onConfirm={handleConfirmCancel}
                     onCancel={() => setItemToCancel(null)}
                     loading={cancelling === itemToCancel?.id}
+                />
+            )}
+            {!!itemToReturn && (
+                <DeleteConfirmation
+                    isOpen={!!itemToReturn}
+                    title={t('Return {name} to draft?', { name: itemToReturn.payslip_number })}
+                    message={t('The accrual journal posted at approval is voided via a reversal entry and the payslip becomes editable again. Continue?')}
+                    onConfirm={handleConfirmReturn}
+                    onCancel={() => setItemToReturn(null)}
+                    loading={returning === itemToReturn?.id}
                 />
             )}
         </>

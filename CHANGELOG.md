@@ -7,6 +7,51 @@ versions follow the Android `versionName` / `versionCode` in
 
 ## [Unreleased]
 
+## [1.8.7] — versionCode 20
+
+Full release — new APK ships (versionCode 19 → 20), so installed apps
+update via the in-app prompt as well as page refresh.
+
+### Changed
+- **Opening Balances now accumulate instead of replacing** —
+  `JournalController::openingBalances` switched `LedgerService::repost`
+  for `post` and dropped the `source_id` sentinel, so every save from
+  the Chart of Accounts modal posts a NEW journal and previously posted
+  opening journals stay intact (saving cash no longer unwinds bank).
+  A duplicate-account guard 422s any account that already has a posted
+  `opening_balances` line — correcting a posted opening goes through a
+  manual journal against Opening Balance Equity. `client_request_id` +
+  `Idempotent::existing`/`Idempotent::run` added for retry safety
+  (`useIdempotentSubmit` on the frontend sends it). The assistant's
+  `post_opening_balances` preview now lists already-opened accounts and
+  conflicts up front.
+
+### Added
+- **Payslip "Return to Draft"** — `POST api/payslips/{id}/return-to-draft`
+  moves an `approved` payslip back to `draft`: the `payslip_accrual`
+  journal is voided via `AccountingPoster::voidSource` (mirror reversal —
+  the original stays `voided` and linked, so Payroll Expense / Payroll
+  Payable / Tax Payable / Deductions Payable unwind with a preserved
+  audit trail), the approval-stamped `fx_rate` is cleared so re-approval
+  re-resolves the rate, and the same maker-checker SoD as approve applies
+  (generator cannot un-approve their own payslip; `payslip.manage`
+  bypasses). `paid` payslips are refused — Cancel remains the path once
+  money moved. Row action + confirm dialog on the payslips table.
+
+### Fixed
+- **Document logos missing on several PDFs** — `logo_path` resolution
+  standardized across 7 PDF controllers (Payslip, Quotation, Proforma,
+  EmployeeSale, StockTransfer, StockAdjustment, Expense) on
+  `loadBrandingAsset` + `normalizeBrandingAssetPath`; StockTransfer,
+  StockAdjustment and Expense previously resolved against storage/app
+  only so logos never rendered.
+- **Sales Returns pages crashed with a ReferenceError** — missing
+  `useT` imports added to `SalesReturnsPage` and
+  `CreateSalesReturnPage`.
+- **Guest sign-in prefetch logged a spurious 401** — unhandled-rejection
+  noise on the guest `api/company/current` prefetch is suppressed while
+  real consumers still see the rejection.
+
 ## [1.8.6] — versionCode 19
 
 Full release — new APK ships (versionCode 18 → 19), so installed apps

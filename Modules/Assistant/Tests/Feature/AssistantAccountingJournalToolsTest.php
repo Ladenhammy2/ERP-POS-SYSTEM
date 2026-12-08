@@ -312,7 +312,7 @@ class AssistantAccountingJournalToolsTest extends TestCase
         $this->assertEnglishOnly($res, 'get_journal');
     }
 
-    public function test_opening_balances_post_and_replace(): void
+    public function test_opening_balances_accumulate_and_reject_duplicates(): void
     {
         [$actor] = $this->context();
 
@@ -342,15 +342,26 @@ class AssistantAccountingJournalToolsTest extends TestCase
         $this->assertEquals(5000.0, $first->lines->sum('debit'));
         $this->assertEquals(5000.0, $first->lines->sum('credit'));
 
-        // Re-posting replaces the previous opening journal.
+        // A second batch posts a NEW journal — the first stays untouched.
         $done2 = $this->confirmed('post_opening_balances', [
-            'balances' => [['account' => '1010', 'amount' => 6000]],
+            'balances' => [['account' => '1020', 'amount' => 6000]],
             'entry_date' => '2026-01-01',
         ], $actor);
         $this->assertStringContainsString('posted', $done2['summary']);
-        $this->assertSame(1, Journal::where('source_type', 'opening_balances')->where('status', 'posted')->count());
-        $this->assertEquals(6000.0, $this->account('1010')->fresh()->current_balance);
+        $this->assertSame(2, Journal::where('source_type', 'opening_balances')->where('status', 'posted')->count());
+        $this->assertEquals(5000.0, $this->account('1010')->fresh()->current_balance);
+        $this->assertEquals(6000.0, $this->account('1020')->fresh()->current_balance);
+
+        // Re-submitting an already-opened account is rejected, never double-posted.
+        $res = $this->confirmed('post_opening_balances', [
+            'balances' => [['account' => '1010', 'amount' => 9999]],
+            'entry_date' => '2026-01-01',
+        ], $actor);
+        $this->assertStringContainsString('already posted', $res['summary']);
+        $this->assertSame(2, Journal::where('source_type', 'opening_balances')->where('status', 'posted')->count());
+        $this->assertEquals(5000.0, $this->account('1010')->fresh()->current_balance);
 
         $this->assertEnglishOnly($done2, 'post_opening_balances');
+        $this->assertEnglishOnly($res, 'post_opening_balances');
     }
 }

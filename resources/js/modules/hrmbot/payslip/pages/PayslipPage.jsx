@@ -86,6 +86,16 @@ export default function PayslipPage({ permissions = [], onAdd, onEdit, onView })
         }
     };
 
+    const handleReturnToDraft = async (payslip) => {
+        try {
+            await axios.post(`api/payslips/${payslip.id}/return-to-draft`);
+            toast.success(t('Payslip returned to draft'));
+            await table.refresh();
+        } catch (err) {
+            toast.error(err.response?.data?.message || t('Failed to return payslip to draft'));
+        }
+    };
+
     const handleGenerate = async () => {
         if (!generatePeriod) {
             toast.error(t('Please select a payroll period'));
@@ -177,6 +187,7 @@ export default function PayslipPage({ permissions = [], onAdd, onEdit, onView })
                 onApprove={handleApprove}
                 onMarkPaid={handleOpenMarkPaid}
                 onCancelPayslip={handleCancel}
+                onReturnToDraft={handleReturnToDraft}
                 permissions={permissions}
             />
 

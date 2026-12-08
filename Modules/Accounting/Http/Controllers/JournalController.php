@@ -244,15 +244,18 @@ class JournalController extends Controller
     }
 
     /**
-     * Post the opening-balance journal for go-live: each account's balance is
-     * posted on its normal side, offset against Opening Balance Equity.
-     * Re-submitting voids and replaces the previous opening journal
-     * (source_id 1 sentinel — one opening journal per company).
+     * Post opening balances for go-live: each account's balance is posted on
+     * its normal side, offset against Opening Balance Equity. Every call
+     * posts a NEW journal — opening journals accumulate, so accounts can be
+     * opened in batches. An account that already has a posted opening
+     * balance is rejected (adjust it via a manual journal) — re-posting it
+     * would silently double-count the balance.
      */
     public function openingBalances(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'entry_date' => ['required', 'date'],
+            'client_request_id' => Idempotent::rule(),
             'memo' => ['nullable', 'string', 'max:2000'],
             'balances' => ['required', 'array', 'min:1'],
             'balances.*.account_id' => [
@@ -270,12 +273,44 @@ class JournalController extends Controller
             return response()->json(['message' => __('Select a branch before posting opening balances.')], 422);
         }
 
+        // Idempotent replay — a retried submission returns its original
+        // journal instead of posting a second opening batch.
+        if ($existing = Idempotent::existing(Journal::class, $request)) {
+            return response()->json([
+                'message' => __('Opening balances already posted as :no', ['no' => $existing->journal_no]),
+                'data' => $existing->load('lines.account:id,account_number,name'),
+                'deduplicated' => true,
+            ], 200);
+        }
+
         $companyId = (int) session('current_company_id');
         $accounts = Account::withoutGlobalScopes()
             ->where('company_id', $companyId)
             ->whereIn('id', collect($validated['balances'])->pluck('account_id'))
             ->get()
             ->keyBy('id');
+
+        // An account's opening balance is set once — every submission adds
+        // a new journal, so re-submitting an account would double-count it.
+        $submittedIds = collect($validated['balances'])
+            ->filter(fn ($row) => round((float) $row['amount'], 4) > 0)
+            ->pluck('account_id')->unique()->all();
+        $conflictIds = DB::table('acc_journal_lines as l')
+            ->join('acc_journals as j', 'l.journal_id', '=', 'j.id')
+            ->where('j.company_id', $companyId)
+            ->where('j.source_type', 'opening_balances')
+            ->where('j.status', 'posted')
+            ->whereIn('l.account_id', $submittedIds)
+            ->distinct()
+            ->pluck('l.account_id');
+        if ($conflictIds->isNotEmpty()) {
+            $names = $accounts->only($conflictIds->all())
+                ->map(fn ($a) => "{$a->account_number} {$a->name}")
+                ->implode(', ');
+            return response()->json([
+                'message' => __('Opening balance already posted for :accounts — adjust them with a manual journal instead.', ['accounts' => $names]),
+            ], 422);
+        }
 
         $lines = [];
         $debits = 0.0;
@@ -314,15 +349,17 @@ class JournalController extends Controller
         }
 
         try {
-            $journal = $this->ledger->repost([
-                'entry_date' => $validated['entry_date'],
-                'reference_number' => 'OPENING-BALANCES',
-                'source_type' => 'opening_balances',
-                'source_id' => 1,
-                'branch_id' => $branchId,
-                'memo' => $validated['memo'] ?? 'Opening balances',
-                'lines' => $lines,
-            ]);
+            $journal = Idempotent::run($request, Journal::class, fn () =>
+                $this->ledger->post([
+                    'entry_date' => $validated['entry_date'],
+                    'reference_number' => 'OPENING-BALANCES',
+                    'source_type' => 'opening_balances',
+                    'branch_id' => $branchId,
+                    'memo' => $validated['memo'] ?? 'Opening balances',
+                    'client_request_id' => $validated['client_request_id'] ?? null,
+                    'lines' => $lines,
+                ])
+            );
         } catch (UnbalancedJournalException|ClosedAccountingPeriodException|UnmappedAccountException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

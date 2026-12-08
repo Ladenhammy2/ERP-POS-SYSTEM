@@ -420,7 +420,7 @@ git add -A                     # stage everything (gitignore blocks .env, keys, 
 git commit -m "Short description of the change"
 git push                       # uploads to ERP-POS-SYSTEM
 
-If git push ever says rejected (non-fast-forward): run git pull --rebase first, then push again
+
 
 php artisan queue:work database --stop-when-empty
 php artisan tinker --execute='App\Models\User::where("email","superadmin@pay.com")->first()->forceFill(["password"=>"YOUR_NEW_PASSWORD","force_password_change"=>false])->save();'
@@ -2446,6 +2446,11 @@ damage and fixes (server stopped):
   advance recovery only — other deduction types credit 2350 Payroll
   Deductions Payable (`payroll.deductions_payable`, migration
   2026_12_15_000000 backfills it); payment then clears 2300 exactly.
+  Payslip lifecycle is draft → approved → paid (+ cancelled): approve
+  posts `payslip_accrual`, mark-paid posts `payslip_payment`,
+  `return-to-draft` (approved only, `payslip.approve` + same generator≠
+  approver SoD) voids the accrual via reversal and clears the
+  approval-stamped `fx_rate`; cancel voids whichever journals exist.
   `tender.cash_unlinked` is deliberately UNSEEDED — CASH_UNLINKED tenders
   park in Suspense for the unlinked-payments queue; the key is in
   MAPPING_KEYS for tenants that want a dedicated account. Sale discounts

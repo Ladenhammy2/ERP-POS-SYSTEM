@@ -85,7 +85,7 @@ trait AccountingJournalTools
             'permission' => 'journals.create', 'module' => 'Accounting', 'handler' => 't_delete_journal',
         ],
         'post_opening_balances' => [
-            'description' => 'Accounting → Journals: post the go-live opening balances — the Opening Balances form. balances: each entry needs an account (name or number) and amount (its natural balance — assets/expenses debit, liabilities/equity/income credit; the side is automatic). The difference is offset to Opening Balance Equity so the journal always balances. WARNING: re-posting REPLACES the previous opening-balances journal entirely — the preview states what changes. Optional: entry_date, memo, location. First call previews the full journal (including the offset line) and issues a one-time confirm_token; wait for explicit user confirmation. Requires accounts.manage.',
+            'description' => 'Accounting → Journals: post the go-live opening balances — the Opening Balances form. balances: each entry needs an account (name or number) and amount (its natural balance — assets/expenses debit, liabilities/equity/income credit; the side is automatic). The difference is offset to Opening Balance Equity so the journal always balances. Each post ADDS a new opening journal — previous ones stay untouched — but an account can only be opened once: submitting one that already has a posted opening balance is rejected (adjust it with create_journal instead). Optional: entry_date, memo, location. First call previews the full journal (including the offset line) and issues a one-time confirm_token; wait for explicit user confirmation. Requires accounts.manage.',
             'parameters' => [
                 'balances' => ['type' => 'array', 'required' => true, 'description' => 'Each: account (name or number) + amount (positive) — e.g. [{"account":"1010","amount":5000},{"account":"2100","amount":3000}]'],
                 'entry_date' => ['type' => 'string', 'required' => true, 'description' => 'Y-m-d — the go-live date'],
@@ -548,8 +548,20 @@ trait AccountingJournalTools
             'branch_id' => session('current_branch_id'),
         ], now()->addMinutes(10));
 
-        $existing = Journal::query()->where('source_type', 'opening_balances')->where('status', 'posted')->first();
-        $replace = $existing ? " This REPLACES the existing opening journal {$existing->journal_no} — it is voided and superseded." : ' This is the first opening-balances journal.';
+        $existingCount = Journal::query()->where('source_type', 'opening_balances')->where('status', 'posted')->count();
+        $conflictIds = \Illuminate\Support\Facades\DB::table('acc_journal_lines as l')
+            ->join('acc_journals as j', 'l.journal_id', '=', 'j.id')
+            ->where('j.company_id', (int) session('current_company_id'))
+            ->where('j.source_type', 'opening_balances')
+            ->where('j.status', 'posted')
+            ->whereIn('l.account_id', collect($rows)->pluck('account_id'))
+            ->distinct()
+            ->pluck('l.account_id');
+        $conflicts = collect($rows)->whereIn('account_id', $conflictIds->all())
+            ->map(fn ($r) => "{$r['_account']->account_number} {$r['_account']->name}")->implode(', ');
+        $replace = $conflicts !== ''
+            ? " Opening balance already posted for {$conflicts} — this submission will be REJECTED; remove them (adjust a posted balance with create_journal)."
+            : ($existingCount ? " Adds a new opening journal alongside {$existingCount} existing one(s) — nothing is replaced." : ' This is the first opening-balances journal.');
 
         return [
             'summary' => 'About to post opening balances on ' . $params['entry_date'] . ': '

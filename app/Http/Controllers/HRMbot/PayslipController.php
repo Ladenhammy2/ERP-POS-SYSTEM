@@ -416,6 +416,55 @@ class PayslipController extends Controller
         ]);
     }
 
+    /**
+     * Un-approve: approved → draft. The posted accrual journal is voided
+     * via a mirror reversal — the original stays 'voided' and linked, so
+     * payroll expense/payable unwind with the audit trail intact and a
+     * re-approval posts a fresh accrual. Paid payslips can't reach draft:
+     * the money already moved — cancel() owns that unwind.
+     */
+    public function returnToDraft(Payslip $payslip): JsonResponse
+    {
+        if ($payslip->status !== 'approved') {
+            return response()->json(['message' => __('Only approved payslips can be returned to draft')], 403);
+        }
+
+        // Same segregation of duties as approve()/cancel() — undoing an
+        // approval reverses a posted journal, so the generator can't
+        // unwind their own run. payslip.manage is the deliberate bypass.
+        if ($payslip->created_by !== null
+            && (int) $payslip->created_by === (int) Auth::id()
+            && ! Auth::user()->hasPermission('payslip.manage')) {
+            return response()->json(['message' => __('You cannot return a payslip you generated to draft.')], 422);
+        }
+
+        $oldValues = $payslip->getAttributes();
+
+        DB::transaction(function () use ($payslip, $oldValues) {
+            app(AccountingPoster::class)->voidSource(
+                'payslip_accrual',
+                $payslip->id,
+                $payslip->company_id,
+                "Payslip {$payslip->payslip_number} returned to draft"
+            );
+
+            // fx_rate is stamped by approve() — clear it so re-approval
+            // re-resolves the company rate. pay_date stays: it may be
+            // user-entered and remains editable on the draft form.
+            $payslip->update([
+                'status' => 'draft',
+                'fx_rate' => null,
+            ]);
+
+            $this->logAudit('returned_to_draft', $payslip, $oldValues, $payslip->fresh()->getAttributes());
+        });
+
+        return response()->json([
+            'message' => __('Payslip returned to draft'),
+            'data' => $payslip->fresh(['employee.department', 'payrollPeriod', 'items']),
+        ]);
+    }
+
     public function markPaid(Request $request, Payslip $payslip): JsonResponse
     {
         if ($payslip->status !== 'approved') {
@@ -687,6 +736,7 @@ class PayslipController extends Controller
             'deleted' => "Deleted payslip \"{$name}\"",
             'viewed' => "Viewed payslip \"{$name}\"",
             'approved' => "Approved payslip \"{$name}\"",
+            'returned_to_draft' => "Returned payslip \"{$name}\" to draft",
             default => "{$action} payslip \"{$name}\"",
         };
     }
