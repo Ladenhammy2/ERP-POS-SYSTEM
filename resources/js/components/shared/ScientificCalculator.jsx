@@ -250,7 +250,7 @@ export default function ScientificCalculator() {
             </button>
 
             {open && (
-                <div className="fixed left-3 right-3 top-16 z-50 sm:absolute sm:left-auto sm:end-0 sm:right-auto sm:top-auto sm:mt-2 sm:w-[21rem] bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl shadow-lg overflow-hidden">
+                <div className="fixed left-3 right-3 top-16 z-50 sm:absolute sm:start-auto sm:end-0 sm:top-auto sm:mt-2 sm:w-[21rem] bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl shadow-lg overflow-hidden">
                     <div dir="ltr">
                         <div className="flex items-center justify-between px-4 py-2.5 border-b border-gray-100 dark:border-slate-800">
                             <span className="text-sm font-semibold text-gray-700 dark:text-slate-200">{t('Calculator')}</span>
