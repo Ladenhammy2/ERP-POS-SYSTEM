@@ -20,11 +20,6 @@ export default function Footer({ activeKey = null }) {
                     {moduleMeta[moduleName].title || moduleName} · v{moduleVersion}
                 </span>
             )}
-            <div className="hidden sm:flex items-center gap-4">
-                <a href="#" onClick={(e) => e.preventDefault()} className="text-xs text-gray-400 dark:text-slate-400 hover:text-gray-600 dark:hover:text-slate-200 transition">{t('Privacy Policy')}</a>
-                <a href="#" onClick={(e) => e.preventDefault()} className="text-xs text-gray-400 dark:text-slate-400 hover:text-gray-600 dark:hover:text-slate-200 transition">{t('Terms of Service')}</a>
-                <a href="#" onClick={(e) => e.preventDefault()} className="text-xs text-gray-400 dark:text-slate-400 hover:text-gray-600 dark:hover:text-slate-200 transition">{t('Support')}</a>
-            </div>
         </footer>
     );
 }
