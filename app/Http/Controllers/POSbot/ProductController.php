@@ -404,7 +404,9 @@ class ProductController extends Controller
         if ($request->hasFile('image_file')) {
             $filename = $request->file('image_file')->hashName();
             $request->file('image_file')->move(public_path('product-images'), $filename);
-            $validated['image'] = asset('product-images/' . $filename);
+            // Host-agnostic path — the model accessor re-roots it to the
+            // requesting host so localhost/LAN/mobile clients all resolve it.
+            $validated['image'] = 'product-images/' . $filename;
         }
         unset($validated['image_file']);
 
@@ -539,7 +541,7 @@ class ProductController extends Controller
         if ($request->hasFile('image_file')) {
             $filename = $request->file('image_file')->hashName();
             $request->file('image_file')->move(public_path('product-images'), $filename);
-            $validated['image'] = asset('product-images/' . $filename);
+            $validated['image'] = 'product-images/' . $filename;
         }
         unset($validated['image_file']);
 
@@ -587,9 +589,10 @@ class ProductController extends Controller
 
         // An image that was replaced or cleared frees its file — but only
         // when it lives under this app's product-images dir (never an
-        // external URL, never another tenant's path).
-        $fresh = $product->fresh();
-        if (($oldValues['image'] ?? null) && $oldValues['image'] !== $fresh->image) {
+        // external URL, never another tenant's path). Compare raw attributes —
+        // the accessor re-roots to the current host and would always differ.
+        $freshRaw = $product->fresh()->getAttributes();
+        if (($oldValues['image'] ?? null) && $oldValues['image'] !== ($freshRaw['image'] ?? null)) {
             $this->deleteProductImageFile($oldValues['image']);
         }
 
@@ -654,25 +657,17 @@ class ProductController extends Controller
     }
 
     /**
-     * Unlink a stored product image — only when the value points at this
-     * install's own public/product-images dir. basename + a strict filename
-     * whitelist make traversal impossible; external URLs are ignored.
+     * Unlink a stored product image — only when the value points at a file
+     * actually present in this install's public/product-images dir (the model
+     * helper accepts both the portable path and legacy any-host URLs;
+     * basename + a strict filename whitelist make traversal impossible).
+     * External URLs are ignored.
      */
     private function deleteProductImageFile(?string $image): void
     {
-        $path = parse_url((string) $image, PHP_URL_PATH) ?: '';
-        $appBase = rtrim((string) (parse_url(config('app.url'), PHP_URL_PATH) ?: ''), '/');
-        $prefix = $appBase . '/product-images/';
-        if (! str_starts_with($path, $prefix)) {
-            return;
-        }
-        $filename = basename($path);
-        if (preg_match('/^[A-Za-z0-9._-]+$/', $filename) !== 1) {
-            return;
-        }
-        $file = public_path('product-images/' . $filename);
-        if (is_file($file)) {
-            @unlink($file);
+        $filename = Product::localImageFilename($image);
+        if ($filename !== null) {
+            @unlink(public_path('product-images/' . $filename));
         }
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Models\POSbot;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -82,6 +83,52 @@ class Product extends Model
         'variant_data' => 'array',
         'modifiers' => 'array',
     ];
+
+    /**
+     * Resolve a stored image value to a filename under public/product-images —
+     * only when it actually points at a file present on this install. Accepts
+     * both storage forms: the portable 'product-images/<file>' path and legacy
+     * absolute URLs baked with whatever host served the upload (any scheme,
+     * host or app base — e.g. http://localhost/pay/product-images/x.jpg, which
+     * only resolved on that one machine). External URLs and missing files
+     * return null.
+     */
+    public static function localImageFilename(?string $image): ?string
+    {
+        if (! $image) {
+            return null;
+        }
+        $path = ltrim((string) (parse_url($image, PHP_URL_PATH) ?: ''), '/');
+        $appBase = trim((string) (parse_url(config('app.url'), PHP_URL_PATH) ?: ''), '/');
+        if ($appBase !== '' && str_starts_with($path, $appBase . '/')) {
+            $path = substr($path, strlen($appBase) + 1);
+        }
+        if (! str_starts_with($path, 'product-images/')) {
+            return null;
+        }
+        $filename = basename($path);
+        if (preg_match('/^[A-Za-z0-9._-]+$/', $filename) !== 1 || ! is_file(public_path('product-images/' . $filename))) {
+            return null;
+        }
+        return $filename;
+    }
+
+    /**
+     * Re-root local image paths to the CURRENT request host so every client —
+     * localhost, a LAN IP or the mobile app pointed at this server — receives a
+     * URL it can actually reach. Rows stored while browsing localhost used to
+     * carry http://localhost/... URLs, which other devices resolve to
+     * themselves; this self-heals them at read time. External URLs pass
+     * through untouched.
+     */
+    protected function image(): Attribute
+    {
+        return Attribute::get(fn (?string $value) =>
+            ($filename = static::localImageFilename($value)) !== null
+                ? url('product-images/' . $filename)
+                : $value
+        );
+    }
 
     public function category(): BelongsTo
     {
