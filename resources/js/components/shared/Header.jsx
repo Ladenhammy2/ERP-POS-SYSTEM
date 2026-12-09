@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import axios from 'axios';
 import { Menu, Bell, CheckCheck, Video, X, User, Lock, LogOut, ChevronDown, ShoppingCart, Calendar, Clock, ArrowLeft, Globe, Check } from 'lucide-react';
 import ChangePasswordModal from './ChangePasswordModal';
+import ScientificCalculator from './ScientificCalculator';
 import { useDateFormatter } from './useDateFormatter';
 import { useLocale } from './LocaleProvider';
 
@@ -169,6 +170,8 @@ export default function Header({ title = 'Dashboard', titleIcon: TitleIcon = nul
                         <span className="text-xs font-mono font-semibold tabular-nums">{formatTime(now)}</span>
                     </div>
                 </div>
+                {/* Scientific Calculator */}
+                <ScientificCalculator />
                 {/* Notifications */}
                 <div className="relative" ref={dropdownRef}>
                     <button

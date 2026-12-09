@@ -31,7 +31,7 @@ import {
     faCirclePlus, faCircleQuestion, faCircleUser, faCircleXmark,
     faClipboardList, faClock, faClockRotateLeft, faCloudArrowUp,
     faCloud, faCodeBranch, faCoins, faComment, faCommentDots,
-    faCopy, faCreditCard, faCrown, faDatabase, faDesktop,
+    faCopy, faCreditCard, faCrown, faDatabase, faDeleteLeft, faDesktop,
     faDollarSign, faDownload, faEnvelope, faEnvelopeOpen, faEraser,
     faExpand, faEye, faEyeSlash, faFile, faFileArrowDown,
     faFileCircleCheck, faFileExcel, faFileLines, faFilePen, faFilter,
@@ -202,6 +202,7 @@ export const Copy = faIcon(farCopy);
 export const CreditCard = faIcon(faCreditCard);
 export const Crown = faIcon(faCrown);
 export const DatabaseBackup = faIcon(faDatabase);
+export const Delete = faIcon(faDeleteLeft);
 export const DollarSign = faIcon(faDollarSign);
 export const Download = faIcon(faDownload);
 export const Edit = faIcon(farPenToSquare);

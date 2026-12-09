@@ -1,5 +1,11 @@
 # Project Notes
 
+## Git workflow
+
+The owner commits and pushes manually — agents make code changes and run
+builds/tests, but MUST NOT `git commit`, `git push`, or `git tag`. Leave
+release steps 6 (commit/tag) and any VCS actions to the owner.
+
 ## Caching
 
 Four layers, different lifetimes:

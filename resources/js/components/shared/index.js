@@ -38,6 +38,7 @@ export { default as PieChart } from './PieChart';
 export { default as LeaveCalendar } from './LeaveCalendar';
 export { default as SignaturePad } from './SignaturePad';
 export { default as NotificationsPage } from './NotificationsPage';
+export { default as ScientificCalculator } from './ScientificCalculator';
 export { default as SendNotificationModal } from './SendNotificationModal';
 export { default as CustomerSelect } from './CustomerSelect';
 export { default as SupplierSelect } from './SupplierSelect';
