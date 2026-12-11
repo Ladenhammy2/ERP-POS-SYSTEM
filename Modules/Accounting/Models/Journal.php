@@ -12,6 +12,18 @@ class Journal extends Model
 {
     use BelongsToCompany;
 
+    /**
+     * Journals are transactional, not shared masters — a branch-restricted
+     * user must not read company-level (NULL branch_id) entries such as
+     * payroll accruals/payments. Report queries already exclude NULL-branch
+     * journals for restricted users; the register now matches them. Writes
+     * were always gated by LedgerService::assertJournalBranchAccess.
+     */
+    protected static function branchScopeIncludesSharedRows(): bool
+    {
+        return false;
+    }
+
     protected $table = 'acc_journals';
 
     protected $fillable = [

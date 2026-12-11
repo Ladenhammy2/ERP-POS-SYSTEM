@@ -529,11 +529,12 @@ class RegisterAdvanceConnectivityTest extends TestCase
         ]);
     }
 
-    public function test_suspense_journal_is_reported(): void
+    public function test_unmapped_key_is_flagged_not_parked_in_suspense(): void
     {
         [$user, $company] = $this->setupCompanyScope();
 
-        // Delete a mapping so the posting falls back to suspense.
+        // Delete a mapping — a non-tender key must flag a posting failure,
+        // not silently park the amount in the suspense account.
         \Modules\Accounting\Models\AccountMapping::withoutGlobalScopes()
             ->where('company_id', $company->id)
             ->where('key', 'sale.revenue')
@@ -552,10 +553,25 @@ class RegisterAdvanceConnectivityTest extends TestCase
 
         app(PostingService::class)->postSale($sale);
 
+        $this->assertDatabaseMissing('acc_journals', [
+            'source_type' => 'pos_sale',
+            'source_id' => $sale->id,
+            'status' => 'posted',
+        ]);
+        $this->assertDatabaseHas('acc_posting_failures', [
+            'source_type' => 'pos_sale',
+            'source_id' => $sale->id,
+        ]);
+
         $res = $this->actingAs($user)->getJson('accounting/api/accounting/integrity/unposted');
 
+        $issue = collect($res->json('data.unposted'))
+            ->first(fn ($i) => $i['source_type'] === 'pos_sale' && $i['source_id'] === $sale->id);
+        $this->assertNotNull($issue);
+        $this->assertNotEmpty($issue['posting_error']);
+
         $suspense = collect($res->json('data.suspense'));
-        $this->assertTrue($suspense->contains(fn ($j) => $j['source_type'] === 'pos_sale' && $j['source_id'] === $sale->id));
+        $this->assertFalse($suspense->contains(fn ($j) => $j['source_type'] === 'pos_sale' && $j['source_id'] === $sale->id));
     }
 
     // ── repost tenant boundary ───────────────────────────────────────────

@@ -11,6 +11,7 @@ use Modules\Accounting\Models\Account;
 use Modules\Accounting\Models\AccountMapping;
 use Modules\Accounting\Models\Journal;
 use App\Support\BranchScope;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -70,8 +71,9 @@ class LedgerService
         $lines = $this->normalizeLines($entry['lines'] ?? [], $companyId, $branchId);
         $this->assertBalanced($lines);
 
-        return DB::transaction(function () use ($entry, $companyId, $entryDate, $sourceType, $sourceId, $lines, $branchId) {
-            $journal = Journal::withoutGlobalScopes()->create([
+        try {
+            return DB::transaction(function () use ($entry, $companyId, $entryDate, $sourceType, $sourceId, $lines, $branchId) {
+                $journal = Journal::withoutGlobalScopes()->create([
                 'company_id' => $companyId,
                 'branch_id' => $branchId,
                 'journal_no' => Journal::generateJournalNo($companyId),
@@ -94,6 +96,25 @@ class LedgerService
 
             return $journal->load('lines');
         });
+        } catch (QueryException $e) {
+            // Double-post backstop: the acc_journals_posted_source_unique
+            // generated-column index rejects a second POSTED journal for the
+            // same (company_id, source_type, source_id). The concurrent
+            // winner's row is the correct answer — return it like the
+            // pre-transaction idempotency check above would have.
+            if ($sourceType && $sourceId && $this->isDuplicateKey($e)) {
+                $existing = $this->postedJournalFor($sourceType, $sourceId, $companyId);
+                if ($existing) {
+                    return $existing;
+                }
+            }
+            throw $e;
+        }
+    }
+
+    private function isDuplicateKey(QueryException $e): bool
+    {
+        return $e->getCode() === '23000' || str_contains($e->getMessage(), 'Duplicate entry');
     }
 
     /**
@@ -264,11 +285,13 @@ class LedgerService
     }
 
     /**
-     * Delete any posted journal for the source, then post the new entry.
-     * Used when an operational document (e.g. a completed sale) is edited —
-     * the superseded journal is removed outright rather than reversed. The
-     * delete and the replacement post run in ONE transaction so a failed
-     * re-post never leaves the ledger without the original entry.
+     * Void any posted journal for the source (mirror reversal — the entry
+     * stays on the books as evidence), then post the new entry. Used when an
+     * operational document (e.g. a completed sale) is edited. The void and
+     * the replacement post run in ONE transaction so a failed re-post never
+     * leaves the ledger without the original entry, and the superseded
+     * figures remain auditable forever — no journal is ever deleted after
+     * posting.
      */
     public function repost(array $entry): Journal
     {
@@ -280,59 +303,33 @@ class LedgerService
             if ($sourceType && $sourceId) {
                 $existing = $this->postedJournalFor($sourceType, $sourceId, $companyId);
                 if ($existing) {
-                    $this->deletePostedJournal($existing, 'Superseded by updated ' . $sourceType . ' #' . $sourceId);
+                    $this->reverse($existing, 'Superseded by updated ' . $sourceType . ' #' . $sourceId);
+
+                    \App\Models\HRMbot\AuditLog::create([
+                        'company_id' => $existing->company_id,
+                        'branch_id' => $existing->branch_id,
+                        'user_id' => Auth::id(),
+                        'module' => 'accounting',
+                        'action' => 'journal_superseded',
+                        'subject_type' => Journal::class,
+                        'subject_id' => $existing->id,
+                        'subject_name' => $existing->journal_no,
+                        'description' => "Journal {$existing->journal_no} voided — superseded by updated {$sourceType} #{$sourceId}",
+                        'old_values' => [
+                            'lines' => $existing->lines->map(fn ($l) => [
+                                'account_id' => $l->account_id,
+                                'debit' => (float) $l->debit,
+                                'credit' => (float) $l->credit,
+                            ])->all(),
+                        ],
+                        'ip_address' => request()?->ip(),
+                        'user_agent' => request()?->userAgent(),
+                    ]);
                 }
             }
 
             return $this->post($entry);
         });
-    }
-
-    /**
-     * Hard-delete a posted journal and unwind its effect on
-     * acc_accounts.current_balance. Lines are decremented with the same
-     * normal-side math applyBalances() uses, then the journal row is
-     * removed. Manual voids still use reverse() — deletion is reserved for
-     * superseded operational postings.
-     */
-    private function deletePostedJournal(Journal $journal, string $reason): void
-    {
-        $journal->loadMissing('lines');
-
-        $accounts = Account::withoutGlobalScopes()
-            ->whereIn('id', $journal->lines->pluck('account_id'))
-            ->lockForUpdate()
-            ->get()
-            ->keyBy('id');
-
-        foreach ($journal->lines as $line) {
-            $account = $accounts->get($line->account_id);
-            if (!$account) {
-                continue;
-            }
-            $net = (float) $line->debit - (float) $line->credit;
-            $delta = $account->isDebitNormal() ? $net : -$net;
-            Account::withoutGlobalScopes()
-                ->where('id', $account->id)
-                ->decrement('current_balance', $delta);
-        }
-
-        $journal->lines()->delete();
-        $journal->delete();
-
-        \App\Models\HRMbot\AuditLog::create([
-            'company_id' => $journal->company_id,
-            'branch_id' => $journal->branch_id,
-            'user_id' => Auth::id(),
-            'module' => 'accounting',
-            'action' => 'journal_deleted',
-            'subject_type' => Journal::class,
-            'subject_id' => $journal->id,
-            'subject_name' => $journal->journal_no,
-            'description' => "Journal {$journal->journal_no} deleted — {$reason}",
-            'ip_address' => request()->ip(),
-            'user_agent' => request()->userAgent(),
-        ]);
     }
 
     /**
@@ -431,9 +428,13 @@ class LedgerService
 
     /**
      * Normalize each line to ['account_id', 'debit', 'credit', 'memo'].
-     * 'account_key' lines resolve through acc_account_mappings; unmapped keys
-     * fall back to the company Suspense account and log a warning so an
-     * operational event is never blocked by a config gap.
+     * 'account_key' lines resolve through acc_account_mappings. Unmapped keys
+     * throw UnmappedAccountException so the caller (PostingService::safely)
+     * flags the gap in acc_posting_failures instead of silently misbooking —
+     * EXCEPT tender.* keys, which deliberately park in the company Suspense
+     * account: unlinked payments land there by design and are reclassified
+     * via payment-accounts/link (the unlinked() screen lists posted
+     * suspense journals for that purpose).
      */
     private function normalizeLines(array $lines, int $companyId, ?int $branchId): array
     {
@@ -446,7 +447,10 @@ class LedgerService
                 try {
                     $accountId = $this->resolveAccountId($line['account_key'], $companyId, $branchId);
                 } catch (UnmappedAccountException $e) {
-                    Log::warning('LedgerService: unmapped account key, posting to suspense', [
+                    if (! str_starts_with((string) $line['account_key'], 'tender.')) {
+                        throw $e;
+                    }
+                    Log::warning('LedgerService: unmapped tender key, posting to suspense', [
                         'key' => $line['account_key'],
                         'company_id' => $companyId,
                         'branch_id' => $branchId,

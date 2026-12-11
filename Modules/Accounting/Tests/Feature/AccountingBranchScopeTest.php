@@ -123,11 +123,12 @@ class AccountingBranchScopeTest extends TestCase
 
         $user = $this->restrictedUser($company, [$branchA], ['journals.view', 'journals.void']);
 
-        // Company-level journal is visible (shared rows) but must not be voidable.
+        // Company-level journal is invisible to a restricted user — the
+        // scoped find 404s rather than exposing its existence.
         $this->actingAs($user)
             ->withSession(['current_company_id' => $company->id])
             ->postJson("accounting/api/journals/{$nullJournal->id}/void", ['reason' => 'Trying to void company journal'])
-            ->assertStatus(403);
+            ->assertStatus(404);
         $this->assertSame('posted', $nullJournal->fresh()->status);
 
         // Own-branch journal still voids (reversal lands on branch A).

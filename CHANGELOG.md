@@ -7,6 +7,47 @@ versions follow the Android `versionName` / `versionCode` in
 
 ## [Unreleased]
 
+## [1.8.8] — versionCode 21
+
+Full release — new APK ships (versionCode 20 → 21), so installed apps
+update via the in-app prompt as well as page refresh.
+
+### Added
+- **Scientific calculator in the header** — a new `ScientificCalculator`
+  popover sits between the date/time panel and the notification bell.
+  Expression entry with a hand-rolled recursive-descent evaluator (no
+  `eval`): correct precedence, right-associative `^`, unary minus,
+  postfix `!`/`%`, implicit multiplication (`2π`, `(2)3`, `3sin(`),
+  sin/cos/tan + inverses, ln/log/eˣ/|x|/√/x²/xʸ/1/x, π and e constants,
+  a DEG/RAD toggle, a live result preview that auto-closes open parens,
+  `=` chaining off the last answer, and full keyboard entry while open
+  (Enter = equals, Backspace, Escape closes). The pad is `dir="ltr"` so
+  it doesn't mirror under Arabic RTL; dark-mode styled. Exported from
+  `@shared`; `Delete` (faDeleteLeft) added to the lucide→FontAwesome
+  shim for the ⌫ key.
+
+### Fixed
+- **Product images broken on other devices** — `ProductController`
+  stored `asset('product-images/…')`, baking the upload-time host
+  (`http://localhost/pay/…`) into `products.image`; other computers and
+  phones resolve `localhost` to themselves. Store/update now save the
+  portable relative path, and a new `Product::localImageFilename()` +
+  `image` accessor re-roots any local product-images path to the
+  CURRENT request host at read time (healing legacy rows on the fly —
+  no data migration). External URLs pass through; only files present on
+  disk are rewritten. The update path compares raw attributes so the
+  accessor can't be mistaken for an image change, and
+  `deleteProductImageFile` accepts both storage forms.
+- **Header dropdowns overflowed off the screen's right edge** — the
+  `sm:end-0 sm:right-auto` combo put `right:auto` later in the
+  stylesheet, overriding `inset-inline-end:0` so panels anchored to
+  their static position and ran off-screen. Both the calculator and
+  notification popovers now use `sm:start-auto sm:end-0` (pure logical
+  properties — no physical-property conflict, mirrors correctly in RTL).
+- **Dead footer links removed** — Privacy Policy / Terms of Service /
+  Support were `href="#"` placeholders; the footer now shows just the
+  copyright and the module version badge.
+
 ## [1.8.7] — versionCode 20
 
 Full release — new APK ships (versionCode 19 → 20), so installed apps

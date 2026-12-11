@@ -526,9 +526,9 @@ class PaymentAccountTest extends TestCase
         $this->assertTrue($res->json('data.journal_posted'));
         $this->assertEquals($account->id, $payment->fresh()->payment_account_id);
 
-        // The superseded journal is deleted outright — reposts do not leave
-        // a voided/reversal pair behind.
-        $this->assertNull($original->fresh());
+        // The superseded journal stays on the books as voided — reposts
+        // leave a voided original + posted reversal pair (ACC-003).
+        $this->assertSame('voided', $original->fresh()->status);
 
         $reposted = Journal::withoutGlobalScopes()
             ->where('source_type', 'pos_sale_payment')
