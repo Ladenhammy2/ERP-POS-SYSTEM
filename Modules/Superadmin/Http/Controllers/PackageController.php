@@ -19,7 +19,7 @@ class PackageController extends Controller
         $packages = SaPackage::where('is_active', true)
             ->orderBy('sort_order')
             ->orderBy('price')
-            ->get(['id', 'name', 'description', 'price', 'interval', 'trial_days', 'branch_limit', 'user_limit', 'product_limit', 'invoice_limit', 'enabled_modules']);
+            ->get(['id', 'name', 'description', 'price', 'interval', 'trial_days', 'branch_limit', 'user_limit', 'product_limit', 'invoice_limit', 'storage_limit_mb', 'enabled_modules']);
 
         // Public name→title catalog so the pricing grid can spell out each
         // plan's enabled_modules allowlist. Superadmin is the platform
@@ -54,7 +54,7 @@ class PackageController extends Controller
     /** Fields worth diffing in the audit trail. */
     private const AUDITED = ['name', 'description', 'price', 'interval', 'trial_days',
         'grace_days', 'branch_limit', 'user_limit', 'product_limit', 'invoice_limit',
-        'enabled_modules', 'is_active', 'sort_order'];
+        'storage_limit_mb', 'enabled_modules', 'is_active', 'sort_order'];
 
     public function store(Request $request): JsonResponse
     {
@@ -105,6 +105,7 @@ class PackageController extends Controller
             'user_limit' => 'nullable|integer|min:1|max:100000',
             'product_limit' => 'nullable|integer|min:1|max:1000000',
             'invoice_limit' => 'nullable|integer|min:1|max:1000000',
+            'storage_limit_mb' => 'nullable|integer|min:1|max:10485760',
             'enabled_modules' => 'nullable|array|max:50',
             'enabled_modules.*' => 'string|max:50',
             'is_active' => 'boolean',

@@ -257,7 +257,8 @@ class EmployeeController extends Controller
 
         if ($request->hasFile('profile_picture')) {
             $validated['profile_picture'] = \App\Support\SecureUpload::image(
-                $request->file('profile_picture'), 'photo', ['dir' => 'employee-photos', 'field' => 'profile_picture']
+                $request->file('profile_picture'), 'photo',
+                ['dir' => 'employee-photos', 'field' => 'profile_picture', 'company_id' => $employee->company_id]
             )->storage_key;
         }
 
@@ -269,7 +270,7 @@ class EmployeeController extends Controller
         // Replaced photo outlives the row — drop it (both legacy public and
         // current local layouts).
         if ($replacedPhoto) {
-            $this->deletePhotoFile($replacedPhoto);
+            $this->deletePhotoFile($replacedPhoto, $employee->company_id);
         }
 
         $this->logAudit('updated', $employee, $oldValues, $employee->fresh()->getAttributes());
@@ -291,7 +292,7 @@ class EmployeeController extends Controller
         $this->logAudit('deleted', null, $oldValues, null, $employeeName);
 
         if ($photo) {
-            $this->deletePhotoFile($photo);
+            $this->deletePhotoFile($photo, $employee->company_id);
         }
 
         return response()->json([
@@ -350,6 +351,8 @@ class EmployeeController extends Controller
 
         $newKey = 'employee-photos/' . $employee->id . '-' . basename($publicKey);
         Storage::disk('local')->put($newKey, Storage::disk('public')->get($publicKey));
+        \App\Support\StorageUsage::creditStored($employee->company_id, 'local', $newKey,
+            (int) Storage::disk('local')->size($newKey));
         Storage::disk('public')->delete($publicKey);
 
         $employee->timestamps = false;
@@ -359,15 +362,14 @@ class EmployeeController extends Controller
         return $newKey;
     }
 
-    private function deletePhotoFile(string $stored): void
+    private function deletePhotoFile(string $stored, ?int $companyId = null): void
     {
-        if (str_starts_with($stored, 'employee-photos/')) {
-            Storage::disk('local')->delete($stored);
-        } else {
-            $key = preg_replace('#^(/?storage/)#', '', $stored);
-            Storage::disk('local')->delete($key);
-            Storage::disk('public')->delete($key);
-        }
+        $key = str_starts_with($stored, 'employee-photos/')
+            ? $stored
+            : preg_replace('#^(/?storage/)#', '', $stored);
+
+        \App\Support\StorageUsage::release('local', $key, $companyId);
+        Storage::disk('public')->delete($key);
     }
 
     private function logAudit(string $action, ?Employee $employee, ?array $oldValues = null, ?array $newValues = null, ?string $subjectName = null): void

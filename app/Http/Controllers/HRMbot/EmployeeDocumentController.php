@@ -221,6 +221,7 @@ class EmployeeDocumentController extends Controller
             'max_kb' => (int) $type->max_file_size_kb,
             'dir' => 'documents/' . $employee->company_id . '/' . $employee->id,
             'field' => 'file',
+            'company_id' => $employee->company_id,
         ]);
         $fileHash = $stored->sha256;
         $storageKey = $stored->storage_key;
@@ -232,7 +233,7 @@ class EmployeeDocumentController extends Controller
             })
             ->first();
         if ($existing) {
-            Storage::disk('local')->delete($storageKey);
+            \App\Support\StorageUsage::release('local', $storageKey, $employee->company_id);
             return response()->json([
                 'message' => __('This exact file has already been uploaded for this document type.'),
             ], 422);
@@ -302,7 +303,7 @@ class EmployeeDocumentController extends Controller
                     ]);
                 });
             } catch (\Throwable $e) {
-                Storage::disk('local')->delete($storageKey);
+                \App\Support\StorageUsage::release('local', $storageKey, $employee->company_id);
                 throw $e;
             }
 
@@ -365,7 +366,7 @@ class EmployeeDocumentController extends Controller
                 return $doc;
             });
         } catch (\Throwable $e) {
-            Storage::disk('local')->delete($storageKey);
+            \App\Support\StorageUsage::release('local', $storageKey, $employee->company_id);
             throw $e;
         }
 

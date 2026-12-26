@@ -171,6 +171,7 @@ class ProposalTemplateController extends Controller
             'mimes' => ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv',
                         'png', 'jpg', 'jpeg', 'gif', 'webp', 'zip'],
             'dir' => rtrim(ProposalAttachment::companyPrefix((int) session('current_company_id')), '/'),
+            'company_id' => (int) session('current_company_id'),
         ]);
 
         return response()->json([

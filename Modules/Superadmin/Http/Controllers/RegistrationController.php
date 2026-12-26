@@ -374,6 +374,10 @@ class RegistrationController extends Controller
 
             if ($logoPath) {
                 $company->update(['logo_path' => $logoPath]);
+                // The logo stored pre-tx with no tenant — bind it now so
+                // quota + ledger attribute it here (a rollback leaves the
+                // row unattributed for the catch's release() to reap).
+                \App\Support\StorageUsage::assignCompany('local', $logoPath, $company->id);
             }
 
             // Head-office branch — the address from step 1 becomes the
@@ -497,7 +501,7 @@ class RegistrationController extends Controller
             // concurrent request owns the account, and the response
             // reveals nothing about which key collided.
             if ($logoPath) {
-                \Illuminate\Support\Facades\Storage::disk('local')->delete($logoPath);
+                \App\Support\StorageUsage::release('local', $logoPath);
             }
 
             return response()->json([
@@ -507,7 +511,7 @@ class RegistrationController extends Controller
             ], 201);
         } catch (\Throwable $e) {
             if ($logoPath) {
-                \Illuminate\Support\Facades\Storage::disk('local')->delete($logoPath);
+                \App\Support\StorageUsage::release('local', $logoPath);
             }
 
             throw $e;

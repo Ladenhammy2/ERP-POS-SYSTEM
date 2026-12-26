@@ -906,7 +906,8 @@ class EmployeeSelfServiceController extends Controller
         // R3 — private storage; file_url resolves to the scoped /file
         // endpoint through the model accessor.
         $path = \App\Support\SecureUpload::handle(
-            $request->file('file'), 'media', ['media_type' => $validated['media_type'], 'field' => 'file']
+            $request->file('file'), 'media',
+            ['media_type' => $validated['media_type'], 'field' => 'file', 'company_id' => $activity->company_id]
         )->storage_key;
 
         try {
@@ -945,7 +946,7 @@ class EmployeeSelfServiceController extends Controller
         } catch (\Throwable $e) {
             // DB commit failed — drop the orphaned file so storage and the
             // media table can't drift apart.
-            Storage::disk('local')->delete($path);
+            \App\Support\StorageUsage::release('local', $path, $activity->company_id);
             throw $e;
         }
 

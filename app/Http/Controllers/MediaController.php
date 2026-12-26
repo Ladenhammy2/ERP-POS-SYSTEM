@@ -39,7 +39,7 @@ class MediaController extends Controller
         }
 
         $key = $folder . '/' . $file;
-        if (! Storage::disk('local')->exists($key) && ! $this->adoptLegacy($key)) {
+        if (! Storage::disk('local')->exists($key) && ! $this->adoptLegacy($key, $ownerId)) {
             abort(404);
         }
 
@@ -97,7 +97,7 @@ class MediaController extends Controller
      * root or the legacy public disk onto the private disk, then remove
      * the public copy. Returns true when a file was found and adopted.
      */
-    private function adoptLegacy(string $key): bool
+    private function adoptLegacy(string $key, int $ownerId): bool
     {
         $bytes = null;
         if (is_file(public_path($key))) {
@@ -111,6 +111,9 @@ class MediaController extends Controller
         }
 
         Storage::disk('local')->put($key, $bytes);
+        // The adopted file joins the ledger — the migrate command and
+        // adopt-on-read both produce fully-accounted private copies.
+        \App\Support\StorageUsage::creditStored($ownerId, 'local', $key, strlen($bytes));
 
         // Consume the public copies — only the private one survives.
         if (is_file(public_path($key))) {

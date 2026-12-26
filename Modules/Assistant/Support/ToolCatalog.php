@@ -239,7 +239,7 @@ class ToolCatalog
         ],
         'large_sales' => [
             'description' => 'Sales above a given amount in a period.',
-            'parameters' => ['min_amount' => ['type' => 'number', 'description' => 'Minimum grand total'], 'period' => self::PERIOD, 'limit' => ['type' => 'integer']],
+            'parameters' => ['min_amount' => ['type' => 'number', 'required' => true, 'description' => 'Minimum grand total'], 'period' => self::PERIOD, 'limit' => ['type' => 'integer']],
             'permission' => 'sales.view',
             'handler' => 't_large_sales',
         ],
@@ -277,7 +277,7 @@ class ToolCatalog
         ],
         'product_stock_movements' => [
             'description' => "Stock movement audit trail for one product — why a product's quantity changed.",
-            'parameters' => ['product' => ['type' => 'string', 'description' => 'Product name or SKU fragment'], 'days' => ['type' => 'integer', 'description' => 'Default 30'], 'limit' => ['type' => 'integer']],
+            'parameters' => ['product' => ['type' => 'string', 'required' => true, 'description' => 'Product name or SKU fragment'], 'days' => ['type' => 'integer', 'description' => 'Default 30'], 'limit' => ['type' => 'integer']],
             'permission' => 'products.stock_movement',
             'handler' => 't_product_stock_movements',
         ],
@@ -303,7 +303,7 @@ class ToolCatalog
         ],
         'customer_ledger' => [
             'description' => "A customer's credit ledger — recent charges, payments and running balance.",
-            'parameters' => ['customer' => ['type' => 'string', 'description' => 'Customer name fragment'], 'limit' => ['type' => 'integer']],
+            'parameters' => ['customer' => ['type' => 'string', 'required' => true, 'description' => 'Customer name fragment'], 'limit' => ['type' => 'integer']],
             'permission' => 'customers.view',
             'handler' => 't_customer_ledger',
         ],
@@ -317,7 +317,7 @@ class ToolCatalog
         ],
         'supplier_purchases' => [
             'description' => 'Purchase order totals for a given supplier over a period.',
-            'parameters' => ['supplier' => ['type' => 'string', 'description' => 'Supplier name fragment'], 'period' => self::PERIOD],
+            'parameters' => ['supplier' => ['type' => 'string', 'required' => true, 'description' => 'Supplier name fragment'], 'period' => self::PERIOD],
             'permission' => 'purchases.view',
             'handler' => 't_supplier_purchases',
         ],
@@ -412,7 +412,7 @@ class ToolCatalog
         ],
         'leave_balances' => [
             'description' => "An employee's remaining leave days by leave type this year.",
-            'parameters' => ['employee' => ['type' => 'string', 'description' => 'Employee name fragment'], 'year' => ['type' => 'integer']],
+            'parameters' => ['employee' => ['type' => 'string', 'required' => true, 'description' => 'Employee name fragment'], 'year' => ['type' => 'integer']],
             'permission' => 'leave.view',
             'module' => 'HRM',
             'handler' => 't_leave_balances',
@@ -2151,13 +2151,13 @@ class ToolCatalog
         // ---- Navigation / how-to -------------------------------------------
         'navigate' => [
             'description' => "Point the user at a page in the app ('take me to X', 'where do I find Y'). Returns a nav key the UI turns into a button.",
-            'parameters' => ['destination' => ['type' => 'string', 'description' => 'What the user wants to open, e.g. "batch expiry report"']],
+            'parameters' => ['destination' => ['type' => 'string', 'required' => true, 'description' => 'What the user wants to open, e.g. "batch expiry report"']],
             'permission' => null,
             'handler' => 't_navigate',
         ],
         'how_to' => [
             'description' => 'Step-by-step instructions for a common task (record a sales return, add an expense category, etc.).',
-            'parameters' => ['topic' => ['type' => 'string', 'description' => 'What the user wants to do']],
+            'parameters' => ['topic' => ['type' => 'string', 'required' => true, 'description' => 'What the user wants to do']],
             'permission' => null,
             'handler' => 't_how_to',
         ],
@@ -2328,11 +2328,6 @@ class ToolCatalog
             }
             $props[$name] = $def;
         }
-        // Legacy tools flag required params by name rather than by descriptor.
-        $required = array_values(array_unique(array_merge(
-            $required,
-            array_intersect(array_keys($props), ['min_amount', 'destination', 'topic', 'product', 'supplier', 'customer', 'employee'])
-        )));
 
         // draft 2020-12 requires "required" to be a non-empty array — omit it
         // entirely when nothing is required or strict validators reject the tool.

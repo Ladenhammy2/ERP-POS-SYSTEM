@@ -223,6 +223,31 @@ class AssistantSalesReportToolsTest extends TestCase
         $this->assertStringContainsString('group_by', $res['summary']);
     }
 
+    public function test_emitted_schema_keeps_optional_filters_optional(): void
+    {
+        [$actor] = $this->context();
+        $tools = collect(ToolCatalog::forUser($actor))->keyBy('name');
+
+        // Regression: a legacy rule force-marked every param named customer/
+        // supplier/employee/product/etc. as required — the provider then
+        // rejected bare totals calls ("missing properties: 'customer'")
+        // before the tool ever ran.
+        $this->assertArrayNotHasKey('required', $tools['sales_report']['parameters']);
+        foreach (['sales_report_trend', 'sales_report_details', 'purchases_report', 'sale_payments_report', 'purchase_payments_report'] as $name) {
+            if (isset($tools[$name])) {
+                $this->assertArrayNotHasKey('required', $tools[$name]['parameters'], "{$name} filters must stay optional");
+            }
+        }
+        $this->assertSame(['dimension'], $tools['sales_report_breakdown']['parameters']['required'] ?? []);
+
+        // Genuinely required params still emit a required list.
+        $this->assertContains('destination', $tools['navigate']['parameters']['required'] ?? []);
+        $this->assertContains('topic', $tools['how_to']['parameters']['required'] ?? []);
+        $this->assertContains('min_amount', $tools['large_sales']['parameters']['required'] ?? []);
+        $this->assertContains('customer', $tools['customer_ledger']['parameters']['required'] ?? []);
+        $this->assertContains('supplier', $tools['supplier_purchases']['parameters']['required'] ?? []);
+    }
+
     public function test_permission_gates_fail_closed(): void
     {
         [$actor, $company] = $this->context();

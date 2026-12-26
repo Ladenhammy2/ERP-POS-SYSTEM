@@ -71,7 +71,7 @@ Route::prefix('crm/api')->middleware(['web', 'auth'])->group(function () {
     Route::delete('proposal-templates/{proposalTemplate}', [ProposalTemplateController::class, 'destroy'])
         ->middleware('crm.permission:crm.proposals.manage');
     Route::post('proposal-templates/upload', [ProposalTemplateController::class, 'uploadAttachment'])
-        ->middleware('crm.permission:crm.proposals.manage');
+        ->middleware(['crm.permission:crm.proposals.manage', 'throttle:upload']);
     Route::get('proposal-attachments/download', [ProposalTemplateController::class, 'downloadAttachment'])
         ->middleware('crm.permission:crm.view');
 

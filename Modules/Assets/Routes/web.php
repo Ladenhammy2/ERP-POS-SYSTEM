@@ -21,11 +21,11 @@ Route::prefix('asset/api')->middleware(['web', 'auth'])->group(function () {
     Route::get('assets', [AssetController::class, 'index'])
         ->middleware('asset.permission:asset.view');
     Route::post('assets', [AssetController::class, 'store'])
-        ->middleware('asset.permission:asset.create');
+        ->middleware(['asset.permission:asset.create', 'throttle:upload']);
     Route::put('assets/{asset}', [AssetController::class, 'update'])
-        ->middleware('asset.permission:asset.edit');
+        ->middleware(['asset.permission:asset.edit', 'throttle:upload']);
     Route::post('assets/{asset}', [AssetController::class, 'update']) // multipart edit
-        ->middleware('asset.permission:asset.edit');
+        ->middleware(['asset.permission:asset.edit', 'throttle:upload']);
     Route::delete('assets/{asset}', [AssetController::class, 'destroy'])
         ->middleware('asset.permission:asset.delete');
     Route::get('assets/{asset}/image', [AssetController::class, 'image'])
@@ -47,9 +47,9 @@ Route::prefix('asset/api')->middleware(['web', 'auth'])->group(function () {
     Route::get('maintenances', [AssetMaintenanceController::class, 'index'])
         ->middleware('asset.permission:asset.view,asset.maintenance');
     Route::put('maintenances/{maintenance}', [AssetMaintenanceController::class, 'update'])
-        ->middleware('asset.permission:asset.maintenance');
+        ->middleware(['asset.permission:asset.maintenance', 'throttle:upload']);
     Route::post('maintenances/{maintenance}', [AssetMaintenanceController::class, 'update']) // multipart
-        ->middleware('asset.permission:asset.maintenance');
+        ->middleware(['asset.permission:asset.maintenance', 'throttle:upload']);
     Route::post('maintenances/{maintenance}/complete', [AssetMaintenanceController::class, 'complete'])
         ->middleware('asset.permission:asset.maintenance');
     Route::get('maintenances/{maintenance}/attachment', [AssetMaintenanceController::class, 'attachment'])

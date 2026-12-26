@@ -27,7 +27,7 @@ Route::prefix('superadmin/api')->middleware(['web'])->group(function () {
     // send-code/verify-code mint the single-use verification_token that
     // register() requires — proof-of-inbox before provisioning.
     Route::post('register', [RegistrationController::class, 'register'])
-        ->middleware('throttle:10,1,register.');
+        ->middleware(['throttle:10,1,register.', 'throttle:upload']);
     Route::post('register/send-code', [RegistrationController::class, 'sendCode'])
         ->middleware('throttle:10,1,register-code.');
     Route::post('register/verify-code', [RegistrationController::class, 'verifyCode'])
@@ -66,9 +66,9 @@ Route::prefix('superadmin/api')->middleware(['web'])->group(function () {
         Route::get('my/subscription', [MySubscriptionController::class, 'show'])
             ->middleware('superadmin.permission:subscription.view');
         Route::post('my/checkout', [MySubscriptionController::class, 'checkout'])
-            ->middleware('superadmin.permission:subscription.view');
+            ->middleware(['superadmin.permission:subscription.view', 'throttle:upload']);
         Route::post('my/payments/{payment}/proof', [MySubscriptionController::class, 'uploadProof'])
-            ->middleware('superadmin.permission:subscription.view');
+            ->middleware(['superadmin.permission:subscription.view', 'throttle:upload']);
         Route::get('my/payments/{payment}/proof', [MySubscriptionController::class, 'proof'])
             ->middleware('superadmin.permission:subscription.view');
         Route::post('coupons/apply', [CouponController::class, 'apply'])

@@ -181,9 +181,9 @@ Route::get('/api/salary-distribution-reports/all-employees', [SalaryDistribution
 Route::get('/api/salary-distribution-reports/top-earners', [SalaryDistributionReportController::class, 'topEarners'])->middleware(['web', 'auth']);
 Route::post('/api/company/switch/{id}', [CompanyController::class, 'switch'])->middleware(['web', 'auth']);
 Route::get('/api/companies', [CompanyController::class, 'index'])->middleware(['web', 'auth']);
-Route::post('/api/companies', [CompanyController::class, 'create'])->middleware(['web', 'auth']);
-Route::put('/api/companies/{id}', [CompanyController::class, 'update'])->middleware(['web', 'auth']);
-Route::post('/api/companies/{id}', [CompanyController::class, 'update'])->middleware(['web', 'auth']);
+Route::post('/api/companies', [CompanyController::class, 'create'])->middleware(['web', 'auth', 'throttle:upload']);
+Route::put('/api/companies/{id}', [CompanyController::class, 'update'])->middleware(['web', 'auth', 'throttle:upload']);
+Route::post('/api/companies/{id}', [CompanyController::class, 'update'])->middleware(['web', 'auth', 'throttle:upload']);
 Route::delete('/api/companies/{id}', [CompanyController::class, 'destroy'])->middleware(['web', 'auth']);
 
 // Branch routes
@@ -688,7 +688,7 @@ Route::get('/api/employees/{employee}/lookup', [EmployeeController::class, 'look
 // R3 — private-disk photo, scoped by model binding (@employee →
 // employees.view via ROUTE_MAP, same as the employee row itself).
 Route::get('/api/employees/{employee}/photo', [EmployeeController::class, 'photo'])->middleware(['web', 'auth']);
-Route::apiResource('/api/employees', EmployeeController::class)->middleware(['web', 'auth']);
+Route::apiResource('/api/employees', EmployeeController::class)->middleware(['web', 'auth', 'throttle:upload']);
 Route::get('/api/currencies/search', [CurrencyController::class, 'search'])->middleware(['web', 'auth']);
 Route::get('/api/currencies/{currency}/lookup', [CurrencyController::class, 'lookup'])->middleware(['web', 'auth']);
 Route::apiResource('/api/currencies', CurrencyController::class)->middleware(['web', 'auth']);
@@ -857,8 +857,8 @@ Route::get('/api/audit-logs', [AuditLogController::class, 'index'])->middleware(
 Route::get('/api/self/documents/required', [EmployeeDocumentController::class, 'requiredDocuments'])->middleware(['web', 'auth']);
 Route::get('/api/self/documents', [EmployeeDocumentController::class, 'index'])->middleware(['web', 'auth']);
 Route::get('/api/self/documents/{id}', [EmployeeDocumentController::class, 'show'])->middleware(['web', 'auth']);
-Route::post('/api/self/documents', [EmployeeDocumentController::class, 'store'])->middleware(['web', 'auth']);
-Route::post('/api/self/documents/{id}/replace', [EmployeeDocumentController::class, 'replace'])->middleware(['web', 'auth']);
+Route::post('/api/self/documents', [EmployeeDocumentController::class, 'store'])->middleware(['web', 'auth', 'throttle:upload']);
+Route::post('/api/self/documents/{id}/replace', [EmployeeDocumentController::class, 'replace'])->middleware(['web', 'auth', 'throttle:upload']);
 Route::post('/api/self/documents/{id}/withdraw', [EmployeeDocumentController::class, 'withdraw'])->middleware(['web', 'auth']);
 Route::get('/api/self/documents/versions/{versionId}/download', [EmployeeDocumentController::class, 'download'])->middleware(['web', 'auth']);
 Route::get('/api/self/documents/versions/{versionId}/signed-download', [EmployeeDocumentController::class, 'download'])->middleware(['web', 'auth', 'signed'])->name('self.documents.signedDownload');
@@ -954,7 +954,7 @@ Route::post('/api/activities/{activity}/promote-waitlist', [ActivityParticipantC
 
 // Activity Media
 Route::get('/api/activities/{activity}/media', [ActivityMediaController::class, 'index'])->middleware(['web', 'auth']);
-Route::post('/api/activities/{activity}/media', [ActivityMediaController::class, 'store'])->middleware(['web', 'auth']);
+Route::post('/api/activities/{activity}/media', [ActivityMediaController::class, 'store'])->middleware(['web', 'auth', 'throttle:upload']);
 // R3 — scoped media bytes (auth + company/branch binding is the gate;
 // participants reach it without activities.manage — ROUTE_MAP GET override).
 Route::get('/api/activity-media/{medium}/file', [ActivityMediaController::class, 'file'])->middleware(['web', 'auth']);
@@ -988,7 +988,7 @@ Route::get('/api/self/activities', [EmployeeSelfServiceController::class, 'activ
 Route::get('/api/self/activities/{id}', [EmployeeSelfServiceController::class, 'activityShow'])->middleware(['web', 'auth']);
 Route::post('/api/self/activities/{id}/rsvp', [EmployeeSelfServiceController::class, 'activityRsvp'])->middleware(['web', 'auth']);
 Route::post('/api/self/activities/{id}/feedback', [EmployeeSelfServiceController::class, 'activityFeedback'])->middleware(['web', 'auth']);
-Route::post('/api/self/activities/{id}/media', [EmployeeSelfServiceController::class, 'activityMediaUpload'])->middleware(['web', 'auth']);
+Route::post('/api/self/activities/{id}/media', [EmployeeSelfServiceController::class, 'activityMediaUpload'])->middleware(['web', 'auth', 'throttle:upload']);
 Route::get('/api/self/activity-badges', [EmployeeSelfServiceController::class, 'activityBadges'])->middleware(['web', 'auth']);
 
 // Product Categories
@@ -1040,7 +1040,7 @@ Route::post('/api/products/import', [ProductImportController::class, 'import'])-
 Route::get('/api/products/next-sku', [ProductController::class, 'nextSku'])->middleware(['web', 'auth']);
 Route::get('/api/products/locations', [ProductController::class, 'getLocations'])->middleware(['web', 'auth']);
 Route::get('/api/products/search', [ProductController::class, 'search'])->middleware(['web', 'auth']);
-Route::apiResource('/api/products', ProductController::class)->middleware(['web', 'auth']);
+Route::apiResource('/api/products', ProductController::class)->middleware(['web', 'auth', 'throttle:upload']);
 
 // Opening Stock
 Route::get('/api/opening-stock/next-reference', [OpeningStockController::class, 'nextReference'])->middleware(['web', 'auth']);
@@ -1083,7 +1083,7 @@ Route::post('/api/expenses/{expense}/approve', [ExpenseController::class, 'appro
 Route::post('/api/expenses/{expense}/reject', [ExpenseController::class, 'reject'])->middleware(['web', 'auth']);
 Route::post('/api/expenses/{expense}/cancel', [ExpenseController::class, 'cancel'])->middleware(['web', 'auth']);
 Route::get('/api/expenses/{expense}/pdf', [ExpenseController::class, 'pdf'])->middleware(['web', 'auth']);
-Route::post('/api/expenses/{expense}/attachments', [ExpenseController::class, 'uploadAttachment'])->middleware(['web', 'auth']);
+Route::post('/api/expenses/{expense}/attachments', [ExpenseController::class, 'uploadAttachment'])->middleware(['web', 'auth', 'throttle:upload']);
 Route::delete('/api/expenses/{expense}/attachments/{attachment}', [ExpenseController::class, 'deleteAttachment'])->middleware(['web', 'auth']);
 Route::get('/api/expenses/{expense}/attachments/{attachment}/download', [ExpenseController::class, 'downloadAttachment'])->middleware(['web', 'auth']);
 

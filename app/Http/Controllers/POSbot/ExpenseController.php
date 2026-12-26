@@ -554,7 +554,8 @@ class ExpenseController extends Controller
         ]);
 
         $stored = \App\Support\SecureUpload::handle(
-            $request->file('file'), 'attachment', ['dir' => "expenses/{$expense->id}", 'field' => 'file']
+            $request->file('file'), 'attachment',
+            ['dir' => "expenses/{$expense->id}", 'field' => 'file', 'company_id' => $expense->company_id]
         );
         $fileName = $stored->original_name;
         $filePath = $stored->storage_key;
@@ -578,8 +579,8 @@ class ExpenseController extends Controller
             });
         } catch (\Throwable $e) {
             // The stored file predates the row — a rolled-back upload must
-            // not leave the orphan on disk.
-            Storage::disk('local')->delete($filePath);
+            // not leave the orphan on disk (and must not keep its credit).
+            \App\Support\StorageUsage::release('local', $filePath, $expense->company_id);
             throw $e;
         }
 
@@ -605,7 +606,7 @@ class ExpenseController extends Controller
 
             $this->logAudit('attachment_deleted', $expense);
 
-            DB::afterCommit(fn () => Storage::disk('local')->delete($attachment->file_path));
+            DB::afterCommit(fn () => \App\Support\StorageUsage::release('local', $attachment->file_path, $expense->company_id));
         });
 
         return response()->json(['message' => __('Attachment deleted successfully')]);

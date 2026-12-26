@@ -158,6 +158,30 @@ class AppServiceProvider extends ServiceProvider
                 });
         });
 
+        // File uploads: 10/min + 100/day per authenticated user (per IP
+        // for guests — registration is public). File-aware: routes that
+        // mix file and plain-JSON bodies (product/company edits) only
+        // count requests that actually carry an upload — a JSON update
+        // must not burn the upload budget.
+        RateLimiter::for('upload', function (Request $request) {
+            if ($request->files->count() === 0) {
+                return [];
+            }
+
+            $key = $request->user()?->id ?: $request->ip();
+            $response = function (Request $request, array $headers) {
+                return response()->json([
+                    'message' => __('Too many file uploads. Please try again later.'),
+                    'retry_after' => (int) ($headers['Retry-After'] ?? 60),
+                ], 429, $headers);
+            };
+
+            return [
+                Limit::perMinute(10)->by('upload:' . $key)->response($response),
+                Limit::perDay(100)->by('upload-day:' . $key)->response($response),
+            ];
+        });
+
         // Device-auth endpoints (X-Device-Key): 30 per minute per IP.
         RateLimiter::for('device', function (Request $request) {
             return Limit::perMinute(30)

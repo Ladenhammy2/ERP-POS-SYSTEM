@@ -124,14 +124,15 @@ class CompanyController extends Controller
         $validated = $request->validate($this->rules());
         unset($validated['logo_path'], $validated['letterhead_path']);
 
+        $storedKeys = [];
         if ($request->hasFile('logo')) {
-            $validated['logo_path'] = \App\Support\SecureUpload::image(
+            $storedKeys[] = $validated['logo_path'] = \App\Support\SecureUpload::image(
                 $request->file('logo'), 'logo', ['dir' => 'logos', 'field' => 'logo']
             )->storage_key;
         }
 
         if ($request->hasFile('letterhead')) {
-            $validated['letterhead_path'] = \App\Support\SecureUpload::image(
+            $storedKeys[] = $validated['letterhead_path'] = \App\Support\SecureUpload::image(
                 $request->file('letterhead'), 'logo', ['dir' => 'letterheads', 'field' => 'letterhead']
             )->storage_key;
         }
@@ -142,29 +143,44 @@ class CompanyController extends Controller
         // the creator membership, and the audit all commit or roll back
         // together — a failed seeder can't mint a half-seeded company and
         // a failed audit can't leave a silent create.
-        $company = \Illuminate\Support\Facades\DB::transaction(function () use ($validated) {
-            $company = Company::create($validated);
+        try {
+            $company = \Illuminate\Support\Facades\DB::transaction(function () use ($validated, $storedKeys) {
+                $company = Company::create($validated);
 
-            // Enabled modules seed per-company data (chart of accounts,
-            // CRM metadata, …). Convention:
-            // <Name>Seeder::seedForCompany($id) — guarded so company
-            // creation works with modules removed.
-            foreach (\App\Support\Modules::enabled() as $module) {
-                $seeder = "Modules\\{$module['name']}\\Database\\Seeders\\{$module['name']}Seeder";
-                if (class_exists($seeder) && method_exists($seeder, 'seedForCompany')) {
-                    $seeder::seedForCompany($company->id);
+                // The files were stored pre-row under the session tenant —
+                // rebind them to the company they belong to, in-tx so a
+                // rollback keeps the ledger consistent with the file.
+                foreach ($storedKeys as $key) {
+                    \App\Support\StorageUsage::assignCompany('local', $key, $company->id);
                 }
+
+                // Enabled modules seed per-company data (chart of accounts,
+                // CRM metadata, …). Convention:
+                // <Name>Seeder::seedForCompany($id) — guarded so company
+                // creation works with modules removed.
+                foreach (\App\Support\Modules::enabled() as $module) {
+                    $seeder = "Modules\\{$module['name']}\\Database\\Seeders\\{$module['name']}Seeder";
+                    if (class_exists($seeder) && method_exists($seeder, 'seedForCompany')) {
+                        $seeder::seedForCompany($company->id);
+                    }
+                }
+
+                $user = Auth::user();
+                if ($user) {
+                    $company->users()->attach($user->id);
+                }
+
+                $this->logAudit('created', $company, null, $company->getAttributes());
+
+                return $company;
+            });
+        } catch (\Throwable $e) {
+            // Tenant rolled back — the branding files must not orphan.
+            foreach ($storedKeys as $key) {
+                \App\Support\StorageUsage::release('local', $key);
             }
-
-            $user = Auth::user();
-            if ($user) {
-                $company->users()->attach($user->id);
-            }
-
-            $this->logAudit('created', $company, null, $company->getAttributes());
-
-            return $company;
-        });
+            throw $e;
+        }
 
         return response()->json([
             'message' => __('Company created successfully'),
@@ -198,13 +214,13 @@ class CompanyController extends Controller
 
         if ($request->hasFile('logo')) {
             $validated['logo_path'] = \App\Support\SecureUpload::image(
-                $request->file('logo'), 'logo', ['dir' => 'logos', 'field' => 'logo']
+                $request->file('logo'), 'logo', ['dir' => 'logos', 'field' => 'logo', 'company_id' => $company->id]
             )->storage_key;
         }
 
         if ($request->hasFile('letterhead')) {
             $validated['letterhead_path'] = \App\Support\SecureUpload::image(
-                $request->file('letterhead'), 'logo', ['dir' => 'letterheads', 'field' => 'letterhead']
+                $request->file('letterhead'), 'logo', ['dir' => 'letterheads', 'field' => 'letterhead', 'company_id' => $company->id]
             )->storage_key;
         }
 
@@ -269,10 +285,10 @@ class CompanyController extends Controller
         // A replaced logo/letterhead leaves its file orphaned — drop the
         // old copy once the update commits.
         if (isset($validated['logo_path'])) {
-            $this->unlinkBranding($oldValues['logo_path'] ?? null);
+            $this->unlinkBranding($oldValues['logo_path'] ?? null, $company->id);
         }
         if (isset($validated['letterhead_path'])) {
-            $this->unlinkBranding($oldValues['letterhead_path'] ?? null);
+            $this->unlinkBranding($oldValues['letterhead_path'] ?? null, $company->id);
         }
 
         return response()->json([
@@ -319,7 +335,7 @@ class CompanyController extends Controller
         // Branding files live outside the cascade — clean them up once
         // the delete is committed (they can't roll back anyway).
         foreach ($brandingPaths as $path) {
-            $this->unlinkBranding($path);
+            $this->unlinkBranding($path, $company->id);
         }
 
         return response()->json([
@@ -423,10 +439,16 @@ class CompanyController extends Controller
     // only dirs this controller writes to. Anything else (legacy paths,
     // external URLs, seeds) is left alone; a normalized `storage/…`
     // prefix maps onto the same public dirs.
-    private function unlinkBranding(?string $path): void
+    private function unlinkBranding(?string $path, ?int $companyId = null): void
     {
-        \App\Support\CompanyBranding::delete($path, 'logos');
-        \App\Support\CompanyBranding::delete($path, 'letterheads');
+        // The counted copy is the local-disk one — release() measures and
+        // debits it; CompanyBranding::delete clears any legacy public
+        // leftovers (pre-migration layout) on top.
+        $freed = \App\Support\CompanyBranding::delete($path, 'logos')
+            + \App\Support\CompanyBranding::delete($path, 'letterheads');
+        if ($freed > 0 && $companyId) {
+            \App\Support\StorageUsage::debit($companyId, $freed);
+        }
     }
 
     // Gateway credentials are write-mostly — never echo secrets back to the

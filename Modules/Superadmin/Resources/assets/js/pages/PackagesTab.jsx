@@ -4,12 +4,12 @@ import { Plus, Pencil, Trash2, RefreshCw } from 'lucide-react';
 import { DataTable, Button, Modal, FormLabel, DeleteConfirmation, useToast, useServerTable, useT } from '@shared';
 import useBillingFormatter from '../useBillingFormatter';
 
-const LIMIT_KEYS = ['branch_limit', 'user_limit', 'product_limit', 'invoice_limit'];
+const LIMIT_KEYS = ['branch_limit', 'user_limit', 'product_limit', 'invoice_limit', 'storage_limit_mb'];
 
 const EMPTY = {
     name: '', description: '', price: '', interval: 'month',
     trial_days: 14, grace_days: 3, sort_order: 0,
-    branch_limit: '', user_limit: '', product_limit: '', invoice_limit: '',
+    branch_limit: '', user_limit: '', product_limit: '', invoice_limit: '', storage_limit_mb: '',
     enabled_modules: null,
     is_active: true,
 };
@@ -23,6 +23,7 @@ export default function PackagesTab() {
         { key: 'user_limit', label: t('User limit') },
         { key: 'product_limit', label: t('Product limit') },
         { key: 'invoice_limit', label: t('Invoice limit / cycle') },
+        { key: 'storage_limit_mb', label: t('Storage limit (MB)') },
     ];
     const [editing, setEditing] = useState(null);
     const [deleting, setDeleting] = useState(null);

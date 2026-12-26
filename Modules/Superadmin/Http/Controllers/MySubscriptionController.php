@@ -42,6 +42,8 @@ class MySubscriptionController extends Controller
             'branch' => Branch::where('company_id', $companyId)->count(),
             'user' => DB::table('company_user')->where('company_id', $companyId)->count(),
             'product' => Product::where('company_id', $companyId)->count(),
+            // MB — same unit the package's storage_limit_mb expresses.
+            'storage' => (int) round(\App\Support\StorageUsage::usedBytes($companyId) / 1048576),
         ] : [];
 
         return response()->json([
@@ -100,7 +102,9 @@ class MySubscriptionController extends Controller
         }
 
         $proofPath = $request->hasFile('proof')
-            ? \App\Support\SecureUpload::handle($request->file('proof'), 'proof', ['dir' => 'sa_payment_proofs', 'field' => 'proof'])->storage_key
+            ? \App\Support\SecureUpload::handle($request->file('proof'), 'proof', [
+                'dir' => 'sa_payment_proofs', 'field' => 'proof', 'company_id' => $companyId,
+            ])->storage_key
             : null;
 
         [$subscription, $payment] = DB::transaction(function () use ($company, $package, $coupon, $discount, $gross, $validated, $proofPath) {
@@ -165,14 +169,16 @@ class MySubscriptionController extends Controller
         }
 
         $request->validate([
-            'proof' => 'required|file|mimes:jpeg,png,jpg,pdf|max:5120',
+            'proof' => 'required|file',
             'reference' => 'nullable|string|max:255',
             'note' => 'nullable|string|max:2000',
         ]);
 
         $hadProof = (bool) $payment->proof_path;
         $replacedProof = $payment->proof_path;
-        $path = $request->file('proof')->store('sa_payment_proofs');
+        $path = \App\Support\SecureUpload::handle($request->file('proof'), 'proof', [
+            'dir' => 'sa_payment_proofs', 'field' => 'proof', 'company_id' => $payment->company_id,
+        ])->storage_key;
         $payment->update(array_filter([
             'proof_path' => $path,
             'reference' => $request->input('reference'),
@@ -181,6 +187,7 @@ class MySubscriptionController extends Controller
 
         // SA-11 — replacing a proof must not orphan the previous file.
         if ($replacedProof) {
+            \App\Support\StorageUsage::release('local', $replacedProof, $payment->company_id);
             self::deleteProofFile($replacedProof);
         }
 

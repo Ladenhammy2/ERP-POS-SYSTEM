@@ -405,7 +405,8 @@ class ProductController extends Controller
             // Host-agnostic path — the model accessor re-roots it to the
             // requesting host so localhost/LAN/mobile clients all resolve it.
             $validated['image'] = \App\Support\SecureUpload::image(
-                $request->file('image_file'), 'product', ['dir' => 'product-images', 'field' => 'image_file']
+                $request->file('image_file'), 'product',
+                ['dir' => 'product-images', 'field' => 'image_file', 'company_id' => (int) session('current_company_id')]
             )->storage_key;
         }
         unset($validated['image_file']);
@@ -540,7 +541,8 @@ class ProductController extends Controller
 
         if ($request->hasFile('image_file')) {
             $validated['image'] = \App\Support\SecureUpload::image(
-                $request->file('image_file'), 'product', ['dir' => 'product-images', 'field' => 'image_file']
+                $request->file('image_file'), 'product',
+                ['dir' => 'product-images', 'field' => 'image_file', 'company_id' => $product->company_id]
             )->storage_key;
         }
         unset($validated['image_file']);
@@ -593,7 +595,7 @@ class ProductController extends Controller
         // the accessor re-roots to the current host and would always differ.
         $freshRaw = $product->fresh()->getAttributes();
         if (($oldValues['image'] ?? null) && $oldValues['image'] !== ($freshRaw['image'] ?? null)) {
-            $this->deleteProductImageFile($oldValues['image']);
+            $this->deleteProductImageFile($oldValues['image'], $product->company_id);
         }
 
         return response()->json([
@@ -664,11 +666,11 @@ class ProductController extends Controller
      * copy plus any pre-migration public leftover. External URLs are
      * ignored.
      */
-    private function deleteProductImageFile(?string $image): void
+    private function deleteProductImageFile(?string $image, ?int $companyId = null): void
     {
         $filename = Product::localImageFilename($image);
         if ($filename !== null) {
-            \Illuminate\Support\Facades\Storage::disk('local')->delete('product-images/' . $filename);
+            \App\Support\StorageUsage::release('local', 'product-images/' . $filename, $companyId);
             if (is_file(public_path('product-images/' . $filename))) {
                 @unlink(public_path('product-images/' . $filename));
             }

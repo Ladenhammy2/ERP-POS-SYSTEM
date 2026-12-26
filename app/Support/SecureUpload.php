@@ -2,8 +2,12 @@
 
 namespace App\Support;
 
+use Illuminate\Database\Events\TransactionCommitted;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Intervention\Image\Drivers\Gd\Driver;
@@ -30,6 +34,20 @@ final class SecureUpload
 {
     /** Request field name for the current rejection's errors envelope. */
     private static string $field = 'file';
+
+    /**
+     * Files stored inside an open transaction, tagged with the nesting
+     * level at store-time — a rollback deletes the files the aborted
+     * write would have orphaned (the afterCommit inverse). Cleared on
+     * outermost commit; level-0 entries belong to the caller's own
+     * catch-cleanup, never to someone else's rollback.
+     */
+    private static array $pending = [];
+
+    /** Dispatchers the tx listeners are bound to — keyed by instance id
+     *  because tests boot a fresh `events` dispatcher per case while the
+     *  statics persist process-wide. */
+    private static array $listenersBound = [];
 
     /** Real-content MIME per extension — client-supplied names are spoofable,
      *  finfo() reads actual bytes. Ported from EmployeeDocumentController. */
@@ -66,6 +84,10 @@ final class SecureUpload
      *  - 'dir'        — override storage subdirectory on the local disk
      *  - 'field'      — request field name for the 422 errors envelope
      *                   (default 'file') so per-field form errors still work
+     *  - 'company_id' — tenant the file counts against (storage quota +
+     *                   ledger); defaults to the session company. NULL is
+     *                   platform-scope — registration binds it later via
+     *                   StorageUsage::assignCompany().
      */
     public static function handle(UploadedFile $file, string $presetName, array $ctx = []): StoredUpload
     {
@@ -92,6 +114,14 @@ final class SecureUpload
         if ($size > $maxKb * 1024) {
             self::reject(__('File too large. Maximum: :max KB', ['max' => $maxKb]));
         }
+
+        $companyId = isset($ctx['company_id'])
+            ? ((int) $ctx['company_id'] ?: null)
+            : ((int) session('current_company_id') ?: null);
+
+        // Package storage cap — checked on the INCOMING size before any
+        // decode work; the ledger credits the smaller stored size later.
+        StorageUsage::assertWithinLimit($companyId, $size);
 
         // 2 — extension allowlist
         $ext = strtolower($file->getClientOriginalExtension());
@@ -158,6 +188,13 @@ final class SecureUpload
         } else {
             $file->storeAs(dirname($key), basename($key), 'local');
         }
+
+        // Ledger + quota counter — inside the caller's transaction when
+        // one is open, committed immediately otherwise. The pending
+        // tracker deletes the file if that transaction rolls back.
+        StorageUsage::creditStored($companyId, 'local', $key, $size);
+        self::trackRollback($key);
+
         $sha = hash_file('sha256', Storage::disk('local')->path($key));
 
         return new StoredUpload(
@@ -167,6 +204,54 @@ final class SecureUpload
             sha256: $sha,
             original_name: $file->getClientOriginalName(),
         );
+    }
+
+    /**
+     * Remember a stored file until the surrounding transaction commits —
+     * a rollback unlinks it. The ledger write shares the transaction's
+     * fate (SQL rolls back with it); the FILE can't, so this is the
+     * file-side half of atomicity. Listeners bind lazily on first store.
+     */
+    private static function trackRollback(string $key): void
+    {
+        $connection = DB::connection();
+        $level = $connection->transactionLevel();
+
+        if ($level === 0) {
+            return; // no transaction — nothing can roll the file back
+        }
+
+        self::$pending[$connection->getName()][] = ['level' => $level, 'key' => $key];
+
+        $dispatcherId = spl_object_id(Event::getFacadeRoot());
+        if (isset(self::$listenersBound[$dispatcherId])) {
+            return;
+        }
+        self::$listenersBound[$dispatcherId] = true;
+
+        // A rollback frees files registered deeper than the level it
+        // leaves behind — covers nested savepoints correctly.
+        Event::listen(TransactionRolledBack::class, function (TransactionRolledBack $event) {
+            $name = $event->connection->getName();
+            $post = $event->connection->transactionLevel();
+
+            $keep = [];
+            foreach (self::$pending[$name] ?? [] as $entry) {
+                if ($entry['level'] > $post) {
+                    Storage::disk('local')->delete($entry['key']);
+                } else {
+                    $keep[] = $entry;
+                }
+            }
+            self::$pending[$name] = $keep;
+        });
+
+        // Outermost commit releases the connection's tracked files.
+        Event::listen(TransactionCommitted::class, function (TransactionCommitted $event) {
+            if ($event->connection->transactionLevel() === 0) {
+                self::$pending[$event->connection->getName()] = [];
+            }
+        });
     }
 
     /** Convenience for image-only endpoints — rejects non-image presets/files. */

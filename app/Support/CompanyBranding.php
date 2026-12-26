@@ -118,18 +118,31 @@ final class CompanyBranding
      * Delete a stored branding file from every location it could occupy
      * (private first, then both legacy homes). Stored keys are always
      * `{folder}/{file}` with a one-segment name — no traversal.
+     * Returns the freed bytes on the PRIVATE disk — the surface the
+     * storage counter accounts for (legacy copies were never credited).
      */
-    public static function delete(?string $rawPath, string $folder): void
+    public static function delete(?string $rawPath, string $folder): int
     {
         $relative = self::key($rawPath, $folder);
         if ($relative === null) {
-            return;
+            return 0;
         }
+
+        $freed = Storage::disk('local')->exists($relative)
+            ? (int) Storage::disk('local')->size($relative)
+            : 0;
 
         Storage::disk('local')->delete($relative);
         if (is_file(public_path($relative))) {
             @unlink(public_path($relative));
         }
         Storage::disk('public')->delete($relative);
+
+        // Drop the ledger row too — delete() bypasses StorageUsage::release
+        // because it spans three locations; the caller debits the counter.
+        \Illuminate\Support\Facades\DB::table('storage_files')
+            ->where('disk', 'local')->where('path', $relative)->delete();
+
+        return $freed;
     }
 }

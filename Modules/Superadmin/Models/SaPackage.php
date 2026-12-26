@@ -10,7 +10,7 @@ class SaPackage extends Model
 
     protected $fillable = [
         'name', 'description', 'price', 'interval', 'trial_days', 'grace_days',
-        'branch_limit', 'user_limit', 'product_limit', 'invoice_limit',
+        'branch_limit', 'user_limit', 'product_limit', 'invoice_limit', 'storage_limit_mb',
         'enabled_modules', 'is_active', 'sort_order',
     ];
 

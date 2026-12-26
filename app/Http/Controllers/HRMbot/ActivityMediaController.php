@@ -44,7 +44,8 @@ class ActivityMediaController extends Controller
         // R3 — private storage; the file_url accessor resolves it to the
         // scoped /file endpoint. The row stores the raw local key.
         $path = \App\Support\SecureUpload::handle(
-            $request->file('file'), 'media', ['media_type' => $validated['media_type'], 'field' => 'file']
+            $request->file('file'), 'media',
+            ['media_type' => $validated['media_type'], 'field' => 'file', 'company_id' => $activity->company_id]
         )->storage_key;
 
         try {
@@ -67,7 +68,7 @@ class ActivityMediaController extends Controller
             });
         } catch (\Throwable $e) {
             // Row rolled back — don't leave the file orphaned on disk.
-            Storage::disk('local')->delete($path);
+            \App\Support\StorageUsage::release('local', $path, $activity->company_id);
             throw $e;
         }
 
@@ -125,6 +126,8 @@ class ActivityMediaController extends Controller
 
         $newKey = 'activity-media/' . $medium->id . '-' . basename($publicKey);
         Storage::disk('local')->put($newKey, Storage::disk('public')->get($publicKey));
+        \App\Support\StorageUsage::creditStored($medium->company_id, 'local', $newKey,
+            (int) Storage::disk('local')->size($newKey));
         Storage::disk('public')->delete($publicKey);
 
         $medium->timestamps = false;
@@ -153,7 +156,7 @@ class ActivityMediaController extends Controller
         // File removal only after the row commit succeeded — a rolled-back
         // delete keeps its file.
         if ($isLocal) {
-            Storage::disk('local')->delete($stored);
+            \App\Support\StorageUsage::release('local', $stored, $medium->company_id);
         } elseif ($publicKey) {
             Storage::disk('public')->delete($publicKey);
         }

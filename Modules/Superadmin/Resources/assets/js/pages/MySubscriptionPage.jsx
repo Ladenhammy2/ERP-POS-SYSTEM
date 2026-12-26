@@ -12,12 +12,13 @@ const STATUS_META = {
     none: { cls: 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400' },
 };
 
-function UsageBar({ label, used, limit, t }) {
+function UsageBar({ label, used, limit, t, format }) {
+    const fmt = format || ((v) => v);
     if (limit === null || limit === undefined) {
         return (
             <div className="flex items-center justify-between text-sm">
                 <span className="text-slate-600 dark:text-slate-300">{label}</span>
-                <span className="text-slate-500 dark:text-slate-400">{used} · {t('unlimited')}</span>
+                <span className="text-slate-500 dark:text-slate-400">{fmt(used)} · {t('unlimited')}</span>
             </div>
         );
     }
@@ -28,7 +29,7 @@ function UsageBar({ label, used, limit, t }) {
             <div className="flex items-center justify-between text-sm">
                 <span className="text-slate-600 dark:text-slate-300">{label}</span>
                 <span className={over ? 'font-medium text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}>
-                    {used} / {limit}
+                    {fmt(used)} / {fmt(limit)}
                 </span>
             </div>
             <div className="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-700">
@@ -198,8 +199,9 @@ export default function MySubscriptionPage() {
                             { key: 'branch', label: t('Branches'), limitKey: 'branch_limit' },
                             { key: 'user', label: t('Users'), limitKey: 'user_limit' },
                             { key: 'product', label: t('Products'), limitKey: 'product_limit' },
-                        ].map(({ key, label, limitKey }) => (
-                            <UsageBar key={key} t={t} label={label} used={data.usage?.[key] ?? 0} limit={sub?.package?.[limitKey]} />
+                            { key: 'storage', label: t('Storage'), limitKey: 'storage_limit_mb', format: (v) => `${v} MB` },
+                        ].map(({ key, label, limitKey, format }) => (
+                            <UsageBar key={key} t={t} label={label} used={data.usage?.[key] ?? 0} limit={sub?.package?.[limitKey]} format={format} />
                         ))}
                     </div>
                 </div>
@@ -230,6 +232,7 @@ export default function MySubscriptionPage() {
                                     <li>{t('Users: {v}', { v: pkg.user_limit ?? t('unlimited') })}</li>
                                     <li>{t('Products: {v}', { v: pkg.product_limit ?? t('unlimited') })}</li>
                                     <li>{t('Invoices / cycle: {v}', { v: pkg.invoice_limit ?? t('unlimited') })}</li>
+                                    <li>{t('Storage: {v}', { v: pkg.storage_limit_mb ? `${pkg.storage_limit_mb} MB` : t('unlimited') })}</li>
                                 </ul>
                                 <Button variant={current ? 'secondary' : 'primary'} size="sm" className="mt-4 w-full"
                                     disabled={current || !data.payment_settings?.offline_enabled}

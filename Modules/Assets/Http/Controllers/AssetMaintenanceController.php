@@ -106,11 +106,11 @@ class AssetMaintenanceController extends Controller
 
         if ($request->hasFile('attachment')) {
             if ($maintenance->attachment) {
-                Storage::disk('local')->delete($maintenance->attachment);
+                \App\Support\StorageUsage::release('local', $maintenance->attachment, $maintenance->company_id);
             }
             $validated['attachment'] = \App\Support\SecureUpload::handle(
                 $request->file('attachment'), 'attachment',
-                ['dir' => "assets/maintenance/{$maintenance->id}", 'field' => 'attachment']
+                ['dir' => "assets/maintenance/{$maintenance->id}", 'field' => 'attachment', 'company_id' => $maintenance->company_id]
             )->storage_key;
         }
 

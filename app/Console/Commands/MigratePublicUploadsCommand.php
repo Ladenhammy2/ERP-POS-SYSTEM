@@ -53,9 +53,9 @@ class MigratePublicUploadsCommand extends Command
         $this->bucket('product-images', public_path('product-images'), function (string $file) {
             // Rewrite referencing products to the canonical key.
             return DB::table('products')->where('image', 'like', '%' . $file)
-                ->get(['id', 'image'])
+                ->get(['id', 'image', 'company_id'])
                 ->filter(fn ($r) => $this->productImageFile($r->image) === $file)
-                ->map(fn ($r) => [$r->id, 'image', 'product-images/' . $file]);
+                ->map(fn ($r) => [$r->id, 'image', 'product-images/' . $file, $r->company_id]);
         });
 
         foreach (['logos' => 'logo_path', 'letterheads' => 'letterhead_path'] as $dir => $col) {
@@ -65,7 +65,7 @@ class MigratePublicUploadsCommand extends Command
                         ->where($col, 'like', '%' . $dir . '%' . $file)
                         ->get(['id', $col])
                         ->filter(fn ($r) => \App\Support\CompanyBranding::key($r->$col, $dir) === $dir . '/' . $file)
-                        ->map(fn ($r) => [$r->id, $col, $dir . '/' . $file]);
+                        ->map(fn ($r) => [$r->id, $col, $dir . '/' . $file, $r->id]);
                 }, 'companies');
             }
         }
@@ -74,9 +74,9 @@ class MigratePublicUploadsCommand extends Command
         // stored values canonicalize to `employees/x` on the private disk.
         $this->bucket('employees', storage_path('app/public/employees'), function (string $file) {
             return DB::table('employees')->where('profile_picture', 'like', '%' . $file)
-                ->get(['id', 'profile_picture'])
+                ->get(['id', 'profile_picture', 'company_id'])
                 ->filter(fn ($r) => preg_replace('#^(/?storage/)#', '', (string) $r->profile_picture) === 'employees/' . $file)
-                ->map(fn ($r) => [$r->id, 'profile_picture', 'employees/' . $file]);
+                ->map(fn ($r) => [$r->id, 'profile_picture', 'employees/' . $file, $r->company_id]);
         }, 'employees');
 
         // Activity media — legacy `/storage/activity-media/x` values move
@@ -84,9 +84,9 @@ class MigratePublicUploadsCommand extends Command
         // mints on read, keeping one naming convention.
         $this->bucket('activity-media', storage_path('app/public/activity-media'), function (string $file) {
             return DB::table('activity_media')->where('file_url', 'like', '%' . $file)
-                ->get(['id', 'file_url'])
+                ->get(['id', 'file_url', 'company_id'])
                 ->filter(fn ($r) => basename(preg_replace('#^.*/storage/#', '', (string) $r->file_url)) === $file)
-                ->map(fn ($r) => [$r->id, 'file_url', 'activity-media/' . $r->id . '-' . $file]);
+                ->map(fn ($r) => [$r->id, 'file_url', 'activity-media/' . $r->id . '-' . $file, $r->company_id]);
         }, 'activity_media', 'activity-media/{id}-{file}');
 
         // CRM proposal attachments — stored keys stay identical; the
@@ -145,12 +145,21 @@ class MigratePublicUploadsCommand extends Command
                 $this->line("  orphan: {$dir}/{$file} (no referencing row — still moved)");
             }
 
-            foreach ($rows as [$id, $column, $canonical]) {
+            foreach ($rows as $row) {
+                [$id, $column, $canonical] = $row;
+                $companyId = $row[3] ?? null;
                 $target = $targetPattern
                     ? str_replace('{id}', (string) $id, str_replace('{file}', $file, $targetPattern))
                     : $canonical;
                 if ($this->moveOne($sourceDir . '/' . $file, $target)) {
                     $this->rewrite($table, (int) $id, $column, $canonical);
+                    // Ledger the adopted file — reconcile counts it from
+                    // day one instead of flagging it as an orphan.
+                    if ($this->apply && Storage::disk('local')->exists($target)) {
+                        \App\Support\StorageUsage::creditStored(
+                            $companyId ? (int) $companyId : null,
+                            'local', $target, (int) Storage::disk('local')->size($target));
+                    }
                 }
             }
 

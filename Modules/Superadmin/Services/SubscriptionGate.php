@@ -114,6 +114,20 @@ class SubscriptionGate
         return max(0, $limit - $count);
     }
 
+    /**
+     * Storage cap in BYTES for the company's governing package —
+     * `sa_packages.storage_limit_mb` × 1MiB. NULL = uncapped (no
+     * subscription or no limit) — the same fail-open the row-count
+     * limits use for legacy installs. Read by StorageUsage's quota.
+     */
+    public function storageLimitBytes(?int $companyId): ?int
+    {
+        $subscription = $this->service->governingFor($companyId);
+        $mb = $subscription?->package?->storage_limit_mb;
+
+        return $mb === null ? null : (int) $mb * 1048576;
+    }
+
     /** Completed sales inside the current billing window. */
     private function invoiceCount(SaSubscription $subscription): int
     {

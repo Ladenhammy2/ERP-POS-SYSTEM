@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Support\SecureUpload;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -11,9 +12,13 @@ use Tests\TestCase;
 /**
  * Phase-1 proof for the secure upload pipeline. Every attack fixture is
  * synthetic — generated in the test, nothing real is ever read or kept.
+ * RefreshDatabase is required since Phase 4 — a stored file now writes
+ * its storage_files ledger row inside the pipeline.
  */
 class UploadSecurityTest extends TestCase
 {
+    use RefreshDatabase;
+
     protected function setUp(): void
     {
         parent::setUp();

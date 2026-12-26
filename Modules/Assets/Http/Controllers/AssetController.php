@@ -163,7 +163,8 @@ class AssetController extends Controller
 
         if ($request->hasFile('image')) {
             $asset->update(['image' => \App\Support\SecureUpload::image(
-                $request->file('image'), 'product', ['dir' => "assets/{$asset->id}", 'field' => 'image']
+                $request->file('image'), 'product',
+                ['dir' => "assets/{$asset->id}", 'field' => 'image', 'company_id' => $asset->company_id]
             )->storage_key]);
         }
 
@@ -199,10 +200,11 @@ class AssetController extends Controller
 
         if ($request->hasFile('image')) {
             if ($asset->image) {
-                Storage::disk('local')->delete($asset->image);
+                \App\Support\StorageUsage::release('local', $asset->image, $asset->company_id);
             }
             $validated['image'] = \App\Support\SecureUpload::image(
-                $request->file('image'), 'product', ['dir' => "assets/{$asset->id}", 'field' => 'image']
+                $request->file('image'), 'product',
+                ['dir' => "assets/{$asset->id}", 'field' => 'image', 'company_id' => $asset->company_id]
             )->storage_key;
         }
 
@@ -222,7 +224,7 @@ class AssetController extends Controller
         }
 
         if ($asset->image) {
-            Storage::disk('local')->delete($asset->image);
+            \App\Support\StorageUsage::release('local', $asset->image, $asset->company_id);
         }
 
         $this->audit('deleted', "Deleted asset {$asset->asset_code} — {$asset->name}", $asset->id);

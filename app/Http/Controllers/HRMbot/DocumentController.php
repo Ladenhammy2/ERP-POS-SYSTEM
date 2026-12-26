@@ -498,14 +498,11 @@ class DocumentController extends Controller
             ], 403);
         }
 
-        // Delete files from storage
-        foreach ($doc->versions as $version) {
-            if ($version->fileExists()) {
-                Storage::disk('local')->delete($version->storage_key);
-            }
-        }
+        // Files go only after the row delete commits — deleting them
+        // first leaves a rolled-back row pointing at missing files.
+        $keys = $doc->versions->filter(fn ($v) => $v->fileExists())->pluck('storage_key')->all();
 
-        DB::transaction(function () use ($doc, $request) {
+        DB::transaction(function () use ($doc, $request, $keys) {
             DocumentAuditLog::create([
                 'company_id' => $doc->company_id,
                 'user_id' => Auth::id(),
@@ -519,6 +516,12 @@ class DocumentController extends Controller
             $this->logAudit('deleted', null, ['status' => $doc->status], null, $docName);
 
             $doc->delete();
+
+            DB::afterCommit(function () use ($keys, $doc) {
+                foreach ($keys as $key) {
+                    \App\Support\StorageUsage::release('local', $key, $doc->company_id);
+                }
+            });
         });
 
         return response()->json(['message' => __('Document deleted successfully')]);
