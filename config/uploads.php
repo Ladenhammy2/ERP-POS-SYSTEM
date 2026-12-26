@@ -28,7 +28,9 @@ return [
     'max_pixels' => 40_000_000,
 
     // Malware scanner hook: FQCN of a class with `scan(string $path): void`
-    // that throws on a positive hit. Null until ClamAV is wired (Phase 6).
+    // that throws on a positive hit. The bundled ClamAV client is
+    // App\Support\UploadScanners\ClamAvScanner (clamd INSTREAM over TCP);
+    // a scanner outage fails CLOSED. Null = scanning skipped.
     'scanner' => env('UPLOAD_SCANNER'),
 
     'presets' => [

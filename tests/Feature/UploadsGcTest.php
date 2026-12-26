@@ -1,0 +1,180 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Company;
+use App\Models\POSbot\Expense;
+use App\Models\POSbot\ExpenseAttachment;
+use App\Models\User;
+use App\Support\SecureUpload;
+use App\Support\StorageUsage;
+use App\Support\UploadScanners\ClamAvScanner;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use Tests\TestCase;
+
+/**
+ * Phase-6 acceptance:
+ *  - uploads:gc backfills ledger rows for live-referenced pre-ledger
+ *    files and reaps true orphans past the age floor — never touching
+ *    ledgered files or files still referenced by a row
+ *  - the scanner hook runs inside the pipeline: a positive hit is a
+ *    flat 422, a clean verdict passes through
+ *  - ClamAvScanner::parseReply honors the clamd INSTREAM contract
+ */
+class UploadsGcTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function setupScope(): array
+    {
+        \App\Models\Currency::firstOrCreate(
+            ['code' => 'USD'],
+            ['name' => 'US Dollar', 'symbol' => '$', 'is_active' => true]
+        );
+        $company = Company::create([
+            'name' => 'Test Company', 'is_active' => true, 'default_currency_code' => 'USD',
+        ]);
+        Session::put('current_company_id', $company->id);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $admin->companies()->attach($company);
+
+        return [$company, $admin];
+    }
+
+    public function test_gc_dry_run_changes_nothing(): void
+    {
+        [$company, $admin] = $this->setupScope();
+        Storage::fake('local');
+
+        // Live-referenced but unledgered (the pre-Phase-4 era shape).
+        Storage::disk('local')->put('expenses/9/receipt.pdf', 'receipt-bytes');
+        $expense = Expense::create([
+            'company_id' => $company->id, 'expense_number' => 'EXP-' . uniqid(),
+            'expense_date' => now()->toDateString(), 'description' => 'Supplies',
+            'amount' => 10, 'amount_paid' => 0, 'balance_due' => 10,
+            'status' => 'DRAFT', 'payment_status' => 'UNPAID', 'created_by' => $admin->id,
+        ]);
+        ExpenseAttachment::create([
+            'expense_id' => $expense->id, 'file_name' => 'receipt.pdf',
+            'file_path' => 'expenses/9/receipt.pdf', 'file_size' => 13,
+        ]);
+
+        // Old orphan + a ledgered file.
+        Storage::disk('local')->put('product-images/lonely.webp', 'dead-bytes');
+        Storage::disk('local')->put('documents/1/1/doc.pdf', 'live-doc');
+        StorageUsage::creditStored($company->id, 'local', 'documents/1/1/doc.pdf', 8);
+
+        $this->artisan('uploads:gc')->assertSuccessful();
+
+        // Dry run: nothing written, nothing deleted.
+        Storage::disk('local')->assertExists('expenses/9/receipt.pdf');
+        Storage::disk('local')->assertExists('product-images/lonely.webp');
+        $this->assertDatabaseMissing('storage_files', ['path' => 'expenses/9/receipt.pdf']);
+    }
+
+    public function test_gc_apply_backfills_live_and_reaps_old_orphans(): void
+    {
+        [$company, $admin] = $this->setupScope();
+        Storage::fake('local');
+
+        Storage::disk('local')->put('expenses/9/receipt.pdf', 'receipt-bytes');
+        $expense = Expense::create([
+            'company_id' => $company->id, 'expense_number' => 'EXP-' . uniqid(),
+            'expense_date' => now()->toDateString(), 'description' => 'Supplies',
+            'amount' => 10, 'amount_paid' => 0, 'balance_due' => 10,
+            'status' => 'DRAFT', 'payment_status' => 'UNPAID', 'created_by' => $admin->id,
+        ]);
+        ExpenseAttachment::create([
+            'expense_id' => $expense->id, 'file_name' => 'receipt.pdf',
+            'file_path' => 'expenses/9/receipt.pdf', 'file_size' => 13,
+        ]);
+
+        // Old orphan (backdated) + young orphan (in-flight look-alike).
+        Storage::disk('local')->put('product-images/lonely.webp', 'dead-bytes');
+        touch(Storage::disk('local')->path('product-images/lonely.webp'), now()->subDays(10)->getTimestamp());
+        Storage::disk('local')->put('product-images/fresh.webp', 'new-bytes');
+
+        $this->artisan('uploads:gc', ['--apply' => true])->assertSuccessful();
+
+        // Referenced file lives AND got its ledger row + counter credit.
+        Storage::disk('local')->assertExists('expenses/9/receipt.pdf');
+        $this->assertDatabaseHas('storage_files', [
+            'company_id' => $company->id, 'path' => 'expenses/9/receipt.pdf',
+        ]);
+        $this->assertSame(13, StorageUsage::usedBytes($company->id));
+
+        // Old orphan reaped; the just-written file survived the age floor.
+        Storage::disk('local')->assertMissing('product-images/lonely.webp');
+        Storage::disk('local')->assertExists('product-images/fresh.webp');
+    }
+
+    public function test_gc_never_touches_ledgered_files(): void
+    {
+        [$company] = $this->setupScope();
+        Storage::fake('local');
+
+        Storage::disk('local')->put('documents/1/1/doc.pdf', 'live-doc');
+        StorageUsage::creditStored($company->id, 'local', 'documents/1/1/doc.pdf', 8);
+        touch(Storage::disk('local')->path('documents/1/1/doc.pdf'), now()->subDays(90)->getTimestamp());
+
+        $this->artisan('uploads:gc', ['--apply' => true])->assertSuccessful();
+
+        // Even ancient, a ledgered file is the ledger's business — the
+        // reconcile command owns stale rows, gc only reaps unledgered.
+        Storage::disk('local')->assertExists('documents/1/1/doc.pdf');
+    }
+
+    // ---------- scanner hook ----------
+
+    public function test_configured_scanner_runs_inside_the_pipeline(): void
+    {
+        Storage::fake('local');
+        config(['uploads.scanner' => StubHitScanner::class]);
+
+        $gd = imagecreatetruecolor(10, 10);
+        $path = tempnam(sys_get_temp_dir(), 'up') . '.jpg';
+        imagejpeg($gd, $path, 85);
+        imagedestroy($gd);
+
+        try {
+            SecureUpload::image(new UploadedFile($path, 'x.jpg', 'image/jpeg', null, true), 'product');
+            $this->fail('scanner hit should reject');
+        } catch (HttpResponseException $e) {
+            $this->assertSame(422, $e->getResponse()->getStatusCode());
+        }
+    }
+
+    public function test_clamd_reply_contract(): void
+    {
+        $this->assertNull(ClamAvScanner::parseReply('stream: OK'));
+        $this->assertNull(ClamAvScanner::parseReply("stream: OK\n"));
+        $this->assertSame('Eicar-Test-Signature',
+            ClamAvScanner::parseReply('stream: Eicar-Test-Signature FOUND'));
+
+        foreach ([null, '', 'stream: ERROR', 'INSTREAM size limit exceeded. ERROR', 'garbage'] as $bad) {
+            try {
+                ClamAvScanner::parseReply($bad);
+                $this->fail("reply '{$bad}' must throw (fail closed)");
+            } catch (RuntimeException) {
+            }
+        }
+    }
+}
+
+/** Positive-hit stub — throws the same 422 envelope the real scanner does. */
+class StubHitScanner
+{
+    public function scan(string $path): void
+    {
+        throw new HttpResponseException(response()->json([
+            'message' => 'This file was rejected by the security scan.',
+            'errors' => ['file' => ['This file was rejected by the security scan.']],
+        ], 422));
+    }
+}

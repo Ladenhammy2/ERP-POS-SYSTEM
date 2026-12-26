@@ -161,3 +161,35 @@ rebuild. Use `npm run cap:build:dev` to point a build at the LAN dev server.
 - `public/index.php` includes a `SCRIPT_NAME` fix for the `public/` rewrite
 - Sessions, cache, and queue use the database driver
 - Frontend assets are pre-built in `public/build/`
+
+## 11. Upload storage hardening (one-time, first deploy after it lands)
+The upload pipeline now writes to the PRIVATE disk (`storage/app/private`)
+behind the `/api/media/*` gate — the old public upload dirs are 404'd by
+`.htaccess`. On the first deploy carrying these changes:
+
+1. `php artisan migrate --force` — adds `storage_files`,
+   `company_storage_usage`, and `sa_packages.storage_limit_mb`.
+2. `php artisan uploads:migrate-public` — DRY RUN, review the plan.
+3. `php artisan uploads:migrate-public --apply` — moves every file out of
+   `public/{product-images,logos,letterheads}` + `storage/app/public/*`
+   onto the private disk and rewrites referencing columns to canonical
+   `{dir}/{file}` keys. Old public URLs 404 at the .htaccess layer;
+   copies are verified before the source is unlinked.
+4. `php artisan uploads:reconcile-storage` — repairs the usage counter
+   against the ledger.
+5. `php artisan uploads:gc` — dry-run the orphan report; when it looks
+   right, `uploads:gc --apply` reaps unreferenced files older than 7d and
+   backfills ledger rows for live pre-ledger files. Runs weekly at
+   04:30 Sundays after this deploy — no action needed.
+
+Env knobs (all optional, sane defaults):
+- `APP_FORCE_HTTPS` — defaults ON in production; forces https on every
+  generated URL (media links, signed downloads, mail links). Required
+  behind a TLS-terminating proxy.
+- `UPLOAD_SCANNER` — FQCN of a `scan(string $path): void` class run on
+  every upload before it lands. Bundled:
+  `\App\Support\UploadScanners\ClamAvScanner` + `CLAMAV_HOST`/`CLAMAV_PORT`
+  /`CLAMAV_TIMEOUT`. Scanner outages FAIL CLOSED (503) — a down daemon
+  refuses uploads instead of skipping the scan.
+- `sa_packages.storage_limit_mb` — per-package storage cap (MB); NULL =
+  unlimited. Edit in Superadmin → Packages.

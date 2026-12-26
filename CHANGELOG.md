@@ -7,6 +7,44 @@ versions follow the Android `versionName` / `versionCode` in
 
 ## [Unreleased]
 
+### Security — upload hardening (phases 1–6)
+- **Pipeline** (`App\Support\SecureUpload`): every upload now flows
+  through byte-cap → extension allowlist → finfo magic-MIME + dangerous
+  denylist → pixel cap → Intervention re-encode (EXIF/GPS stripped,
+  polyglots destroyed) → optional malware scan → random-named private
+  store. Rejections are generic 422s in Laravel's errors envelope.
+- **Containment**: `public/{product-images,logos,letterheads}` retired —
+  bytes moved to `storage/app/private` behind the authenticated,
+  tenant-bound `/api/media/{folder}/{file}` gate; Apache 404s the old
+  URLs before PHP boots. `uploads:migrate-public --apply` performs the
+  one-time move + column rewrite.
+- **Limits & abuse**: `throttle:upload` (10/min + 100/day, file-aware so
+  plain JSON writes aren't counted) on every upload route;
+  `sa_packages.storage_limit_mb` per-tenant byte quota (402
+  `package_limit_reached`/`resource=storage`) backed by a `storage_files`
+  ledger + `company_storage_usage` counter; `uploads:reconcile-storage`
+  repairs drift nightly; files stored inside rolled-back transactions
+  are unlinked.
+- **Signed URLs**: every byte-serving attachment endpoint has a
+  `signed`-middleware alternate (`*.signedDownload`/`signedFile`/
+  `signedStream`/`signedProof`/`signedAttachment`) — expiring,
+  integrity-bound links for tool/assistant use.
+- **Remote-URL image field dropped**: `products.image` is written only
+  by `image_file` through the pipeline — a pasted URL is ignored;
+  `remove_image=true` on update explicitly clears the stored image.
+- **HTTPS generation**: `URL::forceScheme('https')` whenever
+  `config('app.force_https')` (defaults ON in production) — generated
+  media/signed/mail links can never come out `http://` behind TLS
+  termination.
+- **GC + scanner**: `uploads:gc` (weekly 04:30 Sun) backfills ledger rows
+  for live pre-ledger files and reaps unreferenced orphans past the age
+  floor; `App\Support\UploadScanners\ClamAvScanner` wires clamd INSTREAM
+  scanning via `UPLOAD_SCANNER` — fails closed on daemon outage.
+- **Housekeeping**: `MySubscriptionController::uploadProof` migrated off
+  its raw `->store()`; `DocumentController::destroy` deletes files
+  post-commit; 28 duplicated branding methods collapsed into
+  `App\Support\CompanyBranding`.
+
 ## [1.8.8] — versionCode 21
 
 Full release — new APK ships (versionCode 20 → 21), so installed apps
