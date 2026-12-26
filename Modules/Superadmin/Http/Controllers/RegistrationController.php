@@ -243,7 +243,7 @@ class RegistrationController extends Controller
             'postal_code' => 'nullable|string|max:20',
             'landmark' => 'nullable|string|max:255',
             'timezone' => ['nullable', 'string', 'max:100', Rule::in(DateTimeZone::listIdentifiers())],
-            'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'logo' => ['nullable', 'file'],
 
             // Step 2 — business settings
             'tax_label_1' => 'nullable|string|max:100',
@@ -336,16 +336,9 @@ class RegistrationController extends Controller
 
         // The upload lands before the transaction — a rolled-back tenant
         // must not orphan the file; the catch blocks below delete it.
-        $logoPath = null;
-        if ($request->hasFile('logo')) {
-            $dir = public_path('logos');
-            if (! is_dir($dir)) {
-                mkdir($dir, 0755, true);
-            }
-            $filename = $request->file('logo')->hashName();
-            $request->file('logo')->move($dir, $filename);
-            $logoPath = 'logos/'.$filename;
-        }
+        $logoPath = $request->hasFile('logo')
+            ? \App\Support\SecureUpload::image($request->file('logo'), 'logo', ['dir' => 'logos', 'field' => 'logo'])->storage_key
+            : null;
 
         // Referral read happens before the atomic block so the closure
         // only carries the resolved model.
@@ -504,7 +497,7 @@ class RegistrationController extends Controller
             // concurrent request owns the account, and the response
             // reveals nothing about which key collided.
             if ($logoPath) {
-                @unlink(public_path($logoPath));
+                \Illuminate\Support\Facades\Storage::disk('local')->delete($logoPath);
             }
 
             return response()->json([
@@ -514,7 +507,7 @@ class RegistrationController extends Controller
             ], 201);
         } catch (\Throwable $e) {
             if ($logoPath) {
-                @unlink(public_path($logoPath));
+                \Illuminate\Support\Facades\Storage::disk('local')->delete($logoPath);
             }
 
             throw $e;

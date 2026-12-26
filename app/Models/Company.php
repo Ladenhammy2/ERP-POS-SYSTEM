@@ -168,7 +168,9 @@ class Company extends Model
             $value = ltrim($value, '/');
         }
 
-        $fullUrl = asset($value);
+        // Branding files live on the private disk — the scoped media gate
+        // serves them to members of the owning company.
+        $fullUrl = asset('api/media/' . $value);
         $parts = parse_url($fullUrl);
 
         if ($parts && isset($parts['host'])) {

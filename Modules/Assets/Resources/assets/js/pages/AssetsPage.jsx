@@ -273,7 +273,7 @@ export default function AssetsPage({ permissions = [] }) {
                     <div><FormLabel>{t('Model')}</FormLabel><input className={`${inputCls} mt-1.5`} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} /></div>
                     <div><FormLabel>{t('Serial Number')}</FormLabel><input className={`${inputCls} mt-1.5`} value={form.serial_number} onChange={(e) => setForm({ ...form, serial_number: e.target.value })} /></div>
                     <div className="md:col-span-2"><FormLabel>{t('Description')}</FormLabel><ExpandableTextarea className={`${inputCls} mt-1.5`} value={form.description} onChange={(v) => setForm({ ...form, description: v })} /></div>
-                    <div><FormLabel>{t('Image')}</FormLabel><input type="file" accept="image/*" className={`${inputCls} mt-1.5`} onChange={(e) => setImageFile(e.target.files[0] || null)} /></div>
+                    <div><FormLabel>{t('Image')}</FormLabel><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className={`${inputCls} mt-1.5`} onChange={(e) => setImageFile(e.target.files[0] || null)} /></div>
                     <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300 mt-6">
                         <input type="checkbox" checked={form.is_allocatable} onChange={(e) => setForm({ ...form, is_allocatable: e.target.checked })} />
                         {t('Allocatable to users')}

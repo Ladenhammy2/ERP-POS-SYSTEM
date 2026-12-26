@@ -125,17 +125,15 @@ class CompanyController extends Controller
         unset($validated['logo_path'], $validated['letterhead_path']);
 
         if ($request->hasFile('logo')) {
-            $file = $request->file('logo');
-            $filename = $file->hashName();
-            $file->move(public_path('logos'), $filename);
-            $validated['logo_path'] = 'logos/' . $filename;
+            $validated['logo_path'] = \App\Support\SecureUpload::image(
+                $request->file('logo'), 'logo', ['dir' => 'logos', 'field' => 'logo']
+            )->storage_key;
         }
 
         if ($request->hasFile('letterhead')) {
-            $file = $request->file('letterhead');
-            $filename = $file->hashName();
-            $file->move(public_path('letterheads'), $filename);
-            $validated['letterhead_path'] = 'letterheads/' . $filename;
+            $validated['letterhead_path'] = \App\Support\SecureUpload::image(
+                $request->file('letterhead'), 'logo', ['dir' => 'letterheads', 'field' => 'letterhead']
+            )->storage_key;
         }
 
         unset($validated['logo'], $validated['letterhead']);
@@ -199,17 +197,15 @@ class CompanyController extends Controller
         }
 
         if ($request->hasFile('logo')) {
-            $file = $request->file('logo');
-            $filename = $file->hashName();
-            $file->move(public_path('logos'), $filename);
-            $validated['logo_path'] = 'logos/' . $filename;
+            $validated['logo_path'] = \App\Support\SecureUpload::image(
+                $request->file('logo'), 'logo', ['dir' => 'logos', 'field' => 'logo']
+            )->storage_key;
         }
 
         if ($request->hasFile('letterhead')) {
-            $file = $request->file('letterhead');
-            $filename = $file->hashName();
-            $file->move(public_path('letterheads'), $filename);
-            $validated['letterhead_path'] = 'letterheads/' . $filename;
+            $validated['letterhead_path'] = \App\Support\SecureUpload::image(
+                $request->file('letterhead'), 'logo', ['dir' => 'letterheads', 'field' => 'letterhead']
+            )->storage_key;
         }
 
         unset($validated['logo'], $validated['letterhead']);
@@ -429,22 +425,8 @@ class CompanyController extends Controller
     // prefix maps onto the same public dirs.
     private function unlinkBranding(?string $path): void
     {
-        if (! $path) {
-            return;
-        }
-
-        $path = parse_url($path, PHP_URL_PATH) ?: $path;
-        $path = ltrim((string) $path, '/');
-        $path = preg_replace('#^storage/#', '', $path);
-
-        if (! str_starts_with($path, 'logos/') && ! str_starts_with($path, 'letterheads/')) {
-            return;
-        }
-
-        $full = public_path($path);
-        if (is_file($full)) {
-            @unlink($full);
-        }
+        \App\Support\CompanyBranding::delete($path, 'logos');
+        \App\Support\CompanyBranding::delete($path, 'letterheads');
     }
 
     // Gateway credentials are write-mostly — never echo secrets back to the
@@ -562,9 +544,9 @@ class CompanyController extends Controller
             'sms_gateway_config.api_key' => 'nullable|string|max:255',
             'sms_gateway_config.sender_id' => 'nullable|string|max:50',
             'logo_path' => 'nullable|string|max:255',
-            'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'logo' => ['nullable', 'file'],
             'letterhead_path' => 'nullable|string|max:255',
-            'letterhead' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
+            'letterhead' => ['nullable', 'file'],
             'description' => 'nullable|string|max:2000',
             'exchange_rates' => 'nullable|array|max:50',
             'exchange_rates.*.currency_code' => ['required_with:exchange_rates', 'string', 'size:3', 'exists:currencies,code'],

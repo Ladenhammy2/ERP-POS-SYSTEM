@@ -344,11 +344,11 @@ export default function CompanyForm({ company, onSubmit, onCancel, loading, user
                     <input
                         name="logo"
                         type="file"
-                        accept="image/jpeg,image/png,image/jpg,image/gif,image/svg+xml"
+                        accept="image/jpeg,image/png,image/webp"
                         onChange={handleFileChange}
                         className={inputClass}
                     />
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t('Accepted: jpg, png, gif, svg. Max 2MB.')}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t('Accepted: jpg, png, webp. Max 2MB.')}</p>
                 </div>
                 <div className="sm:col-span-2">
                     <FormLabel className={labelClass}>{t('Company Letterhead')}</FormLabel>
@@ -362,11 +362,11 @@ export default function CompanyForm({ company, onSubmit, onCancel, loading, user
                     <input
                         name="letterhead"
                         type="file"
-                        accept="image/jpeg,image/png,image/jpg,image/gif,image/svg+xml"
+                        accept="image/jpeg,image/png,image/webp"
                         onChange={handleLetterheadChange}
                         className={inputClass}
                     />
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t('A banner image displayed at the top of invoice PDFs. Accepted: jpg, png, gif, svg. Max 2MB.')}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t('A banner image displayed at the top of invoice PDFs. Accepted: jpg, png, webp. Max 2MB.')}</p>
                 </div>
             </FormSection>
 

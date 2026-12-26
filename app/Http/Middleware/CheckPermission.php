@@ -47,6 +47,7 @@ class CheckPermission
         'api/company/switch' => null,
         'api/companies/search' => null,
         'api/self' => null,                    // employee self-service portal (self-scoped)
+        'api/media' => null,                   // scoped file gate — MediaController enforces ownership
         'api/modules/enabled' => null,         // enabled plug-in modules (drives module nav/pickers)
         'api/modules' => null,                 // enabled module manifests (name/version — footer display)
 

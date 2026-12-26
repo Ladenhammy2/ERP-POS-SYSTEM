@@ -36,19 +36,16 @@ class ActivityMediaController extends Controller
     public function store(Request $request, Activity $activity): JsonResponse
     {
         $validated = $request->validate([
-            'file' => [
-                'required', 'file', 'max:51200',
-                Rule::when($request->input('media_type') === 'Image', ['mimes:jpg,jpeg,png,gif,webp']),
-                Rule::when($request->input('media_type') === 'Video', ['mimes:mp4,m4v,mov,webm']),
-                Rule::when($request->input('media_type') === 'Document', ['mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv']),
-            ],
+            'file' => ['required', 'file'],
             'media_type' => ['required', Rule::in(['Image', 'Video', 'Document'])],
             'caption' => ['nullable', 'string', 'max:255'],
         ]);
 
         // R3 — private storage; the file_url accessor resolves it to the
         // scoped /file endpoint. The row stores the raw local key.
-        $path = $request->file('file')->store('activity-media', 'local');
+        $path = \App\Support\SecureUpload::handle(
+            $request->file('file'), 'media', ['media_type' => $validated['media_type'], 'field' => 'file']
+        )->storage_key;
 
         try {
             $media = DB::transaction(function () use ($validated, $activity, $path) {

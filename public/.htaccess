@@ -18,6 +18,12 @@
     RewriteCond %{REQUEST_URI} (.+)/$
     RewriteRule ^ %1 [L,R=301]
 
+    # Upload containment: product-images/, logos/ and letterheads/ moved
+    # to private storage — their old public URLs must die outright, not
+    # fall through to the SPA shell (a 200+HTML for a missing image hides
+    # the break). Unanchored so it still matches under a mount prefix.
+    RewriteRule (?:^|/)(?:product-images|logos|letterheads)(?:/|$) - [R=404,L]
+
     # Send Requests To Front Controller...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f
@@ -39,4 +45,10 @@
     <If "%{REQUEST_URI} =~ m#/build/sw\.js$#">
         Header set Service-Worker-Allowed "/"
     </If>
+
+    # Static files bypass PHP entirely — the SecurityHeaders middleware
+    # can't reach them, so the same headers are pinned here.
+    Header set X-Content-Type-Options "nosniff"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+    Header set X-Frame-Options "SAMEORIGIN"
 </IfModule>

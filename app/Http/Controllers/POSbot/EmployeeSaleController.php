@@ -172,7 +172,7 @@ class EmployeeSaleController extends Controller
 
         $company = Company::find($sale->company_id);
 
-        [$logoBase64, $logoMime] = $this->loadBrandingAsset(
+        [$logoBase64, $logoMime] = \App\Support\CompanyBranding::asset(
             $company ? ($company->getAttributes()['logo_path'] ?? null) : null,
             'logos',
             'image/png',
@@ -189,54 +189,5 @@ class EmployeeSaleController extends Controller
             ->header('Cache-Control', 'no-store, private');
     }
 
-    private function loadBrandingAsset(?string $rawPath, string $folder, string $defaultMime): array
-    {
-        if (!$rawPath) {
-            return [null, $defaultMime];
-        }
 
-        $relativePath = $this->normalizeBrandingAssetPath($rawPath, $folder);
-        $fullPath = public_path($relativePath);
-
-        if (!file_exists($fullPath)) {
-            $fullPath = storage_path('app/public/' . $relativePath);
-        }
-
-        if (!file_exists($fullPath)) {
-            return [null, $defaultMime];
-        }
-
-        $base64 = base64_encode(file_get_contents($fullPath));
-        $mime = $defaultMime;
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $detectedMime = finfo_file($finfo, $fullPath);
-        finfo_close($finfo);
-        if ($detectedMime) {
-            $mime = $detectedMime;
-        }
-
-        return [$base64, $mime];
-    }
-
-    private function normalizeBrandingAssetPath(string $path, string $folder): string
-    {
-        if (str_starts_with($path, '//')) {
-            $path = 'https:' . $path;
-        }
-
-        if (filter_var($path, FILTER_VALIDATE_URL)) {
-            $path = parse_url($path, PHP_URL_PATH) ?: $path;
-        }
-
-        if (preg_match('#(?:^|/)storage/' . preg_quote($folder, '#') . '/(.+)$#', $path, $matches)
-            || preg_match('#(?:^|/)' . preg_quote($folder, '#') . '/(.+)$#', $path, $matches)) {
-            return $folder . '/' . $matches[1];
-        }
-
-        $path = ltrim($path, '/');
-        $path = preg_replace('#^storage/#', '', $path);
-        $path = preg_replace('#^public/#', '', $path);
-
-        return $path;
-    }
 }

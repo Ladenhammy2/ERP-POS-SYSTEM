@@ -468,7 +468,7 @@ export default function ActivityViewPage({ activityId, permissions = [], onBack 
                             <label className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition cursor-pointer">
                                 <Upload className="w-4 h-4 inline mr-2" />
                                 {uploading ? t('Uploading...') : t('Upload Media')}
-                                <input type="file" className="hidden" onChange={handleMediaUpload} disabled={uploading} accept="image/*,video/*,.pdf,.doc,.docx" />
+                                <input type="file" className="hidden" onChange={handleMediaUpload} disabled={uploading} accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" />
                             </label>
                         )}
                     </div>

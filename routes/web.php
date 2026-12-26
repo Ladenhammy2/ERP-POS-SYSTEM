@@ -958,6 +958,17 @@ Route::post('/api/activities/{activity}/media', [ActivityMediaController::class,
 // R3 — scoped media bytes (auth + company/branch binding is the gate;
 // participants reach it without activities.manage — ROUTE_MAP GET override).
 Route::get('/api/activity-media/{medium}/file', [ActivityMediaController::class, 'file'])->middleware(['web', 'auth']);
+
+// Scoped gate for upload keys that used to live in the web root
+// (product-images / logos / letterheads — MediaController resolves the
+// owning model and enforces company membership; everything else 404s).
+Route::get('/api/media/{folder}/{file}', [\App\Http\Controllers\MediaController::class, 'show'])->middleware(['web', 'auth']);
+
+// Public upload dirs were retired — their URLs must NOT fall through to
+// the SPA shell (which would answer 200 + HTML for a missing image).
+Route::any('/product-images/{any}', fn () => abort(404))->where('any', '.*');
+Route::any('/logos/{any}', fn () => abort(404))->where('any', '.*');
+Route::any('/letterheads/{any}', fn () => abort(404))->where('any', '.*');
 Route::delete('/api/activity-media/{medium}', [ActivityMediaController::class, 'destroy'])->middleware(['web', 'auth']);
 Route::post('/api/activity-media/{medium}/approve', [ActivityMediaController::class, 'approve'])->middleware(['web', 'auth']);
 

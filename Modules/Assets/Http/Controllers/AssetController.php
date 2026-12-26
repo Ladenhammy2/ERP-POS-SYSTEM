@@ -144,7 +144,7 @@ class AssetController extends Controller
             'warranty_expiry_date' => ['nullable', 'date'],
             'description' => ['nullable', 'string', 'max:2000'],
             'is_allocatable' => ['nullable', 'boolean'],
-            'image' => ['nullable', 'image', 'max:4096'],
+            'image' => ['nullable', 'file'],
         ]);
 
         // Writable-branch contract: NULL means a company-level (shared)
@@ -162,7 +162,9 @@ class AssetController extends Controller
         $asset = Asset::create($validated);
 
         if ($request->hasFile('image')) {
-            $asset->update(['image' => $request->file('image')->store("assets/{$asset->id}", 'local')]);
+            $asset->update(['image' => \App\Support\SecureUpload::image(
+                $request->file('image'), 'product', ['dir' => "assets/{$asset->id}", 'field' => 'image']
+            )->storage_key]);
         }
 
         $this->audit('created', "Created asset {$asset->asset_code} — {$asset->name}", $asset->id);
@@ -186,7 +188,7 @@ class AssetController extends Controller
             'warranty_expiry_date' => ['nullable', 'date'],
             'description' => ['nullable', 'string', 'max:2000'],
             'is_allocatable' => ['nullable', 'boolean'],
-            'image' => ['nullable', 'image', 'max:4096'],
+            'image' => ['nullable', 'file'],
         ]);
 
         // Gate the row being mutated AND the branch it would move into —
@@ -199,7 +201,9 @@ class AssetController extends Controller
             if ($asset->image) {
                 Storage::disk('local')->delete($asset->image);
             }
-            $validated['image'] = $request->file('image')->store("assets/{$asset->id}", 'local');
+            $validated['image'] = \App\Support\SecureUpload::image(
+                $request->file('image'), 'product', ['dir' => "assets/{$asset->id}", 'field' => 'image']
+            )->storage_key;
         }
 
         $asset->update($validated);

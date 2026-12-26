@@ -101,14 +101,17 @@ class AssetMaintenanceController extends Controller
             'cost' => ['nullable', 'numeric', 'min:0'],
             'start_date' => ['nullable', 'date'],
             'completion_date' => ['nullable', 'date'],
-            'attachment' => ['nullable', 'file', 'max:10240'],
+            'attachment' => ['nullable', 'file'],
         ]);
 
         if ($request->hasFile('attachment')) {
             if ($maintenance->attachment) {
                 Storage::disk('local')->delete($maintenance->attachment);
             }
-            $validated['attachment'] = $request->file('attachment')->store("assets/maintenance/{$maintenance->id}", 'local');
+            $validated['attachment'] = \App\Support\SecureUpload::handle(
+                $request->file('attachment'), 'attachment',
+                ['dir' => "assets/maintenance/{$maintenance->id}", 'field' => 'attachment']
+            )->storage_key;
         }
 
         $maintenance = $this->service->updateMaintenance($maintenance, $validated, $scope);

@@ -360,7 +360,7 @@ class ProductController extends Controller
             // http(s) URL, never a free-form string. An uploaded file
             // (image_file) wins over the URL when both are present.
             'image' => ['nullable', 'url', 'starts_with:https://,http://', 'max:2048'],
-            'image_file' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:4096'],
+            'image_file' => ['nullable', 'file'],
             'cost_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.9999'],
             'retail_profit_percent' => ['nullable', 'numeric', 'min:0', 'max:99999.9999'],
             'selling_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.9999'],
@@ -402,11 +402,11 @@ class ProductController extends Controller
         ]);
 
         if ($request->hasFile('image_file')) {
-            $filename = $request->file('image_file')->hashName();
-            $request->file('image_file')->move(public_path('product-images'), $filename);
             // Host-agnostic path — the model accessor re-roots it to the
             // requesting host so localhost/LAN/mobile clients all resolve it.
-            $validated['image'] = 'product-images/' . $filename;
+            $validated['image'] = \App\Support\SecureUpload::image(
+                $request->file('image_file'), 'product', ['dir' => 'product-images', 'field' => 'image_file']
+            )->storage_key;
         }
         unset($validated['image_file']);
 
@@ -498,7 +498,7 @@ class ProductController extends Controller
             // Image is a remote URL rendered in <img> — must be a real
             // http(s) URL, never a free-form string.
             'image' => ['nullable', 'url', 'starts_with:https://,http://', 'max:2048'],
-            'image_file' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:4096'],
+            'image_file' => ['nullable', 'file'],
             'cost_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.9999'],
             'retail_profit_percent' => ['nullable', 'numeric', 'min:0', 'max:99999.9999'],
             'selling_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.9999'],
@@ -539,9 +539,9 @@ class ProductController extends Controller
         ]);
 
         if ($request->hasFile('image_file')) {
-            $filename = $request->file('image_file')->hashName();
-            $request->file('image_file')->move(public_path('product-images'), $filename);
-            $validated['image'] = 'product-images/' . $filename;
+            $validated['image'] = \App\Support\SecureUpload::image(
+                $request->file('image_file'), 'product', ['dir' => 'product-images', 'field' => 'image_file']
+            )->storage_key;
         }
         unset($validated['image_file']);
 
@@ -658,16 +658,20 @@ class ProductController extends Controller
 
     /**
      * Unlink a stored product image — only when the value points at a file
-     * actually present in this install's public/product-images dir (the model
-     * helper accepts both the portable path and legacy any-host URLs;
-     * basename + a strict filename whitelist make traversal impossible).
-     * External URLs are ignored.
+     * under this install's product-images dir (the model helper accepts
+     * both the portable key and legacy any-host URLs; basename + a strict
+     * filename whitelist make traversal impossible). Removes the private
+     * copy plus any pre-migration public leftover. External URLs are
+     * ignored.
      */
     private function deleteProductImageFile(?string $image): void
     {
         $filename = Product::localImageFilename($image);
         if ($filename !== null) {
-            @unlink(public_path('product-images/' . $filename));
+            \Illuminate\Support\Facades\Storage::disk('local')->delete('product-images/' . $filename);
+            if (is_file(public_path('product-images/' . $filename))) {
+                @unlink(public_path('product-images/' . $filename));
+            }
         }
     }
 

@@ -180,7 +180,7 @@ export default function MySubscriptionPage() {
                             {!pendingPayment.proof_path ? (
                                 <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs text-indigo-600 hover:underline dark:text-indigo-400">
                                     <Upload className="h-3.5 w-3.5" /> {t('Upload payment proof')}
-                                    <input type="file" accept="image/*,.pdf" className="hidden"
+                                    <input type="file" accept="image/jpeg,image/png,application/pdf" className="hidden"
                                         onChange={(e) => e.target.files?.[0] && uploadProof(pendingPayment.id, e.target.files[0])} />
                                 </label>
                             ) : (
@@ -284,7 +284,7 @@ export default function MySubscriptionPage() {
                         </div>
                         <div>
                             <FormLabel>{t('Upload receipt / proof of payment (optional — image or PDF)')}</FormLabel>
-                            <input type="file" accept="image/*,.pdf" onChange={(e) => setProof(e.target.files?.[0] || null)}
+                            <input type="file" accept="image/jpeg,image/png,application/pdf" onChange={(e) => setProof(e.target.files?.[0] || null)}
                                 className="mt-1 w-full text-sm text-slate-600 dark:text-slate-300" />
                         </div>
                         <div>

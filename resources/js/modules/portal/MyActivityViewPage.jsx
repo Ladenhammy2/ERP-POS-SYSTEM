@@ -273,7 +273,7 @@ export default function MyActivityViewPage({ activityId, onBack }) {
                             <label className="block w-full px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-lg text-sm font-medium hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition cursor-pointer text-center">
                                 <Upload className="w-4 h-4 inline mr-2" />
                                 {uploading ? 'Uploading...' : 'Upload Photo/Video'}
-                                <input type="file" className="hidden" onChange={handleMediaUpload} disabled={uploading} accept="image/*,video/*" />
+                                <input type="file" className="hidden" onChange={handleMediaUpload} disabled={uploading} accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime" />
                             </label>
                         </div>
                     )}

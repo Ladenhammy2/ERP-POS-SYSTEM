@@ -206,8 +206,9 @@ class EmployeeController extends Controller
 
         if ($request->hasFile('profile_picture')) {
             // R3 — private storage; served via the scoped photo endpoint.
-            $validated['profile_picture'] = $request->file('profile_picture')
-                ->store('employee-photos', 'local');
+            $validated['profile_picture'] = \App\Support\SecureUpload::image(
+                $request->file('profile_picture'), 'photo', ['dir' => 'employee-photos', 'field' => 'profile_picture']
+            )->storage_key;
         }
 
         $employee = \App\Support\Idempotent::run(
@@ -255,8 +256,9 @@ class EmployeeController extends Controller
         $this->normalizeTermination($validated);
 
         if ($request->hasFile('profile_picture')) {
-            $validated['profile_picture'] = $request->file('profile_picture')
-                ->store('employee-photos', 'local');
+            $validated['profile_picture'] = \App\Support\SecureUpload::image(
+                $request->file('profile_picture'), 'photo', ['dir' => 'employee-photos', 'field' => 'profile_picture']
+            )->storage_key;
         }
 
         $oldValues = $employee->getAttributes();
@@ -333,6 +335,11 @@ class EmployeeController extends Controller
         }
 
         $publicKey = preg_replace('#^(/?storage/)#', '', $stored);
+
+        // Already migrated onto the private disk under employees/.
+        if (str_starts_with($publicKey, 'employees/') && Storage::disk('local')->exists($publicKey)) {
+            return $publicKey;
+        }
         if ($publicKey === $stored || ! str_starts_with($publicKey, 'employees/')) {
             return null; // unrecognized layout — never guess a path
         }
@@ -357,9 +364,9 @@ class EmployeeController extends Controller
         if (str_starts_with($stored, 'employee-photos/')) {
             Storage::disk('local')->delete($stored);
         } else {
-            Storage::disk('public')->delete(
-                preg_replace('#^(/?storage/)#', '', $stored)
-            );
+            $key = preg_replace('#^(/?storage/)#', '', $stored);
+            Storage::disk('local')->delete($key);
+            Storage::disk('public')->delete($key);
         }
     }
 
@@ -434,7 +441,7 @@ class EmployeeController extends Controller
             'tax_id' => ['nullable', 'string', 'max:255'],
             'user_id' => ['nullable', \App\Support\TenantRule::companyUser(),
                 \App\Support\TenantRule::unique('employees', 'user_id')->ignore($id)],
-            'profile_picture' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'profile_picture' => ['nullable', 'file'],
         ];
     }
 

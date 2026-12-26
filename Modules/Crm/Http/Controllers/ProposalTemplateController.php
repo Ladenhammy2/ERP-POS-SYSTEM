@@ -160,23 +160,22 @@ class ProposalTemplateController extends Controller
     public function uploadAttachment(Request $request): JsonResponse
     {
         $request->validate([
-            'file' => [
-                'required', 'file', 'max:10240',
-                'mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,png,jpg,jpeg,gif,webp,zip',
-            ],
+            'file' => ['required', 'file'],
         ]);
 
-        $file = $request->file('file');
         // Company-scoped upload dir — the stored path itself names the
         // owning tenant, so attach/send can verify without a registry.
-        $path = $file->store(
-            rtrim(ProposalAttachment::companyPrefix((int) session('current_company_id')), '/'),
-            ProposalAttachment::STORE_DISK
-        );
+        // 'attachment' preset + zip: proposals legitimately bundle archives;
+        // binary payloads pass through MIME-verified, images re-encode.
+        $stored = \App\Support\SecureUpload::handle($request->file('file'), 'attachment', [
+            'mimes' => ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv',
+                        'png', 'jpg', 'jpeg', 'gif', 'webp', 'zip'],
+            'dir' => rtrim(ProposalAttachment::companyPrefix((int) session('current_company_id')), '/'),
+        ]);
 
         return response()->json([
-            'path' => $path,
-            'name' => $file->getClientOriginalName(),
+            'path' => $stored->storage_key,
+            'name' => $stored->original_name,
         ], 201);
     }
 

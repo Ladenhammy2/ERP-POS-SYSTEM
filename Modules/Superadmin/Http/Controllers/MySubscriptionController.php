@@ -75,7 +75,7 @@ class MySubscriptionController extends Controller
             'coupon' => 'nullable|string|max:50',
             'reference' => 'nullable|string|max:255',
             'note' => 'nullable|string|max:2000',
-            'proof' => 'nullable|file|mimes:jpeg,png,jpg,pdf|max:5120',
+            'proof' => ['nullable', 'file'],
         ]);
 
         $companyId = (int) session('current_company_id');
@@ -100,7 +100,7 @@ class MySubscriptionController extends Controller
         }
 
         $proofPath = $request->hasFile('proof')
-            ? $request->file('proof')->store('sa_payment_proofs')
+            ? \App\Support\SecureUpload::handle($request->file('proof'), 'proof', ['dir' => 'sa_payment_proofs', 'field' => 'proof'])->storage_key
             : null;
 
         [$subscription, $payment] = DB::transaction(function () use ($company, $package, $coupon, $discount, $gross, $validated, $proofPath) {

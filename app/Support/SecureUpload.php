@@ -28,6 +28,9 @@ use Throwable;
  */
 final class SecureUpload
 {
+    /** Request field name for the current rejection's errors envelope. */
+    private static string $field = 'file';
+
     /** Real-content MIME per extension — client-supplied names are spoofable,
      *  finfo() reads actual bytes. Ported from EmployeeDocumentController. */
     private const EXT_MIMES = [
@@ -60,7 +63,9 @@ final class SecureUpload
      *  - 'mimes'      — override extension allowlist (e.g. DocumentType row)
      *  - 'max_kb'     — override byte cap (e.g. DocumentType row)
      *  - 'media_type' — selects a 'groups' sub-allowlist (media preset)
-     *  - 'dir'        — override storage subdirectory
+     *  - 'dir'        — override storage subdirectory on the local disk
+     *  - 'field'      — request field name for the 422 errors envelope
+     *                   (default 'file') so per-field form errors still work
      */
     public static function handle(UploadedFile $file, string $presetName, array $ctx = []): StoredUpload
     {
@@ -77,6 +82,7 @@ final class SecureUpload
 
         $allowedExt = array_map('strtolower', $ctx['mimes'] ?? $preset['mimes'] ?? []);
         $maxKb = (int) ($ctx['max_kb'] ?? $preset['max_kb'] ?? 10240);
+        self::$field = $ctx['field'] ?? 'file';
 
         // 1 — byte cap, fail fast before reading content
         $size = $file->getSize() ?: 0;
@@ -139,23 +145,26 @@ final class SecureUpload
             app($scanner)->scan($file->getRealPath());
         }
 
-        // 8 — store under a random name; original name survives only in the DTO
+        // 8 — store under a random name on the private disk; the original
+        // name survives only in the DTO
         $outExt = $target === 'jpeg' ? 'jpg' : ($target ?? $ext);
-        $key = trim($ctx['dir'] ?? $preset['dir'] ?? 'uploads', '/') . '/' . Str::random(40) . '.' . $outExt;
+        $name = Str::random(40) . '.' . $outExt;
+        $key = trim($ctx['dir'] ?? $preset['dir'] ?? 'uploads', '/') . '/' . $name;
 
         if ($bytes !== null) {
-            Storage::disk('local')->put($key, $bytes);
             $mime = 'image/' . ($target === 'jpg' ? 'jpeg' : $target);
             $size = strlen($bytes);
+            Storage::disk('local')->put($key, $bytes);
         } else {
             $file->storeAs(dirname($key), basename($key), 'local');
         }
+        $sha = hash_file('sha256', Storage::disk('local')->path($key));
 
         return new StoredUpload(
             storage_key: $key,
             mime: $mime,
             size: $size,
-            sha256: hash_file('sha256', Storage::disk('local')->path($key)),
+            sha256: $sha,
             original_name: $file->getClientOriginalName(),
         );
     }
@@ -204,9 +213,13 @@ final class SecureUpload
         };
     }
 
-    /** Generic 422 — no internal detail, path, or reason leaks to the client. */
+    /** Generic 422 in Laravel's errors envelope — the client sees the field
+     *  that failed but no internal detail, path, or reason specifics. */
     private static function reject(string $message): never
     {
-        throw new HttpResponseException(response()->json(['message' => $message], 422));
+        throw new HttpResponseException(response()->json([
+            'message' => $message,
+            'errors' => [self::$field => [$message]],
+        ], 422));
     }
 }

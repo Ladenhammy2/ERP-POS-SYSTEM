@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -451,11 +452,9 @@ class CompanyManagementTest extends TestCase
         $this->makeRole('biz-admin', ['companies.manage'], $this->company->id);
         $member = $this->makeUser(['role' => 'biz-admin'], $this->company);
 
-        // The "old" logo — a file the company still points at.
+        // The "old" logo — a private-disk file the company still points at.
         $oldName = 'old-' . uniqid() . '.png';
-        $oldPath = public_path('logos/' . $oldName);
-        @mkdir(public_path('logos'), 0777, true);
-        file_put_contents($oldPath, 'fake');
+        Storage::disk('local')->put('logos/' . $oldName, 'fake');
         $this->company->forceFill(['logo_path' => 'logos/' . $oldName])->save();
 
         try {
@@ -469,15 +468,15 @@ class CompanyManagementTest extends TestCase
                 ]);
             $res->assertOk();
 
-            // Old file unlinked; new file landed under public/logos.
-            $this->assertFileDoesNotExist($oldPath);
+            // Old file unlinked; new file landed on the private disk.
+            Storage::disk('local')->assertMissing('logos/' . $oldName);
             $newPath = $this->company->fresh()->getAttributes()['logo_path'];
             $this->assertStringStartsWith('logos/', $newPath);
-            $this->assertFileExists(public_path($newPath));
+            Storage::disk('local')->assertExists($newPath);
         } finally {
             $newPath = $this->company->fresh()?->getAttributes()['logo_path'] ?? null;
-            if ($newPath && is_file(public_path($newPath))) {
-                @unlink(public_path($newPath));
+            if ($newPath) {
+                Storage::disk('local')->delete($newPath);
             }
         }
     }
@@ -487,12 +486,10 @@ class CompanyManagementTest extends TestCase
         $super = $this->makeUser(['is_superadmin' => true]);
         $victim = Company::create(['name' => 'BrandingCo', 'is_active' => true]);
 
-        @mkdir(public_path('logos'), 0777, true);
-        @mkdir(public_path('letterheads'), 0777, true);
         $logo = 'lg-' . uniqid() . '.png';
         $head = 'lh-' . uniqid() . '.png';
-        file_put_contents(public_path('logos/' . $logo), 'fake');
-        file_put_contents(public_path('letterheads/' . $head), 'fake');
+        Storage::disk('local')->put('logos/' . $logo, 'fake');
+        Storage::disk('local')->put('letterheads/' . $head, 'fake');
         $victim->forceFill([
             'logo_path' => 'logos/' . $logo,
             'letterhead_path' => 'letterheads/' . $head,
@@ -503,7 +500,7 @@ class CompanyManagementTest extends TestCase
             ->deleteJson("/api/companies/{$victim->id}")
             ->assertOk();
 
-        $this->assertFileDoesNotExist(public_path('logos/' . $logo));
-        $this->assertFileDoesNotExist(public_path('letterheads/' . $head));
+        Storage::disk('local')->assertMissing('logos/' . $logo);
+        Storage::disk('local')->assertMissing('letterheads/' . $head);
     }
 }

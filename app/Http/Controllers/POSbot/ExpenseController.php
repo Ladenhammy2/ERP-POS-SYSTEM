@@ -513,7 +513,7 @@ class ExpenseController extends Controller
         ]);
 
         $company = Company::find($expense->company_id);
-        $branding = $this->resolveCompanyBranding($company);
+        $branding = \App\Support\CompanyBranding::resolve($company);
         $currencyCode = $company?->default_currency_code ?: '';
         $precision = (int) ($company?->default_currency_precision ?? 2);
 
@@ -550,14 +550,16 @@ class ExpenseController extends Controller
         }
 
         $validated = $request->validate([
-            'file' => ['required', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx,txt,csv', 'max:10240'], // 10MB max
+            'file' => ['required', 'file'],
         ]);
 
-        $file = $request->file('file');
-        $fileName = $file->getClientOriginalName();
-        $filePath = $file->store("expenses/{$expense->id}", 'local');
-        $fileType = $file->getMimeType();
-        $fileSize = $file->getSize();
+        $stored = \App\Support\SecureUpload::handle(
+            $request->file('file'), 'attachment', ['dir' => "expenses/{$expense->id}", 'field' => 'file']
+        );
+        $fileName = $stored->original_name;
+        $filePath = $stored->storage_key;
+        $fileType = $stored->mime;
+        $fileSize = $stored->size;
 
         try {
             $attachment = DB::transaction(function () use ($expense, $fileName, $filePath, $fileType, $fileSize) {
@@ -624,75 +626,8 @@ class ExpenseController extends Controller
         );
     }
 
-    private function resolveCompanyBranding(?Company $company): array
-    {
-        $logoBase64 = null;
-        $logoMime = 'image/png';
 
-        if ($company) {
-            [$logoBase64, $logoMime] = $this->loadBrandingAsset(
-                $company->getAttributes()['logo_path'] ?? null,
-                'logos',
-                $logoMime,
-            );
-        }
 
-        return [
-            'logoBase64' => $logoBase64,
-            'logoMime' => $logoMime,
-        ];
-    }
-
-    private function loadBrandingAsset(?string $rawPath, string $folder, string $defaultMime): array
-    {
-        if (!$rawPath) {
-            return [null, $defaultMime];
-        }
-
-        $relativePath = $this->normalizeBrandingAssetPath($rawPath, $folder);
-        $fullPath = public_path($relativePath);
-
-        if (!file_exists($fullPath)) {
-            $fullPath = storage_path('app/public/' . $relativePath);
-        }
-
-        if (!file_exists($fullPath)) {
-            return [null, $defaultMime];
-        }
-
-        $base64 = base64_encode(file_get_contents($fullPath));
-        $mime = $defaultMime;
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $detectedMime = finfo_file($finfo, $fullPath);
-        finfo_close($finfo);
-        if ($detectedMime) {
-            $mime = $detectedMime;
-        }
-
-        return [$base64, $mime];
-    }
-
-    private function normalizeBrandingAssetPath(string $path, string $folder): string
-    {
-        if (str_starts_with($path, '//')) {
-            $path = 'https:' . $path;
-        }
-
-        if (filter_var($path, FILTER_VALIDATE_URL)) {
-            $path = parse_url($path, PHP_URL_PATH) ?: $path;
-        }
-
-        if (preg_match('#(?:^|/)storage/' . preg_quote($folder, '#') . '/(.+)$#', $path, $matches)
-            || preg_match('#(?:^|/)' . preg_quote($folder, '#') . '/(.+)$#', $path, $matches)) {
-            return $folder . '/' . $matches[1];
-        }
-
-        $path = ltrim($path, '/');
-        $path = preg_replace('#^storage/#', '', $path);
-        $path = preg_replace('#^public/#', '', $path);
-
-        return $path;
-    }
 
     private function logAudit(string $action, Expense $expense, ?array $oldValues = null): void
     {

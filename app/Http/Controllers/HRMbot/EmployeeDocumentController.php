@@ -204,58 +204,26 @@ class EmployeeDocumentController extends Controller
         $type = DocumentType::findOrFail($validated['document_type_id']);
         $file = $request->file('file');
 
-        // Validate file type
-        $extension = strtolower($file->getClientOriginalExtension());
-        $allowedExtensions = $type->allowed_extensions ?? ['pdf', 'jpg', 'jpeg', 'png', 'docx'];
-        if (!in_array($extension, $allowedExtensions)) {
-            return response()->json([
-                'message' => __('File type not allowed. Accepted: ') . implode(', ', $allowedExtensions),
-            ], 422);
-        }
-
-        // Verify actual mime — client-supplied extensions are spoofable
-        $mime = strtolower((string) $file->getMimeType());
-        $dangerousMimes = [
-            'text/html', 'application/xhtml+xml', 'image/svg+xml',
-            'text/javascript', 'application/javascript', 'application/x-javascript',
-            'application/x-httpd-php', 'text/x-php', 'application/x-sh', 'application/x-msdownload',
-        ];
-        $extensionMimes = [
-            'pdf' => ['application/pdf'],
-            'jpg' => ['image/jpeg'], 'jpeg' => ['image/jpeg'], 'png' => ['image/png'],
-            'gif' => ['image/gif'], 'webp' => ['image/webp'],
-            'doc' => ['application/msword'],
-            'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-            'xls' => ['application/vnd.ms-excel'],
-            'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
-            'ppt' => ['application/vnd.ms-powerpoint'],
-            'pptx' => ['application/vnd.openxmlformats-officedocument.presentationml.presentation'],
-            'txt' => ['text/plain'], 'csv' => ['text/plain', 'text/csv', 'application/csv', 'application/vnd.ms-excel'],
-        ];
-
-        if (in_array($mime, $dangerousMimes, true)) {
-            return response()->json(['message' => __('This file type is not allowed for security reasons.')], 422);
-        }
-        if (isset($extensionMimes[$extension]) && !in_array($mime, $extensionMimes[$extension], true)) {
-            return response()->json(['message' => __('File content does not match its extension.')], 422);
-        }
-
-        // Validate file size
-        $fileSizeKb = (int) ceil($file->getSize() / 1024);
-        if ($fileSizeKb > $type->max_file_size_kb) {
-            return response()->json([
-                'message' => __('File too large. Maximum: ') . $type->max_file_size_kb . ' KB',
-            ], 422);
-        }
-
-        // Check if expiry is required but not provided
+        // Check if expiry is required but not provided — before the file
+        // touches disk so a rejected upload leaves nothing behind.
         if ($type->requires_expiry && empty($validated['expiry_date'])) {
             return response()->json([
                 'message' => __('Expiration date is required for this document type.'),
             ], 422);
         }
 
-        $fileHash = hash_file('sha256', $file->getRealPath());
+        // SecureUpload owns type/size/mime validation + storage: the
+        // extension allowlist comes from the document type row, magic
+        // bytes are verified, images are re-encoded (EXIF/GPS stripped),
+        // and the payload lands on the local disk under a random name.
+        $stored = \App\Support\SecureUpload::handle($file, 'document', [
+            'mimes' => $type->allowed_extensions ?? ['pdf', 'jpg', 'jpeg', 'png', 'docx'],
+            'max_kb' => (int) $type->max_file_size_kb,
+            'dir' => 'documents/' . $employee->company_id . '/' . $employee->id,
+            'field' => 'file',
+        ]);
+        $fileHash = $stored->sha256;
+        $storageKey = $stored->storage_key;
 
         // Duplicate detection
         $existing = DocumentVersion::withoutGlobalScope('branch')->where('file_hash', $fileHash)
@@ -264,6 +232,7 @@ class EmployeeDocumentController extends Controller
             })
             ->first();
         if ($existing) {
+            Storage::disk('local')->delete($storageKey);
             return response()->json([
                 'message' => __('This exact file has already been uploaded for this document type.'),
             ], 422);
@@ -288,20 +257,18 @@ class EmployeeDocumentController extends Controller
 
             // This is a replacement — create new version
             $versionNumber = ($existingDoc->versions()->max('version_number') ?? 0) + 1;
-            $storageKey = 'documents/' . $employee->company_id . '/' . $employee->id . '/' . Str::uuid() . '.' . $extension;
-            $file->storeAs(dirname($storageKey), basename($storageKey), 'local');
 
             try {
-                DB::transaction(function () use ($employee, $existingDoc, $file, $fileHash, $storageKey, $versionNumber, $validated, $request) {
+                DB::transaction(function () use ($employee, $existingDoc, $stored, $fileHash, $storageKey, $versionNumber, $validated, $request) {
                     $version = DocumentVersion::create([
                         'company_id' => $employee->company_id,
                         'branch_id' => $employee->branch_id,
                         'employee_document_id' => $existingDoc->id,
                         'version_number' => $versionNumber,
-                        'original_filename' => $file->getClientOriginalName(),
+                        'original_filename' => $stored->original_name,
                         'storage_key' => $storageKey,
-                        'mime_type' => $file->getMimeType(),
-                        'file_size' => $file->getSize(),
+                        'mime_type' => $stored->mime,
+                        'file_size' => $stored->size,
                         'file_hash' => $fileHash,
                         'document_number' => $validated['document_number'] ?? null,
                         'issue_date' => $validated['issue_date'] ?? null,
@@ -349,11 +316,9 @@ class EmployeeDocumentController extends Controller
 
         // New document
         $versionNumber = 1;
-        $storageKey = 'documents/' . $employee->company_id . '/' . $employee->id . '/' . Str::uuid() . '.' . $extension;
-        $file->storeAs(dirname($storageKey), basename($storageKey), 'local');
 
         try {
-            $doc = DB::transaction(function () use ($employee, $type, $file, $fileHash, $storageKey, $versionNumber, $validated, $request) {
+            $doc = DB::transaction(function () use ($employee, $type, $stored, $fileHash, $storageKey, $versionNumber, $validated, $request) {
                 $doc = EmployeeDocument::create([
                     'company_id' => $employee->company_id,
                     'employee_id' => $employee->id,
@@ -366,10 +331,10 @@ class EmployeeDocumentController extends Controller
                     'branch_id' => $employee->branch_id,
                     'employee_document_id' => $doc->id,
                     'version_number' => $versionNumber,
-                    'original_filename' => $file->getClientOriginalName(),
+                    'original_filename' => $stored->original_name,
                     'storage_key' => $storageKey,
-                    'mime_type' => $file->getMimeType(),
-                    'file_size' => $file->getSize(),
+                    'mime_type' => $stored->mime,
+                    'file_size' => $stored->size,
                     'file_hash' => $fileHash,
                     'document_number' => $validated['document_number'] ?? null,
                     'issue_date' => $validated['issue_date'] ?? null,

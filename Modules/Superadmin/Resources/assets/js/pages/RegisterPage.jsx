@@ -325,7 +325,7 @@ export default function RegisterPage({ onSuccess, onBack }) {
                         </Field>
                         <Field label={t('Upload Logo')}>
                             <div className="flex items-center gap-3">
-                                <input type="file" accept="image/*" onChange={pickLogo}
+                                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={pickLogo}
                                     className="text-sm text-gray-500 file:mr-3 file:rounded-lg file:border-0 file:bg-yellow-50 file:px-3 file:py-2 file:text-xs file:font-medium file:text-yellow-700" />
                                 {logoPreview && <img src={logoPreview} alt="logo" className="h-10 w-10 rounded-lg object-cover border border-gray-200" />}
                             </div>

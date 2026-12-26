@@ -151,11 +151,11 @@ export default function EmployeeForm({ employee, departments, onSubmit, onCancel
                         <FormLabel className={labelClass}>{t('Profile Picture')}</FormLabel>
                         <input
                             type="file"
-                            accept="image/*"
+                            accept="image/jpeg,image/png,image/webp"
                             onChange={handleProfilePictureChange}
                             className="w-full text-sm text-slate-700 dark:text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 dark:file:bg-indigo-900 dark:file:text-indigo-300 cursor-pointer"
                         />
-                        <p className="text-xs text-slate-400 mt-1">{t('Max 2MB. JPG, PNG, GIF.')}</p>
+                        <p className="text-xs text-slate-400 mt-1">{t('Max 2MB. JPG, PNG, WEBP.')}</p>
                     </div>
                 </div>
                 <div>

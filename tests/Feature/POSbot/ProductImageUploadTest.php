@@ -8,12 +8,13 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
  * Product image upload:
- *  - create/update accept image_file (multipart), stored under
- *    public/product-images and persisted as an asset URL usable in <img src>
+ *  - create/update accept image_file (multipart), stored on the private
+ *    disk and persisted as a scoped /api/media URL usable in <img src>
  *  - non-image / oversized files are rejected (image_file 422)
  *  - an update without a file keeps the stored image
  *  - replacing or clearing deletes only files under this install's own
@@ -53,10 +54,13 @@ class ProductImageUploadTest extends TestCase
 
     private function productImagePath(Product $product): ?string
     {
+        // The accessor emits an /api/media/ URL — the file itself lives on
+        // the private disk under product-images/.
         $path = parse_url((string) $product->image, PHP_URL_PATH) ?: '';
         $filename = basename($path);
-        $file = public_path('product-images/' . $filename);
-        if (is_file($file)) {
+        $key = 'product-images/' . $filename;
+        if (Storage::disk('local')->exists($key)) {
+            $file = Storage::disk('local')->path($key);
             $this->createdFiles[] = $file;
             return $file;
         }
@@ -78,7 +82,7 @@ class ProductImageUploadTest extends TestCase
         $this->assertNotNull($product);
         $this->assertStringContainsString('/product-images/', (string) $product->image);
         $this->assertStringStartsWith('http', (string) $product->image);
-        $this->assertNotNull($this->productImagePath($product), 'uploaded file should exist in public/product-images');
+        $this->assertNotNull($this->productImagePath($product), 'uploaded file should exist on the private disk under product-images');
     }
 
     public function test_rejects_non_image_and_oversized_files(): void

@@ -332,7 +332,7 @@ class SalesReturnController extends Controller
         ]);
 
         $company = Company::find($salesReturn->company_id);
-        $branding = $this->resolveCompanyBranding($company);
+        $branding = \App\Support\CompanyBranding::resolve($company);
         $currencyCode = $company?->default_currency_code ?: '';
         $precision = (int) ($company?->default_currency_precision ?? 2);
 
@@ -357,83 +357,6 @@ class SalesReturnController extends Controller
         return $pdf->stream(($isCreditNote ? 'credit-note-' : 'return-') . $salesReturn->return_number . '.pdf');
     }
 
-    private function resolveCompanyBranding(?Company $company): array
-    {
-        $logoBase64 = null;
-        $logoMime = 'image/png';
-        $letterheadBase64 = null;
-        $letterheadMime = 'image/png';
 
-        if ($company) {
-            [$logoBase64, $logoMime] = $this->loadBrandingAsset(
-                $company->getAttributes()['logo_path'] ?? null,
-                'logos',
-                $logoMime,
-            );
 
-            [$letterheadBase64, $letterheadMime] = $this->loadBrandingAsset(
-                $company->getAttributes()['letterhead_path'] ?? null,
-                'letterheads',
-                $letterheadMime,
-            );
-        }
-
-        return [
-            'logoBase64' => $logoBase64,
-            'logoMime' => $logoMime,
-            'letterheadBase64' => $letterheadBase64,
-            'letterheadMime' => $letterheadMime,
-        ];
-    }
-
-    private function loadBrandingAsset(?string $rawPath, string $folder, string $defaultMime): array
-    {
-        if (!$rawPath) {
-            return [null, $defaultMime];
-        }
-
-        $relativePath = $this->normalizeBrandingAssetPath($rawPath, $folder);
-        $fullPath = public_path($relativePath);
-
-        if (!file_exists($fullPath)) {
-            $fullPath = storage_path('app/public/' . $relativePath);
-        }
-
-        if (!file_exists($fullPath)) {
-            return [null, $defaultMime];
-        }
-
-        $base64 = base64_encode(file_get_contents($fullPath));
-        $mime = $defaultMime;
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $detectedMime = finfo_file($finfo, $fullPath);
-        finfo_close($finfo);
-        if ($detectedMime) {
-            $mime = $detectedMime;
-        }
-
-        return [$base64, $mime];
-    }
-
-    private function normalizeBrandingAssetPath(string $path, string $folder): string
-    {
-        if (str_starts_with($path, '//')) {
-            $path = 'https:' . $path;
-        }
-
-        if (filter_var($path, FILTER_VALIDATE_URL)) {
-            $path = parse_url($path, PHP_URL_PATH) ?: $path;
-        }
-
-        if (preg_match('#(?:^|/)storage/' . preg_quote($folder, '#') . '/(.+)$#', $path, $matches)
-            || preg_match('#(?:^|/)' . preg_quote($folder, '#') . '/(.+)$#', $path, $matches)) {
-            return $folder . '/' . $matches[1];
-        }
-
-        $path = ltrim($path, '/');
-        $path = preg_replace('#^storage/#', '', $path);
-        $path = preg_replace('#^public/#', '', $path);
-
-        return $path;
-    }
 }

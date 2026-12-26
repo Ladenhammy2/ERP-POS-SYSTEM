@@ -1106,7 +1106,7 @@ class SuperadminTest extends TestCase
 
     public function test_registration_uploads_logo(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $package = $this->makePackage();
 
         $file = \Illuminate\Http\UploadedFile::fake()->image('logo.png', 100, 100);
@@ -1125,9 +1125,8 @@ class SuperadminTest extends TestCase
         $company = Company::where('name', 'Logo Co')->firstOrFail();
         $raw = $company->getRawOriginal('logo_path'); // accessor returns a URL
         $this->assertNotNull($raw);
-        $this->assertFileExists(public_path($raw));
-        // cleanup — logo lands in the real public/logos dir
-        @unlink(public_path($raw));
+        // Upload containment — branding lands on the private disk.
+        Storage::disk('local')->assertExists($raw);
     }
 
     public function test_registration_records_referral(): void
@@ -1498,7 +1497,7 @@ class SuperadminTest extends TestCase
     public function test_failed_provision_deletes_the_uploaded_logo(): void
     {
         $package = $this->makePackage();
-        $dir = public_path('logos');
+        $dir = storage_path('app/private/logos');
         $before = is_dir($dir) ? count(glob($dir.'/*')) : 0;
 
         $this->mock(SubscriptionService::class, function ($mock) {
