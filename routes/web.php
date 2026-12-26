@@ -846,6 +846,7 @@ Route::get('/api/documents/versions/{versionId}/stream', [DocumentController::cl
 // Short-lived signed download URL (assistant links) — same audited action,
 // additionally gated by the signature expiry.
 Route::get('/api/documents/versions/{versionId}/signed-download', [DocumentController::class, 'download'])->middleware(['web', 'auth', 'signed'])->name('documents.signedDownload');
+Route::get('/api/documents/versions/{versionId}/signed-stream', [DocumentController::class, 'stream'])->middleware(['web', 'auth', 'signed'])->name('documents.signedStream');
 
 // Document Audit Logs (admin)
 Route::get('/api/document-audit-logs', [DocumentAuditLogController::class, 'index'])->middleware(['web', 'auth']);
@@ -958,6 +959,7 @@ Route::post('/api/activities/{activity}/media', [ActivityMediaController::class,
 // R3 — scoped media bytes (auth + company/branch binding is the gate;
 // participants reach it without activities.manage — ROUTE_MAP GET override).
 Route::get('/api/activity-media/{medium}/file', [ActivityMediaController::class, 'file'])->middleware(['web', 'auth']);
+Route::get('/api/activity-media/{medium}/signed-file', [ActivityMediaController::class, 'file'])->middleware(['web', 'auth', 'signed'])->name('activityMedia.signedFile');
 
 // Scoped gate for upload keys that used to live in the web root
 // (product-images / logos / letterheads — MediaController resolves the
@@ -1086,6 +1088,7 @@ Route::get('/api/expenses/{expense}/pdf', [ExpenseController::class, 'pdf'])->mi
 Route::post('/api/expenses/{expense}/attachments', [ExpenseController::class, 'uploadAttachment'])->middleware(['web', 'auth', 'throttle:upload']);
 Route::delete('/api/expenses/{expense}/attachments/{attachment}', [ExpenseController::class, 'deleteAttachment'])->middleware(['web', 'auth']);
 Route::get('/api/expenses/{expense}/attachments/{attachment}/download', [ExpenseController::class, 'downloadAttachment'])->middleware(['web', 'auth']);
+Route::get('/api/expenses/{expense}/attachments/{attachment}/signed-download', [ExpenseController::class, 'downloadAttachment'])->middleware(['web', 'auth', 'signed'])->name('expenses.attachments.signedDownload');
 
 // Expense Payments
 Route::get('/api/expenses/{expense}/payments', [ExpensePaymentController::class, 'index'])->middleware(['web', 'auth']);

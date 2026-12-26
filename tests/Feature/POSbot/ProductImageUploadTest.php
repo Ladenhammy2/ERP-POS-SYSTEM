@@ -164,7 +164,7 @@ class ProductImageUploadTest extends TestCase
 
         $this->actingAs($user)->putJson("/api/products/{$product->id}", [
             'name' => 'Clear Me',
-            'image' => null,
+            'remove_image' => true,
         ])->assertStatus(200);
 
         $product->refresh();
@@ -172,7 +172,7 @@ class ProductImageUploadTest extends TestCase
         $this->assertFileDoesNotExist($file);
     }
 
-    public function test_external_url_image_update_never_touches_filesystem(): void
+    public function test_external_url_image_input_is_ignored_on_update(): void
     {
         [$user, $company] = $this->setupScope();
 
@@ -182,13 +182,15 @@ class ProductImageUploadTest extends TestCase
             'sku' => 'EXT-1',
             'image' => 'https://cdn.example.com/x.png',
         ]);
+        // Phase 5 dropped the remote-URL field — a posted URL is ignored,
+        // never written, and never touches the filesystem.
         $this->actingAs($user)->putJson("/api/products/{$product->id}", [
             'name' => 'External',
             'image' => 'https://other.example.com/y.png',
         ])->assertStatus(200);
 
         $product->refresh();
-        $this->assertSame('https://other.example.com/y.png', $product->image);
+        $this->assertSame('https://cdn.example.com/x.png', $product->getAttributes()['image']);
     }
 
     public function test_cannot_upload_image_to_another_companys_product(): void

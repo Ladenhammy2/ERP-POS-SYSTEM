@@ -26,6 +26,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // HTTPS enforcement for GENERATED urls — media-gate links, signed
+        // routes, mail links all derive from the request scheme, which is
+        // http behind a TLS-terminating proxy. Production forces https;
+        // APP_FORCE_HTTPS overrides either way (staging https / edge-case
+        // prod http). The Apache 301 in the root .htaccess covers requests;
+        // this covers everything the app hands OUT.
+        if (config('app.force_https') ?? $this->app->isProduction()) {
+            \Illuminate\Support\Facades\URL::forceScheme('https');
+        }
+
         Employee::observe(EmployeeObserver::class);
         LeaveType::observe(LeaveTypeObserver::class);
 

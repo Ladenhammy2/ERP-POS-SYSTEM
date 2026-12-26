@@ -74,6 +74,9 @@ Route::prefix('crm/api')->middleware(['web', 'auth'])->group(function () {
         ->middleware(['crm.permission:crm.proposals.manage', 'throttle:upload']);
     Route::get('proposal-attachments/download', [ProposalTemplateController::class, 'downloadAttachment'])
         ->middleware('crm.permission:crm.view');
+    Route::get('proposal-attachments/signed-download', [ProposalTemplateController::class, 'downloadAttachment'])
+        ->middleware(['crm.permission:crm.view', 'signed'])
+        ->name('crm.proposals.attachments.signedDownload');
 
     Route::get('proposals', [ProposalController::class, 'index'])
         ->middleware('crm.permission:crm.view');

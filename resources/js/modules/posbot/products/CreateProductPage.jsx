@@ -15,7 +15,6 @@ const emptyForm = {
     category_id: '',
     brand_id: '',
     description: '',
-    image: '',
     cost_price: '',
     retail_profit_percent: '',
     selling_price: '',
@@ -252,7 +251,6 @@ export default function CreateProductPage({ onCancel }) {
         if (imagePreview.startsWith('blob:')) URL.revokeObjectURL(imagePreview);
         setImageFile(null);
         setImagePreview('');
-        set('image', '');
         if (imageInputRef.current) imageInputRef.current.value = '';
     };
 

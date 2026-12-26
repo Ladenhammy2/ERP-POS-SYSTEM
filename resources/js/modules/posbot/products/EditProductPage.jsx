@@ -15,7 +15,6 @@ const emptyForm = {
     category_id: '',
     brand_id: '',
     description: '',
-    image: '',
     cost_price: '',
     retail_profit_percent: '',
     selling_price: '',
@@ -85,6 +84,8 @@ export default function EditProductPage({ productId, onCancel }) {
     const [loading, setLoading] = useState(true);
     const [imageFile, setImageFile] = useState(null);
     const [imagePreview, setImagePreview] = useState('');
+    const [currentImage, setCurrentImage] = useState('');
+    const [removeImage, setRemoveImage] = useState(false);
     const imageInputRef = useRef(null);
     const [attributes, setAttributes] = useState([]);
     const [selectedAttrIds, setSelectedAttrIds] = useState([]);
@@ -136,7 +137,6 @@ export default function EditProductPage({ productId, onCancel }) {
                     category_id: p.category_id || '',
                     brand_id: p.brand_id || '',
                     description: p.description || '',
-                    image: p.image || '',
                     cost_price: p.cost_price ?? '',
                     retail_profit_percent: p.retail_profit_percent ?? '',
                     selling_price: p.selling_price ?? '',
@@ -166,6 +166,7 @@ export default function EditProductPage({ productId, onCancel }) {
                     warranty_policy_id: p.warranty_policy_id || '',
                     is_active: p.is_active ?? true,
                 });
+                setCurrentImage(p.image || '');
                 setAttributes(attrRes.data.data);
 
                 if (p.has_variants && Array.isArray(p.variant_data) && p.variant_data.length > 0) {
@@ -305,13 +306,14 @@ export default function EditProductPage({ productId, onCancel }) {
         if (imagePreview.startsWith('blob:')) URL.revokeObjectURL(imagePreview);
         setImageFile(file);
         setImagePreview(URL.createObjectURL(file));
+        setRemoveImage(false);
     };
 
     const clearImage = () => {
         if (imagePreview.startsWith('blob:')) URL.revokeObjectURL(imagePreview);
         setImageFile(null);
         setImagePreview('');
-        set('image', '');
+        setRemoveImage(true);
         if (imageInputRef.current) imageInputRef.current.value = '';
     };
 
@@ -324,6 +326,7 @@ export default function EditProductPage({ productId, onCancel }) {
         setSaving(true);
         try {
             const payload = { ...form };
+            payload.remove_image = removeImage;
             if (form.has_variants && variantRows.length > 0) {
                 payload.variant_data = variantRows;
             }
@@ -447,8 +450,8 @@ export default function EditProductPage({ productId, onCancel }) {
                     <div className="sm:col-span-2">
                         <FormLabel>{t('Product Image')}</FormLabel>
                         <div className="mt-2 flex items-center gap-3">
-                            {(imagePreview || form.image) ? (
-                                <img src={imagePreview || form.image} alt={t('Product preview')}
+                            {(imagePreview || currentImage) ? (
+                                <img src={imagePreview || currentImage} alt={t('Product preview')}
                                     className="w-16 h-16 rounded-lg object-cover border border-slate-200 dark:border-slate-700" />
                             ) : (
                                 <div className="w-16 h-16 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 flex items-center justify-center text-slate-400">
@@ -458,9 +461,9 @@ export default function EditProductPage({ productId, onCancel }) {
                             <input type="file" accept="image/jpeg,image/png,image/webp,image/gif"
                                 ref={imageInputRef} onChange={handleImagePick} className="hidden" />
                             <Button type="button" variant="secondary" onClick={() => imageInputRef.current?.click()}>
-                                {imagePreview || form.image ? t('Change Image') : t('Choose File')}
+                                {imagePreview || currentImage ? t('Change Image') : t('Choose File')}
                             </Button>
-                            {(imagePreview || form.image) && (
+                            {(imagePreview || currentImage) && (
                                 <button type="button" onClick={clearImage}
                                     className="text-xs text-red-500 hover:text-red-600">
                                     {t('Remove')}

@@ -356,10 +356,9 @@ class ProductController extends Controller
             'category_id' => ['nullable', \App\Support\TenantRule::exists('product_categories')],
             'brand_id' => ['nullable', \App\Support\TenantRule::exists('product_brands')],
             'description' => ['nullable', 'string', 'max:5000'],
-            // Image is a remote URL rendered in <img> — must be a real
-            // http(s) URL, never a free-form string. An uploaded file
-            // (image_file) wins over the URL when both are present.
-            'image' => ['nullable', 'url', 'starts_with:https://,http://', 'max:2048'],
+            // Product images are file uploads only — a remote-URL field
+            // used to be accepted here (SSRF/hotlink surface); the column
+            // is written exclusively by image_file through SecureUpload.
             'image_file' => ['nullable', 'file'],
             'cost_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.9999'],
             'retail_profit_percent' => ['nullable', 'numeric', 'min:0', 'max:99999.9999'],
@@ -496,9 +495,9 @@ class ProductController extends Controller
             'category_id' => ['nullable', \App\Support\TenantRule::exists('product_categories')],
             'brand_id' => ['nullable', \App\Support\TenantRule::exists('product_brands')],
             'description' => ['nullable', 'string', 'max:5000'],
-            // Image is a remote URL rendered in <img> — must be a real
-            // http(s) URL, never a free-form string.
-            'image' => ['nullable', 'url', 'starts_with:https://,http://', 'max:2048'],
+            // Product images are file uploads only — a remote-URL field
+            // used to be accepted here (SSRF/hotlink surface); the column
+            // is written exclusively by image_file through SecureUpload.
             'image_file' => ['nullable', 'file'],
             'cost_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.9999'],
             'retail_profit_percent' => ['nullable', 'numeric', 'min:0', 'max:99999.9999'],
@@ -537,6 +536,9 @@ class ProductController extends Controller
             'supplier_product_code' => ['nullable', 'string', 'max:255'],
             'warranty_policy_id' => ['nullable', \App\Support\TenantRule::existsForBranch('warranty_policies')],
             'is_active' => ['nullable', 'boolean'],
+            // Explicit flag replacing the old remote-URL field's "clear on
+            // empty string" semantics — an upload always wins over it.
+            'remove_image' => ['nullable', 'boolean'],
         ]);
 
         if ($request->hasFile('image_file')) {
@@ -544,8 +546,10 @@ class ProductController extends Controller
                 $request->file('image_file'), 'product',
                 ['dir' => 'product-images', 'field' => 'image_file', 'company_id' => $product->company_id]
             )->storage_key;
+        } elseif ($request->boolean('remove_image')) {
+            $validated['image'] = null;
         }
-        unset($validated['image_file']);
+        unset($validated['image_file'], $validated['remove_image']);
 
         // Barcode uniqueness on update too — ignore self.
         if (!empty($validated['barcode'])) {

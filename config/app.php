@@ -56,6 +56,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | HTTPS URL Generation
+    |--------------------------------------------------------------------------
+    |
+    | Forces the https scheme on every generated URL (signed routes, media
+    | links, mail links). NULL defaults to on in production; set
+    | APP_FORCE_HTTPS=true/false to pin it either way — e.g. a staging box
+    | on TLS, or a prod install that truly terminates HTTP (not advised).
+    |
+    */
+
+    'force_https' => env('APP_FORCE_HTTPS'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

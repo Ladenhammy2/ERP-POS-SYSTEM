@@ -127,6 +127,24 @@ Enable free SSL in Hostinger hPanel > SSL for `sehacore.com` and `www`.
 The root `.htaccess` already forces HTTPS; the Android app requires valid
 HTTPS (WebViews reject self-signed certs).
 
+HTTPS is enforced at three layers — none needs manual setup on this host:
+
+- **Request layer** — the root `.htaccess` 301-redirects `http://` →
+  `https://` before Laravel boots (the `192.168.77.66` dev-LAN host is
+  exempt — the Capacitor dev shell loads it over cleartext).
+- **Response layer** — `SecurityHeaders` middleware sends
+  `Strict-Transport-Security: max-age=31536000; includeSubDomains` on
+  every response, and the session cookie is `Secure` when
+  `SESSION_SECURE_COOKIE=true` (default in production).
+- **Generation layer** — `URL::forceScheme('https')` runs whenever
+  `config('app.force_https')` is truthy, which **defaults to
+  `APP_ENV=production`**. This is the layer a proxy deploy must not skip:
+  behind TLS termination the request scheme is `http`, and without it
+  every absolute URL the app hands out (the `/api/media/*` product/logo
+  links, `*.signedDownload` attachment links, mail links) is minted
+  `http://` → mixed-content blocks and links that fight the 301.
+  `APP_FORCE_HTTPS=true|false` in `.env` pins it either way.
+
 ## 10. Android app
 The production APK is built by `npm run cap:build`
 (`capacitor.config.ts` defaults `server.url` to `https://sehacore.com`).

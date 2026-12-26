@@ -71,6 +71,9 @@ Route::prefix('superadmin/api')->middleware(['web'])->group(function () {
             ->middleware(['superadmin.permission:subscription.view', 'throttle:upload']);
         Route::get('my/payments/{payment}/proof', [MySubscriptionController::class, 'proof'])
             ->middleware('superadmin.permission:subscription.view');
+        Route::get('my/payments/{payment}/signed-proof', [MySubscriptionController::class, 'proof'])
+            ->middleware(['superadmin.permission:subscription.view', 'signed'])
+            ->name('my.subscription.signedProof');
         Route::post('coupons/apply', [CouponController::class, 'apply'])
             ->middleware('superadmin.permission:subscription.view');
 
@@ -105,6 +108,8 @@ Route::prefix('superadmin/api')->middleware(['web'])->group(function () {
             Route::get('subscriptions', [SubscriptionController::class, 'index']);
             Route::get('payments', [SubscriptionController::class, 'payments']);
             Route::get('payments/{payment}/proof', [SubscriptionController::class, 'proof']);
+            Route::get('payments/{payment}/signed-proof', [SubscriptionController::class, 'proof'])
+                ->middleware('signed')->name('payments.signedProof');
             Route::post('payments/{payment}/approve', [SubscriptionController::class, 'approve'])->middleware('password.confirm');
             Route::post('payments/{payment}/reject', [SubscriptionController::class, 'reject'])->middleware('password.confirm');
 

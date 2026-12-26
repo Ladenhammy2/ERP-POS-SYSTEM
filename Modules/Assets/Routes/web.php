@@ -54,6 +54,9 @@ Route::prefix('asset/api')->middleware(['web', 'auth'])->group(function () {
         ->middleware('asset.permission:asset.maintenance');
     Route::get('maintenances/{maintenance}/attachment', [AssetMaintenanceController::class, 'attachment'])
         ->middleware('asset.permission:asset.view,asset.maintenance');
+    Route::get('maintenances/{maintenance}/signed-attachment', [AssetMaintenanceController::class, 'attachment'])
+        ->middleware(['asset.permission:asset.view,asset.maintenance', 'signed'])
+        ->name('asset.maintenance.signedAttachment');
 
     // Categories
     Route::get('categories', [AssetCategoryController::class, 'index'])
