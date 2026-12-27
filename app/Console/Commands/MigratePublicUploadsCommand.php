@@ -135,6 +135,11 @@ class MigratePublicUploadsCommand extends Command
             if ($file === '.' || $file === '..' || ! is_file($sourceDir . '/' . $file)) {
                 continue;
             }
+            // Dotfiles are never upload artifacts — the per-dir .htaccess
+            // shields in particular must stay put (a re-run used to eat them).
+            if (str_starts_with($file, '.')) {
+                continue;
+            }
             if (preg_match('/^[A-Za-z0-9._-]+$/', $file) !== 1) {
                 $this->problems[] = "suspicious filename skipped: {$sourceDir}/{$file}";
                 continue;
@@ -179,7 +184,8 @@ class MigratePublicUploadsCommand extends Command
     private function moveFiles(string $sourceDir, string $targetDir, ?string $table, ?string $col): void
     {
         foreach (scandir($sourceDir) ?: [] as $file) {
-            if ($file === '.' || $file === '..' || ! is_file($sourceDir . '/' . $file)) {
+            if ($file === '.' || $file === '..' || ! is_file($sourceDir . '/' . $file)
+                || str_starts_with($file, '.')) {
                 continue;
             }
             if (preg_match('/^[A-Za-z0-9._-]+$/', $file) !== 1) {

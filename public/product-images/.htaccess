@@ -1,0 +1,9 @@
+# Retired public upload dir - nothing under here is served anymore.
+# Files moved to the private disk; /api/media/{folder}/{file} is the gate.
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>

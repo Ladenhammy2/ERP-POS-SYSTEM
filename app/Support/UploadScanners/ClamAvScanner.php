@@ -72,8 +72,13 @@ final class ClamAvScanner
         }
 
         if ($signature !== null) {
-            Log::warning('upload rejected by malware scanner', [
-                'signature' => $signature, 'file' => basename($path),
+            Log::channel('security')->warning('upload rejected by malware scanner', [
+                'signature' => $signature,
+                'file' => basename($path),
+                'sha256' => @hash_file('sha256', $path) ?: null,
+                'user' => auth()->id(),
+                'company' => session('current_company_id'),
+                'ip' => request()->ip(),
             ]);
             throw new HttpResponseException(response()->json([
                 'message' => __('This file was rejected by the security scan.'),
@@ -101,7 +106,7 @@ final class ClamAvScanner
 
     private function unavailable(string $detail): never
     {
-        Log::error('upload scanner unavailable — refusing upload (fail closed): ' . $detail);
+        Log::channel('security')->error('upload scanner unavailable — refusing upload (fail closed): ' . $detail);
         throw new HttpResponseException(response()->json([
             'message' => __('File scanning is temporarily unavailable. Please try again later.'),
         ], 503));

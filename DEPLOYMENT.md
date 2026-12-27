@@ -190,6 +190,12 @@ Env knobs (all optional, sane defaults):
   every upload before it lands. Bundled:
   `\App\Support\UploadScanners\ClamAvScanner` + `CLAMAV_HOST`/`CLAMAV_PORT`
   /`CLAMAV_TIMEOUT`. Scanner outages FAIL CLOSED (503) — a down daemon
-  refuses uploads instead of skipping the scan.
+  refuses uploads instead of skipping the scan. Shared hosting can't run
+  `clamd` — point `CLAMAV_HOST` at a TCP-reachable daemon (a small VPS),
+  or leave it unset: the in-process OOXML/PDF container inspection in
+  `SecureUpload` runs either way.
+- Upload/import rejections + scanner verdicts log to the `security`
+  channel — `storage/logs/security-*.log`, 30-day retention. Grep it for
+  `upload rejected` / `import file rejected` during incident review.
 - `sa_packages.storage_limit_mb` — per-package storage cap (MB); NULL =
   unlimited. Edit in Superadmin → Packages.

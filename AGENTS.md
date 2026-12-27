@@ -1454,6 +1454,24 @@ the forms' per-field display) + `'company_id'` when the row exists.
   `throttle:upload` (10/min + 100/day, file-aware — file-free requests on
   mixed routes return `Limit::none()`). New upload/import endpoints must
   add it.
+- **Payload inspection (pass-through files).** Non-image payloads aren't
+  re-encoded, so `SecureUpload::inspectPayload` inspects the container
+  instead: OOXML part-name denylist (macros/OLE/ActiveX/externalLink/
+  webExtensions) + `.rels` `TargetMode="External"` scan, PDF action-key
+  byte scan (`/JavaScript`, `/Launch`, `/EmbeddedFiles`…), legacy-CFB
+  VBA markers. An extension missing from `EXT_MIMES` can't be
+  content-verified → hard-rejected even if a ctx/preset allows it;
+  `DocumentType.allowed_extensions` is admin-clamped to
+  `config('uploads.document_extensions')` at save.
+- **Imports.** Import uploads bypass the pipeline (parse-and-discard) —
+  `ImportFileGuard::assertSafe($file)` MUST run at the top of any new
+  import service's row-read (zip entry/bytes/ratio caps before
+  PhpSpreadsheet decompresses), `assertRowLimit` after parsing (10k).
+  Both throw RuntimeException → generic 422 via the controller's catch.
+- **Rejection telemetry.** Every `SecureUpload::reject`, import-guard
+  refuse, and scanner verdict logs to the `security` channel
+  (`storage/logs/security-*.log`, 30d) — reason, preset/ext/sniffed
+  mime/sha256, user/company/ip. Spikes = someone probing the surface.
 - **Signed alternates.** Attachment GETs have a `signed`-middleware
   twin (`*.signedDownload`/`signedStream`) for expiring share links; both
   hit the same tenant-gated action — a valid signature can't cross

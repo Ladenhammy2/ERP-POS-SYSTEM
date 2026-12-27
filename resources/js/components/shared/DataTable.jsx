@@ -57,13 +57,26 @@ function getCellExportValue(col, row) {
     return extractTextValue(rawValue);
 }
 
+// Spreadsheet formula injection: a cell starting with = + - @ (after
+// whitespace/control chars) executes when the CSV is opened in Excel or
+// LibreOffice. Mirror of server-side TableExport::csvSafe — prefix with
+// an apostrophe so it stays literal text; pure numerics (-5) pass.
+const CSV_FORMULA_RE = /^[\x00-\x20]*[=+\-@]/;
+function csvSafe(val) {
+    const s = String(val ?? '');
+    if (s === '' || !CSV_FORMULA_RE.test(s) || !Number.isNaN(Number(s))) {
+        return s;
+    }
+    return `'${s}`;
+}
+
 function exportToCSV(columns, data, filename = 'export.csv') {
     const exportColumns = getExportColumns(columns);
     const headers = exportColumns.map((c) => `"${c.label}"`).join(',');
     const rows = data.map((row) =>
         exportColumns.map((col) => {
-            const val = getCellExportValue(col, row);
-            return `"${String(val ?? '').replace(/"/g, '""')}"`;
+            const val = csvSafe(getCellExportValue(col, row));
+            return `"${val.replace(/"/g, '""')}"`;
         }).join(',')
     );
     const csv = [headers, ...rows].join('\n');

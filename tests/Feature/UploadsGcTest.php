@@ -190,6 +190,28 @@ class UploadsGcTest extends TestCase
             }
         }
     }
+
+    public function test_scanner_fails_closed_when_clamd_is_unreachable(): void
+    {
+        // No daemon on the host → the upload must be REFUSED (503), never
+        // silently trusted. Port 1 refuses connections instantly.
+        $_ENV['CLAMAV_HOST'] = '127.0.0.1';
+        $_ENV['CLAMAV_PORT'] = '1';
+        $_ENV['CLAMAV_TIMEOUT'] = '1';
+
+        $path = tempnam(sys_get_temp_dir(), 'av');
+        file_put_contents($path, 'payload');
+
+        try {
+            (new ClamAvScanner())->scan($path);
+            $this->fail('unreachable clamd was treated as a clean scan');
+        } catch (HttpResponseException $e) {
+            $this->assertSame(503, $e->getResponse()->getStatusCode());
+        } finally {
+            unset($_ENV['CLAMAV_HOST'], $_ENV['CLAMAV_PORT'], $_ENV['CLAMAV_TIMEOUT']);
+            @unlink($path);
+        }
+    }
 }
 
 /** Positive-hit stub — throws the same 422 envelope the real scanner does. */

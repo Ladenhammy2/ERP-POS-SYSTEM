@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use ZipArchive;
 
 /**
@@ -45,12 +46,12 @@ final class ImportFileGuard
 
         $zip = new ZipArchive();
         if (@$zip->open($file->getRealPath(), ZipArchive::RDONLY) !== true) {
-            throw new \RuntimeException('The uploaded file could not be read.');
+            self::fail('unreadable zip container', $file, 'The uploaded file could not be read.');
         }
 
         try {
             if ($zip->numFiles > self::MAX_ENTRIES) {
-                throw new \RuntimeException('The uploaded file is too large to import.');
+                self::fail("entry count {$zip->numFiles} exceeds " . self::MAX_ENTRIES, $file);
             }
 
             $uncompressed = 0;
@@ -60,12 +61,12 @@ final class ImportFileGuard
                 $uncompressed += (int) ($stat['size'] ?? 0);
                 $compressed += (int) ($stat['comp_size'] ?? 0);
                 if ($uncompressed > self::MAX_UNCOMPRESSED_BYTES) {
-                    throw new \RuntimeException('The uploaded file is too large to import.');
+                    self::fail('uncompressed payload exceeds ' . self::MAX_UNCOMPRESSED_BYTES . ' bytes', $file);
                 }
             }
 
             if ($compressed > 0 && intdiv($uncompressed, $compressed) > self::MAX_RATIO) {
-                throw new \RuntimeException('The uploaded file is too large to import.');
+                self::fail("compression ratio exceeds " . self::MAX_RATIO . ':1', $file);
             }
         } finally {
             $zip->close();
@@ -76,7 +77,31 @@ final class ImportFileGuard
     public static function assertRowLimit(int $rows): void
     {
         if ($rows > self::MAX_ROWS) {
-            throw new \RuntimeException('Too many rows to import at once (maximum ' . self::MAX_ROWS . ').');
+            self::fail("{$rows} rows exceeds " . self::MAX_ROWS, null,
+                'Too many rows to import at once (maximum ' . self::MAX_ROWS . ').');
         }
+    }
+
+    /**
+     * Rejections are abuse signals, not user errors — the client-facing
+     * RuntimeException stays generic while the real reason + provenance
+     * lands on the security channel (same pattern as SecureUpload).
+     */
+    private static function fail(string $reason, ?UploadedFile $file = null,
+        string $clientMessage = 'The uploaded file is too large to import.'): never
+    {
+        Log::channel('security')->warning('import file rejected', [
+            'reason' => $reason,
+            'file' => $file?->getClientOriginalName(),
+            'size' => $file?->getSize(),
+            'sha256' => $file
+                ? (@hash_file('sha256', (string) $file->getRealPath()) ?: null)
+                : null,
+            'user' => auth()->id(),
+            'company' => session('current_company_id'),
+            'ip' => request()->ip(),
+        ]);
+
+        throw new \RuntimeException($clientMessage);
     }
 }

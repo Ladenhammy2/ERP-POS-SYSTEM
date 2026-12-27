@@ -65,6 +65,17 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Security events — upload/import rejections, scanner verdicts,
+        // anything an operator would grep during an incident. Kept on its
+        // own file so it survives laravel.log noise and rotation churn.
+        'security' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/security.log'),
+            'level' => 'warning',
+            'days' => 30,
+            'replace_placeholders' => true,
+        ],
+
         'daily' => [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),

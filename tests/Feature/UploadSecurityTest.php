@@ -262,6 +262,29 @@ class UploadSecurityTest extends TestCase
         }
     }
 
+    public function test_rejections_are_logged_to_the_security_channel(): void
+    {
+        // Rejection telemetry: every refuse lands on the `security` channel
+        // with reason + file provenance — the client only sees the 422.
+        $logger = \Mockery::mock(\Psr\Log\LoggerInterface::class);
+        $logger->shouldIgnoreMissing();
+        $logger->shouldReceive('warning')->once()
+            ->with('upload rejected', \Mockery::on(fn ($ctx) =>
+                ($ctx['reason'] ?? null) === 'This document contains content that is not allowed.'
+                && ($ctx['preset'] ?? null) === 'attachment'
+                && ($ctx['ext'] ?? null) === 'docx'
+                && is_string($ctx['sha256'] ?? null)));
+
+        $nullLogger = new \Monolog\Logger('null');
+        $nullLogger->pushHandler(new \Monolog\Handler\NullHandler());
+        \Illuminate\Support\Facades\Log::shouldReceive('channel')->withAnyArgs()->andReturn($nullLogger)->byDefault();
+        \Illuminate\Support\Facades\Log::shouldReceive('channel')->with('security')->andReturn($logger);
+        \Illuminate\Support\Facades\Log::shouldIgnoreMissing();
+
+        $this->assertRejected422(
+            $this->ooxmlFile('docx', ['word/vbaProject.bin' => 'VBA']), 'attachment');
+    }
+
     public function test_docx_with_macro_project_is_rejected(): void
     {
         $this->assertRejected422(

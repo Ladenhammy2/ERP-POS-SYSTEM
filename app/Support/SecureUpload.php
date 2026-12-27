@@ -8,6 +8,7 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Intervention\Image\Drivers\Gd\Driver;
@@ -34,6 +35,11 @@ final class SecureUpload
 {
     /** Request field name for the current rejection's errors envelope. */
     private static string $field = 'file';
+
+    /** File + preset of the in-flight handle() — rejection telemetry reads
+     *  them so every security-log line carries what was refused. */
+    private static ?UploadedFile $activeFile = null;
+    private static ?string $activePreset = null;
 
     /**
      * Files stored inside an open transaction, tagged with the nesting
@@ -125,6 +131,9 @@ final class SecureUpload
     {
         $preset = config("uploads.presets.{$presetName}")
             ?? throw new \InvalidArgumentException("Unknown upload preset '{$presetName}'.");
+
+        self::$activePreset = $presetName;
+        self::$activeFile = $file;
 
         if (isset($preset['groups'])) {
             $group = $preset['groups'][$ctx['media_type'] ?? ''] ?? null;
@@ -421,9 +430,30 @@ final class SecureUpload
     }
 
     /** Generic 422 in Laravel's errors envelope — the client sees the field
-     *  that failed but no internal detail, path, or reason specifics. */
+     *  that failed but no internal detail, path, or reason specifics. The
+     *  detail goes to the security channel instead: reason, what was sent
+     *  (name/ext/sniffed mime/size/hash), and who sent it — rejection
+     *  spikes are the early-warning signal for someone probing the
+     *  upload surface. */
     private static function reject(string $message): never
     {
+        $file = self::$activeFile;
+        Log::channel('security')->warning('upload rejected', [
+            'reason' => $message,
+            'preset' => self::$activePreset,
+            'field' => self::$field,
+            'file' => $file?->getClientOriginalName(),
+            'ext' => $file ? strtolower($file->getClientOriginalExtension()) : null,
+            'mime' => $file ? strtolower((string) $file->getMimeType()) : null,
+            'size' => $file?->getSize(),
+            'sha256' => $file
+                ? (@hash_file('sha256', (string) $file->getRealPath()) ?: null)
+                : null,
+            'user' => auth()->id(),
+            'company' => session('current_company_id'),
+            'ip' => request()->ip(),
+        ]);
+
         throw new HttpResponseException(response()->json([
             'message' => $message,
             'errors' => [self::$field => [$message]],

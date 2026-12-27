@@ -91,6 +91,28 @@ class ImportFileGuardTest extends TestCase
         ImportFileGuard::assertRowLimit(ImportFileGuard::MAX_ROWS + 1);
     }
 
+    public function test_rejected_imports_are_logged_to_the_security_channel(): void
+    {
+        $logger = \Mockery::mock(\Psr\Log\LoggerInterface::class);
+        $logger->shouldIgnoreMissing();
+        $logger->shouldReceive('warning')->once()
+            ->with('import file rejected', \Mockery::on(fn ($ctx) =>
+                str_contains($ctx['reason'] ?? '', 'compression ratio')));
+
+        $nullLogger = new \Monolog\Logger('null');
+        $nullLogger->pushHandler(new \Monolog\Handler\NullHandler());
+        \Illuminate\Support\Facades\Log::shouldReceive('channel')->withAnyArgs()->andReturn($nullLogger)->byDefault();
+        \Illuminate\Support\Facades\Log::shouldReceive('channel')->with('security')->andReturn($logger);
+        \Illuminate\Support\Facades\Log::shouldIgnoreMissing();
+
+        $file = $this->zipFile(['xl/worksheets/sheet1.xml' => str_repeat('a', 5 * 1024 * 1024)]);
+        try {
+            ImportFileGuard::assertSafe($file);
+            $this->fail('bomb was not rejected');
+        } catch (\RuntimeException) {
+        }
+    }
+
     public function test_all_three_import_services_screen_the_container(): void
     {
         // The guard is wired at the top of every readRows — a bomb must
