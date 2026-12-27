@@ -544,7 +544,9 @@ class DocumentController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        return Storage::disk('local')->download($version->storage_key, $version->original_filename);
+        return Storage::disk('local')->download($version->storage_key, $version->original_filename, [
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function stream(Request $request, $versionId): StreamedResponse
@@ -557,6 +559,7 @@ class DocumentController extends Controller
 
         return Storage::disk('local')->response($version->storage_key, $version->original_filename, [
             'Content-Type' => $version->mime_type,
+            'X-Content-Type-Options' => 'nosniff',
             'Content-Disposition' => 'inline; filename="' . $version->original_filename . '"',
             'Cache-Control' => 'private, no-cache, no-store, must-revalidate',
         ]);

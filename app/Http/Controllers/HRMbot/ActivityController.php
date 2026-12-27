@@ -247,7 +247,12 @@ class ActivityController extends Controller
         });
 
         if ($localKeys) {
-            Storage::disk('local')->delete($localKeys);
+            // release() unlinks + drops the ledger row + debits the usage
+            // counter — a raw Storage::delete would leave stale rows and
+            // inflated used_bytes until the nightly reconcile repairs it.
+            foreach ($localKeys as $key) {
+                \App\Support\StorageUsage::release('local', $key, $activity->company_id);
+            }
         }
         if ($publicKeys) {
             Storage::disk('public')->delete($publicKeys);

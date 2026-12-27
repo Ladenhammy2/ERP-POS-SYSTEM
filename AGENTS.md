@@ -1413,6 +1413,74 @@ computed:
   a route-bound `{id}` need no validation — tenancy + permission
   middleware own those.
 
+## Upload pipeline (SecureUpload)
+
+Every uploaded file flows through `App\Support\SecureUpload` —
+`SecureUpload::image($file, $preset, $ctx)` or `::file()`. **Never** call
+`->store()`/`->storeAs()`/`->move()`/`file_put_contents()` in controllers:
+the pipeline does byte-level MIME sniffing (extension lies), image
+re-encode via `intervention/image` (strips payloads/metadata), the preset
+allowlist (`config/uploads.php`), the storage quota check, and the ledger
+credit in one pass. New upload surfaces get a preset + a `ctx` with
+`'dir'` + `'field'` (so 422s map to `{message, errors:{field:[…]}}` for
+the forms' per-field display) + `'company_id'` when the row exists.
+
+- **Private disk only.** `dir` keys land on the `local` disk
+  (`storage/app/private`) — nothing upload-derived lives under `public/`
+  or `storage/app/public` (that disk is deny-all `.htaccess` + legacy
+  reads only). Product/company/employee images are served through
+  `GET /api/media/{folder}/{file}` → `MediaController` (auth + per-key
+  tenant resolution + byte-sniffed `image/*` gate + `nosniff` +
+  `Cache-Control: private`); attachments stream from scoped controller
+  endpoints that resolve the owning model — never `Storage::url()` or
+  `public_path` for uploads. Byte-serving endpoints that emit tenant
+  files use `Storage::response` with `private` cache + `nosniff` +
+  finfo-sniffed `Content-Type` — `response()->file` stamps
+  `Cache-Control: public`.
+- **Usage ledger is mandatory.** `storage_files` (disk+path unique, with
+  company_id + bytes) + `company_storage_usage.used_bytes` must mirror
+  the disk. `SecureUpload` credits on store; deletes go through
+  `StorageUsage::release($disk,$path,$companyId)` which unlinks + drops
+  the row + debits (owner from the row, param is the fallback). A raw
+  `Storage::delete`/`@unlink` on a ledgered path is a bug — drift self-
+  heals nightly via `uploads:reconcile-storage` (daily 03:00), but new
+  code must not create it. Rows written inside a rolled-back tx are
+  rolled back AND the file unlinked by `SecureUpload`'s tx listener —
+  don't manually delete in a catch that rethrows into the tx.
+- **Quota.** `sa_packages.storage_limit_mb` (NULL = uncapped) is enforced
+  at `SecureUpload` store time → 402 `package_limit_reached`/
+  `resource=storage`, the same envelope `EnforceSubscription` emits.
+- **Rate limit.** Every route that accepts a file carries
+  `throttle:upload` (10/min + 100/day, file-aware — file-free requests on
+  mixed routes return `Limit::none()`). New upload/import endpoints must
+  add it.
+- **Signed alternates.** Attachment GETs have a `signed`-middleware
+  twin (`*.signedDownload`/`signedStream`) for expiring share links; both
+  hit the same tenant-gated action — a valid signature can't cross
+  companies. `auth` runs first, so signed links still need a session.
+- **GC.** `uploads:gc` (weekly Sun 04:30) backfills ledger rows for live
+  pre-ledger files and reaps orphans past `--days=7`: unledgered orphans
+  are deleted, ledgered-but-unreferenced files are `release()`d so the
+  counter is returned. The age floor protects in-flight uploads whose
+  ledger row hasn't committed.
+- **Scanner.** `UPLOAD_SCANNER` (env) = FQCN with
+  `scan(string $path): void` — `App\Support\UploadScanners\ClamAvScanner`
+  speaks clamd INSTREAM over `CLAMAV_HOST:PORT`; hits 422, daemon down
+  fails closed with 503.
+- **Registration/company-create caveat:** logo/branding uploads run
+  before the tenant row exists → ledger row gets `company_id=null`, then
+  `StorageUsage::assignCompany()` after create; the catch unlinks the
+  file (pre-ledger rows have no owner to release). Same pattern for any
+  upload-before-row flow.
+- **Remote-URL file fields are banned** — a URL field round-tripping an
+  emitted `/api/media/…` URL back into the column was a real bug class
+  (product `image`). Stored columns hold disk keys; accessors emit
+  serving URLs.
+- Maintenance commands: `uploads:migrate-public` (one-shot public→private
+  mover + column rewrite), `uploads:reconcile-storage` (drift repair,
+  `--check` read-only), `uploads:gc` (dry-run default, `--apply`).
+  Deploy order is `DEPLOYMENT.md` §11.
+
 ## Sales returns, store credit & exchanges
 
 `Sale::LIVE_STATUSES` = `COMPLETED`, `PARTIALLY_RETURNED`,

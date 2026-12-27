@@ -136,7 +136,8 @@ class AssetMaintenanceController extends Controller
 
         return response()->download(
             Storage::disk('local')->path($maintenance->attachment),
-            $maintenance->maintenance_code.'-'.basename($maintenance->attachment)
+            $maintenance->maintenance_code.'-'.basename($maintenance->attachment),
+            ['X-Content-Type-Options' => 'nosniff']
         );
     }
 }

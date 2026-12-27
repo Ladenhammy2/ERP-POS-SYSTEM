@@ -102,6 +102,7 @@ class ActivityMediaController extends Controller
 
         return Storage::disk('local')->response($key, basename($key), [
             'Content-Type' => Storage::disk('local')->mimeType($key) ?: 'application/octet-stream',
+            'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, max-age=300',
         ]);
     }

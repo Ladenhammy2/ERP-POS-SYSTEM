@@ -321,6 +321,7 @@ class EmployeeController extends Controller
 
         return Storage::disk('local')->response($key, null, [
             'Content-Type' => Storage::disk('local')->mimeType($key) ?: 'image/jpeg',
+            'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, max-age=300',
         ]);
     }

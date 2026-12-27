@@ -21,8 +21,9 @@ use Tests\TestCase;
 /**
  * Phase-6 acceptance:
  *  - uploads:gc backfills ledger rows for live-referenced pre-ledger
- *    files and reaps true orphans past the age floor — never touching
- *    ledgered files or files still referenced by a row
+ *    files and reaps true orphans past the age floor — including
+ *    ledgered-but-unreferenced files, which are released so their
+ *    counter credit comes back; referenced ledgered files are untouched
  *  - the scanner hook runs inside the pipeline: a positive hit is a
  *    flat 422, a clean verdict passes through
  *  - ClamAvScanner::parseReply honors the clamd INSTREAM contract
@@ -114,20 +115,44 @@ class UploadsGcTest extends TestCase
         Storage::disk('local')->assertExists('product-images/fresh.webp');
     }
 
-    public function test_gc_never_touches_ledgered_files(): void
+    public function test_gc_releases_ledgered_orphans_but_keeps_referenced(): void
     {
-        [$company] = $this->setupScope();
+        [$company, $admin] = $this->setupScope();
         Storage::fake('local');
 
-        Storage::disk('local')->put('documents/1/1/doc.pdf', 'live-doc');
-        StorageUsage::creditStored($company->id, 'local', 'documents/1/1/doc.pdf', 8);
-        touch(Storage::disk('local')->path('documents/1/1/doc.pdf'), now()->subDays(90)->getTimestamp());
+        // Referenced + ledgered — live, never touched even when ancient.
+        Storage::disk('local')->put('expenses/9/receipt.pdf', 'receipt-bytes');
+        $expense = Expense::create([
+            'company_id' => $company->id, 'expense_number' => 'EXP-' . uniqid(),
+            'expense_date' => now()->toDateString(), 'description' => 'Supplies',
+            'amount' => 10, 'amount_paid' => 0, 'balance_due' => 10,
+            'status' => 'DRAFT', 'payment_status' => 'UNPAID', 'created_by' => $admin->id,
+        ]);
+        ExpenseAttachment::create([
+            'expense_id' => $expense->id, 'file_name' => 'receipt.pdf',
+            'file_path' => 'expenses/9/receipt.pdf', 'file_size' => 13,
+        ]);
+        StorageUsage::creditStored($company->id, 'local', 'expenses/9/receipt.pdf', 13);
+        touch(Storage::disk('local')->path('expenses/9/receipt.pdf'), now()->subDays(90)->getTimestamp());
+
+        // Ledgered but referenced by nothing (a dropped attachment) — the
+        // counter credit must come back, not pin bytes forever.
+        Storage::disk('local')->put('crm/proposal-attachments/9/dead.pdf', 'dead-bytes!');
+        StorageUsage::creditStored($company->id, 'local', 'crm/proposal-attachments/9/dead.pdf', 11);
+        touch(Storage::disk('local')->path('crm/proposal-attachments/9/dead.pdf'), now()->subDays(90)->getTimestamp());
+
+        $this->assertSame(24, StorageUsage::usedBytes($company->id));
 
         $this->artisan('uploads:gc', ['--apply' => true])->assertSuccessful();
 
-        // Even ancient, a ledgered file is the ledger's business — the
-        // reconcile command owns stale rows, gc only reaps unledgered.
-        Storage::disk('local')->assertExists('documents/1/1/doc.pdf');
+        // Referenced survives intact.
+        Storage::disk('local')->assertExists('expenses/9/receipt.pdf');
+        $this->assertDatabaseHas('storage_files', ['path' => 'expenses/9/receipt.pdf']);
+
+        // Orphaned-ledgered: file deleted, row dropped, bytes returned.
+        Storage::disk('local')->assertMissing('crm/proposal-attachments/9/dead.pdf');
+        $this->assertDatabaseMissing('storage_files', ['path' => 'crm/proposal-attachments/9/dead.pdf']);
+        $this->assertSame(13, StorageUsage::usedBytes($company->id));
     }
 
     // ---------- scanner hook ----------

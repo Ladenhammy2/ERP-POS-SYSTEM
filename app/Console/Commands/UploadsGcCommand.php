@@ -16,9 +16,13 @@ use Illuminate\Support\Facades\Schema;
  *     (pre-ledger era upload) is LIVE, not garbage — gc backfills its
  *     `storage_files` row + counter credit so the accounting is whole.
  *   - A disk file referenced by NOTHING is an orphan — deleted with
- *     --apply once it's older than --days. The age floor is load-bearing:
- *     a file stored inside an uncommitted transaction has no visible
- *     ledger row yet, so only a file that has SAT for days can be reaped.
+ *     --apply once it's older than --days. A ledgered orphan goes through
+ *     StorageUsage::release so its counter credit is returned and the
+ *     row dropped — dropped references (proposal attachments, replaced
+ *     files) would otherwise pin bytes against the cap forever.
+ *   - The age floor is load-bearing: a file stored inside an uncommitted
+ *     transaction has no visible ledger row yet, so only a file that has
+ *     SAT for days can be reaped.
  *
  *   uploads:gc                      — dry-run report (default)
  *   uploads:gc --apply              — backfill live files + delete orphans
@@ -56,11 +60,16 @@ class UploadsGcCommand extends Command
         $young = [];
 
         foreach (Storage::disk('local')->allFiles() as $path) {
-            if (isset($ledgered[$path]) || in_array($path, self::NOT_UPLOADS, true)) {
+            if (in_array($path, self::NOT_UPLOADS, true)) {
                 continue;
             }
 
+            $isLedgered = isset($ledgered[$path]);
+
             if (array_key_exists($path, $referenced)) {
+                if ($isLedgered) {
+                    continue; // live and already accounted
+                }
                 $bytes = (int) Storage::disk('local')->size($path);
                 $backfilled++;
                 $backfilledBytes += $bytes;
@@ -83,9 +92,15 @@ class UploadsGcCommand extends Command
 
             $reaped++;
             $reapedBytes += (int) Storage::disk('local')->size($path);
-            $this->line("  orphan: {$path} (" . ($apply ? 'deleted' : 'would delete') . ')');
+            $this->line("  orphan: {$path} (" . ($apply ? ($isLedgered ? 'released' : 'deleted') : 'would delete') . ')');
             if ($apply) {
-                Storage::disk('local')->delete($path);
+                if ($isLedgered) {
+                    // release() derives the owner from the ledger row —
+                    // counter debit + row drop + file delete in one call.
+                    \App\Support\StorageUsage::release('local', $path);
+                } else {
+                    Storage::disk('local')->delete($path);
+                }
             }
         }
 

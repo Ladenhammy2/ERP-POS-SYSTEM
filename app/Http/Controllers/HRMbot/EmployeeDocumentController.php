@@ -466,6 +466,8 @@ class EmployeeDocumentController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        return Storage::disk('local')->download($version->storage_key, $version->original_filename);
+        return Storage::disk('local')->download($version->storage_key, $version->original_filename, [
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }

@@ -239,7 +239,24 @@ class AssetController extends Controller
             abort(404);
         }
 
-        return response()->file(Storage::disk('local')->path($asset->image));
+        // Serve like MediaController: byte-sniffed MIME (images only),
+        // nosniff, private cache — response()->file would stamp
+        // Cache-Control: public on tenant-bound bytes.
+        $absolute = Storage::disk('local')->path($asset->image);
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = finfo_file($finfo, $absolute) ?: 'application/octet-stream';
+        finfo_close($finfo);
+
+        if (! str_starts_with($mime, 'image/')) {
+            abort(404);
+        }
+
+        return Storage::disk('local')->response($asset->image, null, [
+            'Content-Type' => $mime,
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Disposition' => 'inline; filename="' . basename($asset->image) . '"',
+            'Cache-Control' => 'private, max-age=300',
+        ]);
     }
 
     public function allocate(Request $request, Asset $asset): JsonResponse

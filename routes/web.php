@@ -1028,8 +1028,8 @@ Route::get('/api/tax-reports', [TaxReportController::class, 'index'])->middlewar
 
 // Customers
 Route::get('/api/customers/import-template', [CustomerImportController::class, 'template'])->middleware(['web', 'auth']);
-Route::post('/api/customers/import-preview', [CustomerImportController::class, 'preview'])->middleware(['web', 'auth']);
-Route::post('/api/customers/import', [CustomerImportController::class, 'import'])->middleware(['web', 'auth']);
+Route::post('/api/customers/import-preview', [CustomerImportController::class, 'preview'])->middleware(['web', 'auth', 'throttle:upload']);
+Route::post('/api/customers/import', [CustomerImportController::class, 'import'])->middleware(['web', 'auth', 'throttle:upload']);
 Route::get('/api/customers/next-code', [CustomerController::class, 'nextCode'])->middleware(['web', 'auth']);
 Route::get('/api/customers/search', [CustomerController::class, 'search'])->middleware(['web', 'auth']);
 Route::get('/api/customers/{customer}/balance', [CustomerController::class, 'balance'])->middleware(['web', 'auth']);
@@ -1037,8 +1037,8 @@ Route::apiResource('/api/customers', CustomerController::class)->middleware(['we
 
 // Products
 Route::get('/api/products/import-template', [ProductImportController::class, 'template'])->middleware(['web', 'auth']);
-Route::post('/api/products/import-preview', [ProductImportController::class, 'preview'])->middleware(['web', 'auth']);
-Route::post('/api/products/import', [ProductImportController::class, 'import'])->middleware(['web', 'auth']);
+Route::post('/api/products/import-preview', [ProductImportController::class, 'preview'])->middleware(['web', 'auth', 'throttle:upload']);
+Route::post('/api/products/import', [ProductImportController::class, 'import'])->middleware(['web', 'auth', 'throttle:upload']);
 Route::get('/api/products/next-sku', [ProductController::class, 'nextSku'])->middleware(['web', 'auth']);
 Route::get('/api/products/locations', [ProductController::class, 'getLocations'])->middleware(['web', 'auth']);
 Route::get('/api/products/search', [ProductController::class, 'search'])->middleware(['web', 'auth']);
@@ -1105,8 +1105,8 @@ Route::get('/api/stock-movements/{stockMovement}', [StockMovementController::cla
 
 // Suppliers
 Route::get('/api/suppliers/import-template', [SupplierImportController::class, 'template'])->middleware(['web', 'auth']);
-Route::post('/api/suppliers/import-preview', [SupplierImportController::class, 'preview'])->middleware(['web', 'auth']);
-Route::post('/api/suppliers/import', [SupplierImportController::class, 'import'])->middleware(['web', 'auth']);
+Route::post('/api/suppliers/import-preview', [SupplierImportController::class, 'preview'])->middleware(['web', 'auth', 'throttle:upload']);
+Route::post('/api/suppliers/import', [SupplierImportController::class, 'import'])->middleware(['web', 'auth', 'throttle:upload']);
 Route::get('/api/suppliers/next-code', [SupplierController::class, 'nextCode'])->middleware(['web', 'auth']);
 Route::get('/api/suppliers/search', [SupplierController::class, 'search'])->middleware(['web', 'auth']);
 Route::apiResource('/api/suppliers', SupplierController::class)->middleware(['web', 'auth']);

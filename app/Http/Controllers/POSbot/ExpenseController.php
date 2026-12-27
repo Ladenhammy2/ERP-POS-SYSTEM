@@ -623,7 +623,10 @@ class ExpenseController extends Controller
         return response()->download(
             Storage::disk('local')->path($attachment->file_path),
             $attachment->file_name,
-            ['Content-Type' => $attachment->file_type ?: 'application/octet-stream']
+            [
+                'Content-Type' => $attachment->file_type ?: 'application/octet-stream',
+                'X-Content-Type-Options' => 'nosniff',
+            ]
         );
     }
 

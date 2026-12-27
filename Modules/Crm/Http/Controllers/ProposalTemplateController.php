@@ -209,6 +209,8 @@ class ProposalTemplateController extends Controller
         $disk = ProposalAttachment::disk($diskPath);
         abort_unless($disk, 404);
 
-        return Storage::disk($disk)->download($diskPath, basename($diskPath));
+        return Storage::disk($disk)->download($diskPath, basename($diskPath), [
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }
