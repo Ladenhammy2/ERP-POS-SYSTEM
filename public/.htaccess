@@ -21,8 +21,11 @@
     # Upload containment: product-images/, logos/ and letterheads/ moved
     # to private storage — their old public URLs must die outright, not
     # fall through to the SPA shell (a 200+HTML for a missing image hides
-    # the break). Unanchored so it still matches under a mount prefix.
-    RewriteRule (?:^|/)(?:product-images|logos|letterheads)(?:/|$) - [R=404,L]
+    # the break). Anchored at the path start — the pattern here sees the
+    # path relative to public/, so a mount prefix (/pay) is already
+    # stripped; an unanchored match would also kill the legitimate
+    # /api/media/{folder}/{file} gate, whose {folder} IS one of these names.
+    RewriteRule ^(?:product-images|logos|letterheads)(?:/|$) - [R=404,L]
 
     # Send Requests To Front Controller...
     RewriteCond %{REQUEST_FILENAME} !-d

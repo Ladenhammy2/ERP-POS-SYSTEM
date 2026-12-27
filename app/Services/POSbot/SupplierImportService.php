@@ -32,6 +32,8 @@ class SupplierImportService
 
     public function readRows(UploadedFile $file, bool $hasHeader = true): array
     {
+        \App\Support\ImportFileGuard::assertSafe($file);
+
         $collection = Excel::toCollection(new SupplierRowsImport(), $file);
         $sheetRows = $collection->first();
 
@@ -49,7 +51,7 @@ class SupplierImportService
             $dataRows = $sheetRows->values();
         }
 
-        return $dataRows
+        $rows = $dataRows
             ->map(function ($row) use ($headers) {
                 $values = array_values($row->toArray());
                 $mapped = [];
@@ -64,6 +66,10 @@ class SupplierImportService
             })
             ->values()
             ->toArray();
+
+        \App\Support\ImportFileGuard::assertRowLimit(count($rows));
+
+        return $rows;
     }
 
     public function import(array $rows, bool $skipErrors = false, bool $dryRun = false): array

@@ -560,6 +560,10 @@ class DocumentController extends Controller
         return Storage::disk('local')->response($version->storage_key, $version->original_filename, [
             'Content-Type' => $version->mime_type,
             'X-Content-Type-Options' => 'nosniff',
+            // CSP sandbox — inline preview stays usable, but any script
+            // context inside the served bytes is dead (same posture as
+            // MySubscriptionController::streamProof).
+            'Content-Security-Policy' => 'sandbox',
             'Content-Disposition' => 'inline; filename="' . $version->original_filename . '"',
             'Cache-Control' => 'private, no-cache, no-store, must-revalidate',
         ]);

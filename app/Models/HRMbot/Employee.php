@@ -96,7 +96,7 @@ class Employee extends Model
      */
     public function getPhotoUrlAttribute(): ?string
     {
-        return $this->profile_picture ? url("api/employees/{$this->id}/photo") : null;
+        return $this->profile_picture ? \App\Support\AppUrl::rootRelative("api/employees/{$this->id}/photo") : null;
     }
 
     public function employeeAllowances(): HasMany

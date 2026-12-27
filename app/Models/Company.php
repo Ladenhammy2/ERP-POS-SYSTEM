@@ -169,14 +169,10 @@ class Company extends Model
         }
 
         // Branding files live on the private disk — the scoped media gate
-        // serves them to members of the owning company.
-        $fullUrl = asset('api/media/' . $value);
-        $parts = parse_url($fullUrl);
-
-        if ($parts && isset($parts['host'])) {
-            return '//' . $parts['host'] . ($parts['path'] ?? '');
-        }
-
-        return $fullUrl;
+        // serves them to members of the owning company. Root-relative so
+        // the <img> request stays same-origin (the session cookie only
+        // rides on the origin the user actually browsed to — APP_URL's
+        // host may not be it).
+        return \App\Support\AppUrl::rootRelative('api/media/' . $value);
     }
 }

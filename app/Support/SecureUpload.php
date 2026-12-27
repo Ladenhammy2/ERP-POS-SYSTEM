@@ -76,6 +76,38 @@ final class SecureUpload
         'application/x-msdownload', 'application/x-dosexec', 'application/x-elf',
     ];
 
+    /** OOXML extensions — ZIP containers whose parts are inspected. */
+    private const OOXML_EXTS = ['docx', 'xlsx', 'pptx'];
+
+    /** Legacy compound-file extensions scanned for VBA project markers. */
+    private const CFB_EXTS = ['doc', 'xls', 'ppt'];
+
+    /**
+     * OOXML part names that only exist to carry active, embedded, or
+     * remotely-resolved content — macros, OLE objects, ActiveX, external
+     * workbook links, query/connection definitions, and web extensions
+     * (taskpane add-ins load remote HTML/JS). A document containing any
+     * of them is never safe to keep.
+     */
+    private const OOXML_DENY_PATTERN = '#vbaProject|oleObject|activeX|embeddings/|externalLink|queryTable|connections\.xml|webExtension#i';
+
+    /**
+     * PDF name keys carrying active content — JavaScript, file-launch
+     * actions, embedded payloads, Flash/RichMedia, XFA scriptable forms,
+     * remote form submission, and file-collection portfolios. The
+     * lookahead uses the PDF delimiter set so the keys must sit at a
+     * real name boundary — literal text mentioning them can't match.
+     */
+    private const PDF_DANGER_PATTERN = '#/(?:JavaScript|JS|Launch|EmbeddedFiles?|RichMedia|XFA|SubmitForm|Collection)(?=[\x00-\x20\x28\x29\x3C\x3E\x5B\x5D\x7B\x7D\x2F\x25]|$)#';
+
+    /**
+     * CFB directory names marking a VBA project inside a legacy
+     * .doc/.xls/.ppt — the project root entry is always present when
+     * macros exist. Matched as ASCII and UTF-16LE (the encoding CFB
+     * directory entries actually use).
+     */
+    private const CFB_VBA_MARKERS = ['_VBA_PROJECT_CUR', '_VBA_PROJECT'];
+
     /**
      * Run the full pipeline. $ctx:
      *  - 'mimes'      — override extension allowlist (e.g. DocumentType row)
@@ -128,6 +160,12 @@ final class SecureUpload
         if (! in_array($ext, $allowedExt, true)) {
             self::reject(__('File type not allowed. Accepted: :ext', ['ext' => implode(', ', $allowedExt)]));
         }
+        // An extension with no real-content MIME map can't be verified —
+        // ctx overrides may widen a preset's allowlist, never past the
+        // verifiable universe (e.g. a DocumentType row is clamped here).
+        if (! isset(self::EXT_MIMES[$ext])) {
+            self::reject('File type not allowed.');
+        }
 
         // 3+4 — real-content MIME: dangerous denylist, then ext↔MIME match
         $mime = strtolower((string) $file->getMimeType());
@@ -144,6 +182,14 @@ final class SecureUpload
         // 5 — pixel cap before ANY decode (decompression-bomb guard)
         if ($isImage) {
             self::guardPixels($file->getRealPath(), (int) ($preset['max_px'] ?? 8192));
+        }
+
+        // 5b — pass-through payloads can't be normalized by re-encoding,
+        // so their containers are inspected for weaponized parts instead:
+        // OOXML macros/OLE/ActiveX/external rels, PDF action keys, and
+        // legacy-CFB VBA markers.
+        if (! $isImage) {
+            self::inspectPayload($file->getRealPath(), $ext);
         }
 
         // 6 — decode + re-encode (images only): normalizes format, drops
@@ -252,6 +298,82 @@ final class SecureUpload
                 self::$pending[$event->connection->getName()] = [];
             }
         });
+    }
+
+    /**
+     * Container inspection for payloads stored as-received — the only
+     * chance to catch weaponized content that re-encoding would have
+     * destroyed. OOXML parts are enumerated by name (+ .rels targets);
+     * PDFs and legacy CFB binaries are scanned for action/VBA markers.
+     * A compressed object stream can still hide a key from the byte
+     * scan — this is a heuristic layer, not a PDF parser; the scanner
+     * hook (uploads.scanner) is the belt.
+     */
+    private static function inspectPayload(string $path, string $ext): void
+    {
+        match (true) {
+            in_array($ext, self::OOXML_EXTS, true) => self::inspectOpenXml($path),
+            $ext === 'pdf' => self::inspectPdf($path),
+            in_array($ext, self::CFB_EXTS, true) => self::inspectCfb($path),
+            default => null,
+        };
+    }
+
+    private static function inspectOpenXml(string $path): void
+    {
+        $zip = new \ZipArchive();
+        // finfo already resolved the OOXML mime, which requires the zip
+        // structure — a failure here means the container is corrupt.
+        // (Encrypted OOXML is a CFB file: it never resolves the OOXML
+        // mime and dies at the MIME gate before this point.)
+        if (@$zip->open($path, \ZipArchive::RDONLY) !== true) {
+            self::reject('The uploaded file could not be processed.');
+        }
+
+        try {
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $name = (string) $zip->getNameIndex($i);
+                if (preg_match(self::OOXML_DENY_PATTERN, $name) === 1) {
+                    self::reject('This document contains content that is not allowed.');
+                }
+                // .rels parts may resolve to remote targets — template
+                // injection, UNC credential-leak, external DDE links.
+                if (str_ends_with($name, '.rels')) {
+                    $rels = $zip->getFromIndex($i);
+                    if ($rels !== false
+                        && preg_match('#TargetMode\s*=\s*["\']External["\']#i', $rels) === 1) {
+                        self::reject('This document contains content that is not allowed.');
+                    }
+                }
+            }
+        } finally {
+            $zip->close();
+        }
+    }
+
+    private static function inspectPdf(string $path): void
+    {
+        $bytes = @file_get_contents($path);
+        if ($bytes === false) {
+            self::reject('The uploaded file could not be processed.');
+        }
+        if (preg_match(self::PDF_DANGER_PATTERN, $bytes) === 1) {
+            self::reject('This document contains content that is not allowed.');
+        }
+    }
+
+    private static function inspectCfb(string $path): void
+    {
+        $bytes = @file_get_contents($path);
+        if ($bytes === false) {
+            self::reject('The uploaded file could not be processed.');
+        }
+        foreach (self::CFB_VBA_MARKERS as $marker) {
+            if (str_contains($bytes, $marker)
+                || str_contains($bytes, mb_convert_encoding($marker, 'UTF-16LE', 'ASCII'))) {
+                self::reject('This document contains content that is not allowed.');
+            }
+        }
     }
 
     /** Convenience for image-only endpoints — rejects non-image presets/files. */

@@ -53,6 +53,10 @@ class ProductImportService
      */
     public function readRows(UploadedFile $file, bool $hasHeader = true): array
     {
+        // Bomb screen before PhpSpreadsheet decompresses the container —
+        // a 10MB zip can hide hundreds of MB of XML.
+        \App\Support\ImportFileGuard::assertSafe($file);
+
         // Excel::toCollection returns a collection of sheets, each containing
         // rows as associative arrays (with numeric keys by default).
         $collection = Excel::toCollection(new ProductRowsImport(), $file);
@@ -78,7 +82,7 @@ class ProductImportService
         }
 
         // Map each row's positional values to the header names.
-        return $dataRows
+        $rows = $dataRows
             ->map(function ($row) use ($headers) {
                 $values = array_values($row->toArray());
                 $mapped = [];
@@ -93,6 +97,10 @@ class ProductImportService
             })
             ->values()
             ->toArray();
+
+        \App\Support\ImportFileGuard::assertRowLimit(count($rows));
+
+        return $rows;
     }
 
     /**

@@ -33,6 +33,16 @@ return [
     // a scanner outage fails CLOSED. Null = scanning skipped.
     'scanner' => env('UPLOAD_SCANNER'),
 
+    // The universe of extensions a DocumentType row may allow. Every entry
+    // is verified by SecureUpload's ext↔mime map (EXT_MIMES), so an admin
+    // widening a type can never extend the upload surface past what can be
+    // content-verified. SecureUpload also hard-rejects unmapped extensions
+    // at store time — this list is the UX-side clamp, that is the choke.
+    'document_extensions' => [
+        'pdf', 'jpg', 'jpeg', 'png', 'webp',
+        'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv',
+    ],
+
     'presets' => [
 
         // Product photos — shown on POS tiles, receipts, catalog.

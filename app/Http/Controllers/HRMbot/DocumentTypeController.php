@@ -99,7 +99,7 @@ class DocumentTypeController extends Controller
             'applicable_employment_types' => ['nullable', 'array', 'max:20'],
             'applicable_employment_types.*' => ['string', Rule::in(['full_time', 'part_time', 'contract', 'intern'])],
             'allowed_extensions' => ['nullable', 'array', 'max:20'],
-            'allowed_extensions.*' => ['string', 'max:10'],
+            'allowed_extensions.*' => ['string', 'max:10', Rule::in(config('uploads.document_extensions'))],
             'max_file_size_kb' => ['nullable', 'integer', 'min:1'],
             'requires_expiry' => ['nullable', 'boolean'],
             'expiry_warning_days' => ['nullable', 'integer', 'min:1'],

@@ -130,7 +130,7 @@ class Product extends Model
     {
         return Attribute::get(fn (?string $value) =>
             ($filename = static::localImageFilename($value)) !== null
-                ? url('api/media/product-images/' . $filename)
+                ? \App\Support\AppUrl::rootRelative('api/media/product-images/' . $filename)
                 : $value
         );
     }

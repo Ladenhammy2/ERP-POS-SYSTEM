@@ -45,7 +45,7 @@ class ActivityMedia extends Model
      */
     public function getFileUrlAttribute($value): ?string
     {
-        return $value ? url("api/activity-media/{$this->id}/file") : $value;
+        return $value ? \App\Support\AppUrl::rootRelative("api/activity-media/{$this->id}/file") : $value;
     }
 
     public function activity(): BelongsTo

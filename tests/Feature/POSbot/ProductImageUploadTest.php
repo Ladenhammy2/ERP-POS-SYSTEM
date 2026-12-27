@@ -81,7 +81,10 @@ class ProductImageUploadTest extends TestCase
         $product = Product::latest('id')->first();
         $this->assertNotNull($product);
         $this->assertStringContainsString('/product-images/', (string) $product->image);
-        $this->assertStringStartsWith('http', (string) $product->image);
+        // Same-origin gated URL — an absolute APP_URL host would strand
+        // the session cookie when users browse via another origin (LAN IP).
+        $this->assertStringStartsWith('/', (string) $product->image);
+        $this->assertStringNotContainsString('://', (string) $product->image);
         $this->assertNotNull($this->productImagePath($product), 'uploaded file should exist on the private disk under product-images');
     }
 
