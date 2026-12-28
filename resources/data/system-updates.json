@@ -1,6 +1,6 @@
 [
     {
-        "version": "1.9.0",
+        "version": "1.9.1",
         "date": "2026-12-28",
         "title": "A new animated start screen, pull-to-refresh, and safer imports",
         "summary": "The Android app now opens with a branded animated launch screen and can be refreshed with a pull — drag down on any page to reload it. Imports also got a security hardening pass.",

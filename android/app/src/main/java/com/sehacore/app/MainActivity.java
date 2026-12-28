@@ -32,7 +32,7 @@ public class MainActivity extends BridgeActivity {
         }
         ViewGroup parent = (ViewGroup) webView.getParent();
 
-        SwipeRefreshLayout swipe = new SwipeRefreshLayout(this);
+        PullZoneRefreshLayout swipe = new PullZoneRefreshLayout(this);
         swipe.setColorSchemeColors(0xFF4F46E5);
 
         int index = parent.indexOfChild(webView);
