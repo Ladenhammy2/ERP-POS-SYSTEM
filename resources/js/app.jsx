@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useMemo, Suspense, lazy } from 'react';
 import axios from 'axios';
 import { Capacitor } from '@capacitor/core';
 import Login from './components/Login';
@@ -172,23 +172,28 @@ export default function App() {
     const [user, setUser] = useState(null);
     const [appUpdate, setAppUpdate] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [splashMinElapsed, setSplashMinElapsed] = useState(false);
+    const [bootError, setBootError] = useState(null);
+    const [bootNonce, setBootNonce] = useState(0);
+    const [introDone, setIntroDone] = useState(false);
     const [splashGone, setSplashGone] = useState(false);
+    const reducedMotion = useMemo(
+        () => window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false,
+        []
+    );
 
-    // Keep the boot splash up briefly so it reads as a branded launch,
-    // not a flash — it stays until the auth check resolves AND the
-    // minimum display time passes, then fades out.
+    // The launcher intro needs 3.3s before the iris reveal may start;
+    // reduced-motion cuts that to a short hold.
     useEffect(() => {
-        const t = setTimeout(() => setSplashMinElapsed(true), 1500);
+        const t = setTimeout(() => setIntroDone(true), reducedMotion ? 400 : 3300);
         return () => clearTimeout(t);
-    }, []);
+    }, [reducedMotion]);
 
-    const bootReady = !loading && splashMinElapsed;
+    const reveal = introDone && !loading && !bootError;
     useEffect(() => {
-        if (!bootReady) return undefined;
-        const t = setTimeout(() => setSplashGone(true), 350);
+        if (!reveal) return undefined;
+        const t = setTimeout(() => setSplashGone(true), reducedMotion ? 450 : 850);
         return () => clearTimeout(t);
-    }, [bootReady]);
+    }, [reveal, reducedMotion]);
 
     useEffect(() => {
         // Warm the lazy page chunks while the splash is showing so the
@@ -196,6 +201,7 @@ export default function App() {
         Promise.allSettled([
             import('./components/Dashboard'),
             import('./modules/portal'),
+            import('./landing/LandingPage'),
             modulePages['sa.register'] ? modulePages['sa.register']() : Promise.resolve(),
         ]);
 
@@ -206,9 +212,16 @@ export default function App() {
         // logged-out, and enabledModules resets on app:login.
         prefetchCompanyCurrent();
         fetchEnabledModules();
+    }, []);
 
-        axios.get('api/user')
+    // Boot identity check — reruns when bootNonce bumps (launcher Retry).
+    useEffect(() => {
+        let cancelled = false;
+        setLoading(true);
+
+        axios.get('api/user', { timeout: 15000 })
             .then(async (res) => {
+                if (cancelled) return;
                 const user = res.data.user;
                 // Mirror the session identity into IndexedDB — the offline
                 // POS terminal boots from it when api/user is unreachable.
@@ -251,9 +264,17 @@ export default function App() {
                 setUser(user);
             })
             .catch(async (err) => {
+                if (cancelled) return;
+                const status = err?.response?.status;
+                // Auth-level rejection (401 guest, 403 suspended, …) is a
+                // normal outcome — land on the login flow, not an error.
+                if (status && status < 500) {
+                    setUser(null);
+                    return;
+                }
                 // Network failure (not a 401) with a cached identity → boot
                 // into offline mode; the POS terminal can keep selling.
-                if (!err?.response) {
+                if (!status) {
                     try {
                         const { offlineDb } = await import('./lib/offlineDb');
                         const cached = await offlineDb.meta.get('boot:user');
@@ -261,12 +282,20 @@ export default function App() {
                             setUser(cached.value);
                             return;
                         }
-                    } catch { /* IndexedDB unavailable → normal login flow */ }
+                    } catch { /* IndexedDB unavailable → error below */ }
                 }
                 setUser(null);
+                setBootError(err?.code === 'ECONNABORTED' ? 'timeout' : 'unreachable');
             })
-            .finally(() => setLoading(false));
-    }, []);
+            .finally(() => { if (!cancelled) setLoading(false); });
+
+        return () => { cancelled = true; };
+    }, [bootNonce]);
+
+    const retryBoot = () => {
+        setBootError(null);
+        setBootNonce((n) => n + 1);
+    };
 
     useEffect(() => {
         if (user?.id) registerPush();
@@ -411,7 +440,15 @@ export default function App() {
 
     return (
         <>
-            {!splashGone && <SplashScreen exiting={bootReady} />}
+            {!splashGone && (
+                <SplashScreen
+                    loading={loading}
+                    error={bootError}
+                    onRetry={retryBoot}
+                    revealing={reveal}
+                    reduced={reducedMotion}
+                />
+            )}
             {content}
             {/* SA-05 — 423 → re-auth modal → replay; active for any
                 signed-in screen, inert when no 423 arrives */}

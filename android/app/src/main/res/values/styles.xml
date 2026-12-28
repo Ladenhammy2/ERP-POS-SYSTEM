@@ -16,12 +16,12 @@
     </style>
 
 
-    <!-- Android 12+ system splash: white background + app icon so the
-         launch screen never flashes dark (dark-mode phones included).
-         It hands off to the branded in-app splash via @capacitor/splash-screen. -->
+    <!-- Android 12+ system splash: navy background matching the app
+         launcher stage (#0C1630) so it hands off seamlessly to the
+         in-app launcher via @capacitor/splash-screen. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
-        <item name="windowSplashScreenBackground">#FFFFFF</item>
+        <item name="windowSplashScreenBackground">#0C1630</item>
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
         <item name="windowSplashScreenIconBackgroundColor">#FFFFFF</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>

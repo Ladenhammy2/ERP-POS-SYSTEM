@@ -9,9 +9,9 @@ const config: CapacitorConfig = {
   appId: 'com.sehacore.app',
   appName: 'Sehacore',
   webDir: 'public/build',
-  // White WebView behind the remote page — prevents a dark/blank flash
-  // between the launch splash and the branded boot splash.
-  backgroundColor: '#ffffff',
+  // Navy WebView behind the remote page — matches the app-launcher stage
+  // (#0C1630) so there's no flash between launch splash and launcher.
+  backgroundColor: '#0C1630',
   server: {
     url: serverUrl,
     cleartext: serverUrl.startsWith('http://'),

@@ -143,25 +143,102 @@ canvas {
     }
 }
 
-/* Boot splash screen */
-@keyframes splash-in {
-    from { opacity: 0; transform: translateY(14px) scale(0.96); }
+/* Animated app launcher (boot) — timeline + ease-in-out cubic per spec.
+   --launcher-hole is registered at runtime (SplashScreen.jsx) so the iris
+   mask can interpolate; browsers without it get .launcher--fade instead. */
+@property --launcher-hole {
+    syntax: '<length-percentage>';
+    initial-value: 0px;
+    inherits: false;
+}
+
+/* 0.25–1.25s — brand circle expands from screen center to full bleed */
+.launcher-circle {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 150vmax;
+    height: 150vmax;
+    margin: -75vmax 0 0 -75vmax;
+    border-radius: 50%;
+    background: #4f46e5;
+    transform: scale(0);
+    animation: launcher-circle 1s cubic-bezier(0.42, 0, 0.58, 1) 0.25s both;
+}
+@keyframes launcher-circle {
+    to { transform: scale(1); }
+}
+
+/* 1.0–1.5s logo scales in (clipped to a small center disc) then
+   1.6–2.3s "opens" — the clip circle unfolds from the logo's center */
+.launcher-logo {
+    clip-path: circle(12% at 50% 50%);
+    animation:
+        launcher-logo-in 0.5s cubic-bezier(0.42, 0, 0.58, 1) 1s both,
+        launcher-logo-open 0.7s cubic-bezier(0.42, 0, 0.58, 1) 1.6s both;
+}
+@keyframes launcher-logo-in {
+    from { opacity: 0; transform: scale(0.55); }
+    to { opacity: 1; transform: scale(0.82); }
+}
+@keyframes launcher-logo-open {
+    from { clip-path: circle(12% at 50% 50%); transform: scale(0.82); }
+    to { clip-path: circle(75% at 50% 50%); transform: scale(1); }
+}
+
+/* 2.2–2.7s — system name fades in below the logo */
+.launcher-name {
+    opacity: 0;
+    animation: launcher-name 0.5s cubic-bezier(0.42, 0, 0.58, 1) 2.2s both;
+}
+@keyframes launcher-name {
+    from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: none; }
 }
-.splash-in {
-    animation: splash-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+/* shown only when boot outlasts the intro (JS gates it at 3.3s) */
+.launcher-bar-fill {
+    animation: launcher-bar-slide 1.1s ease-in-out infinite;
 }
-@keyframes splash-pulse {
-    0%, 100% { transform: scale(1); opacity: 1; }
-    50% { transform: scale(1.06); opacity: 0.92; }
+@keyframes launcher-bar-slide {
+    from { transform: translateX(-110%); }
+    to { transform: translateX(340%); }
 }
-.splash-pulse {
-    animation: splash-pulse 1.6s ease-in-out infinite;
+
+/* 3.3–4.1s — circular hole expands from center, revealing the app behind */
+.launcher--iris {
+    -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent var(--launcher-hole), #000 calc(var(--launcher-hole) + 4px));
+    mask-image: radial-gradient(circle at 50% 50%, transparent var(--launcher-hole), #000 calc(var(--launcher-hole) + 4px));
+    animation: launcher-iris 0.8s cubic-bezier(0.42, 0, 0.58, 1) forwards;
 }
-@keyframes splash-bar {
-    0% { transform: translateX(-110%); }
-    100% { transform: translateX(240%); }
+@keyframes launcher-iris {
+    to { --launcher-hole: 150vmax; }
 }
-.splash-bar {
-    animation: splash-bar 1.15s ease-in-out infinite;
+
+/* fallback + reduced-motion exit */
+.launcher--fade {
+    transition: opacity 0.45s cubic-bezier(0.42, 0, 0.58, 1);
+    opacity: 0;
+}
+
+/* prefers-reduced-motion — skip the whole timeline, static branded frame */
+.launcher--reduced,
+.launcher--reduced * {
+    animation: none !important;
+}
+.launcher--reduced .launcher-circle {
+    transform: scale(1);
+}
+.launcher--reduced .launcher-logo {
+    opacity: 1;
+    transform: none;
+    clip-path: none;
+}
+.launcher--reduced .launcher-name {
+    opacity: 1;
+    transform: none;
+}
+.launcher--reduced.launcher--iris {
+    -webkit-mask-image: none;
+    mask-image: none;
 }
