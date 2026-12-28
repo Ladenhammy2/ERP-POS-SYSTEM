@@ -71,7 +71,7 @@ export default function SplashScreen({ loading = true, error = null, onRetry, re
             {/* logo slightly above center + name below it */}
             <div className="absolute inset-0 flex flex-col items-center justify-center px-6 -translate-y-[7vh]">
                 <img src="app-logo.png" alt={appName} className="launcher-logo w-28 h-28 sm:w-32 sm:h-32 object-contain" />
-                <h1 className="launcher-name mt-6 text-2xl sm:text-3xl font-extrabold tracking-[0.18em] uppercase text-white text-center">
+                <h1 className="launcher-name mt-6 text-2xl sm:text-3xl font-extrabold tracking-[0.18em] uppercase text-[#0C1630] text-center">
                     {appName}
                 </h1>
             </div>
@@ -82,21 +82,21 @@ export default function SplashScreen({ loading = true, error = null, onRetry, re
                 <div className="absolute inset-x-0 bottom-[18%] flex flex-col items-center px-6">
                     {error ? (
                         <>
-                            <p className="text-sm font-medium text-white/85 text-center">{t("Couldn't reach the server")}</p>
+                            <p className="text-sm font-medium text-[#0C1630]/85 text-center">{t("Couldn't reach the server")}</p>
                             <button
                                 type="button"
                                 onClick={onRetry}
-                                className="mt-4 px-6 py-2 rounded-full bg-white text-[#4F46E5] text-sm font-semibold shadow-lg"
+                                className="mt-4 px-6 py-2 rounded-full bg-[#0C1630] text-white text-sm font-semibold shadow-lg"
                             >
                                 {t('Retry')}
                             </button>
                         </>
                     ) : (
                         <>
-                            <div className="launcher-bar w-44 h-1 rounded-full bg-white/20 overflow-hidden">
-                                <div className="launcher-bar-fill h-full w-1/3 rounded-full bg-white" />
+                            <div className="launcher-bar w-44 h-1 rounded-full bg-[#0C1630]/20 overflow-hidden">
+                                <div className="launcher-bar-fill h-full w-1/3 rounded-full bg-[#0C1630]" />
                             </div>
-                            <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.3em] text-white/50">{t('Loading')}</p>
+                            <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.3em] text-[#0C1630]/55">{t('Loading')}</p>
                         </>
                     )}
                 </div>

@@ -174,8 +174,11 @@ export default function App() {
     const [loading, setLoading] = useState(true);
     const [bootError, setBootError] = useState(null);
     const [bootNonce, setBootNonce] = useState(0);
-    const [introDone, setIntroDone] = useState(false);
-    const [splashGone, setSplashGone] = useState(false);
+    // The animated launcher is the native shell's boot ceremony — web
+    // boots straight into the page with no intro overlay.
+    const isNativeApp = Capacitor.isNativePlatform();
+    const [introDone, setIntroDone] = useState(() => !isNativeApp);
+    const [splashGone, setSplashGone] = useState(() => !isNativeApp);
     const reducedMotion = useMemo(
         () => window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false,
         []
@@ -184,16 +187,17 @@ export default function App() {
     // The launcher intro needs 3.3s before the iris reveal may start;
     // reduced-motion cuts that to a short hold.
     useEffect(() => {
+        if (!isNativeApp) return undefined;
         const t = setTimeout(() => setIntroDone(true), reducedMotion ? 400 : 3300);
         return () => clearTimeout(t);
-    }, [reducedMotion]);
+    }, [reducedMotion, isNativeApp]);
 
     const reveal = introDone && !loading && !bootError;
     useEffect(() => {
-        if (!reveal) return undefined;
+        if (!reveal || !isNativeApp) return undefined;
         const t = setTimeout(() => setSplashGone(true), reducedMotion ? 450 : 850);
         return () => clearTimeout(t);
-    }, [reveal, reducedMotion]);
+    }, [reveal, reducedMotion, isNativeApp]);
 
     useEffect(() => {
         // Warm the lazy page chunks while the splash is showing so the

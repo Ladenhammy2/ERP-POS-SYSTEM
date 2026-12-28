@@ -161,7 +161,7 @@ canvas {
     height: 150vmax;
     margin: -75vmax 0 0 -75vmax;
     border-radius: 50%;
-    background: #4f46e5;
+    background: radial-gradient(circle at 50% 42%, #f9dd97 0%, #f2c96d 48%, #e3ac43 100%);
     transform: scale(0);
     animation: launcher-circle 1s cubic-bezier(0.42, 0, 0.58, 1) 0.25s both;
 }

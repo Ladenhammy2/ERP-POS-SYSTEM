@@ -1,5 +1,29 @@
 [
     {
+        "version": "1.9.0",
+        "date": "2026-12-28",
+        "title": "A new animated start screen, pull-to-refresh, and safer imports",
+        "summary": "The Android app now opens with a branded animated launch screen and can be refreshed with a pull — drag down on any page to reload it. Imports also got a security hardening pass.",
+        "sections": [
+            {
+                "label": "New Features",
+                "tone": "new",
+                "items": [
+                    "Animated app launch: the Android app now opens with a short branded intro — a gold sweep, the logo unfolding from its center, then a circular reveal into the sign-in page. The web version skips the intro and loads straight in.",
+                    "Pull to refresh: on the Android app, drag down from the top of any page to reload it — a spinner confirms the fresh load and everything updates."
+                ]
+            },
+            {
+                "label": "Security",
+                "tone": "security",
+                "items": [
+                    "Spreadsheet imports are now parsed in a hardened mode — a crafted customer, product or supplier file can no longer make the server reach out to other systems while being read.",
+                    "Import failures no longer show internal file paths or database details — the full error is still recorded in the log for administrators, while the page shows a clean message."
+                ]
+            }
+        ]
+    },
+    {
         "version": "1.8.8",
         "date": "2026-12-09",
         "title": "A scientific calculator in the header, and product images that work everywhere",

@@ -44,7 +44,10 @@ let seq = 0;
 const pending = new Map();
 const send = (method, params = {}) => new Promise((res) => {
     const id = ++seq;
-    pending.set(id, res);
+    pending.set(id, (r) => {
+        if (r === undefined) console.error(`CDP ${method}: no result (error response?)`);
+        res(r);
+    });
     ws.send(JSON.stringify({ id, method, params }));
 });
 
@@ -73,6 +76,20 @@ if (flags.includes('block')) {
 if (flags.includes('reduce-motion')) {
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 }
+if (flags.includes('native')) {
+    // Pretend to be the Android shell — CapacitorCustomPlatform is the
+    // core-supported hook: getPlatform() reads it, so isNativePlatform()
+    // returns true through the real code path. Plugin calls fall back to
+    // their web implementations automatically; the Plugins stubs cover
+    // code paths that reach Capacitor.Plugins directly.
+    await send('Page.addScriptToEvaluateOnNewDocument', {
+        source: `window.CapacitorCustomPlatform = { name: 'android' };
+window.Capacitor = window.Capacitor || {};
+window.Capacitor.Plugins = Object.assign({
+    Printer: { canPrint: async () => ({ value: false }) },
+}, window.Capacitor.Plugins || {});`,
+    });
+}
 await send('Page.navigate', { url: TARGET });
 await send('Page.startScreencast', { format: 'png', maxWidth: 1280, maxHeight: 800, everyNthFrame: 2 });
 await new Promise((r) => setTimeout(r, SECONDS * 1000));
@@ -80,5 +97,13 @@ await send('Page.stopScreencast').catch(() => {});
 
 frames.forEach((f, i) => writeFileSync(path.join(OUT, `f${String(i).padStart(3, '0')}.png`), Buffer.from(f.data, 'base64')));
 console.log(`captured ${frames.length} frames -> ${OUT}`);
+// Fallback: grab one direct screenshot so a silent screencast still leaves evidence.
+if (!frames.length) {
+    const shot = await send('Page.captureScreenshot', { format: 'png' });
+    if (shot?.data) {
+        writeFileSync(path.join(OUT, 'direct.png'), Buffer.from(shot.data, 'base64'));
+        console.log('direct screenshot -> direct.png');
+    }
+}
 chrome.kill('SIGKILL');
 setTimeout(() => process.exit(0), 500);
