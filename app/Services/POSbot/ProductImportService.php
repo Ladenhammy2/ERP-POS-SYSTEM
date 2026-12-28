@@ -56,6 +56,7 @@ class ProductImportService
         // Bomb screen before PhpSpreadsheet decompresses the container —
         // a 10MB zip can hide hundreds of MB of XML.
         \App\Support\ImportFileGuard::assertSafe($file);
+        \App\Support\ImportFileGuard::hardenXmlParser();
 
         // Excel::toCollection returns a collection of sheets, each containing
         // rows as associative arrays (with numeric keys by default).
@@ -559,6 +560,13 @@ class ProductImportService
         $barcode = trim((string) ($mapped['barcode'] ?? ''));
         if ($barcode !== '' && mb_strlen($barcode) > 255) {
             $errors[] = 'Barcode may not be greater than 255 characters.';
+        }
+
+        foreach (['description' => 5000, 'supplier_product_code' => 255] as $field => $maxLength) {
+            $value = trim((string) ($mapped[$field] ?? ''));
+            if ($value !== '' && mb_strlen($value) > $maxLength) {
+                $errors[] = ucfirst(str_replace('_', ' ', $field)) . " may not be greater than {$maxLength} characters.";
+            }
         }
 
         $type = trim((string) ($mapped['type'] ?? ''));

@@ -265,4 +265,50 @@ class SupplierImportTest extends TestCase
             'code' => 'SP-0051',
         ]);
     }
+
+    public function test_default_mode_is_all_or_nothing(): void
+    {
+        // Without skip_errors the batch is atomic — a failing row must
+        // roll back every earlier create (same convention as products).
+        [$user, $company] = $this->setupCompanyScope();
+
+        $headers = ['name', 'code', 'type'];
+        $rows = [
+            ['Good Supplier', 'SP-9001', 'business'],
+            ['Bad Supplier', 'SP-9002', 'bogus-type'],
+        ];
+
+        $response = $this->actingAs($user)->post('/api/suppliers/import', [
+            'file' => $this->makeCsv($headers, $rows),
+            'skip_errors' => '0',
+            'has_header' => '1',
+        ]);
+
+        $response->assertJsonPath('summary.rolled_back', true);
+        $response->assertJsonPath('summary.created', 0);
+        $this->assertDatabaseMissing('suppliers', [
+            'company_id' => $company->id,
+            'code' => 'SP-9001',
+        ]);
+    }
+
+    public function test_oversized_and_overlong_values_fail_rows(): void
+    {
+        [$user] = $this->setupCompanyScope();
+
+        $headers = ['name', 'code', 'opening_balance', 'notes'];
+        $rows = [
+            ['Big Balance', 'SP-9101', '9999999999999', ''],
+            ['Long Notes', 'SP-9102', '', str_repeat('n', 2001)],
+        ];
+
+        $response = $this->actingAs($user)->post('/api/suppliers/import', [
+            'file' => $this->makeCsv($headers, $rows),
+            'skip_errors' => '1',
+            'has_header' => '1',
+        ]);
+
+        $response->assertJsonPath('summary.created', 0);
+        $response->assertJsonPath('summary.failed', 2);
+    }
 }

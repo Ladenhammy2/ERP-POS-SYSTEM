@@ -117,10 +117,16 @@ export default function ProductBrandPage({ permissions = [] }) {
             key: 'website',
             label: t('Website'),
             sortable: true,
-            render: (row) =>
-                row.website ? (
+            render: (row) => {
+                const url = String(row.website ?? '');
+                // Only real web schemes become links — a stored
+                // javascript:/data: URL must degrade to plain text.
+                if (!/^https?:\/\//i.test(url)) {
+                    return row.website || '—';
+                }
+                return (
                     <a
-                        href={row.website}
+                        href={url}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-indigo-500 hover:underline flex items-center gap-1"
@@ -128,9 +134,8 @@ export default function ProductBrandPage({ permissions = [] }) {
                         <Globe className="w-3.5 h-3.5" />
                         {t('Visit')}
                     </a>
-                ) : (
-                    '—'
-                ),
+                );
+            },
         },
         { key: 'sort_order', label: t('Order'), sortable: true, render: (row) => row.sort_order ?? 0 },
         {

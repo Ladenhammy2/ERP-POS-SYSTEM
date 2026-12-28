@@ -73,6 +73,21 @@ final class ImportFileGuard
         }
     }
 
+    /**
+     * libxml hardening for the parse step — PhpSpreadsheet's default
+     * loader options allow external DTDs (LIBXML_DTDLOAD|DTDATTR) with no
+     * NONET, so a crafted workbook part could trigger an outbound fetch
+     * (blind SSRF). NONET blocks network resolution while keeping the
+     * internal-DTD processing some generators rely on. Static and
+     * process-wide — call once before Excel::toCollection.
+     */
+    public static function hardenXmlParser(): void
+    {
+        \PhpOffice\PhpSpreadsheet\Settings::setLibXmlLoaderOptions(
+            LIBXML_NONET | LIBXML_DTDLOAD | LIBXML_DTDATTR
+        );
+    }
+
     /** Post-parse row cap — bounds memory AND per-import DB work. */
     public static function assertRowLimit(int $rows): void
     {

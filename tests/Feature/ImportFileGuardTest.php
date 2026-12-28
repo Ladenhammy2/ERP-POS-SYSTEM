@@ -113,6 +113,16 @@ class ImportFileGuardTest extends TestCase
         }
     }
 
+    public function test_xml_parser_is_network_hardened(): void
+    {
+        // NONET must be set before PhpSpreadsheet touches the file — an
+        // external-DTD reference must never produce an outbound fetch.
+        ImportFileGuard::hardenXmlParser();
+
+        $options = \PhpOffice\PhpSpreadsheet\Settings::getLibXmlLoaderOptions();
+        $this->assertSame(LIBXML_NONET, $options & LIBXML_NONET);
+    }
+
     public function test_all_three_import_services_screen_the_container(): void
     {
         // The guard is wired at the top of every readRows — a bomb must

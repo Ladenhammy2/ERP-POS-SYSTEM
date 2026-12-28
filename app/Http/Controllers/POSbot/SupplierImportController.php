@@ -41,9 +41,7 @@ class SupplierImportController extends Controller
             $rows = $this->service->readRows($request->file('file'), $request->shouldUseHeader());
             $summary = $this->service->preview($rows);
         } catch (\Throwable $e) {
-            return response()->json([
-                'message' => __('Failed to read the uploaded file: ') . $e->getMessage(),
-            ], 422);
+            return $this->importFailure($e);
         }
 
         return response()->json([
@@ -58,9 +56,7 @@ class SupplierImportController extends Controller
             $rows = $this->service->readRows($request->file('file'), $request->shouldUseHeader());
             $summary = $this->service->import($rows, $request->skipErrors());
         } catch (\Throwable $e) {
-            return response()->json([
-                'message' => __('Failed to read the uploaded file: ') . $e->getMessage(),
-            ], 422);
+            return $this->importFailure($e);
         }
 
         $status = $summary['failed'] > 0 && $summary['created'] === 0 ? 422 : 200;
@@ -80,5 +76,25 @@ class SupplierImportController extends Controller
             'message' => $message,
             'summary' => $summary,
         ], $status);
+    }
+
+    /**
+     * ImportFileGuard's RuntimeExceptions carry client-safe wording —
+     * everything else (PhpSpreadsheet internals, DB errors) is masked to
+     * a generic message and logged, never echoed raw.
+     */
+    private function importFailure(\Throwable $e): JsonResponse
+    {
+        if (! $e instanceof \RuntimeException) {
+            \Illuminate\Support\Facades\Log::warning('Supplier import failed', [
+                'exception' => $e->getMessage(),
+            ]);
+        }
+
+        return response()->json([
+            'message' => __('Failed to read the uploaded file: ') . ($e instanceof \RuntimeException
+                ? $e->getMessage()
+                : __('the file is invalid or unreadable.')),
+        ], 422);
     }
 }

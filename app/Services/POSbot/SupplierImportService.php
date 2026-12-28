@@ -6,9 +6,11 @@ use App\Imports\POSbot\SupplierRowsImport;
 use App\Models\HRMbot\AuditLog;
 use App\Models\POSbot\Supplier;
 use App\Support\NumberSequence;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -33,6 +35,7 @@ class SupplierImportService
     public function readRows(UploadedFile $file, bool $hasHeader = true): array
     {
         \App\Support\ImportFileGuard::assertSafe($file);
+        \App\Support\ImportFileGuard::hardenXmlParser();
 
         $collection = Excel::toCollection(new SupplierRowsImport(), $file);
         $sheetRows = $collection->first();
@@ -114,6 +117,8 @@ class SupplierImportService
         // Provided SP-#### codes reserve their numbers in the shared sequence
         // so auto-generated codes never collide with this batch. Blank-code
         // rows allocate atomically from the same counter as manual creation.
+        // Runs BEFORE the batch transaction — rolled-back sequence numbers
+        // would be reused and collide on the next import.
         if (! $dryRun) {
             $maxProvidedCode = 0;
             foreach ($providedCodes as $providedCode) {
@@ -133,6 +138,16 @@ class SupplierImportService
             }
         }
 
+        // All-or-nothing by default (products set the convention): a
+        // failure at row 499 rolls back the 498 already created instead
+        // of leaving a half-imported file. skip_errors = explicit
+        // partial-commit semantics.
+        $strictAtomic = !$skipErrors && !$dryRun;
+        if ($strictAtomic) {
+            DB::beginTransaction();
+        }
+
+        try {
         foreach ($rows as $index => $row) {
             $rowNumber = $index + 1;
             $mapped = $this->mapRow($row);
@@ -196,15 +211,43 @@ class SupplierImportService
                     'email' => $created->email,
                 ];
             } catch (\Throwable $e) {
+                // Log the real exception server-side — the client gets a
+                // generic message, not raw SQL/exception text.
+                Log::warning('Supplier import row failed', [
+                    'row' => $rowNumber,
+                    'code' => $code,
+                    'exception' => $e->getMessage(),
+                ]);
                 $summary['failed']++;
+                $isUniqueViolation = $e instanceof QueryException
+                    && (($e->errorInfo[0] ?? null) === '23000' || ($e->errorInfo[1] ?? null) === 1062);
                 $summary['errors'][] = [
                     'row' => $rowNumber,
                     'code' => $code,
-                    'message' => __('Failed to create supplier: ') . $e->getMessage(),
+                    'message' => $isUniqueViolation
+                        ? 'A supplier with this code already exists.'
+                        : 'Failed to create supplier.',
                 ];
                 if (!$skipErrors) {
                     break;
                 }
+            }
+        }
+        } catch (\Throwable $e) {
+            if ($strictAtomic) {
+                DB::rollBack();
+            }
+            throw $e;
+        }
+
+        if ($strictAtomic) {
+            if ($summary['failed'] > 0) {
+                DB::rollBack();
+                $summary['rolled_back'] = true;
+                $summary['created'] = 0;
+                $createdSuppliers = [];
+            } else {
+                DB::commit();
             }
         }
 
@@ -281,6 +324,7 @@ class SupplierImportService
             'website' => 255,
             'tax_number' => 100,
             'registration_number' => 100,
+            'address' => 500,
             'city' => 100,
             'state' => 100,
             'postal_code' => 20,
@@ -288,6 +332,7 @@ class SupplierImportService
             'bank_name' => 255,
             'bank_account' => 100,
             'payment_terms' => 100,
+            'notes' => 2000,
         ] as $field => $maxLength) {
             $value = trim((string) ($mapped[$field] ?? ''));
             if ($value !== '' && mb_strlen($value) > $maxLength) {
@@ -297,6 +342,8 @@ class SupplierImportService
 
         if (array_key_exists('opening_balance', $mapped) && $mapped['opening_balance'] !== '' && !is_numeric($mapped['opening_balance'])) {
             $errors[] = 'Opening balance must be a numeric value.';
+        } elseif (is_numeric($mapped['opening_balance'] ?? null) && (float) $mapped['opening_balance'] > 999999999999) {
+            $errors[] = 'Opening balance may not be greater than 999999999999.';
         }
 
         if (array_key_exists('lead_time_days', $mapped) && $mapped['lead_time_days'] !== '') {
