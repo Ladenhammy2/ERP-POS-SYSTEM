@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import axios from 'axios';
 import {
-    KpiCard, LineChart, PieChart, DataTable, useCurrencyFormatter, useCompanySettings, useDateFormatter, BRANCH_FILTER, ContextFilterStrip, useLiveRefresh, useT, useLocale,
+    KpiCard, LineChart, PieChart, DataTable, useCurrencyFormatter, useCompanySettings, useDateFormatter, BRANCH_FILTER, ContextFilterStrip, useLiveRefresh, useT, useLocale, useFitFont, splitCurrencyValue,
 } from '../../../components/shared';
 import {
     CreditCard,
@@ -19,6 +19,31 @@ import {
     Users,
     Truck,
 } from 'lucide-react';
+
+// Blue summary tile — same value treatment as KpiCard: the currency code
+// drops to its own small line and the digits get the full tile width,
+// fit-shrunk rather than clipped on narrow screens.
+function SummaryTile({ label, value, loading }) {
+    const valueRef = useFitFont(9, [value]);
+    const { currency, amount } = splitCurrencyValue(value);
+    return (
+        <div className="rounded-xl bg-white/10 px-3.5 py-2.5 min-w-0">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-sky-100 break-words leading-snug">{label}</p>
+            {loading ? (
+                <div className="mt-1.5 h-5 w-20 animate-pulse rounded bg-white/30" />
+            ) : (
+                <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+                    {currency && <span className="text-xs font-semibold uppercase text-sky-200 flex-shrink-0">{currency}</span>}
+                    <p
+                        ref={valueRef}
+                        title={typeof value === 'string' ? value : undefined}
+                        className="min-w-0 truncate whitespace-nowrap text-base font-bold leading-tight tabular-nums"
+                    >{amount}</p>
+                </div>
+            )}
+        </div>
+    );
+}
 
 export default function PosHomePage() {
     const [stats, setStats] = useState(null);
@@ -230,21 +255,14 @@ export default function PosHomePage() {
                                 : (stats?.today ? formatDate(stats.today) : '')}
                         </span>
                     </div>
-                    <div className="mt-4 grid grid-cols-2 gap-3">
+                    <div className="mt-4 kpi-grid">
                         {[
                             { label: t('Sales'), value: stats?.net_today_sales },
                             { label: t('Paid Sales'), value: stats?.today_paid_sales },
                             { label: t('Credit Sales'), value: stats?.today_credit_sales },
                             { label: t('Sale Return'), value: stats?.today_sale_return },
                         ].map((item) => (
-                            <div key={item.label} className="rounded-xl bg-white/10 px-3.5 py-2.5">
-                                <p className="text-[11px] font-medium uppercase tracking-wider text-sky-100">{t(item.label)}</p>
-                                {loading ? (
-                                    <div className="mt-1.5 h-5 w-20 animate-pulse rounded bg-white/30" />
-                                ) : (
-                                    <p className="mt-0.5 text-base font-bold leading-tight">{renderMoney(item.value)}</p>
-                                )}
-                            </div>
+                            <SummaryTile key={item.label} label={item.label} value={renderMoney(item.value)} loading={loading} />
                         ))}
                     </div>
                 </div>
@@ -258,7 +276,7 @@ export default function PosHomePage() {
                     <CalendarDays className="w-4 h-4" />
                     {overviewLabel}
                 </h3>
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="kpi-grid">
                     <KpiCard
                         title={hasRange ? t('Sales') : t("Today's Sales")}
                         value={renderMoney(stats?.net_today_sales)}
@@ -304,7 +322,7 @@ export default function PosHomePage() {
 
             {/* Today's purchases */}
             <div>
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="kpi-grid">
                     <KpiCard
                         title={hasRange ? t('Purchases') : t("Today's Purchases")}
                         value={renderMoney(stats?.today_purchases)}

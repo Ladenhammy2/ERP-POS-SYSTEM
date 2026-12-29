@@ -43,9 +43,10 @@ const DELTA_TONES = {
 /**
  * Shrinks an element's font until its single-line text fits its width.
  * Starts from the element's computed size (so Tailwind breakpoints still
- * set the ceiling) and floors at `min` px.
+ * set the ceiling) and floors at `min` px. Exported — the POS summary
+ * tiles reuse it for the same "never clip a money value" guarantee.
  */
-function useFitFont(min = 9, deps = []) {
+export function useFitFont(min = 9, deps = []) {
     const ref = useRef(null);
 
     useLayoutEffect(() => {
@@ -71,6 +72,22 @@ function useFitFont(min = 9, deps = []) {
     return ref;
 }
 
+/**
+ * Splits a formatted money string into its currency code and bare amount
+ * so the code can render as its own small inline unit (and wrap above the
+ * digits under very large text instead of clipping). Handles both symbol
+ * positions ("USD 1,234.00" and "1,234.00 USD"). Non-currency values
+ * ("12 orders", "—") pass through with currency null.
+ */
+export function splitCurrencyValue(value) {
+    if (typeof value !== 'string') return { currency: null, amount: value };
+    const before = value.match(/^([A-Z]{3})\s+(.+)$/);
+    if (before) return { currency: before[1], amount: before[2] };
+    const after = value.match(/^(.+?)\s+([A-Z]{3})$/);
+    if (after) return { currency: after[2], amount: after[1] };
+    return { currency: null, amount: value };
+}
+
 export default function KpiCard({
     title,
     value,
@@ -93,9 +110,9 @@ export default function KpiCard({
             <div className="relative overflow-hidden bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-3 sm:p-4 animate-pulse">
                 <div aria-hidden="true" className={`absolute left-0 top-0 bottom-0 w-1 ${bar}`} />
                 <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gray-200 dark:bg-slate-700 flex-shrink-0" />
+                    <div className="w-11 h-11 rounded-full bg-gray-200 dark:bg-slate-700 flex-shrink-0" />
                     <div className="min-w-0 flex-1">
-                        <div className="h-3 bg-gray-200 dark:bg-slate-700 rounded w-1/3 mb-2" />
+                        <div className="h-3 bg-gray-200 dark:bg-slate-700 rounded w-2/3 mb-2" />
                         <div className="h-6 bg-gray-200 dark:bg-slate-700 rounded w-1/2 mb-1.5" />
                         <div className="h-2.5 bg-gray-200 dark:bg-slate-700 rounded w-2/5" />
                     </div>
@@ -113,39 +130,43 @@ export default function KpiCard({
     // Whole numbers once the magnitude is large — "+240%" reads cleaner
     // than "+239.6%"; decimals only help near zero.
     const trendDisplay = hasTrend && Math.abs(trend) >= 100 ? Math.round(trend) : trend;
+    const { currency, amount } = splitCurrencyValue(value);
 
     return (
         <div title={tooltip || undefined} className="relative overflow-hidden bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-800 p-3 sm:p-4 hover:shadow-md transition-shadow">
             <div aria-hidden="true" className={`absolute left-0 top-0 bottom-0 w-1 ${bar}`} />
+            {/* Icon left, text claims the rest of the full-width row —
+                one card per row on phones (.kpi-grid is 1fr below sm). */}
             <div className="flex items-center gap-3">
                 {Icon && (
-                    <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center flex-shrink-0 ${chip}`}>
+                    <div className={`w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 ${chip}`}>
                         <Icon className="w-5 h-5" />
                     </div>
                 )}
                 <div className="min-w-0 flex-1">
-                    {/* The text column beside the icon is ~100px on phones —
-                        3-word titles can't shrink far enough, so on xs the
-                        title drops to 10px and wraps to two lines instead of
-                        truncating; break-words covers an unbreakable word and
-                        line-clamp-2 + tooltip is the last-resort guard. */}
+                    {/* Titles wrap instead of truncating; break-words covers an
+                        unbreakable word and line-clamp-2 + tooltip is the guard. */}
                     <p
                         title={typeof title === 'string' ? title : undefined}
-                        className="text-[10px] sm:text-xs uppercase tracking-normal sm:tracking-wider font-medium text-gray-500 dark:text-slate-400 leading-snug line-clamp-2 break-words"
+                        className="text-xs uppercase tracking-wider font-medium text-gray-500 dark:text-slate-400 leading-snug line-clamp-2 break-words"
                     >{title}</p>
-                    {/* flex-wrap lets the delta drop under the value on narrow
-                        cards so the value claims the full row width */}
-                    <div className="flex flex-wrap items-baseline gap-x-2 mt-0.5">
-                        {/* min-w-0 lets this flex item shrink below the nowrap
-                            text width — without it clientWidth always equals
-                            scrollWidth and useFitFont can never engage, so
-                            long values got clipped by the card's overflow. */}
+                    {/* Currency sits inline before the value; on very large
+                        text flex-wrap drops the value under it ("currency wraps
+                        above the number") instead of clipping. min-w-0 lets the
+                        value flex item shrink below the nowrap text width —
+                        without it clientWidth always equals scrollWidth and
+                        useFitFont can never engage; truncate is only the
+                        >9px-floor fallback. */}
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-0.5">
+                        {currency && (
+                            <span className="text-sm font-semibold uppercase text-gray-400 dark:text-slate-500 flex-shrink-0">{currency}</span>
+                        )}
                         <div
                             ref={valueRef}
                             title={typeof value === 'string' ? value : undefined}
-                            className="min-w-0 truncate text-xl sm:text-2xl font-bold text-gray-800 dark:text-white whitespace-nowrap leading-tight tabular-nums"
+                            className="min-w-0 truncate whitespace-nowrap leading-tight tabular-nums font-bold text-gray-800 dark:text-white text-[22px]"
                         >
-                            {value}
+                            {amount}
                         </div>
                         {delta && (
                             <span className={`inline-flex items-center gap-0.5 text-xs font-semibold flex-shrink-0 ${delta}`}>
@@ -161,7 +182,7 @@ export default function KpiCard({
                         )}
                     </div>
                     {meta && (
-                        <p title={meta} className="text-[11px] text-gray-400 dark:text-slate-500 leading-snug line-clamp-2 break-words mt-0.5">{meta}</p>
+                        <p title={meta} className="text-[11px] text-gray-400 dark:text-slate-500 leading-snug line-clamp-2 break-words mt-1">{meta}</p>
                     )}
                 </div>
             </div>

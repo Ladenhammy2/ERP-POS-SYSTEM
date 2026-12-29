@@ -44,9 +44,16 @@ public class MainActivity extends BridgeActivity {
         );
         parent.addView(swipe, index, lp);
 
-        // Edge-to-edge (targetSdk 35+): keep the spinner below the status bar.
+        // Edge-to-edge (targetSdk 35+): the OS forces content under the
+        // status and nav bars and StatusBar.setOverlaysWebView(false) can no
+        // longer opt out — pad the container so WebView content always sits
+        // inside the system bars. The exposed strips show this view's
+        // background, matched to the white status bar set in main.jsx.
         ViewCompat.setOnApplyWindowInsetsListener(swipe, (v, insets) -> {
             int top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
+            int bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+            swipe.setPadding(0, top, 0, bottom);
+            swipe.setBackgroundColor(0xFFFFFFFF);
             if (top > 0) {
                 int travel = (int) (64 * getResources().getDisplayMetrics().density);
                 swipe.setProgressViewOffset(false, top, top + travel);

@@ -1,7 +1,7 @@
 export { LocaleProvider, useLocale, useT, T } from './LocaleProvider';
 export { translate, toArabicDigits, toLatinDigits } from '../../lib/translate';
 export { default as Button } from './Button';
-export { default as KpiCard } from './KpiCard';
+export { default as KpiCard, useFitFont, splitCurrencyValue } from './KpiCard';
 export { default as DataTable } from './DataTable';
 export { default as CartTable } from './CartTable';
 export { default as DateRangePicker } from './DateRangePicker';

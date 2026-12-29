@@ -1,5 +1,22 @@
 [
     {
+        "version": "1.9.2",
+        "date": "2026-12-29",
+        "title": "Dashboard cards that always fit, and a status-bar fix",
+        "summary": "Stat cards on phones now show every title and amount in full — long headings wrap to two lines and the currency code sits on its own line so big numbers are never cut off. The app also no longer slides under the phone's status bar.",
+        "sections": [
+            {
+                "label": "Improvements",
+                "tone": "improved",
+                "items": [
+                    "Dashboard stat cards reworked for small screens: the icon moves above the text, headings wrap to two lines instead of clipping, the currency code gets its own line, and amounts always shrink to fit instead of being cut off — the same treatment now applies to the blue summary cards.",
+                    "Card grids now adapt automatically — a single column on very narrow screens, more columns whenever space allows.",
+                    "Fixed the app content sliding under the phone's status bar and navigation bar on newer Android versions."
+                ]
+            }
+        ]
+    },
+    {
         "version": "1.9.1",
         "date": "2026-12-28",
         "title": "A new animated start screen, pull-to-refresh, and safer imports",

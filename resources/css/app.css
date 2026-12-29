@@ -77,6 +77,24 @@ input[type=number] {
     appearance: textfield;
 }
 
+/* KPI card grids — one full-width card per row on phones (icon left, value
+   gets ~twice the space); from sm up the auto-fit tracks add columns whenever
+   the room allows — the 16rem floor is in rem so a larger OS font scale
+   widens the floor and naturally drops back to fewer/one column. */
+.kpi-grid {
+    display: grid;
+    gap: 0.625rem;
+    /* One full-width card per row — the icon sits left and the value gets
+       ~twice the space, so titles and six-digit amounts fit even at 320px. */
+    grid-template-columns: 1fr;
+}
+@media (min-width: 640px) {
+    .kpi-grid {
+        gap: 1rem;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    }
+}
+
 /* ---------- Mobile / WebView foundation ---------- */
 
 /* Safe areas (notches, gesture bars) once viewport-fit=cover is active */

@@ -2028,7 +2028,7 @@ export default function Dashboard({ user, onLogout }) {
                     />
                 </div>
 
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div className="kpi-grid">
                     <KpiCard
                         title={t('Total Employees')}
                         value={dashboardStats?.total_employees ?? '—'}
