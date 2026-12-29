@@ -125,8 +125,20 @@ export default function KpiCard({
                 )}
                 <div className="min-w-0 flex-1">
                     <p title={typeof title === 'string' ? title : undefined} className="text-xs uppercase tracking-wider font-medium text-gray-500 dark:text-slate-400 truncate">{title}</p>
-                    <div className="flex items-baseline gap-2 mt-0.5">
-                        <div ref={valueRef} className="text-xl sm:text-2xl font-bold text-gray-800 dark:text-white whitespace-nowrap leading-tight tabular-nums">{value}</div>
+                    {/* flex-wrap lets the delta drop under the value on narrow
+                        cards so the value claims the full row width */}
+                    <div className="flex flex-wrap items-baseline gap-x-2 mt-0.5">
+                        {/* min-w-0 lets this flex item shrink below the nowrap
+                            text width — without it clientWidth always equals
+                            scrollWidth and useFitFont can never engage, so
+                            long values got clipped by the card's overflow. */}
+                        <div
+                            ref={valueRef}
+                            title={typeof value === 'string' ? value : undefined}
+                            className="min-w-0 truncate text-xl sm:text-2xl font-bold text-gray-800 dark:text-white whitespace-nowrap leading-tight tabular-nums"
+                        >
+                            {value}
+                        </div>
                         {delta && (
                             <span className={`inline-flex items-center gap-0.5 text-xs font-semibold flex-shrink-0 ${delta}`}>
                                 {trend === 0 ? (

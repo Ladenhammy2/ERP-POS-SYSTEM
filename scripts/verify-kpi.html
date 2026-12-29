@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<body style="margin:0;background:#f1f5f9;font-family:system-ui">
+<div id="wrap" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;width:358px;padding:16px">
+</div>
+<script>
+// Reproduces KpiCard's exact DOM classes + fit() at a 390px phone grid (~178px cards).
+const CARD = (variant, title, value, delta) => `
+<div style="position:relative;overflow:hidden;background:#fff;border-radius:12px;border:1px solid #e2e8f0;padding:12px">
+  <div style="position:absolute;left:0;top:0;bottom:0;width:4px;background:#8b5cf6"></div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <div style="width:40px;height:40px;border-radius:50%;background:#ede9fe;flex-shrink:0"></div>
+    <div style="min-width:0;flex:1">
+      <p style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0">${title}</p>
+      <div style="display:flex;${variant==='fixed'?'flex-wrap:wrap;':''}align-items:baseline;column-gap:8px;margin-top:2px">
+        <div class="val" style="${variant==='fixed'?'min-width:0;overflow:hidden;text-overflow:ellipsis;':''}font-size:20px;font-weight:700;color:#1f2937;white-space:nowrap;line-height:1.25;font-variant-numeric:tabular-nums">${value}</div>
+        ${delta?`<span style="font-size:12px;font-weight:600;color:#059669;flex-shrink:0">${delta}</span>`:''}
+      </div>
+      <p style="font-size:11px;color:#9ca3af;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 0">vs prior period</p>
+    </div>
+  </div>
+</div>`;
+
+const fit = (el, min=9) => {
+    el.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (size > min && el.scrollWidth > el.clientWidth) { size -= 0.5; el.style.fontSize = `${size}px`; }
+};
+
+const mode = new URLSearchParams(location.search).get('v') || 'broken';
+wrap.innerHTML =
+    CARD(mode,'Purchases','USD 1,095.000') +
+    CARD(mode,'Paid Purchases','USD 1,095.000','+24%') +
+    CARD(mode,'Credit Purchases','USD 1,095.000') +
+    CARD(mode,'Purchase Return','USD 0.000');
+document.querySelectorAll('.val').forEach(el => fit(el));
+</script>
+</body>
+</html>
