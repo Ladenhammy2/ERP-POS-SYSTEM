@@ -11,12 +11,12 @@ const CARD = (variant, title, value, delta) => `
   <div style="display:flex;align-items:center;gap:12px">
     <div style="width:40px;height:40px;border-radius:50%;background:#ede9fe;flex-shrink:0"></div>
     <div style="min-width:0;flex:1">
-      <p style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0">${title}</p>
+      <p style="font-size:${variant==='fixed'?'10':'12'}px;text-transform:uppercase;letter-spacing:${variant==='fixed'?'normal':'.05em'};font-weight:500;color:#6b7280;white-space:${variant==='fixed'?'normal':'nowrap'};overflow:hidden;${variant==='fixed'?'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25;word-break:break-word;':'text-overflow:ellipsis;'}margin:0">${title}</p>
       <div style="display:flex;${variant==='fixed'?'flex-wrap:wrap;':''}align-items:baseline;column-gap:8px;margin-top:2px">
-        <div class="val" style="${variant==='fixed'?'min-width:0;overflow:hidden;text-overflow:ellipsis;':''}font-size:20px;font-weight:700;color:#1f2937;white-space:nowrap;line-height:1.25;font-variant-numeric:tabular-nums">${value}</div>
+        <div class="${variant==='fixed'?'fitme':''}" style="${variant==='fixed'?'min-width:0;overflow:hidden;text-overflow:ellipsis;':''}font-size:20px;font-weight:700;color:#1f2937;white-space:nowrap;line-height:1.25;font-variant-numeric:tabular-nums">${value}</div>
         ${delta?`<span style="font-size:12px;font-weight:600;color:#059669;flex-shrink:0">${delta}</span>`:''}
       </div>
-      <p style="font-size:11px;color:#9ca3af;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 0">vs prior period</p>
+      <p style="font-size:11px;color:#9ca3af;white-space:${variant==='fixed'?'normal':'nowrap'};overflow:hidden;${variant==='fixed'?'display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25;word-break:break-word;':'text-overflow:ellipsis;'}margin:2px 0 0">1 orders · vs yesterday</p>
     </div>
   </div>
 </div>`;
@@ -29,11 +29,11 @@ const fit = (el, min=9) => {
 
 const mode = new URLSearchParams(location.search).get('v') || 'broken';
 wrap.innerHTML =
-    CARD(mode,'Purchases','USD 1,095.000') +
-    CARD(mode,'Paid Purchases','USD 1,095.000','+24%') +
-    CARD(mode,'Credit Purchases','USD 1,095.000') +
-    CARD(mode,'Purchase Return','USD 0.000');
-document.querySelectorAll('.val').forEach(el => fit(el));
+    CARD(mode,"Today's Purchases",'USD 1,095.000') +
+    CARD(mode,"Today's Paid Purchases",'USD 0.000','+243%') +
+    CARD(mode,"Today's Credit Purchases",'USD 1,095.000','+243%') +
+    CARD(mode,"Today's Purchase Returns",'USD 0.000');
+if (mode === 'fixed') document.querySelectorAll('.fitme').forEach(el => fit(el));
 </script>
 </body>
 </html>

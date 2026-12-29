@@ -124,7 +124,15 @@ export default function KpiCard({
                     </div>
                 )}
                 <div className="min-w-0 flex-1">
-                    <p title={typeof title === 'string' ? title : undefined} className="text-xs uppercase tracking-wider font-medium text-gray-500 dark:text-slate-400 truncate">{title}</p>
+                    {/* The text column beside the icon is ~100px on phones —
+                        3-word titles can't shrink far enough, so on xs the
+                        title drops to 10px and wraps to two lines instead of
+                        truncating; break-words covers an unbreakable word and
+                        line-clamp-2 + tooltip is the last-resort guard. */}
+                    <p
+                        title={typeof title === 'string' ? title : undefined}
+                        className="text-[10px] sm:text-xs uppercase tracking-normal sm:tracking-wider font-medium text-gray-500 dark:text-slate-400 leading-snug line-clamp-2 break-words"
+                    >{title}</p>
                     {/* flex-wrap lets the delta drop under the value on narrow
                         cards so the value claims the full row width */}
                     <div className="flex flex-wrap items-baseline gap-x-2 mt-0.5">
@@ -153,7 +161,7 @@ export default function KpiCard({
                         )}
                     </div>
                     {meta && (
-                        <p title={meta} className="text-[11px] text-gray-400 dark:text-slate-500 truncate mt-0.5">{meta}</p>
+                        <p title={meta} className="text-[11px] text-gray-400 dark:text-slate-500 leading-snug line-clamp-2 break-words mt-0.5">{meta}</p>
                     )}
                 </div>
             </div>
