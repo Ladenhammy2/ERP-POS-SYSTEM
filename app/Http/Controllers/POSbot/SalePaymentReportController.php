@@ -438,7 +438,7 @@ class SalePaymentReportController extends Controller
     public function details(Request $request): JsonResponse|\Symfony\Component\HttpFoundation\Response
     {
         $query = SalePayment::query()
-            ->with(['sale:id,invoice_no,customer_id', 'sale.customer:id,name', 'creator:id,name', 'collector:id,name', 'branch:id,name']);
+            ->with(['sale:id,invoice_no,customer_id,branch_id,sale_date,created_by', 'sale.customer:id,name', 'sale.branch:id,name', 'sale.creator:id,name', 'creator:id,name', 'collector:id,name', 'branch:id,name']);
         $query = $this->applyFilters($request, $query);
 
         $this->applySort($query, $request, [

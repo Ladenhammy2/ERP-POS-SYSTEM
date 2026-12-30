@@ -3,8 +3,9 @@ import axios from 'axios';
 import {
     DataTable, DateRangePicker, FilterDropdown, KpiCard, LineChart, BarChart, PieChart,
     useCurrencyFormatter, useCompanySettings, useDateFormatter, useColumnPresets, useToast, useT, useServerTable, useLazyBreakdowns,
-    CUSTOMER_FILTER, USER_FILTER, BRANCH_FILTER,
+    CUSTOMER_FILTER, USER_FILTER, BRANCH_FILTER, PaymentViewModal,
 } from '../../../../components/shared';
+import { SaleViewModal } from '../../sales';
 import {
     DollarSign, AlertCircle, Receipt, Calculator, Calendar,
     Wallet, CheckCircle, Clock, XCircle, Users, CreditCard, User, Building2,
@@ -58,7 +59,7 @@ export default function SalePaymentReportPage({ permissions = [] }) {
     const toast = useToast();
     const t = useT();
     const { formatCurrency } = useCurrencyFormatter();
-    const { settings } = useCompanySettings();
+    const { settings, company } = useCompanySettings();
     const { formatDate } = useDateFormatter();
     const { grandTotalColumn, cashPaidColumn, balanceDueColumn } = useColumnPresets();
     const currencyCode = settings?.default_currency_code || '';
@@ -84,6 +85,15 @@ export default function SalePaymentReportPage({ permissions = [] }) {
     const [loadingSummary, setLoadingSummary] = useState(false);
     const [loadingCharts, setLoadingCharts] = useState(false);
     const [loadingOutstanding, setLoadingOutstanding] = useState(false);
+
+    // Drill-down modals — invoice numbers open the shared sale view,
+    // payment numbers open the shared payment-records modal.
+    const [viewSaleId, setViewSaleId] = useState(null);
+    const [viewPaymentSale, setViewPaymentSale] = useState(null);
+    const [viewPaymentRecords, setViewPaymentRecords] = useState([]);
+    const [viewPaymentRefunds, setViewPaymentRefunds] = useState([]);
+    const [viewPaymentSummary, setViewPaymentSummary] = useState(null);
+    const [loadingViewPayments, setLoadingViewPayments] = useState(false);
 
     const buildParams = useCallback(() => {
         const params = {};
@@ -158,6 +168,32 @@ export default function SalePaymentReportPage({ permissions = [] }) {
         setPaymentMethod(values.payment_method || '');
     }, []);
 
+    const handleOpenViewPayment = useCallback(async (row) => {
+        if (!row.sale?.id) return;
+        setViewPaymentSale({ ...row.sale, branch: row.sale.branch || row.branch });
+        setLoadingViewPayments(true);
+        setViewPaymentRecords([]);
+        setViewPaymentRefunds([]);
+        setViewPaymentSummary(null);
+        try {
+            const res = await axios.get(`api/sales/${row.sale.id}/payments`);
+            setViewPaymentRecords(res.data.data || []);
+            setViewPaymentRefunds(res.data.refunds || []);
+            setViewPaymentSummary(res.data.summary || null);
+        } catch {
+            toast.error(t('Failed to load payment records'));
+        } finally {
+            setLoadingViewPayments(false);
+        }
+    }, [toast]);
+
+    const handleCloseViewPayment = useCallback(() => {
+        setViewPaymentSale(null);
+        setViewPaymentRecords([]);
+        setViewPaymentRefunds([]);
+        setViewPaymentSummary(null);
+    }, []);
+
     // --- DataTable columns ---
 
     const customerColumns = useMemo(() => [
@@ -210,7 +246,18 @@ export default function SalePaymentReportPage({ permissions = [] }) {
     ], [formatCurrency, currencyCode]);
 
     const outstandingColumns = useMemo(() => [
-        { key: 'invoice_no', label: t('Invoice No'), sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.invoice_no}</span> },
+        {
+            key: 'invoice_no', label: t('Invoice No'), sortable: true,
+            render: (row) => (
+                <button
+                    type="button"
+                    onClick={() => setViewSaleId(row.id)}
+                    className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap"
+                >
+                    {row.invoice_no}
+                </button>
+            ),
+        },
         { key: 'sale_date', label: t('Sale Date'), sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.sale_date)}</span> },
         { key: 'customer', label: t('Customer'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.customer?.name || t('Walk-in Customer')}</span> },
         { key: 'branch', label: t('Branch'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.branch?.name || '—'}</span> },
@@ -232,9 +279,31 @@ export default function SalePaymentReportPage({ permissions = [] }) {
     ], [formatCurrency, formatDate, currencyCode, grandTotalColumn, cashPaidColumn, balanceDueColumn]);
 
     const detailColumns = useMemo(() => [
-        { key: 'payment_no', label: t('Payment No'), sortable: true, render: (row) => <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{row.payment_no}</span> },
+        {
+            key: 'payment_no', label: t('Payment No'), sortable: true,
+            render: (row) => (
+                <button
+                    type="button"
+                    onClick={() => handleOpenViewPayment(row)}
+                    className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap"
+                >
+                    {row.payment_no}
+                </button>
+            ),
+        },
         { key: 'payment_date', label: t('Date'), sortable: true, render: (row) => <span className="whitespace-nowrap">{formatDate(row.payment_date)}</span> },
-        { key: 'sale', label: t('Invoice'), sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.sale?.invoice_no || '—'}</span> },
+        {
+            key: 'sale', label: t('Invoice'), sortable: true,
+            render: (row) => row.sale?.id ? (
+                <button
+                    type="button"
+                    onClick={() => setViewSaleId(row.sale.id)}
+                    className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap"
+                >
+                    {row.sale.invoice_no}
+                </button>
+            ) : <span className="font-mono text-xs whitespace-nowrap">—</span>,
+        },
         { key: 'customer', label: t('Customer'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.sale?.customer?.name || '—'}</span> },
         { key: 'branch', label: t('Branch'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.branch?.name || '—'}</span> },
         {
@@ -248,7 +317,7 @@ export default function SalePaymentReportPage({ permissions = [] }) {
         { key: 'reference_no', label: t('Reference'), sortable: true, render: (row) => <span className="font-mono text-xs whitespace-nowrap">{row.reference_no || '—'}</span> },
         { key: 'creator', label: t('Recorded By'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.creator?.name || '—'}</span> },
         { key: 'collector', label: t('Collected By'), sortable: true, render: (row) => <span className="whitespace-nowrap">{row.collector?.name || '—'}</span> },
-    ], [formatCurrency, formatDate, currencyCode]);
+    ], [formatCurrency, formatDate, currencyCode, handleOpenViewPayment]);
 
     // --- Totals ---
     const customerTotals = useMemo(() => ({
@@ -389,6 +458,45 @@ export default function SalePaymentReportPage({ permissions = [] }) {
 
             {/* Payment Details */}
             <DataTable title={t('Payment Transactions')} columns={detailColumns} {...detailsTable.tableProps} searchable exportable permissions={permissions} exportFilename="sale-payment-transactions" emptyMessage={t('No payment transactions found.')} totals={detailTotals} />
+
+            {/* Invoice drill-down — same read-only sale view used on the Sales list */}
+            <SaleViewModal
+                isOpen={!!viewSaleId}
+                onClose={() => setViewSaleId(null)}
+                saleId={viewSaleId}
+                permissions={permissions}
+            />
+
+            {/* Payment drill-down — shared payment-records modal for the invoice */}
+            <PaymentViewModal
+                isOpen={!!viewPaymentSale}
+                onClose={handleCloseViewPayment}
+                title={t('Payment Records — {no}', { no: viewPaymentSale?.invoice_no || '' })}
+                company={company}
+                document={viewPaymentSale}
+                payments={viewPaymentRecords}
+                refunds={viewPaymentRefunds}
+                summary={viewPaymentSummary ? {
+                    grand_total: viewPaymentSummary.grand_total,
+                    total_paid: viewPaymentSummary.amount_paid,
+                    balance_due: viewPaymentSummary.balance_due,
+                    payment_status: viewPaymentSummary.payment_status,
+                } : null}
+                loading={loadingViewPayments}
+                currencyCode={currencyCode}
+                canEdit={false}
+                config={{
+                    partyLabel: 'Customer',
+                    partyField: 'customer',
+                    documentLabel: 'Invoice',
+                    documentNumberField: 'invoice_no',
+                    dateField: 'sale_date',
+                    dateLabel: 'Sale Date',
+                    branchField: 'branch',
+                    showCollectedBy: true,
+                }}
+                paymentReceiptUrl={(payment) => `api/sales/${viewPaymentSale.id}/payments/${payment.id}/pdf`}
+            />
         </div>
     );
 }
